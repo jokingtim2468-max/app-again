@@ -1,0 +1,8 @@
+numpy>=2
+pandas>=2.2
+pyarrow
+httpx
+fastapi
+uvicorn
+pytest
+py-clob-client  # live mode only

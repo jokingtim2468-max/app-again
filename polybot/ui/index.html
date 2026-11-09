@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polybot Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1113;--panel:#161a1d;--line:#262c31;--ink:#d9dee2;--mute:#7c868e;--up:#2fb36b;--down:#e0524a;--warn:#d9a441}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",sans-serif}
+.num{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;padding:10px 16px;
+ background:rgba(22,26,29,.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
+@supports not (backdrop-filter:blur(1px)){header{background:var(--panel)}}
+header b{font-weight:600}.pill{padding:2px 8px;border-radius:4px;border:1px solid var(--line);color:var(--mute)}
+.pill.paper{color:var(--warn);border-color:var(--warn)}.pill.live{color:var(--down);border-color:var(--down)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:16px;max-width:1280px;margin:auto}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+section.wide{grid-column:1/-1}h2{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--mute)}
+.big{font-size:28px}.up{color:var(--up)}.down{color:var(--down)}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mute);font-weight:400}td:first-child,th:first-child{text-align:left}
+#kill{margin-left:auto;background:transparent;color:var(--down);border:1px solid var(--down);padding:6px 12px;border-radius:4px;
+ font:inherit;cursor:pointer;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}#kill:active{transform:scale(.96)}
+#kill[disabled]{opacity:.5;cursor:default}.empty{color:var(--mute)}
+</style></head><body>
+<header><b>Polybot</b><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
+<span class="num" id="day">today $0.00</span><button id="kill">Stop trading</button></header>
+<main>
+<section><h2>Net P&amp;L (settled)</h2><div class="big num" id="pnl">$0.00</div><div class="num" id="wr"></div></section>
+<section><h2>Profit factor (dollars)</h2><div class="big num" id="pf">--</div><div class="num" id="dd"></div></section>
+<section><h2>Breakeven ask</h2><div class="big num" id="be">--</div>
+ <div class="empty">Any fill above this price loses money on average.</div></section>
+<section><h2>Risk caps</h2><div class="num" id="caps"></div></section>
+<section class="wide"><h2>Trades</h2><table><thead><tr><th>Turn</th><th>Side</th><th>Fill</th><th>Shares</th><th>P&amp;L</th></tr></thead>
+<tbody id="tr"></tbody></table><p class="empty" id="none">No trades yet. The bot only enters a turn when it locked its decision before that turn opened and the ask was below breakeven.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),usd=v=>(v<0?'-$':'$')+Math.abs(v).toFixed(2);
+async function tick(){try{const s=await (await fetch('/api/status')).json(),m=s.summary;
+$('tf').textContent=s.timeframe;$('mode').textContent=s.mode;$('mode').className='pill '+s.mode;
+$('day').textContent='today '+usd(s.realized_today);$('pnl').textContent=usd(m.pnl_usd);$('pnl').className='big num '+(m.pnl_usd>=0?'up':'down');
+$('wr').textContent=m.trades+' trades, '+(m.win_rate*100).toFixed(2)+'% win';$('pf').textContent=m.trades?m.profit_factor.toFixed(2):'--';
+$('dd').textContent='max drawdown '+usd(m.max_drawdown_usd);$('be').textContent=m.trades?(m.breakeven_ask*100).toFixed(2)+'¢':'--';
+const c=s.caps;$('caps').innerHTML=`flat ${usd(c.flat_bet_usd)} / max ${usd(c.max_bet_usd)}<br>daily stop ${usd(c.daily_loss_stop_usd)}<br>margin ${(c.edge_margin*100).toFixed(0)}¢`;
+$('kill').disabled=s.killed;if(s.killed)$('kill').textContent='Stopped';
+$('none').hidden=s.trades.length>0;$('tr').innerHTML=s.trades.map(t=>`<tr><td class="num">${new Date(t.turn_start*1000).toISOString().slice(5,16).replace('T',' ')}</td>
+<td class="${t.side>0?'up':'down'}">${t.side>0?'Up':'Down'}</td><td class="num">${(t.ask*100).toFixed(1)}¢</td><td class="num">${t.shares.toFixed(2)}</td>
+<td class="num">${t.pnl==null?'open':usd(t.pnl)}</td></tr>`).join('')}catch(e){$('mode').textContent='server offline'}}
+$('kill').onclick=async()=>{if(confirm('Stop all trading until restart?')){await fetch('/api/kill',{method:'POST'});tick()}};
+tick();setInterval(tick,2000);
+</script></body></html>
