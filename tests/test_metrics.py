@@ -24,3 +24,11 @@ def test_drawdown():
 def test_bad_ask():
     with pytest.raises(ValueError):
         m.trade_pnl(1, 1.0, True)
+
+
+def test_fees_raise_breakeven():
+    # at 0.50 with rate .07: fee/share = .07*.25 = .0175 -> need 51.75% to break even
+    assert m.fee_breakeven_win_rate(0.50, 0.07) == pytest.approx(0.5175)
+    win, loss = m.trade_pnl(1, .5, True, .07), m.trade_pnl(1, .5, False, .07)
+    assert win == pytest.approx(1 - 0.035) and loss == pytest.approx(-1.035)
+    assert 0.5175 * win + 0.4825 * loss == pytest.approx(0.0, abs=1e-12)

@@ -7,28 +7,35 @@ import pandas as pd
 from . import features, signal, metrics
 
 
-def run(bars: pd.DataFrame, p: signal.Params, ask: float, stake: float = 1.0,
+def twap_outcomes(df1m: pd.DataFrame, rule: str) -> pd.Series:
+    """Up iff mean of 1m closes in window >= window open (first 1m open).
+    Proxy for Chainlink BTC/USD 60s-TWAP stream settlement; basis vs Coinbase is NOT VERIFIED."""
+    g = df1m.resample(rule, label="left", closed="left")
+    return (g["close"].mean() >= g["open"].first()).rename("up_won")
+
+
+def run(bars: pd.DataFrame, p: signal.Params, ask: float, stake: float = 1.0, fee_rate: float = 0.0,
         outcome_col: str | None = None) -> tuple[pd.DataFrame, metrics.Summary]:
     feat = features.build(bars)
     sig = signal.direction(feat, p)
     if outcome_col:
         up_won = bars[outcome_col].astype(bool)
-    else:  # Coinbase/Binance proxy; NOT settlement truth (oracle basis divergence)
-        up_won = bars["close"] > bars["open"]
+    else:
+        raise ValueError("outcome_col required: use twap_outcomes(); close>open is not the settlement rule")
     rows = []
     for ts, s in sig.items():
         if s == signal.FLAT:
             continue
         won = bool(up_won[ts]) if s == signal.UP else not bool(up_won[ts])
-        rows.append((ts, int(s), won, metrics.trade_pnl(stake, ask, won)))
+        rows.append((ts, int(s), won, metrics.trade_pnl(stake, ask, won, fee_rate)))
     trades = pd.DataFrame(rows, columns=["ts", "side", "won", "pnl"])
     return trades, metrics.summarize(trades["pnl"].tolist())
 
 
-def ask_sweep(trades: pd.DataFrame, asks=(0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.65, 0.70, 0.80)):
+def ask_sweep(trades: pd.DataFrame, asks=(0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.65, 0.70, 0.80), fee_rate: float = 0.0):
     out = []
     for a in asks:
-        pnls = [metrics.trade_pnl(1.0, a, w) for w in trades["won"]]
+        pnls = [metrics.trade_pnl(1.0, a, w, fee_rate) for w in trades["won"]]
         s = metrics.summarize(pnls)
         out.append({"ask": a, "pf": s.profit_factor, "pnl": s.pnl_usd,
                     "ev_pct": metrics.ev_per_dollar(s.win_rate, a) * 100 if pnls else 0.0})

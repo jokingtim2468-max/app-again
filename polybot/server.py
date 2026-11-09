@@ -29,6 +29,34 @@ def status():
             "summary": metrics.summarize(list(reversed(settled))).as_dict(), "trades": tr[:50]}
 
 
+@app.get("/api/market")
+def market():
+    """Live snapshot of the current Polymarket BTC Up/Down turn (real public data only)."""
+    import time, httpx
+    from .data import polymarket as pm
+    sec = cfg.turn_seconds
+    now = int(time.time()); start = now - now % sec
+    m = pm.market_by_slug(f"btc-updown-{cfg.timeframe}-{start}")
+    if not m:
+        return {"ok": False, "reason": "current market not found on Gamma"}
+    toks = pm.token_ids(m)
+    sides = {}
+    for k in ("up", "down"):
+        bk = pm.book(toks[k])
+        asks = sorted((float(a["price"]), float(a["size"])) for a in bk.get("asks", []))[:5]
+        bids = sorted(((float(b["price"]), float(b["size"])) for b in bk.get("bids", [])), reverse=True)[:5]
+        sides[k] = {"asks": asks, "bids": bids}
+    # Spot path from Coinbase 1m candles since turn start: a PROXY, not the Chainlink TWAP stream.
+    r = httpx.get("https://api.exchange.coinbase.com/products/BTC-USD/candles",
+                  params={"granularity": 60, "start": start - 60, "end": now}, timeout=10)
+    c = sorted(r.json()) if r.status_code == 200 else []
+    path = [[x[0], x[4]] for x in c if x[0] >= start]
+    open_px = next((x[3] for x in c if x[0] == start), None)
+    twap = sum(p for _, p in path) / len(path) if path else None
+    return {"ok": True, "question": m["question"], "start": start, "end": start + sec, "now": now,
+            "open_proxy": open_px, "twap_proxy": twap, "path": path, "book": sides}
+
+
 @app.post("/api/kill")
 def kill():
     risk.killed = True

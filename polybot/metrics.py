@@ -19,10 +19,25 @@ def breakeven_ask(win_rate: float) -> float:
     return float(win_rate)
 
 
-def trade_pnl(stake_usd: float, ask: float, won: bool) -> float:
-    """Buying stake/ask shares at `ask`; each pays $1 on win, $0 on loss."""
+def taker_fee_per_share(ask: float, rate: float = 0.0, exponent: float = 1.0) -> float:
+    """Polymarket crypto taker fee per share: rate * (p*(1-p))**exponent.
+    Schedule read live from Gamma `feeSchedule` (rate .07, exponent 1 on 2026-11-09).
+    Formula shape is NOT VERIFIED against a real fill receipt yet."""
     _check_ask(ask)
-    return stake_usd * (1.0 - ask) / ask if won else -stake_usd
+    return rate * (ask * (1.0 - ask)) ** exponent
+
+
+def trade_pnl(stake_usd: float, ask: float, won: bool, fee_rate: float = 0.0, fee_exp: float = 1.0) -> float:
+    """Buy stake/ask shares at `ask`, plus taker fee; each share pays $1 on win, $0 on loss."""
+    _check_ask(ask)
+    shares = stake_usd / ask
+    fee = shares * taker_fee_per_share(ask, fee_rate, fee_exp)
+    return (shares - stake_usd - fee) if won else (-stake_usd - fee)
+
+
+def fee_breakeven_win_rate(ask: float, fee_rate: float = 0.0, fee_exp: float = 1.0) -> float:
+    """Win rate needed to break even at `ask` after fees: (ask + fee) / 1."""
+    return ask + taker_fee_per_share(ask, fee_rate, fee_exp)
 
 
 def profit_factor(pnls: Sequence[float]) -> float:

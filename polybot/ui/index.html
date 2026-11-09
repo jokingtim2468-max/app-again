@@ -19,6 +19,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1p
 th{color:var(--mute);font-weight:400}td:first-child,th:first-child{text-align:left}
 #kill{margin-left:auto;background:transparent;color:var(--down);border:1px solid var(--down);padding:6px 12px;border-radius:4px;
  font:inherit;cursor:pointer;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}#kill:active{transform:scale(.96)}
+.mgrid{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:760px){.mgrid{grid-template-columns:1fr}}
+.books{display:grid;grid-template-columns:1fr 1fr;gap:10px}#mchart{width:100%;height:160px;background:#121518;border-radius:4px}
+#mclock{font-size:22px;margin-bottom:6px}
 #kill[disabled]{opacity:.5;cursor:default}.empty{color:var(--mute)}
 </style></head><body>
 <header><b>Polybot</b><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
@@ -31,6 +34,13 @@ th{color:var(--mute);font-weight:400}td:first-child,th:first-child{text-align:le
 <section><h2>Risk caps</h2><div class="num" id="caps"></div></section>
 <section class="wide"><h2>Trades</h2><table><thead><tr><th>Turn</th><th>Side</th><th>Fill</th><th>Shares</th><th>P&amp;L</th></tr></thead>
 <tbody id="tr"></tbody></table><p class="empty" id="none">No trades yet. The bot only enters a turn when it locked its decision before that turn opened and the ask was below breakeven.</p></section>
+<section class="wide" id="mkt"><h2>Live market: <span id="mq">loading</span></h2>
+<div class="mgrid"><div><div class="num" id="mclock"></div>
+<svg id="mchart" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
+<div class="empty num" id="mstat"></div></div>
+<div class="books"><div><h2 class="up">Up</h2><table class="num" id="bup"></table></div>
+<div><h2 class="down">Down</h2><table class="num" id="bdn"></table></div></div></div>
+<p class="empty">BTC line is Coinbase spot, a stand-in. Settlement uses the Chainlink 60s-TWAP stream, which can disagree on close turns.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id),usd=v=>(v<0?'-$':'$')+Math.abs(v).toFixed(2);
@@ -45,5 +55,14 @@ $('none').hidden=s.trades.length>0;$('tr').innerHTML=s.trades.map(t=>`<tr><td cl
 <td class="${t.side>0?'up':'down'}">${t.side>0?'Up':'Down'}</td><td class="num">${(t.ask*100).toFixed(1)}¢</td><td class="num">${t.shares.toFixed(2)}</td>
 <td class="num">${t.pnl==null?'open':usd(t.pnl)}</td></tr>`).join('')}catch(e){$('mode').textContent='server offline'}}
 $('kill').onclick=async()=>{if(confirm('Stop all trading until restart?')){await fetch('/api/kill',{method:'POST'});tick()}};
-tick();setInterval(tick,2000);
+function bookRows(b){return '<tr><th>bid</th><th>ask</th></tr>'+[0,1,2,3,4].map(i=>`<tr><td>${b.bids[i]?(b.bids[i][0]*100).toFixed(0)+'¢ ×'+b.bids[i][1].toFixed(0):''}</td><td>${b.asks[i]?(b.asks[i][0]*100).toFixed(0)+'¢ ×'+b.asks[i][1].toFixed(0):''}</td></tr>`).join('')}
+let M=null;async function mkt(){try{M=await (await fetch('/api/market')).json();if(!M.ok){$('mq').textContent=M.reason;return}
+$('mq').textContent=M.question;$('bup').innerHTML=bookRows(M.book.up);$('bdn').innerHTML=bookRows(M.book.down);
+const P=M.path,o=M.open_proxy;if(P.length&&o){const ys=P.map(p=>p[1]).concat([o]),lo=Math.min(...ys)-5,hi=Math.max(...ys)+5,
+X=t=>(t-M.start)/(M.end-M.start)*600,Y=v=>160-(v-lo)/(hi-lo)*160,last=P[P.length-1][1],col=M.twap_proxy>=o?'var(--up)':'var(--down)';
+$('mchart').innerHTML=`<line x1="0" x2="600" y1="${Y(o)}" y2="${Y(o)}" stroke="#7c868e" stroke-dasharray="4 4"/>
+<polyline fill="none" stroke="${col}" stroke-width="2" points="${P.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+$('mstat').textContent=`open ${o.toFixed(2)} · last ${last.toFixed(2)} · avg so far ${M.twap_proxy.toFixed(2)} → ${M.twap_proxy>=o?'Up':'Down'} leading`}}catch(e){$('mq').textContent='market feed offline'}}
+function clock(){if(!M||!M.ok)return;const r=Math.max(0,M.end-Date.now()/1000|0);$('mclock').textContent=`${String(r/60|0).padStart(2,'0')}:${String(r%60).padStart(2,'0')} left`;if(r===0)mkt()}
+tick();setInterval(tick,2000);mkt();setInterval(mkt,5000);setInterval(clock,1000);
 </script></body></html>
