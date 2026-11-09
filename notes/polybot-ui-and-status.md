@@ -15,3 +15,8 @@ Data hosts are blocked in the cloud session (Coinbase, Polymarket, Chainlink RPC
 - Holdout 2025-01-01 to 2026-11-08, run ONCE: 25,305 trades, 55.09% WR, PF 1.14, +$1,691 (flat $1), max DD $38.32.
 - Ask sweep (PF): 50c 1.144, 52c 1.056, 54c 0.974, 56c 0.898, 60c 0.762, 70c 0.490. The edge is gone at an ask of 54c or more.
 - NOT VERIFIED: real asks at the turn open, the Coinbase-vs-Chainlink TWAP basis, fill depth, and the fee formula. The paper loop measures these.
+
+## Venue comparison (started 2026-11-09)
+- Kalshi KXBTC15M rule (VERIFIED, rules_primary): Yes iff the 60s-avg BRTI before close >= the 60s-avg BRTI before open. Close-vs-open, not a window TWAP. Quadratic fee.
+- The recorder logs real asks at every turn open: Polymarket 5m/15m and Kalshi 15m. The report is `python -m polybot.compare`.
+- First live signals: two 5m DOWN signals, both skipped because asks were 60c and 57c (above breakeven). A tiny sample, but it suggests the market often prices our side above 50c at the open.
