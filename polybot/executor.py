@@ -30,6 +30,7 @@ def live_gate(cfg: Config, gate_file: str = "params/gate.json") -> None:
 
 
 class Executor:
+    fee_rate: float = 0.0
     def __init__(self, cfg: Config, store: Store, risk: RiskState, win_rate_est: float):
         self.cfg, self.store, self.risk, self.wr = cfg, store, risk, win_rate_est
 
@@ -44,8 +45,10 @@ class Executor:
         shares, avg = pm.fill_cost(bk, stake)
         if shares <= 0:
             return {"ok": False, "reason": "no depth"}
-        if avg > self.wr - self.cfg.caps.edge_margin:
-            return {"ok": False, "reason": f"avg fill {avg:.3f} through breakeven"}
+        from .metrics import fee_breakeven_win_rate
+        need = fee_breakeven_win_rate(avg, self.fee_rate)
+        if need > self.wr - self.cfg.caps.edge_margin:
+            return {"ok": False, "reason": f"fill {avg:.3f} needs {need:.3f} win rate (est {self.wr:.3f})"}
         if self.cfg.mode == "live":
             live_gate(self.cfg)
             self._live_order(token_id, avg, shares)

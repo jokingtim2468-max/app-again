@@ -41,3 +41,14 @@ class Store:
         cur = self.db.execute("SELECT * FROM trades ORDER BY id DESC LIMIT ?", (limit,))
         cols = [c[0] for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def open_trades(store: "Store") -> list[dict]:
+    cur = store.db.execute("SELECT * FROM trades WHERE pnl IS NULL")
+    cols = [c[0] for c in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def settle(store: "Store", trade_id: int, won: bool, pnl: float) -> None:
+    store.db.execute("UPDATE trades SET won=?, pnl=? WHERE id=?", (int(won), pnl, trade_id))
+    store.db.commit()

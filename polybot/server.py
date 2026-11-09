@@ -8,10 +8,20 @@ from .risk import RiskState
 from .state import Store
 from . import metrics
 
-cfg = Config()
+import json as _j, os as _o
+_fz = Path("params/frozen.json")
+cfg = Config(timeframe=_j.loads(_fz.read_text())["timeframe"]) if _fz.exists() and "POLYBOT_TIMEFRAME" not in _o.environ else Config()
 store = Store(cfg.db_path)
 risk = RiskState()
 app = FastAPI(title="polybot")
+from .paper import PaperLoop, events
+loop = PaperLoop(cfg, store, risk)
+
+
+@app.on_event("startup")
+def _start():
+    if cfg.mode in ("paper", "live"):
+        loop.start()
 UI = Path(__file__).parent / "ui" / "index.html"
 
 
@@ -26,7 +36,7 @@ def status():
     settled = [t["pnl"] for t in tr if t["pnl"] is not None]
     return {"mode": cfg.mode, "timeframe": cfg.timeframe, "killed": risk.killed,
             "realized_today": risk.realized_today, "caps": cfg.caps.__dict__,
-            "summary": metrics.summarize(list(reversed(settled))).as_dict(), "trades": tr[:50]}
+            "loop": loop.state, "events": list(events), "summary": metrics.summarize(list(reversed(settled))).as_dict(), "trades": tr[:50]}
 
 
 @app.get("/api/market")
@@ -64,7 +74,10 @@ def kill():
 
 
 def main():
-    import uvicorn
+    import threading, webbrowser, uvicorn
+    url = f"http://{cfg.host}:{cfg.port}"
+    threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    print(f"Polybot UI: {url}")
     uvicorn.run(app, host=cfg.host, port=cfg.port)
 
 

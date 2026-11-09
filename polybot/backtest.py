@@ -38,5 +38,5 @@ def ask_sweep(trades: pd.DataFrame, asks=(0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.
         pnls = [metrics.trade_pnl(1.0, a, w, fee_rate) for w in trades["won"]]
         s = metrics.summarize(pnls)
         out.append({"ask": a, "pf": s.profit_factor, "pnl": s.pnl_usd,
-                    "ev_pct": metrics.ev_per_dollar(s.win_rate, a) * 100 if pnls else 0.0})
+                    "ev_pct": (s.pnl_usd / len(pnls) * 100) if pnls else 0.0})  # fee-inclusive, per $1
     return out
