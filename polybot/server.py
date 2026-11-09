@@ -16,12 +16,24 @@ risk = RiskState()
 app = FastAPI(title="polybot")
 from .paper import PaperLoop, events
 loop = PaperLoop(cfg, store, risk)
+from .recorder import Recorder
+from . import compare
+recorder = Recorder(cfg.db_path, _j.loads(_fz.read_text()) if _fz.exists() else None)
 
 
 @app.on_event("startup")
 def _start():
     if cfg.mode in ("paper", "live"):
         loop.start()
+    recorder.start()
+
+
+@app.get("/api/venues")
+def venues():
+    rows = recorder.db.execute("SELECT venue,tf,turn_start,side,up_fill_5,down_fill_5,up_won FROM quotes "
+                               "ORDER BY turn_start DESC LIMIT 12").fetchall()
+    cols = ["venue", "tf", "turn_start", "side", "up_fill_5", "down_fill_5", "up_won"]
+    return {"report": compare.report(cfg.db_path), "recent": [dict(zip(cols, r)) for r in rows]}
 UI = Path(__file__).parent / "ui" / "index.html"
 
 

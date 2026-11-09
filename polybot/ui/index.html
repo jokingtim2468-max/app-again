@@ -35,6 +35,9 @@ th{color:var(--mute);font-weight:400}td:first-child,th:first-child{text-align:le
 <section class="wide"><h2>Bot activity: <span id="loop" class="num"></span></h2><div class="num" id="ev" style="max-height:140px;overflow:auto;color:var(--mute)"></div></section>
 <section class="wide"><h2>Trades</h2><table><thead><tr><th>Turn</th><th>Side</th><th>Fill</th><th>Shares</th><th>P&amp;L</th></tr></thead>
 <tbody id="tr"></tbody></table><p class="empty" id="none">No trades yet. The bot only enters a turn when it locked its decision before that turn opened and the ask was below breakeven.</p></section>
+<section class="wide"><h2>Venues: same turn, real asks at the open</h2>
+<table class="num"><thead><tr><th>Venue</th><th>Turns</th><th>Signals</th><th>Ask ≤ breakeven</th><th>Avg ask on signal</th><th>Settled</th><th>Win %</th><th>PF ($)</th><th>P&amp;L</th></tr></thead><tbody id="ven"></tbody></table>
+<p class="empty">Polymarket settles on a Chainlink window average. Kalshi settles on BRTI close vs open. Nothing here counts as evidence until each row has a month of settled turns.</p></section>
 <section class="wide" id="mkt"><h2>Live market: <span id="mq">loading</span></h2>
 <div class="mgrid"><div><div class="num" id="mclock"></div>
 <svg id="mchart" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
@@ -57,6 +60,11 @@ $('none').hidden=s.trades.length>0;$('tr').innerHTML=s.trades.map(t=>`<tr><td cl
 <td class="${t.side>0?'up':'down'}">${t.side>0?'Up':'Down'}</td><td class="num">${(t.ask*100).toFixed(1)}¢</td><td class="num">${t.shares.toFixed(2)}</td>
 <td class="num">${t.pnl==null?'open':usd(t.pnl)}</td></tr>`).join('')}catch(e){$('mode').textContent='server offline'}}
 $('kill').onclick=async()=>{if(confirm('Stop all trading until restart?')){await fetch('/api/kill',{method:'POST'});tick()}};
+async function ven(){try{const v=await (await fetch('/api/venues')).json();
+$('ven').innerHTML=v.report.length?v.report.map(r=>`<tr><td>${r.venue} ${r.tf}</td><td>${r.turns}</td><td>${r.signals}</td><td>${r.tradeable} (${r.tradeable_pct.toFixed(0)}%)</td>
+<td>${r.avg_signal_ask==null?'--':(r.avg_signal_ask*100).toFixed(1)+'¢'}</td><td>${r.settled}</td><td>${r.settled?(r.win_rate*100).toFixed(1):'--'}</td>
+<td>${r.settled?r.pf.toFixed(2):'--'}</td><td>${r.settled?usd(r.pnl):'--'}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">Recording starts at the next turn open.</td></tr>'}catch(e){}}
+ven();setInterval(ven,10000);
 function bookRows(b){return '<tr><th>bid</th><th>ask</th></tr>'+[0,1,2,3,4].map(i=>`<tr><td>${b.bids[i]?(b.bids[i][0]*100).toFixed(0)+'¢ ×'+b.bids[i][1].toFixed(0):''}</td><td>${b.asks[i]?(b.asks[i][0]*100).toFixed(0)+'¢ ×'+b.asks[i][1].toFixed(0):''}</td></tr>`).join('')}
 let M=null;async function mkt(){try{M=await (await fetch('/api/market')).json();if(!M.ok){$('mq').textContent=M.reason;return}
 $('mq').textContent=M.question;$('bup').innerHTML=bookRows(M.book.up);$('bdn').innerHTML=bookRows(M.book.down);
