@@ -1063,7 +1063,7 @@ class PaperTests(unittest.TestCase):
                 m = Monitor(Config(mode="real"), Path(d), src=FakeSource())
                 m.poll()
                 self.assertTrue(sent)                                       # signals reach you
-                self.assertEqual(m.paper.report()["pending"], [])           # paper account paused
+                self.assertEqual(len(m.paper.report()["pending"]), 1)       # paper keeps running, fully automatic
         finally:
             alerts_mod.send = real
         with self.assertRaises(ValueError):
@@ -1224,6 +1224,93 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertIn(tip["id"], json.loads((Path(d) / "config.json").read_text())["dismissed_suggestions"])
             finally:
                 srv.shutdown(); srv.server_close()
+
+
+
+class CelebTests(unittest.TestCase):
+    def test_keywords(self):
+        from callout_master.celebs import keywords
+        self.assertEqual(keywords("Elon Musk \nMy dog Floki Frunkpuppy is the best $FLOKI https://x.com/a")[:2], ["FLOKI", "Floki Frunkpuppy"])
+        self.assertIn("Dark Maga", keywords("RT @someone: We need Dark Maga now"))
+        self.assertIn("ROCKET", keywords("Launching the ROCKET today #Starship"))
+        self.assertIn("Starship", keywords("Launching the ROCKET today #Starship"))
+        self.assertEqual(keywords("ok lol"), [])
+        # mirror headers and line breaks (seen on real posts)
+        self.assertEqual(keywords("Elon Musk \nRT @XFreeze : Elon Musk just revealed something about Grok\n\nAt SpaceX we"),
+                         ["SpaceX", "Grok"])
+        self.assertNotIn("Nov", keywords("📣 Trump Truth Post – Nov 9, 7:23 PM \n\nView video\n\n 🎥 Watch Video: https://t"))
+        self.assertEqual(keywords("📣 Trump Truth Post – Nov 9, 7:23 PM \n\nView video\n\n 🎥 Watch Video: https://t"), [])
+        self.assertNotIn("Trump", keywords("📣 Trump Truth Post – Nov 10, 1:33 PM \n\nPete Hegseth gets an A PLUS"))
+        self.assertIn("Pete Hegseth", keywords("📣 Trump Truth Post – Nov 10, 1:33 PM \n\nPete Hegseth gets an A PLUS"))
+
+    def test_name_matching(self):
+        from callout_master.celebs import name_matches
+        p = {"baseToken": {"name": "Floki Frunkpuppy", "symbol": "FRUNK"}}
+        self.assertTrue(name_matches("Frunkpuppy", p))
+        self.assertTrue(name_matches("frunk", p))
+        self.assertFalse(name_matches("dog", p))                    # short words must match exactly
+
+    def watch(self, pages, search):
+        from callout_master.celebs import CelebWatch
+        from callout_master.telegram import TelegramFeed
+        cfg = Config(celeb_channels=["tweetsofelon"], celeb_search_seconds=0)
+        w = CelebWatch(cfg, fetch=search)
+        w.feed = TelegramFeed(__import__("callout_master.celebs", fromlist=["_FeedCfg"])._FeedCfg(cfg), fetch=lambda c: pages[c])
+        return w
+
+    def test_hunts_new_posts_only_and_alerts_once(self):
+        now = time.time()
+        page = lambda pid, text: f'''<div class="tgme_widget_message_wrap"><div data-post="tweetsofelon/{pid}">
+<div class="tgme_widget_message_text js-message_text">{text}</div><time datetime="2026-11-10T12:00:00+00:00"></time></div></div>'''
+        pages = {"tweetsofelon": page(1, "Old post about Grok")}
+        coin = lambda name, created, m5=10: {"chainId": "solana", "dexId": "pumpfun", "url": "u", "pairAddress": "P" + name,
+            "baseToken": {"address": name + "pump", "name": name, "symbol": name.upper()[:6]}, "priceUsd": "0.0001",
+            "marketCap": 40000, "liquidity": {}, "pairCreatedAt": created * 1000, "txns": {"m5": {"buys": m5, "sells": 2}},
+            "volume": {"m5": 5000}}
+        searches = []
+
+        def search(url):
+            searches.append(url)
+            return {"pairs": [coin("Frunkpuppy", now + 30), coin("Frunkpuppy", now + 40, m5=1),
+                              coin("Frunkpuppy", now - 10 * 86400)]}  # one too quiet, one years old
+        w = self.watch(pages, search)
+        self.assertEqual(w.tick(now), [])                   # start-up history is shown, not hunted
+        self.assertEqual(searches, [])
+        pages["tweetsofelon"] += page(2, "Meet Frunkpuppy")
+        w.last_poll = 0
+        found = w.tick(now + 20)
+        self.assertEqual(len(found), 1)
+        m = found[0]
+        self.assertEqual((m["keyword"], m["copycats"], m["post"]["user"]), ("Frunkpuppy", 1, "tweetsofelon"))
+        self.assertEqual(w.view()[0]["matches"][0]["symbol"], "FRUNKP")
+        self.assertEqual(w.tick(now + 40), [])              # that word is done: alert once
+
+    def test_engine_records_celeb_signal_and_paper_buys(self):
+        from callout_master.celebs import CelebWatch
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            sent = []
+            import callout_master.alerts as alerts_mod
+            real, alerts_mod.send = alerts_mod.send, lambda text, cfg: sent.append(text)
+            try:
+                m = Monitor(Config(celeb_channels=["x"]), Path(d), src=src)
+                p = pair(baseToken={"address": "CELEBpump", "symbol": "FRUNK", "name": "Frunkpuppy"}, liquidity={},
+                         marketCap=40000, dexId="pumpfun")
+                m.celeb.tick = lambda now: [{"keyword": "Frunkpuppy", "pair": p, "copycats": 3, "after_post_s": 25,
+                                             "post": {"user": "tweetsofelon", "text": "Meet Frunkpuppy", "url": "https://t.me/tweetsofelon/2",
+                                                      "time": "", "source": "telegram"}}]
+                m.celeb_tick(time.time())
+            finally:
+                alerts_mod.send = real
+            self.assertIn("🐋 CELEB COIN: tweetsofelon posted: \"Meet Frunkpuppy\"", sent[0])  # to your phone even in Paper mode
+            self.assertIn("TRIM 50% at", sent[0])
+            self.assertIn("(+100%)", sent[0])
+            row = m.tracker.last_callout("solana", "CELEBpump")
+            self.assertEqual((row["category"], row["callers"]), ("CELEB", "celeb:tweetsofelon"))
+            order = m.paper.report()["pending"][0]
+            self.assertEqual((order["reason"], order["share"]), ("CELEB signal", 0.5))
+            self.assertEqual(m._cfg_for("CELEBpump").stop_loss_pct, -35)  # its own exit plan
+            self.assertEqual(m._liq(signals.snapshot(p)), 20000)         # curve with no pool: estimated from MC
 
 
 if __name__ == "__main__":

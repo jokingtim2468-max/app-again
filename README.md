@@ -93,10 +93,36 @@ exit is the sell-on-dev-sell order in Axiom, which reacts on-chain.
 
 The switch at the top of the app:
 
-- **Paper** (default): a pretend account starting at $1,000 trades every signal for you, as if
-  you had followed each one. Nothing goes to your phone or desktop notifications.
+- **Paper** (default): nothing goes to your phone or desktop notifications (except Whale alerts,
+  see below).
 - **Real**: BUY / TRIM / SELL signals go to your phone (Discord / Telegram) and desktop
-  (extension) for you to trade on Axiom. The paper account pauses.
+  (extension) for you to trade on Axiom.
+
+The paper account is fully automatic in both modes: a pretend account starting at $1,000 trades
+every signal as if you had followed each one. The installer sets the app to start with Windows,
+because nothing — paper trades, sell alerts — runs while the app is closed.
+
+## Whale watch (celebrity posts → new coins)
+
+The **🐋 Whale** tab follows famous accounts through free public Telegram mirrors (no X API):
+`tweetsofelon` (Elon Musk), `trumptruthposts` (Trump's Truth Social) and `WatcherGuru` (viral
+"JUST IN" news), checked every 15 seconds. Change the list in Settings.
+
+- Each new post is read for words a coin could be named after: $TICKERS, #hashtags, "quoted
+  phrases", Names And Phrases, SHOUTED words. Mirror headers and filler words are ignored.
+- For 30 minutes the app searches DexScreener for coins with those names created after the post
+  (launchpad curves included), every 20 seconds per word.
+- The first match with real trading (5+ trades in 5 minutes) is alerted **with the post
+  attached**, to your phone even in Paper mode (Settings can turn that off), along with how many
+  copycats share the name, a RugCheck danger flag and the exit plan.
+- It becomes a CELEB signal with an exit plan built for big multiples: sell 50% at +100%, 25% at
+  +300%, the rest rides a 25% trailing stop that arms at +50%; stop −35%; out after 3 hours. The
+  paper account buys it at half a normal signal's size.
+
+Set expectations from what the live check found: coins do launch off these posts (three
+"locked and loaded" coins within 45 minutes of one Trump post), but nearly all sat at $1.5k–3k
+market cap afterwards. Bots buy within seconds, so you are never first. The Paper tab will show
+whether the occasional runner pays for the rest before you put real money on it.
 
 ## Paper trading
 

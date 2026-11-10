@@ -25,7 +25,7 @@ UninstallDisplayIcon={app}\CalloutMaster.exe
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"
-Name: "startup"; Description: "Start Callout Master when I sign in to Windows"; Flags: unchecked
+Name: "startup"; Description: "Start Callout Master when I sign in to Windows (paper trading and alerts only run while the app is open)"
 
 [InstallDelete]
 ; Engine files change between versions; clear the old ones before copying.

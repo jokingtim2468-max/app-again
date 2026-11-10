@@ -79,7 +79,7 @@ class TelegramFeed:
                 if not first_look:  # history already on the page at startup is shown but not counted
                     for addr in addresses:
                         self.mentions.setdefault(addr, {})[f"tg:{channel}"] = now
-                items.append({"id": f"tg{channel}{p['id']}", "sort": p["time"], "time": p["time"],
+                items.append({"id": f"tg{channel}{p['id']}", "sort": p["time"], "time": p["time"], "history": first_look,
                               "user": channel, "source": "telegram", "text": p["text"][:600],
                               "url": f"https://t.me/{channel}/{p['id']}", "addresses": addresses})
             if posts:

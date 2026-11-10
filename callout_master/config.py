@@ -102,6 +102,23 @@ class Config:
     #       "real"  = signals go to you (phone, desktop) to trade yourself; the paper account pauses.
     mode: str = "paper"
 
+    # Whale / celebrity watcher: free Telegram mirrors of famous accounts' posts (checked Nov 2026)
+    celeb_channels: list[str] = field(default_factory=lambda: ["tweetsofelon", "trumptruthposts", "WatcherGuru"])
+    celeb_poll_seconds: float = 15
+    celeb_search_seconds: float = 20    # how often each word is searched while hunting
+    celeb_hunt_minutes: float = 30      # how long after a post to keep looking for its coins
+    celeb_lookback_seconds: float = 180 # coins up to this long before the mirror saw the post count
+    celeb_min_trades: int = 5           # trades in 5 minutes before a match counts
+    celeb_max_searches: int = 12        # searches per round, to stay inside DexScreener's limits
+    celeb_alerts_always: bool = True    # send celebrity alerts to your phone even in Paper mode
+    # Exit plan for celebrity coins: built for big multis
+    celeb_trims: list[str] = field(default_factory=lambda: ["100:50", "300:25"])
+    celeb_stop_loss_pct: float = -35
+    celeb_trail_arm_pct: float = 50
+    celeb_trail_drop_pct: float = 25
+    celeb_track_hours: float = 3
+    celeb_risk_mult: float = 0.5        # size: half of a normal signal
+
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
     # App

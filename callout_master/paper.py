@@ -104,9 +104,10 @@ class PaperAccount:
             (sig["id"], sig["chain"], sig["address"], sig["symbol"], side, share, reason, now, now + delay))
         self.db.commit()
 
-    def on_buy(self, sig, cfg: Config, now: float) -> None:
+    def on_buy(self, sig, cfg: Config, now: float, mult: float = 1.0) -> None:
+        """mult scales the normal size (celebrity coins trade at half size). Stored in `share`."""
         with self.lock:
-            self._order(sig, "buy", 0, "BUY signal", cfg.paper_buy_delay_s, now)
+            self._order(sig, "buy", mult, "CELEB signal" if mult != 1.0 else "BUY signal", cfg.paper_buy_delay_s, now)
 
     def on_trim(self, sig, share: float, cfg: Config, now: float) -> None:
         with self.lock:
@@ -164,7 +165,7 @@ class PaperAccount:
     def _buy(self, o, price, liq, cfg, size_usd, now) -> str:
         cash = self._get("cash")
         held = self.db.execute("SELECT COALESCE(SUM(qty*last_price),0) FROM paper_positions WHERE qty>0").fetchone()[0]
-        usd = min(size_usd(cash + held, liq), cash)
+        usd = min(size_usd(cash + held, liq) * (o["share"] or 1.0), cash)
         if usd < 1:
             self._skip(o, "not enough paper cash")
             return f"📝 Paper: skipped ${o['symbol']} - not enough cash (${cash:,.2f})"

@@ -16,6 +16,7 @@ from pathlib import Path
 from . import __version__, alerts, diagnostics, signals, sources
 from .config import Config
 from .tracker import Tracker
+from .celebs import CelebWatch, format_celeb
 from .journal import Journal
 from .paper import PaperAccount
 from .pnl import MIN_TOKEN_LIQ_USD, WalletBook
@@ -35,6 +36,8 @@ class Monitor:
         self.log_dir = data_dir / "logs"
         self.health = {"started": time.time(), "polls": 0, "poll_failures": 0, "last_poll_s": 0.0}
         self.last_report_day = ""
+        self.celeb = CelebWatch(cfg)
+        self.last_celeb = 0.0
         self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
         self.tg = tgfeed or TelegramFeed(cfg)
@@ -170,12 +173,13 @@ class Monitor:
                 key, pair = (chain, addr), pairs.get(addr)
                 snap = signals.snapshot(pair) if pair else None
                 if snap and snap["price"] > 0:
-                    quotes[addr] = (snap["price"], snap["liq"])
+                    quotes[addr] = (snap["price"], self._liq(snap))
 
                 if key in open_tokens:
                     if addr in dev_sold:
                         sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
-                    trims, closed = self.tracker.step(chain, addr, snap and snap["price"], cfg, now, addr in dev_sold)
+                    trims, closed = self.tracker.step(chain, addr, snap and snap["price"], self._cfg_for(addr), now,
+                                                      addr in dev_sold)
                     for trim in trims:
                         sent.append(self._say(alerts.format_trim(trim)))
                         if self._paper_on(trim["row"]):
@@ -241,8 +245,7 @@ class Monitor:
                                             ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"),
                                             sized and sized[0], self.callers(addr, now))
                         sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
-                        if cfg.mode == "paper":
-                            self.paper.on_buy(self.tracker.last_callout(chain, addr), cfg, now)
+                        self.paper.on_buy(self.tracker.last_callout(chain, addr), cfg, now)
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))
 
@@ -263,6 +266,7 @@ class Monitor:
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
             "taken": self.journal.taken_ids(),
+            "whale": self.celeb.view(),
             "health": {"problems_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600)),
                        "errors_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600) if p["level"] in ("ERROR", "CRITICAL")),
                        "suggestions": len(diagnostics.suggest(cfg, self.tracker.db.execute(
@@ -295,7 +299,59 @@ class Monitor:
 
     # ---------------- paper trading ----------------
     def _paper_on(self, row) -> bool:
-        return self.cfg.mode == "paper" and row["category"] != "MY BAG"
+        return row["category"] != "MY BAG"  # the paper account runs in both modes
+
+    # ---------------- celebrity coins ----------------
+    def _cfg_for(self, addr: str):
+        row = self.tracker.db.execute("SELECT category FROM callouts WHERE address=? AND status='open' LIMIT 1",
+                                      (addr,)).fetchone()
+        return self.celeb_cfg() if row and row["category"] == "CELEB" else self.cfg
+
+    def celeb_cfg(self):
+        c = self.cfg
+        from .tracker import trim_ladder
+        first = trim_ladder(dataclasses.replace(c, trims=c.celeb_trims))
+        return dataclasses.replace(c, trims=c.celeb_trims, stop_loss_pct=c.celeb_stop_loss_pct,
+                                   trail_arm_pct=c.celeb_trail_arm_pct, trail_drop_pct=c.celeb_trail_drop_pct,
+                                   track_hours=c.celeb_track_hours, take_profit_pct=first[0][0] if first else 100,
+                                   risk_per_trade_pct=c.risk_per_trade_pct * c.celeb_risk_mult)
+
+    @staticmethod
+    def _liq(snap: dict) -> float:
+        """Pool size for fills. Launchpad curves report no liquidity: estimate it from market cap."""
+        return snap["liq"] if snap["liq"] > 0 else snap["mcap"] / 2
+
+    def celeb_tick(self, now: float) -> None:
+        """Check celebrity posts and hunt their coins (runs every few seconds between scans)."""
+        if not self.celeb.enabled:
+            return
+        self.last_celeb = now
+        for m in self.celeb.tick(now):
+            pair = m["pair"]
+            snap = signals.snapshot(pair)
+            chain, addr = pair.get("chainId"), (pair.get("baseToken") or {}).get("address")
+            if snap["price"] <= 0 or self.tracker.last_callout(chain, addr):
+                continue
+            ccfg = self.celeb_cfg()
+            risky, creator, dev_bal = False, None, None
+            if chain == "solana" and self.cfg.use_rugcheck:
+                self.rug[addr] = rep = self.src.rugcheck_report(addr)
+                if rep:
+                    risky = any(r.get("level") == "danger" for r in rep.get("risks") or [])
+                    creator, dev_bal = rep.get("creator"), rep.get("creatorBalance")
+            sized = alerts.position_size(ccfg, self._liq(snap))
+            self.tracker.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), pair.get("url", ""),
+                                0, snap["price"], now, "CELEB", risky, dev_bal, creator, pair.get("pairAddress"),
+                                sized and sized[0], [f"celeb:{m['post']['user']}"])
+            self._watch(chain, addr, ccfg.track_hours * 3600 + 600, "celeb", now)
+            text = format_celeb(m, snap, alerts.exit_plan(ccfg, snap["price"])
+                                + (f"\nSIZE: ${sized[0]:,.2f} (half a normal signal)" if sized else "")
+                                + ("\n⚠️ RugCheck flags danger on this coin" if risky else ""))
+            self.log.appendleft({"time": now, "text": text})
+            if self.cfg.mode == "real" or self.cfg.celeb_alerts_always:
+                alerts.send(text, self.cfg)
+            self.paper.on_buy(self.tracker.last_callout(chain, addr), ccfg, now, mult=self.cfg.celeb_risk_mult)
+        self.state = {**self.state, "whale": self.celeb.view(), "log": list(self.log)}
 
     def _paper_size(self, equity: float, liq: float) -> float:
         sized = alerts.position_size(dataclasses.replace(self.cfg, bankroll_usd=equity), liq)
@@ -524,7 +580,14 @@ class Monitor:
             while not self.stop.is_set() and time.time() < next_scan:
                 due = self.paper.next_due()
                 wake = min(next_scan, max(due, time.time() + 1)) if due else next_scan
+                if self.celeb.enabled:
+                    wake = min(wake, self.last_celeb + 5)
                 self.stop.wait(max(0.5, wake - time.time()))
+                if self.celeb.enabled and time.time() - self.last_celeb >= 5:
+                    try:
+                        self.celeb_tick(time.time())
+                    except Exception:
+                        diagnostics.log.exception("celebrity watcher failed")
                 if due and time.time() >= due:
                     try:
                         self.fill_due(time.time())

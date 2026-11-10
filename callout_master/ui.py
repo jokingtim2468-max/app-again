@@ -13,7 +13,7 @@ PAGE = r"""<!doctype html>
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:12px/1.4 Inter,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#1f222a;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
-header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;height:44px;padding:0 14px;border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;min-height:44px;padding:6px 14px;position:relative;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 h1{font-size:13px;font-weight:600;margin:0;letter-spacing:.2px}
 h1 small{color:var(--dim);font-weight:400;margin-left:6px;font-family:var(--mono);font-size:11px}
 #status{color:var(--mute);font-size:11px}
@@ -142,7 +142,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 </style></head><body>
 <header>
   <h1>Callout Master<small id="ver"></small></h1>
-  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button></div>
+  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button></div>
   <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
@@ -163,6 +163,11 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <section><h2>Callers <span id="xN"></span></h2><div id="board"></div><div class="list" id="tweets"></div>
     <h2>Alert log</h2><div class="list" id="log"></div></section>
 </main>
+<div id="whaleView" class="pview">
+  <div class="jbar"><h2>Whale watch: celebrity posts → new coins</h2><span class="m" id="whaleNote"></span></div>
+  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every new post from the accounts below is read for words a coin could be named after. For 30 minutes the app hunts DexScreener for coins with those names created after the post, and alerts the first one with real trading — with the post attached, to your phone even in Paper mode. The paper account buys it at half size with its own exit plan: sell 50% at +100%, 25% at +300%, the rest rides a 25% trailing stop; stop −35%; max 3 hours. Bots buy these within seconds and most of these coins die within the hour — the Paper tab shows whether the runners pay for the rest.</div>
+  <div class="list" id="whaleList" style="overflow:visible"></div>
+</div>
 <div id="paperView" class="pview">
   <div class="jbar"><h2>Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
   <div class="periods" id="paperCards"></div>
@@ -235,6 +240,8 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
       <label>Telegram chat ID<input name="telegram_chat_id"></label>
     </div>
     <label>Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
+    <label>Celebrity channels for Whale watch (public Telegram mirrors, comma separated)<input name="celeb_channels"></label>
+    <label><input type="checkbox" name="celeb_alerts_always" style="width:auto"> Send Whale alerts to my phone even in Paper mode</label>
     <label>X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
     <label>X API bearer token (optional)<input name="x_bearer_token"></label>
     <div class="grid2">
@@ -371,6 +378,14 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
   if (s.mode) showMode(s.mode);
+  if (s.whale) {
+    whale = s.whale;
+    const found = whale.reduce((n, p) => n + p.matches.length, 0);
+    $("tabWhale").textContent = "🐋 Whale" + (found ? " (" + found + ")" : "");
+    if (whaleSeen !== null && found > whaleSeen && $("sound").checked) beep();
+    whaleSeen = found;
+    if (view === "whale") renderWhale();
+  }
   if (s.health) {
     const hd = $("hdot"); hd.className = s.health.errors_1h ? "bad" : s.health.problems_1h > 20 ? "warn" : "";
     $("healthBtn").title = s.health.errors_1h + " errors and " + s.health.problems_1h + " warnings in the last hour" + (s.health.suggestions ? " · " + s.health.suggestions + " suggestion(s)" : "");
@@ -423,12 +438,12 @@ $("addBtn").onclick = () => { const v = $("add").value.trim(); if (v) { watch(v)
 $("add").onkeydown = e => { if (e.key === "Enter") $("addBtn").click(); };
 $("settingsBtn").onclick = async () => {
   const cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
-  for (const f of $("form").elements) if (f.name) f.value = Array.isArray(cfg[f.name]) ? cfg[f.name].join(", ") : cfg[f.name];
+  for (const f of $("form").elements) if (f.name) { if (f.type === "checkbox") f.checked = !!cfg[f.name]; else f.value = Array.isArray(cfg[f.name]) ? cfg[f.name].join(", ") : cfg[f.name]; }
   $("dlg").showModal();
 };
 $("cancel").onclick = () => $("dlg").close();
 $("save").onclick = async () => {
-  const body = {}; for (const f of $("form").elements) if (f.name) body[f.name] = f.value;
+  const body = {}; for (const f of $("form").elements) if (f.name) body[f.name] = f.type === "checkbox" ? f.checked : f.value;
   try { await post("/api/config", body); $("dlg").close(); say("Settings saved."); } catch (e) { say(e.message); }
 };
 
@@ -440,6 +455,8 @@ function card(label, value, c, note) { const d = el("div", "card"); d.append(el(
 function showView(v) {
   view = v; $("tabDash").className = v === "dash" ? "on" : ""; $("tabJournal").className = v === "journal" ? "on" : "";
   $("tabPaper").className = v === "paper" ? "on" : ""; $("paperView").className = "pview" + (v === "paper" ? " on" : "");
+  $("tabWhale").className = v === "whale" ? "on" : ""; $("whaleView").className = "pview" + (v === "whale" ? " on" : "");
+  if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
   document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
   $("stats").style.display = v === "dash" ? "" : "none";
@@ -447,7 +464,7 @@ function showView(v) {
   if (v === "journal") loadPnl();
 }
 $("tabJournal").textContent = "P&L / Journal";
-$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper");
+$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper"); $("tabWhale").onclick = () => showView("whale");
 let mode = "paper";
 function showMode(m) { mode = m; document.querySelectorAll("#modeSwitch button").forEach(b => b.className = b.dataset.mode === m ? (m === "real" ? "on real" : "on") : ""); }
 document.querySelectorAll("#modeSwitch button").forEach(b => b.onclick = async () => {
@@ -619,7 +636,7 @@ setInterval(() => { if (view === "journal" && !$("tdlg").open) { loadJournal(); 
 async function loadPaper() {
   let r, cfg;
   try { r = await (await fetch("/api/paper", {headers: {"X-Token": TOKEN}})).json(); cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
-  $("paperNote").textContent = "Started with " + usd(r.start_usd) + " on " + new Date(r.started_at * 1000).toLocaleDateString() + (cfg.mode === "real" ? " · paused while in Real mode" : "");
+  $("paperNote").textContent = "Started with " + usd(r.start_usd) + " on " + new Date(r.started_at * 1000).toLocaleDateString() + " · runs automatically in both modes";
   const cards = $("paperCards"); cards.replaceChildren();
   const box = (label, big, c, small) => { const d = el("div", "period"); d.append(el("b", "", label), el("span", "big " + (c || ""), big)); if (small) d.append(el("small", "", small)); cards.append(d); };
   box("Paper balance", usd(r.equity_usd), cls(r.equity_usd - r.start_usd), "cash " + usd(r.cash_usd) + " · " + r.open.length + " open");
@@ -695,6 +712,29 @@ $("hcopy").onclick = async () => {
   catch (e) { $("hpath").textContent = "Couldn't copy here - use Save report to file."; }
 };
 $("hsave").onclick = async () => { try { const r = await post("/api/report/save", {}); $("hpath").textContent = "Saved: " + r.path; } catch (e) { say(e.message); } };
+
+// ---------------- whale watch ----------------
+let whale = [], whaleSeen = null;
+function renderWhale() {
+  const box = $("whaleList"); box.replaceChildren();
+  $("whaleNote").textContent = whale.length ? "watching " + [...new Set(whale.map(p => p.user))].join(", ") : "";
+  if (!whale.length) { box.append(el("div", "empty", "Waiting for the first posts from the celebrity channels (Settings → Celebrity channels).")); return; }
+  for (const p of whale) {
+    const row = el("div", "row" + (p.matches.length ? " openrow" : "")), top = el("div", "top");
+    const hunting = Date.now() / 1000 - p.seen_at < 1800;
+    top.append(el("span", "sym", p.user), badge(p.matches.length ? p.matches.length + " coin" + (p.matches.length > 1 ? "s" : "") + " found" : hunting && p.keywords.length ? "hunting…" : "done", p.matches.length ? "call" : hunting ? "NEW" : "chain"),
+               el("span", "score", p.time ? new Date(p.time).toLocaleTimeString() : ""));
+    row.append(top, el("div", "sub", p.text.slice(0, 400)));
+    if (p.keywords.length) row.append(el("div", "sub plan", "looking for: " + p.keywords.join(" · ")));
+    for (const m of p.matches) {
+      const line = el("div", "top"); line.style.marginTop = "6px";
+      line.append(badge("CELEB", "MIGRATED"), el("span", "sym", "$" + m.symbol), el("span", "sub", m.name + " · for \"" + m.keyword + "\" · launched " + (m.after_post_s >= 0 ? m.after_post_s + "s after the post" : "just before the mirror saw it") + " · MC " + money(m.mcap || 0) + (m.copycats ? " · " + m.copycats + " copycats" : "")));
+      row.append(line); links(row, {url: m.url, address: m.address, pair: m.pair, chain: m.chain});
+    }
+    if (p.url && p.url.startsWith("https://")) { const a = el("a", "", "Open post"); a.href = p.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "11px"; row.append(a); }
+    box.append(row);
+  }
+}
 refresh(); setInterval(refresh, 3000);
 </script></body></html>
 """
