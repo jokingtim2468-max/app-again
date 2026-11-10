@@ -68,11 +68,15 @@ async function poll() {
   if (known) {
     for (const c of signals) {
       const before = known[c.id];
-      if (before === undefined && c.status === "open") {
+      if (before === undefined && c.status === "open" && c.category === "MY BAG") {
+        notify("buy:" + c.id, `👜 Tracking your $${c.symbol}`,
+               `Sell at ${price(c.entry_price * (1 + plan.take_profit_pct / 100))} · stop ${price(c.entry_price * (1 + plan.stop_loss_pct / 100))}. ` +
+               `SELL NOW alerts will follow.`, false);
+      } else if (before === undefined && c.status === "open") {
         notify("buy:" + c.id, `🟢 BUY $${c.symbol}${c.risky ? " (HIGH RISK)" : ""}`,
                `Near ${price(c.entry_price)} · sell at ${price(c.entry_price * (1 + plan.take_profit_pct / 100))} · ` +
                `stop ${price(c.entry_price * (1 + plan.stop_loss_pct / 100))}. Click to open in Axiom.`, false);
-      } else if (before === "open" && c.status !== "open") {
+      } else if (before === "open" && c.status !== "open" && c.status !== "you") {
         notify("sell:" + c.id, `🔴 SELL $${c.symbol} NOW`,
                `${REASONS[c.status] || c.status} · ${c.result_pct >= 0 ? "+" : ""}${c.result_pct.toFixed(1)}% after costs`, true);
       }

@@ -22,8 +22,10 @@ CREATE TABLE IF NOT EXISTS callouts (
     dev_balance REAL,                -- creator wallet holding at callout time (NULL = unknown)
     creator TEXT,                    -- creator wallet address (Solana), for on-chain dev watching
     pair TEXT,                       -- DEX pair address (what Axiom's coin page URL uses)
+    size_usd REAL,                   -- suggested position size at the BUY (NULL = sizing off)
+    callers TEXT DEFAULT '',         -- Telegram/X callers that posted it before the BUY, comma separated
     peak_price REAL, last_price REAL,
-    status TEXT DEFAULT 'open',      -- open | tp | trail | sl | dev | expired
+    status TEXT DEFAULT 'open',      -- open | tp | trail | sl | dev | expired | you
     result_pct REAL, closed_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_callouts_token ON callouts(chain, address, called_at);
@@ -35,7 +37,7 @@ def _summarise(rows) -> dict:
     results = sorted(r["result_pct"] for r in done)
     out = {"total": len(rows), "open": len(rows) - len(done), "closed": len(done)}
     for status, name in (("tp", "take_profit"), ("trail", "trailing_stop"), ("sl", "stop_loss"),
-                         ("dev", "dev_sold"), ("expired", "time_up")):
+                         ("dev", "dev_sold"), ("expired", "time_up"), ("you", "you_sold")):
         out[name] = sum(r["status"] == status for r in done)
     out["win_rate_pct"] = round(100 * sum(x > 0 for x in results) / len(done), 1) if done else None
     out["avg_result_pct"] = round(sum(results) / len(results), 2) if results else None
@@ -50,9 +52,10 @@ class Tracker:
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         have = {r[1] for r in self.db.execute("PRAGMA table_info(callouts)")}
-        for column in ("creator", "pair"):  # databases from older versions
+        for column, kind in (("creator", "TEXT"), ("pair", "TEXT"), ("size_usd", "REAL"),
+                             ("callers", "TEXT DEFAULT ''")):  # databases from older versions
             if column not in have:
-                self.db.execute(f"ALTER TABLE callouts ADD COLUMN {column} TEXT")
+                self.db.execute(f"ALTER TABLE callouts ADD COLUMN {column} {kind}")
 
     def last_callout(self, chain: str, address: str):
         return self.db.execute(
@@ -60,12 +63,13 @@ class Tracker:
         ).fetchone()
 
     def record(self, chain, address, symbol, url, score, price, now=None,
-               category="", risky=False, dev_balance=None, creator=None, pair=None) -> None:
+               category="", risky=False, dev_balance=None, creator=None, pair=None,
+               size_usd=None, callers=()) -> None:
         self.db.execute(
             "INSERT INTO callouts (chain,address,symbol,url,called_at,score,entry_price,category,risky,"
-            "dev_balance,creator,pair,peak_price,last_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "dev_balance,creator,pair,size_usd,callers,peak_price,last_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (chain, address, symbol, url, now or time.time(), score, price, category, int(risky),
-             dev_balance, creator, pair, price, price),
+             dev_balance, creator, pair, size_usd, ",".join(callers), price, price),
         )
         self.db.commit()
 
@@ -113,11 +117,31 @@ class Tracker:
         self.db.commit()
         return closed
 
+    def close_bag(self, chain: str, address: str, cfg: Config, now=None) -> list[sqlite3.Row]:
+        """You sold a coin from your wallet: close its open MY BAG signal at the last price."""
+        now = now or time.time()
+        rows = self.db.execute("SELECT * FROM callouts WHERE chain=? AND address=? AND status='open' AND category='MY BAG'",
+                               (chain, address)).fetchall()
+        for row in rows:
+            pct = (row["last_price"] / row["entry_price"] - 1) * 100 - cfg.round_trip_cost_pct
+            self.db.execute("UPDATE callouts SET status='you', result_pct=?, closed_at=? WHERE id=?", (pct, now, row["id"]))
+        self.db.commit()
+        return [self.db.execute("SELECT * FROM callouts WHERE id=?", (r["id"],)).fetchone() for r in rows]
+
+    def closed_since(self, since: float) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM callouts WHERE status!='open' AND closed_at>=? ORDER BY closed_at",
+                               (since,)).fetchall()
+
     def stats(self) -> dict:
         rows = self.db.execute("SELECT * FROM callouts").fetchall()
         out = {"all": _summarise(rows), "by_type": {}, "by_risk": {}}
         for cat in sorted({r["category"] for r in rows}):
             out["by_type"][cat or "?"] = _summarise([r for r in rows if r["category"] == cat])
+        callers: dict[str, list] = {}
+        for r in rows:
+            for c in filter(None, (r["callers"] or "").split(",")):
+                callers.setdefault(c, []).append(r)
+        out["by_caller"] = {c: _summarise(rs) for c, rs in callers.items()}
         for flag, name in ((0, "clean"), (1, "high_risk")):
             subset = [r for r in rows if r["risky"] == flag]
             if subset:

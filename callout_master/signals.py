@@ -20,6 +20,9 @@ class Evaluation:
     rejected: str = ""  # non-empty = failed a hard filter
     risky: bool = False  # RugCheck danger flags present (rug play)
     category: str = ""   # MIGRATED | BONDING | NEW PAIR | ESTABLISHED
+    top10_pct: float | None = None  # supply held by the 10 biggest non-pool wallets
+    insiders: int = 0               # linked insider wallets RugCheck found
+    insider_pct: float = 0.0        # % of supply those wallets hold now
 
     def level(self, cfg: Config) -> str:
         if self.rejected or self.score < cfg.callout_score:
@@ -84,6 +87,33 @@ def snapshot(pair: dict) -> dict:
         "boosts": _num(pair.get("boosts"), "active"),
         "socials": len(info.get("socials") or []), "websites": len(info.get("websites") or []),
     }
+
+
+def insider_risk(rug: dict) -> tuple[int, float]:
+    """(linked insider wallets, % of supply they hold now). Networks that cannot be real - more
+    wallets than the coin has holders, or more than the whole supply - are pool noise and skipped."""
+    supply = float(((rug.get("token") or {}).get("supply")) or 0)
+    holders = int(rug.get("totalHolders") or 0)
+    count, pct = 0, 0.0
+    for net in rug.get("insiderNetworks") or []:
+        size = int(net.get("size") or 0)
+        share = 100 * float(net.get("currentHolding") or 0) / supply if supply else 0.0
+        if (holders and size > holders) or share > 100:
+            continue
+        count, pct = count + size, pct + share
+    return count, round(pct, 1)
+
+
+def holder_risk(rug: dict, pair_address: str = "") -> tuple[float | None, int, float]:
+    """(% of supply in the 10 biggest non-pool wallets, linked insiders, % of supply they hold)."""
+    insiders, insider_pct = insider_risk(rug)
+    holders = rug.get("topHolders")
+    if not holders:
+        return None, insiders, insider_pct
+    skip = set((rug.get("knownAccounts") or {}).keys()) | {m.get("pubkey") for m in rug.get("markets") or []}
+    skip.add(pair_address)
+    real = [h for h in holders if h.get("owner") not in skip and h.get("address") not in skip]
+    return round(sum(float(h.get("pct") or 0) for h in real[:10]), 1), insiders, insider_pct
 
 
 def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
@@ -199,6 +229,21 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
         if warns:
             ev.score -= min(9, 3 * len(warns))
             ev.warnings.append("rugcheck: " + ", ".join(warns))
+        ev.top10_pct, ev.insiders, ev.insider_pct = holder_risk(rug, pair.get("pairAddress", ""))
+        if ev.top10_pct is not None and ev.top10_pct >= cfg.max_top10_pct:
+            ev.score -= 10
+            ev.risky = True
+            ev.warnings.append(f"top 10 wallets hold {ev.top10_pct:.0f}% of supply - they can dump on you")
+        elif ev.top10_pct is not None and ev.top10_pct >= cfg.warn_top10_pct:
+            ev.score -= 5
+            ev.warnings.append(f"top 10 wallets hold {ev.top10_pct:.0f}% of supply")
+        if ev.insider_pct >= 20:
+            ev.score -= 10
+            ev.risky = True
+            ev.warnings.append(f"{ev.insiders} linked insider wallets hold {ev.insider_pct:.0f}% of supply - coordinated dump risk")
+        elif ev.insider_pct >= 5:
+            ev.score -= 5
+            ev.warnings.append(f"{ev.insiders} linked insider wallets hold {ev.insider_pct:.0f}% of supply")
         locked = rug.get("lpLockedPct")
         if locked is not None and locked < 50:
             ev.score -= 5

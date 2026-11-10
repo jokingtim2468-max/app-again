@@ -64,6 +64,44 @@ def rugcheck_summary(address: str, fetch=get_json) -> dict | None:
         return None
 
 
+def rugcheck_report(address: str, fetch=get_json) -> dict | None:
+    """Full Solana risk report: risks, top holders, insiders, creator. None when unavailable."""
+    try:
+        return fetch(f"{RUGCHECK}/tokens/{address}/report", timeout=15)
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
+
+TOKEN_PROGRAMS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
+
+
+def wallet_tokens(rpc: str, wallet: str, post=None) -> dict[str, float] | None:
+    """{mint: amount} for every token the wallet holds (both token programs). None on failure."""
+    post = post or _rpc_post
+    held: dict[str, float] = {}
+    for program in TOKEN_PROGRAMS:
+        try:
+            res = post(rpc, "getTokenAccountsByOwner", [wallet, {"programId": program}, {"encoding": "jsonParsed"}])
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+            return None
+        for acct in (res or {}).get("value") or []:
+            info = acct["account"]["data"]["parsed"]["info"]
+            amount = float(info["tokenAmount"].get("uiAmount") or 0)
+            if amount > 0:
+                held[info["mint"]] = held.get(info["mint"], 0) + amount
+    return held
+
+
+def _rpc_post(url: str, method: str, params: list):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "User-Agent": "callout-master"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode())
+    if "error" in data:
+        raise ValueError(data["error"].get("message", "rpc error"))
+    return data["result"]
+
+
 def creator_info(address: str, fetch=get_json) -> tuple[str | None, float | None]:
     """(deployer wallet, tokens it still holds) for a Solana token. Nones when unknown."""
     try:

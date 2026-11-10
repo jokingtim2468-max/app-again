@@ -37,7 +37,12 @@ class Monitor:
         self.migrations: deque = deque(maxlen=60)           # just-migrated events, newest first
         self.tweets: deque = deque(maxlen=80)
         self.log: deque = deque(maxlen=120)                 # every alert sent
-        self.last_dev_check = self.last_gecko = self.last_x = self.last_tg = 0.0
+        self.last_dev_check = self.last_gecko = self.last_x = self.last_tg = self.last_wallet = 0.0
+        self.paused_until, self.pause_reason, self.guard_reset_at = 0.0, "", time.time()
+        self.wallet_held: dict[str, dict[str, float]] | None = None  # wallet -> {mint: amount}
+        self.new_bags: set[str] = set()     # mints you just bought, waiting for a price to record
+        self.wallet_error = ""
+        self.last_summary_day = time.strftime("%Y-%m-%d") if time.localtime().tm_hour >= cfg.summary_hour >= 0 else ""
         self.commands: queue.Queue = queue.Queue()
         self.stop = threading.Event()
         self.state: dict = {"version": __version__, "updated": 0, "radar": [], "callouts": [], "near": [],
@@ -94,6 +99,10 @@ class Monitor:
                 if chain in cfg.chains:
                     self._watch(chain, addr, cfg.watch_hours * 3600, "callers", now)
 
+        if cfg.wallets and now - self.last_wallet >= cfg.wallet_seconds:
+            self.last_wallet = now
+            sent += self._scan_wallets(now)
+
         self.watch = {k: t for k, t in self.watch.items() if t > now}
         if len(self.watch) > cfg.max_watch:  # keep the tokens we intend to watch longest
             keep = sorted(self.watch, key=self.watch.get, reverse=True)[: cfg.max_watch]
@@ -108,8 +117,11 @@ class Monitor:
         for p in self.src.bonding_pools():
             p["progress"] = round(signals.pump_progress(p["price_native"], cfg.pump_graduation_sol), 1)
             self.was_bonding.add(("solana", p["address"]))
+            key = ("solana", p["address"])
             if p["progress"] < 50 or p["progress"] >= 99.5 or p["v1h"] <= 0:
                 continue  # early, already graduated, or nobody trading it
+            if key in self.migrated_seen or "new" in self.tags.get(key, ()):
+                continue  # already has an open-market pool: the old curve pool is just leftover
             p["url"] = f"https://dexscreener.com/solana/{p['address']}"
             near.append(p)
             if (p["progress"] >= cfg.near_migration_pct and p["v1h"] >= cfg.near_migration_min_h1_volume
@@ -128,6 +140,7 @@ class Monitor:
         """One cycle. Returns the alert messages it sent."""
         cfg, now = self.cfg, time.time()
         sent = self._discover(now)
+        sent += self._loss_guard(now)  # before scoring, so no BUY slips out the cycle it trips
         dev_sold = self._dev_sellers(now)
         open_tokens = set(self.tracker.open_tokens())
         radar = []
@@ -177,7 +190,7 @@ class Monitor:
                 if check_rug:
                     # Only spend RugCheck calls on tokens about to be called.
                     if addr not in self.rug:
-                        self.rug[addr] = self.src.rugcheck_summary(addr)
+                        self.rug[addr] = self.src.rugcheck_report(addr)
                     ev = signals.evaluate(pair, self.prev.get(key), self.rug[addr], *args[3:])
                     if self.rug[addr] is None:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
@@ -186,18 +199,27 @@ class Monitor:
 
                 if ev.score >= 40 and not ev.rejected:  # heating up: keep watching it longer
                     self._watch(chain, addr, 2 * 3600, "hot", now)
-                if level and self._should_alert(chain, addr, ev.score, now):
-                    creator, dev_bal = (self.src.creator_info(addr) if check_rug and cfg.dev_sell_alerts
-                                        else (None, None))
-                    if dev_bal == 0:
-                        ev.warnings.append("dev wallet already holds 0 - dev-sell trigger won't fire")
-                    self.tracker.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"),
-                                        pair.get("url", ""), ev.score, snap["price"], now,
-                                        ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"))
-                    sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
+                if addr in self.new_bags:  # you bought this in your own wallet
+                    self.new_bags.discard(addr)
+                    sent.append(self._record_bag(chain, addr, pair, snap, now))
+                elif level and self._should_alert(chain, addr, ev.score, now):
+                    if self.paused_until > now:
+                        level = ""  # loss guard: keep scoring, stop telling you to buy
+                    else:
+                        creator, dev_bal = self._creator(addr, check_rug)
+                        if dev_bal == 0:
+                            ev.warnings.append("dev wallet already holds 0 - dev-sell trigger won't fire")
+                        sized = alerts.position_size(cfg, snap["liq"])
+                        self.tracker.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"),
+                                            pair.get("url", ""), ev.score, snap["price"], now,
+                                            ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"),
+                                            sized and sized[0], self.callers(addr, now))
+                        sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))
 
+        sent += self._loss_guard(now)
+        sent += self._daily_summary(now)
         radar.sort(key=lambda r: r["score"], reverse=True)
         self.state = {
             "version": __version__, "updated": time.time(), "watching": len(self.watch),
@@ -207,6 +229,9 @@ class Monitor:
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
+            "guard": {"paused_until": self.paused_until if self.paused_until > now else 0, "reason": self.pause_reason},
+            "wallets": {"count": len(cfg.wallets), "error": self.wallet_error,
+                        "holding": sum(len(h) for h in (self.wallet_held or {}).values())},
         }
         return sent
 
@@ -218,7 +243,112 @@ class Monitor:
                 "tags": sorted(self.tags.get((chain, addr), ())), "mentions": mentions,
                 "price": snap["price"], "mcap": snap["mcap"], "liq": snap["liq"], "age_h": round(snap["age_h"], 2),
                 "c5": snap["c5"], "c1h": snap["c1h"], "v5": snap["v5"],
-                "reasons": ev.reasons, "warnings": ev.warnings}
+                "reasons": ev.reasons, "warnings": ev.warnings, "top10_pct": ev.top10_pct}
+
+    # ---------------- add-ons ----------------
+    def _creator(self, addr: str, from_report: bool) -> tuple[str | None, float | None]:
+        if not (from_report and self.cfg.dev_sell_alerts):
+            return None, None
+        rep = self.rug.get(addr)
+        if rep and rep.get("creator"):
+            bal = rep.get("creatorBalance")
+            return rep["creator"], float(bal) if bal is not None else None
+        return self.src.creator_info(addr)
+
+    def callers(self, addr: str, now: float) -> list[str]:
+        """Who posted this coin inside the window: X accounts as @name, Telegram channels as tg:name."""
+        cutoff = now - self.cfg.x_window_minutes * 60
+        out = [f"@{u}" for u, t in self.x.mentions.get(addr, {}).items() if t >= cutoff]
+        return out + [u for u, t in self.tg.mentions.get(addr, {}).items() if t >= cutoff]
+
+    def _scan_wallets(self, now: float) -> list[str]:
+        """Find coins that appeared in or left your wallets since the last scan."""
+        held, errors = {}, []
+        for wallet in self.cfg.wallets:
+            tokens = self.src.wallet_tokens(self.cfg.solana_rpc, wallet)
+            if tokens is None:
+                errors.append(wallet[:6] + "…")
+                if self.wallet_held and wallet in self.wallet_held:
+                    held[wallet] = self.wallet_held[wallet]  # keep the last good view
+                continue
+            held[wallet] = tokens
+        self.wallet_error = f"could not read wallet {', '.join(errors)} - check the Solana RPC in Settings" if errors else ""
+        sent = []
+        if self.wallet_held is not None:  # the first scan only learns what you already hold
+            before = {m for h in self.wallet_held.values() for m in h}
+            after = {m for h in held.values() for m in h}
+            for mint in after - before:
+                self.new_bags.add(mint)
+                self._watch("solana", mint, 7 * 86400, "wallet", now)
+            for mint in before - after:
+                for row in self.tracker.close_bag("solana", mint, self.cfg, now):
+                    sent.append(self._say(alerts.format_sell(row)))
+        self.wallet_held = held
+        return sent
+
+    def _record_bag(self, chain, addr, pair, snap, now) -> str:
+        cfg = self.cfg
+        if cfg.use_rugcheck and addr not in self.rug:
+            self.rug[addr] = self.src.rugcheck_report(addr)
+        creator, dev_bal = self._creator(addr, cfg.use_rugcheck)
+        sym = (pair.get("baseToken") or {}).get("symbol", "?")
+        self.tracker.record(chain, addr, sym, pair.get("url", ""), 0, snap["price"], now, "MY BAG", False,
+                            dev_bal, creator, pair.get("pairAddress"), None, self.callers(addr, now))
+        p = snap["price"]
+        return self._say(
+            f"👜 You bought ${sym} - exit plan:\n"
+            f"SELL at ${p * (1 + cfg.take_profit_pct / 100):.10g} (+{cfg.take_profit_pct:g}%) | "
+            f"STOP ${p * (1 + cfg.stop_loss_pct / 100):.10g} ({cfg.stop_loss_pct:g}%) | "
+            f"trailing {cfg.trail_drop_pct:g}% once +{cfg.trail_arm_pct:g}% | max hold {cfg.track_hours * 60:g}m"
+            + ("" if creator else " | dev wallet unknown") + f"\nCA: {addr}")
+
+    def _loss_guard(self, now: float) -> list[str]:
+        cfg = self.cfg
+        if self.paused_until > now:
+            return []
+        closed = [r for r in self.tracker.closed_since(max(self.guard_reset_at, now - 86400))
+                  if r["category"] != "MY BAG"]
+        streak = 0
+        for r in reversed(closed):
+            if r["result_pct"] >= 0:
+                break
+            streak += 1
+        day = sum(r["result_pct"] for r in closed)
+        reason = ""
+        if cfg.guard_losses_in_row and streak >= cfg.guard_losses_in_row:
+            reason = f"{streak} losing signals in a row"
+        elif cfg.guard_day_loss_pct and day <= -cfg.guard_day_loss_pct:
+            reason = f"signals down {day:.0f}% combined in the last 24h"
+        if not reason:
+            return []
+        self.paused_until, self.pause_reason, self.guard_reset_at = now + cfg.guard_pause_hours * 3600, reason, now
+        return [self._say(f"⛔ LOSS GUARD: {reason}. BUY alerts paused for {cfg.guard_pause_hours:g}h - "
+                          f"the market is not paying right now. Sell alerts keep running.")]
+
+    def _daily_summary(self, now: float) -> list[str]:
+        cfg, local = self.cfg, time.localtime(now)
+        day = time.strftime("%Y-%m-%d", local)
+        if cfg.summary_hour < 0 or local.tm_hour < cfg.summary_hour or self.last_summary_day == day:
+            return []
+        self.last_summary_day = day
+        rows = self.tracker.closed_since(now - 86400)
+        if not rows:
+            return [self._say("📅 Daily summary: no signals closed in the last 24h.")]
+        res = [r["result_pct"] for r in rows]
+        wins = sum(x > 0 for x in res)
+        best = max(rows, key=lambda r: r["result_pct"])
+        worst = min(rows, key=lambda r: r["result_pct"])
+        lines = [f"📅 Daily summary - {len(rows)} closed, {wins} won ({100 * wins / len(rows):.0f}%), "
+                 f"average {sum(res) / len(res):+.1f}% after costs",
+                 f"Best ${best['symbol']} {best['result_pct']:+.1f}% | worst ${worst['symbol']} {worst['result_pct']:+.1f}%"]
+        for cat in sorted({r["category"] for r in rows}):
+            sub = [r["result_pct"] for r in rows if r["category"] == cat]
+            lines.append(f"  {cat or '?'}: {len(sub)} closed, average {sum(sub) / len(sub):+.1f}%")
+        if cfg.bankroll_usd > 0:
+            sized = [r for r in rows if r["size_usd"]]
+            if sized:
+                lines.append(f"If you took every sized signal: {sum(r['size_usd'] * r['result_pct'] / 100 for r in sized):+,.2f} USD")
+        return [self._say("\n".join(lines))]
 
     def mentions(self, addr: str, now: float) -> int:
         """Distinct callers (X accounts + Telegram channels) that posted this coin recently."""

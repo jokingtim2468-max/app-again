@@ -60,6 +60,29 @@ class Config:
     tg_channels: list[str] = field(default_factory=list)  # channel usernames, without @
     tg_poll_seconds: int = 60
 
+    # Holder risk (Solana, from RugCheck): % of supply in the 10 biggest non-pool wallets
+    warn_top10_pct: float = 30
+    max_top10_pct: float = 50       # at or above this the coin is HIGH RISK
+
+    # Position sizing shown on every BUY (0 = off). Size so a stop-loss costs risk_per_trade_pct of
+    # the bankroll, never more than max_position_pct of it, nor more than max_liq_pct of the pool.
+    bankroll_usd: float = 0
+    risk_per_trade_pct: float = 2
+    max_position_pct: float = 25
+    max_liq_pct: float = 1
+
+    # Loss guard: pause BUY alerts after a losing streak or a bad day
+    guard_losses_in_row: int = 3
+    guard_day_loss_pct: float = 40   # summed % of signals closed in the last 24h
+    guard_pause_hours: float = 2
+
+    # Your wallets (read-only, public addresses). New coins you buy get the same sell signals.
+    wallets: list[str] = field(default_factory=list)
+    solana_rpc: str = "https://api.mainnet-beta.solana.com"
+    wallet_seconds: int = 30
+
+    summary_hour: int = 22           # daily summary to Discord/Telegram at this local hour (-1 = off)
+
     # App
     port: int = 8765
     terminal_url: str = "https://axiom.trade/meme/{pair}"  # trade link shown for Solana coins

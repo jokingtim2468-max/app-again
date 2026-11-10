@@ -139,8 +139,13 @@ class FakeSource:
     def resolve_chain(self, addr):
         return "base"
 
-    def rugcheck_summary(self, addr):
+    wallet = None  # {mint: amount} your wallet returns, None = RPC failure
+
+    def rugcheck_report(self, addr):
         return {"risks": [{"name": "Creator history of rugged tokens", "level": "danger"}]}
+
+    def wallet_tokens(self, rpc, wallet):
+        return None if self.wallet is None else dict(self.wallet)
 
     creator = "DevWa11et1111111111111111111111111111111111"
 
@@ -214,6 +219,10 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(m.state["callouts"], [])  # a heads-up, not a buy
             m.last_gecko = 0
             self.assertFalse(any("ABOUT TO MIGRATE" in s for s in m.poll()))
+            m.migrated_seen.add(("solana", MINT))  # it graduated: drop it from the list
+            m.last_gecko = 0
+            m.poll()
+            self.assertEqual(m.state["near"], [])
 
     def test_fresh_migration_called_at_lower_score(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
@@ -470,6 +479,168 @@ class TelegramTests(unittest.TestCase):
             row = m.state["radar"][0]
             self.assertEqual((row["symbol"], row["mentions"]), ("TG", 2))
             self.assertIn("callers", row["tags"])
+
+
+
+def report(holders, known=(), networks=(), creator=None, balance=None):
+    return {"risks": [], "topHolders": [{"owner": o, "address": o + "ata", "pct": p} for o, p in holders],
+            "knownAccounts": {k: {"type": "AMM"} for k in known}, "markets": [{"pubkey": "MarketPool"}],
+            "token": {"supply": 1000}, "totalHolders": 500,
+            "insiderNetworks": [{"size": n, "currentHolding": h} for n, h in networks],
+            "creator": creator, "creatorBalance": balance}
+
+
+class AddOnTests(unittest.TestCase):
+    cfg = Config()
+
+    def mon(self, d, src=None, **cfg):
+        m = Monitor(Config(**cfg), Path(d), src=src or FakeSource())
+        m._say = lambda text: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        return m
+
+    def test_holder_concentration_skips_pools(self):
+        rep = report([("AmmPool", 60), ("MarketPool", 20), ("w1", 20), ("w2", 15), ("w3", 10)], known=["AmmPool"])
+        self.assertEqual(signals.holder_risk(rep, "Pair"), (45.0, 0, 0.0))
+        clean = signals.evaluate(pair(), None, report([("w1", 5)]), self.cfg)
+        heavy = signals.evaluate(pair(), None, rep, self.cfg)
+        self.assertEqual(heavy.score, clean.score - 5)
+        self.assertFalse(heavy.risky)
+        whale = signals.evaluate(pair(), None, report([("w1", 55)]), self.cfg)
+        self.assertTrue(whale.risky)
+        self.assertTrue(any("dump on you" in w for w in whale.warnings))
+
+    def test_insiders_judged_by_supply_held(self):
+        ev = signals.evaluate(pair(), None, report([("w1", 5)], networks=[(4, 250)]), self.cfg)
+        self.assertTrue(ev.risky)
+        self.assertTrue(any("4 linked insider wallets hold 25% of supply" in w for w in ev.warnings))
+        small = signals.evaluate(pair(), None, report([("w1", 5)], networks=[(5, 5)]), self.cfg)  # 0.5%: ignore
+        self.assertFalse(any("insider" in w for w in small.warnings))
+        # pool noise: more wallets than holders, more than the whole supply
+        noise = report([("w1", 5)], networks=[(14867, 1345), (900, 50)])
+        self.assertEqual(signals.insider_risk(noise), (0, 0.0))
+
+    def test_position_size_caps(self):
+        from callout_master.alerts import position_size
+        self.assertIsNone(position_size(self.cfg, 50_000))
+        cfg = Config(bankroll_usd=1000)
+        self.assertEqual(position_size(cfg, 50_000)[0], 100.0)  # 2% risk / 20% stop
+        self.assertEqual(position_size(Config(bankroll_usd=1000, risk_per_trade_pct=10), 1e6)[0], 250.0)  # 25% cap
+        size, why = position_size(cfg, 5_000)
+        self.assertEqual(size, 50.0)
+        self.assertIn("liquidity", why)
+
+    def test_buy_alert_and_record_carry_size_and_callers(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.mon(d, bankroll_usd=1000)
+            m.tg.mentions["TOKEN"] = {"tg:calls": time.time()}
+            out = m.poll()
+            self.assertIn("SIZE: $100.00 (stop loss costs 2% of bankroll)", out[0])
+            row = m.state["callouts"][0]
+            self.assertEqual((row["size_usd"], row["callers"]), (100.0, "tg:calls"))
+
+    def test_loss_guard_pauses_buys_then_resumes(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.mon(d)
+            now = time.time()
+            m.guard_reset_at = now - 100  # losses happened while the app was running
+            for i, addr in enumerate("ABC"):
+                m.tracker.record("solana", addr, addr, "", 70, 1.0, now)
+                m.tracker.update("solana", addr, 0.7, m.cfg, now - 10 + i)
+            out = m.poll()
+            self.assertTrue(any("LOSS GUARD: 3 losing signals in a row" in s for s in out), out)
+            self.assertFalse(any("🟢 BUY" in s for s in out))
+            self.assertGreater(m.state["guard"]["paused_until"], time.time())
+            self.assertEqual(m.state["radar"][0]["level"], "")
+            m.paused_until = 0  # pause over: same old losses don't re-trigger
+            out = m.poll()
+            self.assertTrue(any("🟢 BUY" in s for s in out), out)
+
+    def test_day_loss_limit(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.mon(d, guard_losses_in_row=0)
+            now = time.time()
+            for addr, price in (("A", 0.75), ("B", 1.25), ("C", 0.6)):
+                m.tracker.record("solana", addr, addr, "", 70, 1.0, now)
+                m.tracker.update("solana", addr, price, m.cfg, now)
+            self.assertTrue(any("combined" in s for s in m._loss_guard(now + 5)))
+
+    def test_wallet_watch_buy_sell_cycle(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.discover = lambda chains: {}
+            src.wallet = {"OldCoin": 5}
+            src.fetch_pairs = lambda chain, addrs: {a: pair(baseToken={"address": a, "symbol": "BAG", "name": "b"}) for a in addrs}
+            m = self.mon(d, src, wallets=["MyWa11et"])
+            self.assertEqual(m.poll(), [])                      # first scan just learns what you hold
+            src.wallet = {"OldCoin": 5, "NewCoin": 1000}
+            m.last_wallet = 0
+            out = m.poll()
+            self.assertTrue(any("You bought $BAG - exit plan" in s for s in out), out)
+            row = m.state["callouts"][0]
+            self.assertEqual((row["address"], row["category"], row["creator"]), ("NewCoin", "MY BAG", FakeSource.creator))
+            self.assertFalse(any("🟢 BUY" in s for s in out))      # your own buy is not a signal
+            src.wallet = {"OldCoin": 5}
+            m.last_wallet = 0
+            out = m.poll()
+            self.assertTrue(any("You sold $BAG" in s for s in out), out)
+            self.assertEqual(m.tracker.stats()["by_type"]["MY BAG"]["you_sold"], 1)
+
+    def test_wallet_rpc_failure_keeps_last_view(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.wallet = {"Held": 1}
+            m = self.mon(d, src, wallets=["MyWa11et"])
+            m.poll()
+            src.wallet, m.last_wallet = None, 0
+            self.assertFalse(any("sold" in s for s in m.poll()))
+            self.assertIn("could not read wallet", m.state["wallets"]["error"])
+
+    def test_wallet_tokens_parses_both_programs(self):
+        calls = []
+
+        def post(url, method, params):
+            calls.append(params[1]["programId"])
+            amt = {"uiAmount": 5.0} if len(calls) == 1 else {"uiAmount": 0}
+            return {"value": [{"account": {"data": {"parsed": {"info": {"mint": "M" + str(len(calls)), "tokenAmount": amt}}}}}]}
+        self.assertEqual(sources.wallet_tokens("rpc", "w", post), {"M1": 5.0})
+        self.assertEqual(len(calls), 2)
+
+    def test_caller_leaderboard(self):
+        t = Tracker(":memory:")
+        cfg = Config()
+        t.record("solana", "A", "A", "", 70, 1.0, 1000, callers=["tg:good", "@x"])
+        t.record("solana", "B", "B", "", 70, 1.0, 1000, callers=["tg:bad"])
+        t.update("solana", "A", 1.3, cfg, 1001)
+        t.update("solana", "B", 0.7, cfg, 1001)
+        by = t.stats()["by_caller"]
+        self.assertEqual((by["tg:good"]["avg_result_pct"], by["tg:bad"]["avg_result_pct"]), (17.0, -33.0))
+
+    def test_daily_summary_once_per_day(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.mon(d, bankroll_usd=1000)
+            m.last_summary_day = ""
+            now = time.time()
+            m.tracker.record("solana", "A", "WIN", "", 70, 1.0, now, size_usd=100)
+            m.tracker.update("solana", "A", 1.3, m.cfg, now)
+            night = time.mktime(time.localtime(now)[:3] + (23, 0, 0, 0, 0, -1))
+            out = m._daily_summary(night)
+            self.assertIn("1 closed, 1 won (100%)", out[0])
+            self.assertIn("+17.00 USD", out[0])
+            self.assertEqual(m._daily_summary(night + 60), [])
+            m.last_summary_day = ""
+            self.assertEqual(m._daily_summary(night - 3 * 3600), [])  # before the hour
+
+    def test_old_database_upgrades(self):
+        import sqlite3
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            db = sqlite3.connect(Path(d) / "callouts.db")
+            db.execute("CREATE TABLE callouts (id INTEGER PRIMARY KEY, chain TEXT, address TEXT, symbol TEXT, url TEXT,"
+                       " called_at REAL, score REAL, entry_price REAL, category TEXT DEFAULT '', risky INTEGER DEFAULT 0,"
+                       " dev_balance REAL, peak_price REAL, last_price REAL, status TEXT DEFAULT 'open', result_pct REAL, closed_at REAL)")
+            db.commit(); db.close()
+            t = Tracker(Path(d) / "callouts.db")
+            t.record("solana", "A", "A", "", 70, 1.0, 1000, creator="c", pair="p", size_usd=5, callers=["tg:x"])
+            self.assertEqual(t.recent()[0]["callers"], "tg:x")
 
 
 if __name__ == "__main__":

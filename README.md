@@ -118,6 +118,26 @@ The track-record bar applies the same exits to every signal, minus 3% assumed fe
 slippage, and splits results by coin type. Stops are recorded at the real price, so a coin that
 gaps from −10% to −80% between checks counts as −80%.
 
+## Protecting your money
+
+- **Holder check** (Solana). Every coin about to be called is checked for how much of the supply
+  the 10 biggest wallets hold, leaving out pools and lockers. 30%+ is a warning; 50%+ marks it
+  HIGH RISK. Linked insider wallets (funded from the same source) holding 5%+ is a warning, 20%+
+  is HIGH RISK. The radar shows each coin's top-10 share.
+- **Position size.** Enter your bankroll in Settings → Your money. Every BUY then says how much
+  to put in: enough that hitting the stop loses 2% of your bankroll, never more than 25% of it,
+  and never more than 1% of the pool's liquidity, so you can still get out.
+- **Loss guard.** After 3 losing signals in a row, or signals down 40% combined in 24 hours,
+  BUY alerts pause for 2 hours and a red banner says why. Sell alerts keep running.
+- **Your wallet (read-only).** Paste your Solana wallet's public address in Settings. Any new
+  coin that lands in it, even one the app never called, gets the same exit plan, sell alerts
+  and dev-wallet watch. When it leaves your wallet the app marks it "you sold". Only ever paste
+  the public address: never a private key or seed phrase.
+- **Caller leaderboard.** Each signal remembers which Telegram channels or X accounts posted the
+  coin first. The Callers column ranks them by how their coins actually did.
+- **Daily summary** to Discord or Telegram at 22:00 (change or turn off in Settings): signals
+  closed, win rate, average, best and worst, and what the suggested sizes would have made.
+
 ## Chrome extension (for Axiom)
 
 The installer puts the extension in `%LOCALAPPDATA%\Programs\CalloutMaster\extension`

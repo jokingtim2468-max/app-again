@@ -45,6 +45,10 @@ h3{font-size:10px;font-weight:500;color:var(--dim);letter-spacing:.6px;text-tran
 .badge{font-size:10px;font-weight:500;border-radius:3px;padding:0 4px;color:var(--mute);background:#14161c}
 .b-MIGRATED,.b-MIGRATION{color:var(--purple);background:rgba(155,123,255,.1)}
 .b-NEW{color:var(--blue);background:rgba(82,111,255,.1)}
+.b-MY{color:var(--text);background:#1f222a}
+#banner{display:none;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px}
+#banner.on{display:block}#banner.guard{background:rgba(234,57,67,.08);color:var(--red)}#banner.warn{color:var(--amber)}
+.board{display:flex;justify-content:space-between;padding:4px 12px;font-family:var(--mono);font-size:11px;color:var(--mute)}
 .b-PRE-MIGRATION,.b-BONDING{color:var(--amber);background:rgba(240,185,11,.1)}
 .b-risk,.b-sl,.b-dev{color:var(--red);background:rgba(234,57,67,.1)}
 .plan{color:var(--amber)}
@@ -83,12 +87,13 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
   <label><input type="checkbox" id="sound" checked> Sound</label>
   <button id="settingsBtn">Settings</button>
 </header>
+<div id="banner"></div>
 <div id="stats"></div>
 <main>
   <section><h2>Radar <span id="radarN"></span></h2><div class="list" id="radar"></div></section>
   <section><h2>Buy / sell signals <span id="calloutN"></span></h2><div class="list" id="callouts"></div></section>
   <section><h2>Migrations</h2><div class="list" id="migs"></div></section>
-  <section><h2>Callers <span id="xN"></span></h2><div class="list" id="tweets"></div>
+  <section><h2>Callers <span id="xN"></span></h2><div id="board"></div><div class="list" id="tweets"></div>
     <h2>Alert log</h2><div class="list" id="log"></div></section>
 </main>
 <dialog id="dlg"><h2>Settings</h2>
@@ -114,6 +119,17 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
       <label>Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
       <label>Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
     </div>
+    <h2 style="margin-top:16px">Your money</h2>
+    <div class="grid2">
+      <label>Bankroll in USD (0 = no size suggestions)<input name="bankroll_usd" type="number" min="0"></label>
+      <label>Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
+      <label>Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
+      <label>Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
+      <label>Daily summary at hour (0–23, -1 = off)<input name="summary_hour" type="number" min="-1" max="23"></label>
+      <label>Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
+    </div>
+    <label>Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
+    <label>Solana RPC URL (a free Helius URL is faster than the public one)<input name="solana_rpc"></label>
     <label>Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
     <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
   </form>
@@ -130,7 +146,7 @@ const openRows = new Set(); let seenAlerts = null, termUrl = "", plan = {take_pr
 
 function pctSpan(n, label) { const s = el("span", n >= 0 ? "up" : "down", pct(n)); if (label) s.textContent = label + " " + s.textContent; return s; }
 function badge(text, kind) { return el("span", "badge b-" + kind, text); }
-function catBadge(c) { return badge(c, c === "NEW PAIR" ? "NEW" : c); }
+function catBadge(c) { return badge(c, c === "NEW PAIR" ? "NEW" : c === "MY BAG" ? "MY" : c); }
 function links(row, o) {
   const box = el("div", "links");
   const add = (label, url) => { if (typeof url === "string" && url.startsWith("https://")) { const a = el("a", "", label); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; box.append(a); } };
@@ -152,7 +168,8 @@ function radarRow(r) {
   top.append(el("span", "sym", "$" + r.symbol), badge(r.chain, "chain"), catBadge(r.category));
   if (r.risky) top.append(badge("HIGH RISK", "risk"));
   if (r.level) top.append(badge(r.level.replace("HIGH RISK ", ""), "call"));
-  if (r.mentions) top.append(badge("X ×" + r.mentions, "NEW"));
+  if (r.mentions) top.append(badge("callers ×" + r.mentions, "NEW"));
+  if (r.top10_pct != null) top.append(badge("top10 " + Math.round(r.top10_pct) + "%", r.top10_pct >= 30 ? "risk" : "chain"));
   top.append(el("span", "score", r.score.toFixed(0)));
   const sub = el("div", "sub");
   sub.append(price(r.price) + " · MC " + money(r.mcap) + " · Liq " + money(r.liq) + " · " + (r.age_h < 1 ? Math.round(r.age_h*60) + "m" : r.age_h.toFixed(1) + "h") + " old · ", pctSpan(r.c5, "5m"), " ", pctSpan(r.c1h, "1h"));
@@ -167,10 +184,10 @@ function calloutRow(c) {
   const row = el("div", "row"), top = el("div", "top");
   top.append(el("span", "sym", "$" + c.symbol), badge(c.chain, "chain"), catBadge(c.category || "?"));
   if (c.risky) top.append(badge("HIGH RISK", "risk"));
-  top.append(badge({open: "HOLDING", tp: "SOLD · TARGET", trail: "SOLD · TRAILING", sl: "SOLD · STOP", dev: "SOLD · DEV SOLD", expired: "SOLD · TIME UP"}[c.status] || c.status, c.status));
+  top.append(badge({open: "HOLDING", tp: "SOLD · TARGET", trail: "SOLD · TRAILING", sl: "SOLD · STOP", dev: "SOLD · DEV SOLD", expired: "SOLD · TIME UP", you: "YOU SOLD"}[c.status] || c.status, c.status));
   const now = c.status === "open" ? (c.last_price / c.entry_price - 1) * 100 : c.result_pct;
   const score = el("span", "score " + (now >= 0 ? "up" : "down"), pct(now)); top.append(score);
-  const sub = el("div", "sub", "Buy " + ago(c.called_at) + " at " + price(c.entry_price) + " · score " + Math.round(c.score) + " · high " + pct((c.peak_price / c.entry_price - 1) * 100));
+  const sub = el("div", "sub", (c.category === "MY BAG" ? "You bought " : "Buy ") + ago(c.called_at) + " at " + price(c.entry_price) + (c.category === "MY BAG" ? "" : " · score " + Math.round(c.score)) + (c.size_usd ? " · size " + money(c.size_usd) : "") + " · high " + pct((c.peak_price / c.entry_price - 1) * 100) + (c.callers ? " · via " + c.callers.split(",").join(", ") : ""));
   row.append(top, sub);
   if (c.status === "open") {
     const left = Math.max(0, Math.round((c.called_at + plan.track_hours * 3600 - Date.now()/1000) / 60));
@@ -217,6 +234,16 @@ function render(s) {
   const stats = $("stats"); stats.replaceChildren(statChip("ALL SIGNALS", s.stats.all));
   for (const [k, v] of Object.entries(s.stats.by_type)) stats.append(statChip(k, v));
   if (s.stats.by_risk.high_risk) stats.append(statChip("HIGH RISK", s.stats.by_risk.high_risk));
+  const ban = $("banner"), g = s.guard || {}, w = s.wallets || {};
+  if (g.paused_until) { ban.className = "on guard"; ban.textContent = "⛔ Loss guard: " + g.reason + ". BUY alerts paused until " + new Date(g.paused_until * 1000).toLocaleTimeString() + ". Sell alerts keep running."; }
+  else if (w.error) { ban.className = "on warn"; ban.textContent = "Wallet watch: " + w.error; }
+  else { ban.className = ""; ban.textContent = ""; }
+  const board = $("board"); board.replaceChildren();
+  const callers = Object.entries(s.stats.by_caller || {}).filter(([, v]) => v.closed).sort((a, b) => b[1].avg_result_pct - a[1].avg_result_pct);
+  if (callers.length) {
+    board.append(el("h3", "", "Caller leaderboard"));
+    for (const [name, v] of callers.slice(0, 8)) { const r = el("div", "board"); r.append(el("span", "", name.replace("tg:", "") + " · " + v.closed + " closed · " + v.win_rate_pct + "% win"), pctSpan(v.avg_result_pct)); board.append(r); }
+  }
   $("radarN").textContent = s.radar.length + " passing safety filters"; $("calloutN").textContent = s.callouts.length ? s.callouts.length + " total" : "";
   fill("radar", s.radar, radarRow, "No coin passes the safety filters right now. New pools are scanned every minute.");
   fill("callouts", s.callouts, calloutRow, "No buy signals yet. Each one shows its sell target, stop and time left, and you get a SELL alert when it is time to get out.");

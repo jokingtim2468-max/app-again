@@ -25,6 +25,7 @@
   const price = n => "$" + Number(n).toPrecision(4);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const REASONS = { tp: "TAKE PROFIT hit", trail: "TRAILING STOP hit", sl: "STOP LOSS hit", dev: "DEV SOLD", expired: "TIME UP" };
+  const done = s => s.status === "you";  // you already sold: no alarm
 
   function row(label, value, cls, copy) {
     const r = el("div", "r"); const v = el("span", cls, value);
@@ -43,7 +44,7 @@
 
     const plan = snapshot.plan || {}, dev = (snapshot.dev || {})[sig.address], sold = (devSold || {})[sig.address];
     const target = sig.entry_price * (1 + plan.take_profit_pct / 100), stop = sig.entry_price * (1 + plan.stop_loss_pct / 100);
-    const sellNow = sold || sig.status !== "open";
+    const sellNow = !done(sig) && (sold || sig.status !== "open");
     panel.className = "p" + (sellNow ? " alarm" : "");
     panel.replaceChildren();
     const head = el("div", "h"); head.append(el("span", "t", "Callout Master · $" + sig.symbol));
@@ -59,6 +60,7 @@
         row("Bought near", price(sig.entry_price), "", String(sig.entry_price)),
         row("Take profit +" + plan.take_profit_pct + "%", price(target), "g", target.toPrecision(6)),
         row("Stop loss " + plan.stop_loss_pct + "%", price(stop), "d", stop.toPrecision(6)),
+        ...(sig.size_usd ? [row("Suggested size", "$" + sig.size_usd.toFixed(2), "", sig.size_usd.toFixed(2))] : []),
         row("Now", price(sig.last_price) + "  " + ((sig.last_price / sig.entry_price - 1) * 100).toFixed(1) + "%", sig.last_price >= sig.entry_price ? "g" : "d"),
         row("Time left", left + "m", left < 10 ? "a" : ""),
         row("Dev wallet", sold ? "SOLD " + Math.round(100 * (1 - sold.current / sold.baseline)) + "% of its tokens" : !dev ? (sig.creator ? "connecting…" : "unknown") :
