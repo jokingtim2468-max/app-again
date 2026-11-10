@@ -3,7 +3,7 @@ name: Build Windows app
 on:
   push:
     branches: [main, 'vibe-coded/**']
-    paths: ['polybot/version.py']
+    paths: ["polybot/version.py", "installer/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -34,7 +34,7 @@ jobs:
           "VER=$v" >> $env:GITHUB_ENV
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc "/DVer=$v" installer\polybot.iss
+          & $iscc "/DAppVer=$v" installer\polybot.iss
       - name: Publish release
         shell: pwsh
         env:

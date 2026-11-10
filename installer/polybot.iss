@@ -1,11 +1,11 @@
 ; Per-user install: no admin prompt, so the app can update itself silently.
-#ifndef Ver
-  #define Ver "0.0.0"
+#ifndef AppVer
+  #define AppVer "0.0.0"
 #endif
 [Setup]
 AppId={{6B1F0C0E-6C0B-4B7E-9E55-5A1B7C0D9A41}
 AppName=Polybot
-AppVersion={#Ver}
+AppVersion={#AppVer}
 AppPublisher=Polybot
 DefaultDirName={localappdata}\Programs\Polybot
 DisableProgramGroupPage=yes
