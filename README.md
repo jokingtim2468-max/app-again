@@ -120,5 +120,5 @@ Layout: `callout_master/` is the engine (sources, scoring, tracker, local server
 `shell/` is the Rust window; `installer/` is the Inno Setup wizard.
 
 Every push builds the installer in GitHub Actions and test-installs it. To publish an update,
-bump `__version__` in `callout_master/__init__.py` and `version` in `shell/Cargo.toml`, commit,
-then push a matching tag (`v0.2.1`).
+bump `__version__` in `callout_master/__init__.py` and `version` in `shell/Cargo.toml`, then
+push. The build publishes `v<version>` as the latest release if it does not exist yet.

@@ -1,6 +1,6 @@
-# Builds the Windows installer on every push to check it still builds.
-# Pushing a tag like v0.2.0 also publishes it as a GitHub release; installed copies check
-# the latest release when they open and close, and update themselves.
+# Builds and test-installs the Windows installer on every push.
+# When the app version (callout_master/__init__.py) has no release yet, publishes one as
+# v<version>; installed copies check the latest release when they open and close.
 name: Windows installer
 on:
   push:
@@ -53,9 +53,23 @@ jobs:
         with:
           name: CalloutMasterSetup
           path: dist/CalloutMasterSetup.exe*
+      - name: Is this version already released?
+        id: released
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$APP_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || steps.released.outputs.exists == 'false'
         with:
+          tag_name: v${{ env.APP_VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           files: |
             dist/CalloutMasterSetup.exe
             dist/CalloutMasterSetup.exe.sha256
