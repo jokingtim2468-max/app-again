@@ -56,6 +56,10 @@ class Config:
     x_poll_seconds: int = 120
     x_mention_bonus: float = 6
 
+    # Telegram caller channels (free: reads the public t.me/s/<channel> page)
+    tg_channels: list[str] = field(default_factory=list)  # channel usernames, without @
+    tg_poll_seconds: int = 60
+
     # App
     port: int = 8765
     terminal_url: str = "https://axiom.trade/meme/{pair}"  # trade link shown for Solana coins
@@ -66,10 +70,13 @@ class Config:
     cooldown_minutes: float = 60
     recall_score_jump: float = 15  # re-alert inside cooldown if score rose this much
 
-    # Paper-trade tracking of every callout, to measure if callouts actually pay
-    take_profit_pct: float = 50
-    stop_loss_pct: float = -30
-    track_hours: float = 24
+    # Exit plan sent with every BUY, and the SELL alerts that follow it (also the paper trade)
+    take_profit_pct: float = 20
+    stop_loss_pct: float = -20
+    trail_arm_pct: float = 15     # once up this much, a trailing stop is armed...
+    trail_drop_pct: float = 10    # ...and fires when price falls this far from its high
+    track_hours: float = 1        # max hold
+    pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
     round_trip_cost_pct: float = 3.0  # fees + slippage assumed per trade
 
     # Alert channels (leave blank to disable)

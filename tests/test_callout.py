@@ -108,8 +108,8 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(exp["status"], "expired")
         self.assertAlmostEqual(exp["result_pct"], 7.0)
         s = self.t.stats()["all"]
-        self.assertEqual((s["closed"], s["take_profit"], s["stop_loss"], s["expired"]), (3, 1, 1, 1))
-        self.assertAlmostEqual(s["avg_result_pct"], round((47 - 63 + 7) / 3, 2))
+        self.assertEqual((s["closed"], s["take_profit"], s["stop_loss"], s["time_up"]), (3, 1, 1, 1))
+        self.assertAlmostEqual(s["avg_result_pct"], round((17 - 63 + 7) / 3, 2))
 
     def test_missing_price_keeps_last(self):
         self.t.record("solana", "A", "A", "", 70, 1.0, now=1000)
@@ -157,7 +157,7 @@ class MonitorTests(unittest.TestCase):
             self.assertIn("MOON", first[0])
             self.assertEqual(m.poll(), [])  # cooldown
             src.pair = pair(priceUsd="0.002")
-            self.assertTrue(any("RESULT" in s and "TP" in s for s in m.poll()))
+            self.assertTrue(any("SELL $MOON NOW - TAKE PROFIT" in s for s in m.poll()))
 
 
 
@@ -168,11 +168,11 @@ class DevSellTests(unittest.TestCase):
             m = Monitor(Config(), Path(d), src=src)
             m._say = lambda text: text
             self.assertIn("HIGH RISK", m.poll()[0])
-            src.dev, src.pair = 0.0, pair(priceUsd="0.0012")
+            src.dev, src.pair = 0.0, pair(priceUsd="0.00115")
             m.last_dev_check = 0
             out = m.poll()
             self.assertTrue(any("DEV SOLD" in s for s in out))
-            self.assertTrue(any("RESULT" in s and "DEV at +17.0%" in s for s in out))
+            self.assertTrue(any("SELL $MOON NOW - DEV SOLD" in s and "+12.0%" in s for s in out), out)
             stats = m.tracker.stats()
             self.assertEqual(stats["by_risk"]["high_risk"]["dev_sold"], 1)
             self.assertIn("NEW PAIR", stats["by_type"])
@@ -206,7 +206,7 @@ class MigrationTests(unittest.TestCase):
             out = m.poll()
             self.assertEqual(len([s for s in out if "ABOUT TO MIGRATE" in s]), 1)
             self.assertEqual([p["symbol"] for p in m.state["near"]], ["GRAD"])
-            self.assertEqual(m.state["callouts"][0]["category"], "PRE-MIGRATION")
+            self.assertEqual(m.state["callouts"], [])  # a heads-up, not a buy
             m.last_gecko = 0
             self.assertFalse(any("ABOUT TO MIGRATE" in s for s in m.poll()))
 
@@ -308,7 +308,7 @@ class TwitterTests(unittest.TestCase):
             m.poll()
             row = m.state["radar"][0]
             self.assertEqual((row["symbol"], row["mentions"]), ("TW", 2))
-            self.assertIn("twitter", row["tags"])
+            self.assertIn("callers", row["tags"])
             self.assertTrue(any("callers" in r for r in row["reasons"]))
             self.assertEqual(len(m.state["tweets"]), 2)
 
@@ -367,6 +367,104 @@ class ServerTests(unittest.TestCase):
         saved = json.loads((Path(self.dir.name) / "config.json").read_text())
         self.assertEqual(saved["x_accounts"], ["alice", "bob"])
         self.assertEqual(json.loads(self.call("/api/config", token=t)[1])["callout_score"], 72.0)
+
+
+
+class ExitPlanTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg, self.t = Config(), Tracker(":memory:")
+        self.t.record("solana", "A", "A", "", 70, 1.0, now=1000)
+
+    def test_trailing_stop_locks_in_gain(self):
+        self.assertEqual(self.t.update("solana", "A", 1.18, self.cfg, now=1010), [])  # +18%: armed, under target
+        row = self.t.update("solana", "A", 1.05, self.cfg, now=1020)[0]               # 11% off the high
+        self.assertEqual(row["status"], "trail")
+        self.assertAlmostEqual(row["result_pct"], 2.0)
+
+    def test_small_dip_below_arm_does_not_trail(self):
+        self.assertEqual(self.t.update("solana", "A", 1.10, self.cfg, now=1010), [])
+        self.assertEqual(self.t.update("solana", "A", 0.97, self.cfg, now=1020), [])
+
+    def test_target_stop_and_max_hold(self):
+        self.assertEqual(self.t.update("solana", "A", 1.25, self.cfg, now=1010)[0]["status"], "tp")
+        self.t.record("solana", "B", "B", "", 70, 1.0, now=1000)
+        self.assertEqual(self.t.update("solana", "B", 0.79, self.cfg, now=1010)[0]["status"], "sl")
+        self.t.record("solana", "C", "C", "", 70, 1.0, now=1000)
+        self.assertEqual(self.t.update("solana", "C", 1.05, self.cfg, now=1000 + 3601)[0]["status"], "expired")
+        self.assertEqual(self.t.stats()["all"]["time_up"], 1)
+
+    def test_buy_alert_carries_exit_prices(self):
+        from callout_master import alerts
+        ev = signals.evaluate(pair(), None, None, self.cfg)
+        text = alerts.format_callout("CALLOUT", pair(), ev, signals.snapshot(pair()), self.cfg)
+        self.assertIn("BUY near $0.001 | SELL at $0.0012 (+20%) | STOP $0.0008 (-20%)", text)
+        self.assertIn("max hold 60m", text)
+
+    def test_already_pumped_is_marked_down(self):
+        normal = signals.evaluate(pair(), None, None, self.cfg)
+        pumped = signals.evaluate(pair(priceChange={"m5": 190, "h1": 190, "h6": 190, "h24": 190}), None, None, self.cfg)
+        self.assertLess(pumped.score, normal.score - 10)
+        self.assertEqual(pumped.level(self.cfg), "")
+        self.assertTrue(any("top" in w for w in pumped.warnings))
+
+
+TG_PAGE = """<div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message" data-post="calls/41">
+<div class="tgme_widget_message_text js-message_text" dir="auto">New gem &amp; moon<br/>""" + MINT + """</div>
+<time datetime="2026-11-10T12:00:00+00:00"></time></div></div>
+<div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message" data-post="calls/42">
+<div class="tgme_widget_message_text js-message_text" dir="auto">chart <a href="https://dexscreener.com/solana/""" + MINT + """">here</a></div>
+<time datetime="2026-11-10T12:05:00+00:00"></time></div></div>"""
+
+
+class TelegramTests(unittest.TestCase):
+    def test_parse_posts(self):
+        from callout_master.telegram import parse_posts
+        posts = parse_posts(TG_PAGE)
+        self.assertEqual([p["id"] for p in posts], [41, 42])
+        self.assertEqual(posts[0]["text"], "New gem & moon\n" + MINT)
+        self.assertIn(MINT, posts[1]["links"])
+
+    def test_counts_only_new_posts_across_channels(self):
+        from callout_master.telegram import TelegramFeed
+        pages = {"calls": TG_PAGE, "gems": TG_PAGE.replace("calls/", "gems/")}
+        tg = TelegramFeed(Config(tg_channels=["calls", "gems"]), fetch=lambda c: pages[c])
+        self.assertEqual(len(tg.poll(now=1000)), 4)   # history shown...
+        self.assertEqual(tg.mention_count(MINT, 1000), 0)  # ...but not counted as fresh calls
+        self.assertEqual(tg.poll(now=1010), [])
+        pages["calls"] += TG_PAGE.replace("calls/41", "calls/43").replace("calls/42", "calls/44")
+        pages["gems"] += TG_PAGE.replace("calls/41", "gems/50").replace("calls/42", "gems/51")
+        new = tg.poll(now=1020)
+        self.assertEqual(sorted(t["url"] for t in new)[:1], ["https://t.me/calls/43"])
+        self.assertEqual(tg.mention_count(MINT, 1020), 2)
+        self.assertEqual(tg.error, "")
+
+    def test_unreadable_channel_reported(self):
+        from callout_master.telegram import TelegramFeed
+        tg = TelegramFeed(Config(tg_channels=["private_one", "bad name"]), fetch=lambda c: "<html></html>")
+        tg.poll()
+        self.assertIn("private_one", tg.error)
+        self.assertIn("bad name", tg.error)
+
+    def test_telegram_callers_put_coin_on_radar(self):
+        from callout_master.telegram import TelegramFeed
+        pages = {"calls": "", "gems": ""}
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            cfg = Config(tg_channels=["calls", "gems"])
+            tg = TelegramFeed(cfg, fetch=lambda c: pages[c] or TG_PAGE.replace("calls/", c + "/").replace(MINT, "x"))
+            src = FakeSource()
+            src.pair = pair(baseToken={"address": MINT, "symbol": "TG", "name": "Tg"})
+            src.discover = lambda chains: {}
+            src.fetch_pairs = lambda chain, addrs: {a: src.pair for a in addrs}
+            m = Monitor(cfg, Path(d), src=src, tgfeed=tg)
+            m._say = lambda text: text
+            m.poll()
+            for c in pages:
+                pages[c] = TG_PAGE.replace("calls/41", c + "/90").replace("calls/42", c + "/91")
+            m.last_tg = 0
+            m.poll()
+            row = m.state["radar"][0]
+            self.assertEqual((row["symbol"], row["mentions"]), ("TG", 2))
+            self.assertIn("callers", row["tags"])
 
 
 if __name__ == "__main__":

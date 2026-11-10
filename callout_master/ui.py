@@ -47,7 +47,8 @@ h3{font-size:10px;font-weight:500;color:var(--dim);letter-spacing:.6px;text-tran
 .b-NEW{color:var(--blue);background:rgba(82,111,255,.1)}
 .b-PRE-MIGRATION,.b-BONDING{color:var(--amber);background:rgba(240,185,11,.1)}
 .b-risk,.b-sl,.b-dev{color:var(--red);background:rgba(234,57,67,.1)}
-.b-call,.b-tp{color:var(--green);background:rgba(22,199,132,.1)}
+.plan{color:var(--amber)}
+.b-call,.b-tp,.b-trail{color:var(--green);background:rgba(22,199,132,.1)}
 .b-open{color:var(--blue);background:rgba(82,111,255,.1)}
 .score{margin-left:auto;font-weight:600;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .bar{height:2px;background:#14161c;margin-top:7px;overflow:hidden}
@@ -85,9 +86,9 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
 <div id="stats"></div>
 <main>
   <section><h2>Radar <span id="radarN"></span></h2><div class="list" id="radar"></div></section>
-  <section><h2>Callouts &amp; flagged <span id="calloutN"></span></h2><div class="list" id="callouts"></div></section>
+  <section><h2>Buy / sell signals <span id="calloutN"></span></h2><div class="list" id="callouts"></div></section>
   <section><h2>Migrations</h2><div class="list" id="migs"></div></section>
-  <section><h2>Twitter callers <span id="xN"></span></h2><div class="list" id="tweets"></div>
+  <section><h2>Callers <span id="xN"></span></h2><div class="list" id="tweets"></div>
     <h2>Alert log</h2><div class="list" id="log"></div></section>
 </main>
 <dialog id="dlg"><h2>Settings</h2>
@@ -97,8 +98,9 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
       <label>Telegram bot token<input name="telegram_bot_token"></label>
       <label>Telegram chat ID<input name="telegram_chat_id"></label>
     </div>
-    <label>X (Twitter) API bearer token<input name="x_bearer_token"></label>
-    <label>Caller accounts to follow (comma separated, no @)<input name="x_accounts"></label>
+    <label>Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
+    <label>X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
+    <label>X API bearer token (optional)<input name="x_bearer_token"></label>
     <div class="grid2">
       <label>Callers needed before a coin is watched<input name="x_min_mentions" type="number" min="1"></label>
       <label>Callout score (0–100)<input name="callout_score" type="number" min="0" max="100"></label>
@@ -106,8 +108,11 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
       <label>About-to-migrate alert at (% of curve)<input name="near_migration_pct" type="number" min="50" max="100"></label>
       <label>Minimum liquidity (USD)<input name="min_liquidity_usd" type="number" min="0"></label>
       <label>Coins RugCheck marks dangerous<select name="rug_mode"><option value="flag">Call out as HIGH RISK</option><option value="reject">Never call out</option></select></label>
-      <label>Paper take profit (%)<input name="take_profit_pct" type="number"></label>
-      <label>Paper stop loss (%)<input name="stop_loss_pct" type="number"></label>
+      <label>Sell target (%)<input name="take_profit_pct" type="number" min="1"></label>
+      <label>Stop loss (%)<input name="stop_loss_pct" type="number" max="-1"></label>
+      <label>Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
+      <label>Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
+      <label>Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
     </div>
     <label>Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
     <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
@@ -121,7 +126,7 @@ const money = n => n >= 1e9 ? "$" + (n/1e9).toFixed(2) + "B" : n >= 1e6 ? "$" + 
 const price = n => "$" + Number(n).toPrecision(4);
 const pct = n => (n >= 0 ? "+" : "") + Number(n).toFixed(1) + "%";
 const ago = t => { const s = Date.now()/1000 - t; return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s/60) + "m ago" : (s/3600).toFixed(1) + "h ago"; };
-const openRows = new Set(); let seenAlerts = null, termUrl = "";
+const openRows = new Set(); let seenAlerts = null, termUrl = "", plan = {take_profit_pct: 20, stop_loss_pct: -20, track_hours: 1};
 
 function pctSpan(n, label) { const s = el("span", n >= 0 ? "up" : "down", pct(n)); if (label) s.textContent = label + " " + s.textContent; return s; }
 function badge(text, kind) { return el("span", "badge b-" + kind, text); }
@@ -162,11 +167,16 @@ function calloutRow(c) {
   const row = el("div", "row"), top = el("div", "top");
   top.append(el("span", "sym", "$" + c.symbol), badge(c.chain, "chain"), catBadge(c.category || "?"));
   if (c.risky) top.append(badge("HIGH RISK", "risk"));
-  top.append(badge({open: "OPEN", tp: "TAKE PROFIT", sl: "STOPPED", dev: "DEV SOLD", expired: "EXPIRED"}[c.status] || c.status, c.status));
+  top.append(badge({open: "HOLDING", tp: "SOLD · TARGET", trail: "SOLD · TRAILING", sl: "SOLD · STOP", dev: "SOLD · DEV SOLD", expired: "SOLD · TIME UP"}[c.status] || c.status, c.status));
   const now = c.status === "open" ? (c.last_price / c.entry_price - 1) * 100 : c.result_pct;
   const score = el("span", "score " + (now >= 0 ? "up" : "down"), pct(now)); top.append(score);
-  const sub = el("div", "sub", "Called " + ago(c.called_at) + " at " + price(c.entry_price) + " · " + (c.category === "PRE-MIGRATION" ? "curve " + Math.round(c.score) + "%" : "score " + Math.round(c.score)) + " · peak " + pct((c.peak_price / c.entry_price - 1) * 100));
-  row.append(top, sub); links(row, c); return row;
+  const sub = el("div", "sub", "Buy " + ago(c.called_at) + " at " + price(c.entry_price) + " · score " + Math.round(c.score) + " · high " + pct((c.peak_price / c.entry_price - 1) * 100));
+  row.append(top, sub);
+  if (c.status === "open") {
+    const left = Math.max(0, Math.round((c.called_at + plan.track_hours * 3600 - Date.now()/1000) / 60));
+    row.append(el("div", "sub plan", "Sell at " + price(c.entry_price * (1 + plan.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + plan.stop_loss_pct/100)) + " · " + left + "m left"));
+  }
+  links(row, c); return row;
 }
 function nearRow(p) {
   const row = el("div", "row"), top = el("div", "top");
@@ -183,10 +193,10 @@ function migRow(m) {
 }
 function tweetRow(t) {
   const row = el("div", "row"), top = el("div", "top");
-  top.append(el("span", "sym", "@" + t.user), el("span", "score", t.time ? new Date(t.time).toLocaleTimeString() : ""));
+  top.append(el("span", "sym", (t.source === "telegram" ? "" : "@") + t.user), badge(t.source === "telegram" ? "Telegram" : "X", "chain"), el("span", "score", t.time ? new Date(t.time).toLocaleTimeString() : ""));
   row.append(top, el("div", "sub", t.text));
   const box = el("div", "links");
-  if (t.url.startsWith("https://x.com/")) { const a = el("a", "", "Open post"); a.href = t.url; a.target = "_blank"; a.rel = "noopener noreferrer"; box.append(a); }
+  if (t.url.startsWith("https://x.com/") || t.url.startsWith("https://t.me/")) { const a = el("a", "", "Open post"); a.href = t.url; a.target = "_blank"; a.rel = "noopener noreferrer"; box.append(a); }
   for (const addr of t.addresses) { const b = el("button", "", "Watch " + addr.slice(0, 6) + "…"); b.onclick = () => watch(addr); box.append(b); }
   row.append(box); return row;
 }
@@ -199,17 +209,17 @@ function statChip(name, s) {
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .18); } catch (e) {} }
 
 function render(s) {
-  termUrl = s.terminal_url || "";
+  termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan;
   $("ver").textContent = "v" + s.version;
   const stale = s.updated && Date.now()/1000 - s.updated > 120;
   $("status").className = stale ? "stale" : "";
   $("status").textContent = !s.updated ? "First scan running…" : (stale ? "No update for " + ago(s.updated).replace(" ago", "") + " — check your connection · " : "Updated " + ago(s.updated) + " · ") + "watching " + s.watching + " coins";
-  const stats = $("stats"); stats.replaceChildren(statChip("ALL CALLOUTS", s.stats.all));
+  const stats = $("stats"); stats.replaceChildren(statChip("ALL SIGNALS", s.stats.all));
   for (const [k, v] of Object.entries(s.stats.by_type)) stats.append(statChip(k, v));
   if (s.stats.by_risk.high_risk) stats.append(statChip("HIGH RISK", s.stats.by_risk.high_risk));
   $("radarN").textContent = s.radar.length + " passing safety filters"; $("calloutN").textContent = s.callouts.length ? s.callouts.length + " total" : "";
   fill("radar", s.radar, radarRow, "No coin passes the safety filters right now. New pools are scanned every minute.");
-  fill("callouts", s.callouts, calloutRow, "No callouts yet. Coins scoring high enough appear here and are tracked for 24h.");
+  fill("callouts", s.callouts, calloutRow, "No buy signals yet. Each one shows its sell target, stop and time left, and you get a SELL alert when it is time to get out.");
   const migs = $("migs"), top = migs.scrollTop; migs.replaceChildren(el("h3", "", "About to migrate (pump.fun, estimated)"));
   if (!s.near.length) migs.append(el("div", "empty", "No active coin is past 50% of its curve."));
   s.near.forEach(p => migs.append(nearRow(p)));
@@ -217,7 +227,7 @@ function render(s) {
   if (!s.migrations.length) migs.append(el("div", "empty", "No fresh migrations seen yet."));
   s.migrations.forEach(m => migs.append(migRow(m))); migs.scrollTop = top;
   const x = s.twitter; $("xN").textContent = x.enabled ? x.accounts + " followed" : "";
-  fill("tweets", s.tweets, tweetRow, x.error || (x.enabled ? "No new posts from your callers yet." : "Add an X API token and the caller accounts you follow in Settings to turn this feed on."));
+  fill("tweets", s.tweets, tweetRow, x.error || (x.enabled ? "No new posts from your callers yet." : "Add the Telegram caller channels you follow in Settings (free). X accounts work too with an X API token."));
   fill("log", s.log, l => { const r = el("div", "row"); r.append(el("div", "sub", ago(l.time)), el("div", "log", l.text)); return r; }, "Alerts will be listed here.");
   const newest = s.log.length ? s.log[0].time : 0;
   if (seenAlerts !== null && newest > seenAlerts) { if ($("sound").checked) beep(); document.title = "● New alert — Callout Master"; }

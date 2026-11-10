@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS callouts (
     category TEXT DEFAULT '', risky INTEGER DEFAULT 0,
     dev_balance REAL,                -- creator wallet holding at callout time (NULL = unknown)
     peak_price REAL, last_price REAL,
-    status TEXT DEFAULT 'open',      -- open | tp | sl | dev | expired
+    status TEXT DEFAULT 'open',      -- open | tp | trail | sl | dev | expired
     result_pct REAL, closed_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_callouts_token ON callouts(chain, address, called_at);
@@ -32,7 +32,8 @@ def _summarise(rows) -> dict:
     done = [r for r in rows if r["status"] != "open"]
     results = sorted(r["result_pct"] for r in done)
     out = {"total": len(rows), "open": len(rows) - len(done), "closed": len(done)}
-    for status, name in (("tp", "take_profit"), ("sl", "stop_loss"), ("dev", "dev_sold"), ("expired", "expired")):
+    for status, name in (("tp", "take_profit"), ("trail", "trailing_stop"), ("sl", "stop_loss"),
+                         ("dev", "dev_sold"), ("expired", "time_up")):
         out[name] = sum(r["status"] == status for r in done)
     out["win_rate_pct"] = round(100 * sum(x > 0 for x in results) / len(done), 1) if done else None
     out["avg_result_pct"] = round(sum(results) / len(results), 2) if results else None
@@ -83,9 +84,12 @@ class Tracker:
         for row in rows:
             last = price if price and price > 0 else row["last_price"]
             pct = (last / row["entry_price"] - 1) * 100
+            peak_pct = (max(row["peak_price"], last) / row["entry_price"] - 1) * 100
             status = "open"
             if pct >= cfg.take_profit_pct:
                 status, pct = "tp", cfg.take_profit_pct
+            elif peak_pct >= cfg.trail_arm_pct and last <= max(row["peak_price"], last) * (1 - cfg.trail_drop_pct / 100):
+                status = "trail"
             elif pct <= cfg.stop_loss_pct:
                 status = "sl"  # keep the real pct: gaps through the stop are real losses
             elif dev_sold:

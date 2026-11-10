@@ -76,7 +76,7 @@ class XFeed:
                 addresses = extract_addresses(t.get("text", "") + " " + urls)
                 for addr in addresses:
                     self.mentions.setdefault(addr, {})[user] = now
-                tweets.append({"id": t["id"], "time": t.get("created_at", ""), "user": user,
+                tweets.append({"id": t["id"], "time": t.get("created_at", ""), "user": user, "source": "x",
                                "text": t.get("text", ""), "url": f"https://x.com/{user}/status/{t['id']}",
                                "addresses": addresses})
                 if newest is None or int(t["id"]) > int(newest):

@@ -15,14 +15,17 @@ from pathlib import Path
 from . import __version__, alerts, signals, sources
 from .config import Config
 from .tracker import Tracker
+from .telegram import TelegramFeed
 from .twitter import XFeed
 
 
 class Monitor:
-    def __init__(self, cfg: Config, data_dir: Path, src=sources, xfeed: XFeed | None = None):
+    def __init__(self, cfg: Config, data_dir: Path, src=sources, xfeed: XFeed | None = None,
+                 tgfeed: TelegramFeed | None = None):
         self.cfg, self.src, self.data_dir = cfg, src, data_dir
         self.tracker = Tracker(data_dir / "callouts.db")
         self.x = xfeed or XFeed(cfg)
+        self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
         self.tags: dict[tuple[str, str], set[str]] = {}     # token -> how we found it
         self.prev: dict[tuple[str, str], dict] = {}         # token -> previous snapshot
@@ -34,7 +37,7 @@ class Monitor:
         self.migrations: deque = deque(maxlen=60)           # just-migrated events, newest first
         self.tweets: deque = deque(maxlen=80)
         self.log: deque = deque(maxlen=120)                 # every alert sent
-        self.last_dev_check = self.last_gecko = self.last_x = 0.0
+        self.last_dev_check = self.last_gecko = self.last_x = self.last_tg = 0.0
         self.commands: queue.Queue = queue.Queue()
         self.stop = threading.Event()
         self.state: dict = {"version": __version__, "updated": 0, "radar": [], "callouts": [], "near": [],
@@ -80,10 +83,16 @@ class Monitor:
         if self.x.enabled and now - self.last_x >= cfg.x_poll_seconds:
             self.last_x = now
             self.tweets.extendleft(reversed(self.x.poll(now)))
-            for addr in self.x.hot(now):
+        if self.tg.enabled and now - self.last_tg >= cfg.tg_poll_seconds:
+            self.last_tg = now
+            self.tweets.extendleft(reversed(self.tg.poll(now)))
+        if self.x.enabled or self.tg.enabled:
+            for addr in {a for f in (self.x, self.tg) for a in f.mentions}:
+                if self.mentions(addr, now) < cfg.x_min_mentions:
+                    continue
                 chain = "solana" if not addr.startswith("0x") else self.src.resolve_chain(addr)
                 if chain in cfg.chains:
-                    self._watch(chain, addr, cfg.watch_hours * 3600, "twitter", now)
+                    self._watch(chain, addr, cfg.watch_hours * 3600, "callers", now)
 
         self.watch = {k: t for k, t in self.watch.items() if t > now}
         if len(self.watch) > cfg.max_watch:  # keep the tokens we intend to watch longest
@@ -107,8 +116,6 @@ class Monitor:
                     and p["address"] not in self.near_alerted):
                 self.near_alerted.add(p["address"])
                 self._watch("solana", p["address"], 3 * 3600, "bonding", now)
-                self.tracker.record("solana", p["address"], p["symbol"], p["url"], p["progress"], p["price_usd"],
-                                    now, "PRE-MIGRATION")
                 sent.append(self._say(
                     f"⏳ ABOUT TO MIGRATE: ${p['symbol']} is ~{p['progress']:.0f}% through its pump.fun curve | "
                     f"MCap ${p['mcap']:,.0f} | 1h vol ${p['v1h']:,.0f} ({p['buys1h']} buys / {p['sells1h']} sells)\n"
@@ -139,13 +146,11 @@ class Monitor:
                     if addr in dev_sold:
                         sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
                     for row in self.tracker.update(chain, addr, snap and snap["price"], cfg, now, addr in dev_sold):
-                        sent.append(self._say(
-                            f"📊 RESULT ${row['symbol']}: {row['status'].upper()} at {row['result_pct']:+.1f}% "
-                            f"after costs (peak {(row['peak_price'] / row['entry_price'] - 1) * 100:+.0f}%)"))
+                        sent.append(self._say(alerts.format_sell(row)))
                 if not pair or key not in self.watch:
                     continue
 
-                mentions = self.x.mention_count(addr, now)
+                mentions = self.mentions(addr, now)
                 args = (pair, self.prev.get(key), None, cfg, key in self.was_bonding, mentions)
                 ev = signals.evaluate(*args)
                 if ev.category == "BONDING":
@@ -188,7 +193,7 @@ class Monitor:
                     self.tracker.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"),
                                         pair.get("url", ""), ev.score, snap["price"], now,
                                         ev.category, ev.risky, dev_bal)
-                    sent.append(self._say(alerts.format_callout(level, pair, ev, snap)))
+                    sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))
 
@@ -199,6 +204,8 @@ class Monitor:
             "migrations": list(self.migrations), "tweets": list(self.tweets), "log": list(self.log),
             "stats": self.tracker.stats(), "twitter": self._twitter_status(),
             "terminal_url": cfg.terminal_url,
+            "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
+                     "track_hours": cfg.track_hours},
         }
         return sent
 
@@ -212,8 +219,14 @@ class Monitor:
                 "c5": snap["c5"], "c1h": snap["c1h"], "v5": snap["v5"],
                 "reasons": ev.reasons, "warnings": ev.warnings}
 
+    def mentions(self, addr: str, now: float) -> int:
+        """Distinct callers (X accounts + Telegram channels) that posted this coin recently."""
+        return self.x.mention_count(addr, now) + self.tg.mention_count(addr, now)
+
     def _twitter_status(self) -> dict:
-        return {"enabled": self.x.enabled, "error": self.x.error, "accounts": len(self.cfg.x_accounts)}
+        errors = [e for e in (self.x.error, self.tg.error) if e]
+        return {"enabled": self.x.enabled or self.tg.enabled, "error": " · ".join(errors),
+                "accounts": len(self.cfg.x_accounts) * self.x.enabled + len(self.cfg.tg_channels)}
 
     def _dev_sellers(self, now: float) -> set[str]:
         """Addresses of open callouts whose creator wallet dumped since we called them."""
@@ -231,8 +244,8 @@ class Monitor:
 
     def _should_alert(self, chain: str, addr: str, score: float, now: float) -> bool:
         last = self.tracker.last_callout(chain, addr)
-        if not last or last["category"] == "PRE-MIGRATION":
-            return True  # an about-to-migrate alert never blocks the real callout
+        if not last:
+            return True
         if now - last["called_at"] >= self.cfg.cooldown_minutes * 60:
             return True
         return score >= last["score"] + self.cfg.recall_score_jump

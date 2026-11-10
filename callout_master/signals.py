@@ -143,9 +143,12 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     pts = _scale(s["c5"], 0, 15, 10) + _scale(s["c1h"], 0, 50, 10) if has_history else 0
     if not has_history:
         ev.warnings.append(f"only {age_min:.0f}m old - too new to measure momentum, score is buy pressure and turnover")
-    if pts >= 5:
+    if pts >= 5 and s["c5"] >= 0:
         ev.reasons.append(f"price moving: {s['c5']:+.1f}% in 5m, {s['c1h']:+.1f}% in 1h")
-    if s["c1h"] > 200 or s["c6h"] > 500:
+    if s["c5"] >= cfg.pumped_5m_pct:
+        pts -= 25
+        ev.warnings.append(f"already pumped {s['c5']:+.0f}% in 5m - buying here is usually buying the top")
+    elif s["c1h"] > 200 or s["c6h"] > 500:
         pts -= 10
         ev.warnings.append(f"already ran hard (+{s['c1h']:.0f}% 1h, +{s['c6h']:.0f}% 6h) - late entry risk")
     ev.score += pts
