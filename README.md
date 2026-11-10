@@ -27,9 +27,9 @@ monitor engine. Four feeds, refreshed every few seconds:
 
 - **Radar** — every watched coin that passes the safety filters, ranked by score. Click a row
   for the reasons and warnings.
-- **Callouts & flagged** — every coin called out, with its live result since the call.
+- **Buy / sell signals** — every buy signal, with its sell target, stop and time left, then how it ended.
 - **Migrations** — pump.fun coins closing in on graduation, and coins that just migrated.
-- **Twitter callers** — posts from the caller accounts you follow, and the alert log.
+- **Callers** — posts from the Telegram channels (and X accounts) you follow, and the alert log.
 
 The bar under the title shows the track record, split by coin type and by high-risk.
 Paste any contract address into the box to watch it. Settings holds alert channels and
@@ -42,7 +42,7 @@ thresholds.
 | DexScreener boosts and profiles | Coins being promoted right now |
 | GeckoTerminal new pools | Every pool created in the last few minutes on each chain |
 | GeckoTerminal pump.fun list | Most-traded coins still on the bonding curve |
-| X (Twitter) search | Contract addresses posted by callers you follow |
+| Telegram channels / X | Contract addresses posted by callers you follow |
 | You | Addresses pasted into the app |
 
 New pools are watched for 30 minutes; anything scoring 40+ is kept for two more hours and
@@ -60,7 +60,7 @@ re-scored every 30 seconds, which is how spikes are caught.
 | Attention | 10 | Active DexScreener boosts, socials listed |
 | Trend | 5 | Price and trade count both up since the previous check |
 | Fresh migration | +8 | Graduated from its launchpad in the last 6h |
-| Twitter callers | +6 | Enough followed callers posted it in the last hour |
+| Callers | +6 | Enough followed callers posted it in the last hour |
 
 Score ≥ 65 is a **CALLOUT**, ≥ 80 is **STRONG**. A pair under 10 minutes old gets no
 acceleration or momentum points: there is no history to compare against.
@@ -89,19 +89,43 @@ get a **DEV SOLD** alert and the paper trade closes at that price.
 That check goes through RugCheck's API, so it lags the chain. Treat it as a backup: the real
 exit is the sell-on-dev-sell order in Axiom, which reacts on-chain.
 
-## Twitter feed
+## Buy and sell signals
 
-Needs your own X API bearer token (X charges for search access) and the handles of the callers
-you follow, both entered in Settings. A coin posted by 2 different callers within an hour joins
-the watchlist and gets the score bonus. Without a token the feed stays off and everything else
-works.
+Every callout is a **BUY** alert with its exit plan in real prices:
 
-## Is it making money?
+```
+BUY near $0.0001 | SELL at $0.00012 (+20%) | STOP $0.00008 (-20%) | trailing 10% once +15% | max hold 60m
+```
 
-Each callout is entered at the alert price and closed at +50% (take profit), −30% (stop),
-dev sell, or after 24h, minus 3% assumed fees and slippage. Stops are recorded at the real
-price, so a coin that gaps from −10% to −80% between checks counts as −80%. The split by type
-(MIGRATED, NEW PAIR, PRE-MIGRATION, high-risk) shows which kind of callout pays.
+After that the app tracks the coin and sends **SELL NOW** when the first of these happens:
+
+| Exit | Default |
+|---|---|
+| Take profit | +20% |
+| Trailing stop | price falls 10% from its high after being up 15%+ |
+| Stop loss | −20% |
+| Dev sold | creator wallet dumped half or more (Solana) |
+| Time up | 1 hour after the buy |
+
+All of these are in Settings. The **Buy / sell signals** feed shows each open signal's sell
+price, stop and minutes left. Coins already up 100%+ in the last 5 minutes are marked down
+hard, so the app does not call the top of a pump.
+
+The app does not trade. Set the same targets as limit orders in Axiom when you buy, because
+SELL alerts arrive up to 30 seconds after the move (2 minutes for dev sells).
+
+The track-record bar applies the same exits to every signal, minus 3% assumed fees and
+slippage, and splits results by coin type. Stops are recorded at the real price, so a coin that
+gaps from −10% to −80% between checks counts as −80%.
+
+## Callers feed
+
+- **Telegram (free):** enter public caller channel names in Settings. The app reads each
+  channel's public page every minute; no account or key. Private channels can't be read.
+- **X (optional):** needs a paid X API token plus the account handles.
+
+A coin posted by 2 different callers within an hour joins the watchlist and gets a score bonus.
+Posts already on a channel when the app starts are shown but not counted.
 
 ## Alerts on your phone
 
