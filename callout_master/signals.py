@@ -1,0 +1,181 @@
+"""Scoring: turn one market snapshot (plus the previous one) into a 0-100 momentum score.
+
+Pure functions, no I/O. A token is first run through hard safety filters; survivors get
+points for the things that tend to precede a run: volume accelerating, buyers outnumbering
+sellers, price starting to move, high turnover against liquidity, a fresh pair, and attention.
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+from .config import Config
+
+
+@dataclass
+class Evaluation:
+    score: float = 0.0
+    reasons: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    rejected: str = ""  # non-empty = failed a hard filter
+    risky: bool = False  # RugCheck danger flags present (rug play)
+    category: str = ""   # MIGRATED | BONDING | NEW PAIR | ESTABLISHED
+
+    def level(self, cfg: Config) -> str:
+        if self.rejected or self.score < cfg.callout_score:
+            return ""
+        level = "STRONG" if self.score >= cfg.strong_score else "CALLOUT"
+        return f"HIGH RISK {level}" if self.risky else level
+
+
+BONDING_DEXES = {"pumpfun", "launchlab", "moonshot", "moonit", "boop", "heaven", "believe"}
+LAUNCHPAD_SUFFIXES = ("pump", "bonk", "moon", "boop")
+
+
+def categorize(pair: dict, age_h: float) -> str:
+    """MIGRATED = launchpad token that graduated to a real pool (pair age = time since migration)."""
+    dex = (pair.get("dexId") or "").lower()
+    addr = ((pair.get("baseToken") or {}).get("address") or "").lower()
+    if dex in BONDING_DEXES:
+        return "BONDING"
+    if pair.get("chainId") == "solana" and addr.endswith(LAUNCHPAD_SUFFIXES):
+        return "MIGRATED"
+    return "NEW PAIR" if age_h < 24 else "ESTABLISHED"
+
+
+def _num(d: dict | None, key: str) -> float:
+    try:
+        return float((d or {}).get(key) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _scale(value: float, lo: float, hi: float, points: float) -> float:
+    """0 points at lo, full points at hi, linear between."""
+    if value <= lo:
+        return 0.0
+    return points * min(1.0, (value - lo) / (hi - lo))
+
+
+def snapshot(pair: dict) -> dict:
+    """Flatten the DexScreener pair into the numbers we score on."""
+    txns, vol, chg = pair.get("txns") or {}, pair.get("volume") or {}, pair.get("priceChange") or {}
+    info = pair.get("info") or {}
+    created = pair.get("pairCreatedAt") or 0
+    return {
+        "price": _num(pair, "priceUsd"),
+        "liq": _num(pair.get("liquidity"), "usd"),
+        "mcap": _num(pair, "marketCap") or _num(pair, "fdv"),
+        "v5": _num(vol, "m5"), "v1h": _num(vol, "h1"), "v6h": _num(vol, "h6"),
+        "b5": _num(txns.get("m5"), "buys"), "s5": _num(txns.get("m5"), "sells"),
+        "b1h": _num(txns.get("h1"), "buys"), "s1h": _num(txns.get("h1"), "sells"),
+        "c5": _num(chg, "m5"), "c1h": _num(chg, "h1"), "c6h": _num(chg, "h6"), "c24h": _num(chg, "h24"),
+        "age_h": (time.time() - created / 1000) / 3600 if created else 1e9,
+        "boosts": _num(pair.get("boosts"), "active"),
+        "socials": len(info.get("socials") or []), "websites": len(info.get("websites") or []),
+    }
+
+
+def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config) -> Evaluation:
+    """prev = snapshot() of this token from the previous poll, if any."""
+    s, ev = snapshot(pair), Evaluation()
+    ev.category = categorize(pair, s["age_h"])
+
+    # ---- hard safety filters ----
+    if s["price"] <= 0:
+        ev.rejected = "no price"
+    elif s["liq"] < cfg.min_liquidity_usd:
+        ev.rejected = f"liquidity ${s['liq']:,.0f} too low"
+    elif not cfg.min_market_cap_usd <= s["mcap"] <= cfg.max_market_cap_usd:
+        ev.rejected = f"market cap ${s['mcap']:,.0f} out of range"
+    elif s["b5"] + s["s5"] < cfg.min_m5_txns:
+        ev.rejected = "not enough trades in last 5m"
+    elif s["c24h"] <= cfg.max_h24_drop_pct:
+        ev.rejected = f"already dumped {s['c24h']:.0f}% in 24h"
+    elif s["b1h"] >= 20 and s["s1h"] == 0:
+        ev.rejected = "nobody can sell (honeypot pattern)"
+    elif prev and prev["liq"] > 0 and s["liq"] < prev["liq"] * cfg.liquidity_pull_ratio:
+        ev.rejected = "liquidity being pulled"
+    else:
+        dangers = [r.get("name", "?") for r in (rug or {}).get("risks") or [] if r.get("level") == "danger"]
+        if dangers and cfg.rug_mode == "reject":
+            ev.rejected = "rugcheck danger: " + ", ".join(dangers)
+        elif dangers:
+            ev.risky = True
+            ev.warnings.append("RUG RISK: " + ", ".join(dangers) + " - set sell-on-dev-sell and size small")
+    if ev.rejected:
+        return ev
+
+    # ---- volume acceleration (25) ----
+    accel5 = s["v5"] * 12 / s["v1h"] if s["v1h"] > 0 else 0
+    accel1h = s["v1h"] * 6 / s["v6h"] if s["v6h"] > 0 else 0
+    pts = _scale(accel5, 1.0, 3.0, 17) + _scale(accel1h, 1.0, 2.5, 8)
+    if pts >= 5:
+        ev.reasons.append(f"volume accelerating: 5m pace is {accel5:.1f}x the hourly average")
+    ev.score += pts
+
+    # ---- buy pressure (20) ----
+    r5 = s["b5"] / (s["b5"] + s["s5"])
+    r1h = s["b1h"] / (s["b1h"] + s["s1h"]) if s["b1h"] + s["s1h"] else 0.5
+    pts = _scale(r5, 0.5, 0.75, 12) + _scale(r1h, 0.5, 0.65, 8)
+    if pts >= 5:
+        ev.reasons.append(f"buy pressure: {r5:.0%} of 5m trades are buys ({s['b5']:.0f} vs {s['s5']:.0f} sells)")
+    ev.score += pts
+
+    # ---- price momentum (20), minus a penalty for being late ----
+    pts = _scale(s["c5"], 0, 15, 10) + _scale(s["c1h"], 0, 50, 10)
+    if pts >= 5:
+        ev.reasons.append(f"price moving: {s['c5']:+.1f}% in 5m, {s['c1h']:+.1f}% in 1h")
+    if s["c1h"] > 200 or s["c6h"] > 500:
+        pts -= 10
+        ev.warnings.append(f"already ran hard (+{s['c1h']:.0f}% 1h, +{s['c6h']:.0f}% 6h) - late entry risk")
+    ev.score += pts
+
+    # ---- turnover vs liquidity (10) ----
+    turnover = s["v1h"] / s["liq"]
+    pts = _scale(turnover, 0.2, 2.0, 10)
+    if pts >= 4:
+        ev.reasons.append(f"hot turnover: 1h volume is {turnover:.1f}x pool liquidity")
+    ev.score += pts
+
+    # ---- freshness (10) ----
+    age = s["age_h"]
+    pts = 10 if age < 6 else 7 if age < 24 else 4 if age < 72 else 0
+    if pts >= 7:
+        ev.reasons.append(f"fresh pair: {age:.1f}h old")
+    ev.score += pts
+
+    # ---- fresh migration bonus ----
+    if ev.category == "MIGRATED" and age < 6:
+        ev.score += cfg.migrated_bonus
+        ev.reasons.append(f"just migrated from its launchpad {age:.1f}h ago")
+
+    # ---- attention (10) ----
+    pts = _scale(s["boosts"], 0, 100, 5) + (3 if s["socials"] else 0) + (2 if prev and s["boosts"] > prev["boosts"] else 0)
+    if s["boosts"]:
+        ev.reasons.append(f"{s['boosts']:.0f} active DexScreener boosts")
+    if not s["socials"] and not s["websites"]:
+        ev.warnings.append("no socials or website listed")
+    ev.score += min(pts, 10)
+
+    # ---- poll-over-poll trend (5) ----
+    if prev and s["price"] > prev["price"] and s["b1h"] + s["s1h"] > prev["b1h"] + prev["s1h"]:
+        ev.score += 5
+        ev.reasons.append("price and trade count both up since last check")
+
+    # ---- risk penalties ----
+    if s["liq"] / s["mcap"] < 0.03:
+        ev.score -= 5
+        ev.warnings.append("thin liquidity vs market cap - hard to exit size")
+    if rug:
+        warns = [r.get("name", "?") for r in rug.get("risks") or [] if r.get("level") == "warn"]
+        if warns:
+            ev.score -= min(9, 3 * len(warns))
+            ev.warnings.append("rugcheck: " + ", ".join(warns))
+        locked = rug.get("lpLockedPct")
+        if locked is not None and locked < 50:
+            ev.score -= 5
+            ev.warnings.append(f"only {locked:.0f}% of LP locked")
+
+    ev.score = max(0.0, min(100.0, round(ev.score, 1)))
+    return ev

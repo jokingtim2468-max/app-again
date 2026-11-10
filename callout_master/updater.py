@@ -1,0 +1,44 @@
+"""Auto-update for the installed Windows build: pull the newest GitHub release installer,
+verify its SHA-256 against the published checksum, run it silently, and exit."""
+from __future__ import annotations
+
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+
+from . import GITHUB_REPO, __version__
+from .sources import get_json
+
+INSTALLER = "CalloutMasterSetup.exe"
+
+
+def _ver(tag: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in tag.lstrip("v").split(".") if p.isdigit())
+
+
+def check_and_update() -> bool:
+    """Returns True if an update was launched (caller should exit)."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return False  # only the installed .exe self-updates
+    try:
+        rel = get_json(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest")
+        if _ver(rel["tag_name"]) <= _ver(__version__):
+            return False
+        assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
+        import urllib.request
+        want = urllib.request.urlopen(assets[INSTALLER + ".sha256"], timeout=30).read().decode().split()[0].lower()
+        blob = urllib.request.urlopen(assets[INSTALLER], timeout=300).read()
+        if hashlib.sha256(blob).hexdigest() != want:
+            print("[warn] update checksum mismatch - skipping update", file=sys.stderr)
+            return False
+        path = os.path.join(tempfile.gettempdir(), INSTALLER)
+        with open(path, "wb") as fh:
+            fh.write(blob)
+        print(f"Updating {__version__} -> {rel['tag_name']} ...", flush=True)
+        subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+        return True
+    except Exception as exc:
+        print(f"[warn] update check failed: {exc!r}", file=sys.stderr)
+        return False
