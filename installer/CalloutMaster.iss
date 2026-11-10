@@ -1,5 +1,7 @@
 ; Inno Setup script - builds CalloutMasterSetup.exe (the Windows install wizard).
 ; Per-user install (no admin prompt) so silent auto-updates can replace the app.
+;   CalloutMaster.exe            native window (Rust)
+;   engine\callout-engine.exe    monitor engine
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -19,21 +21,33 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
+UninstallDisplayIcon={app}\CalloutMaster.exe
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"
 Name: "startup"; Description: "Start Callout Master when I sign in to Windows"; Flags: unchecked
 
+[InstallDelete]
+; Engine files change between versions; clear the old ones before copying.
+Type: filesandordirs; Name: "{app}\engine"
+
 [Files]
-Source: "..\dist\CalloutMaster.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\shell\target\release\CalloutMaster.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\callout-engine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Callout Master"; Filename: "{app}\CalloutMaster.exe"
-Name: "{group}\Callout track record"; Filename: "{cmd}"; Parameters: "/k ""{app}\CalloutMaster.exe"" stats"
-Name: "{group}\Edit settings"; Filename: "notepad.exe"; Parameters: """{userappdata}\CalloutMaster\config.json"""
+Name: "{group}\Callout track record"; Filename: "{cmd}"; Parameters: "/k """"{app}\engine\callout-engine.exe"" stats"""
 Name: "{userdesktop}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: desktopicon
 Name: "{userstartup}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: startup
 
 [Run]
-; No skipifsilent: after a silent auto-update the monitor starts again by itself.
-Filename: "{app}\CalloutMaster.exe"; Description: "Launch Callout Master"; Flags: nowait postinstall
+Filename: "{app}\CalloutMaster.exe"; Description: "Launch Callout Master"; Flags: nowait postinstall; Check: ShouldLaunch
+
+[Code]
+{ Wizard install: offer to launch. Silent update on open (/RELAUNCH=1): start the app again.
+  Silent update on close (/RELAUNCH=0): install only. }
+function ShouldLaunch: Boolean;
+begin
+  Result := (not WizardSilent) or (ExpandConstant('{param:RELAUNCH|0}') = '1');
+end;

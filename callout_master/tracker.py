@@ -43,7 +43,7 @@ def _summarise(rows) -> dict:
 
 class Tracker:
     def __init__(self, path: Path | str):
-        self.db = sqlite3.connect(str(path))
+        self.db = sqlite3.connect(str(path), check_same_thread=False)  # one writer: the monitor thread
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 
@@ -61,6 +61,10 @@ class Tracker:
              dev_balance, price, price),
         )
         self.db.commit()
+
+    def recent(self, limit: int = 100) -> list[dict]:
+        rows = self.db.execute("SELECT * FROM callouts ORDER BY called_at DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
 
     def open_rows(self) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM callouts WHERE status='open'").fetchall()

@@ -19,7 +19,10 @@ class Config:
     # What to watch
     chains: list[str] = field(default_factory=lambda: ["solana", "base", "ethereum", "bsc"])
     poll_seconds: int = 30
-    watch_hours: float = 6.0  # keep re-checking a discovered token for this long
+    watch_hours: float = 6.0          # keep re-checking a boosted / tweeted token for this long
+    new_pool_watch_minutes: float = 30  # brand-new pools get a shorter look unless they heat up
+    max_watch: int = 1500
+    gecko_seconds: int = 60           # how often to pull new pools + bonding-curve lists
 
     # Hard filters: a token failing any of these is never called
     min_liquidity_usd: float = 15_000
@@ -37,6 +40,25 @@ class Config:
     dev_sell_drop: float = 0.5      # creator balance down 50%+ since the callout = dev sold
     dev_check_seconds: int = 120
     migrated_bonus: float = 8       # extra score for a token that just graduated its launchpad
+
+    # Migration monitor
+    migration_window_minutes: float = 60   # "just migrated" = graduated within this long
+    migration_min_score: float = 45        # fresh migrations are called at this lower score
+    near_migration_pct: float = 85         # alert when a bonding curve is this full
+    near_migration_min_h1_volume: float = 3000
+    pump_graduation_sol: float = 85        # SOL raised when a pump.fun curve completes (estimate basis)
+
+    # Twitter / X caller feed (needs your own X API bearer token)
+    x_bearer_token: str = ""
+    x_accounts: list[str] = field(default_factory=list)  # caller handles to follow, without @
+    x_min_mentions: int = 2            # distinct callers posting a coin before it is watched
+    x_window_minutes: float = 60
+    x_poll_seconds: int = 120
+    x_mention_bonus: float = 6
+
+    # App
+    port: int = 8765
+    terminal_url: str = "https://axiom.trade/meme/{pair}"  # trade link shown for Solana coins
 
     # Callout thresholds (score is 0-100)
     callout_score: float = 65
@@ -71,3 +93,22 @@ class Config:
             data_dir.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")
         return cfg
+
+    def apply(self, changes: dict) -> None:
+        """Apply values from the settings screen, coerced to each field's type."""
+        defaults = Config()
+        for key, value in changes.items():
+            if not hasattr(defaults, key):
+                continue
+            kind = type(getattr(defaults, key))
+            if kind is list:
+                value = [v.strip().lstrip("@") for v in (value.split(",") if isinstance(value, str) else value)]
+                value = [v for v in value if v]
+            elif kind is bool:
+                value = value in (True, "true", "True", "1", 1, "on")
+            else:
+                value = kind(value)
+            setattr(self, key, value)
+
+    def save(self, data_dir: Path) -> None:
+        (data_dir / "config.json").write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")

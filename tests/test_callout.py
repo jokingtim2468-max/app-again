@@ -7,6 +7,12 @@ from callout_master import signals
 from callout_master.config import Config
 from callout_master.monitor import Monitor
 from callout_master.tracker import Tracker
+from callout_master.twitter import XFeed, extract_addresses
+from callout_master import sources
+import json
+import threading
+import urllib.error
+import urllib.request
 
 
 def pair(**over):
@@ -121,6 +127,17 @@ class FakeSource:
         return {"TOKEN": self.pair}
 
     dev = 1000.0
+    pools: list = []
+    bonding: list = []
+
+    def new_pools(self, chain):
+        return self.pools if chain == "solana" else []
+
+    def bonding_pools(self):
+        return [dict(b) for b in self.bonding]
+
+    def resolve_chain(self, addr):
+        return "base"
 
     def rugcheck_summary(self, addr):
         return {"risks": [{"name": "Creator history of rugged tokens", "level": "danger"}]}
@@ -131,7 +148,7 @@ class FakeSource:
 
 class MonitorTests(unittest.TestCase):
     def test_alert_once_then_cooldown_then_result(self):
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             cfg, src = Config(), FakeSource()
             m = Monitor(cfg, Path(d), src=src)
             m._say = lambda text: text  # no console noise
@@ -146,7 +163,7 @@ class MonitorTests(unittest.TestCase):
 
 class DevSellTests(unittest.TestCase):
     def test_dev_dump_closes_trade_and_alerts(self):
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             src = FakeSource()
             m = Monitor(Config(), Path(d), src=src)
             m._say = lambda text: text
@@ -159,6 +176,197 @@ class DevSellTests(unittest.TestCase):
             stats = m.tracker.stats()
             self.assertEqual(stats["by_risk"]["high_risk"]["dev_sold"], 1)
             self.assertIn("NEW PAIR", stats["by_type"])
+
+
+MINT = "DDDfDJGreM6pYbKEiB8NqkZ3RhgG9Q1zKK58SvcHpump"
+
+
+class MigrationTests(unittest.TestCase):
+    def monitor(self, d, src, **cfg):
+        m = Monitor(Config(**cfg), Path(d), src=src)
+        m._say = lambda text: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        return m
+
+    def test_pump_progress(self):
+        self.assertAlmostEqual(signals.pump_progress(2.796e-8), 0, places=0)
+        self.assertAlmostEqual(signals.pump_progress(4.108e-7), 100, places=0)
+        self.assertTrue(40 < signals.pump_progress(1.5e-7) < 60)
+
+    def test_about_to_migrate_alerts_once_and_lists(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.pair = pair(liquidity={"usd": 10})  # scoring path stays quiet
+            src.bonding = [
+                {"address": MINT, "pool": "P", "symbol": "GRAD", "price_native": 3.6e-7, "price_usd": 0.00006,
+                 "mcap": 60000, "v1h": 20000, "buys1h": 300, "sells1h": 200},
+                {"address": "Lowpump", "pool": "P2", "symbol": "LOW", "price_native": 4e-8, "price_usd": 0.00001,
+                 "mcap": 6000, "v1h": 20000, "buys1h": 3, "sells1h": 2},
+            ]
+            m = self.monitor(d, src)
+            out = m.poll()
+            self.assertEqual(len([s for s in out if "ABOUT TO MIGRATE" in s]), 1)
+            self.assertEqual([p["symbol"] for p in m.state["near"]], ["GRAD"])
+            self.assertEqual(m.state["callouts"][0]["category"], "PRE-MIGRATION")
+            m.last_gecko = 0
+            self.assertFalse(any("ABOUT TO MIGRATE" in s for s in m.poll()))
+
+    def test_fresh_migration_called_at_lower_score(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.pair = pair(  # lukewarm: below the normal callout score
+                dexId="pumpswap", baseToken={"address": "TOKEN", "symbol": "MIG", "name": "Mig"},
+                pairCreatedAt=(time.time() - 600) * 1000, boosts={"active": 0},
+                volume={"m5": 20000, "h1": 90000, "h6": 90000},
+                txns={"m5": {"buys": 40, "sells": 20}, "h1": {"buys": 330, "sells": 220}},
+                priceChange={"m5": 6, "h1": 20, "h6": 20, "h24": 20})
+            m = self.monitor(d, src)
+            m.was_bonding.add(("solana", "TOKEN"))  # seen on a curve earlier -> platform-agnostic detection
+            out = m.poll()
+            self.assertTrue(any("HIGH RISK MIGRATION [MIGRATED]: $MIG" in s for s in out), out)
+            self.assertLess(m.state["radar"][0]["score"], m.cfg.callout_score)
+            self.assertEqual(m.state["migrations"][0]["symbol"], "MIG")
+            self.assertEqual(m.state["callouts"][0]["category"], "MIGRATED")
+            self.assertEqual(m.state["radar"][0]["category"], "MIGRATED")
+
+    def test_new_pools_are_watched_and_bonding_ones_remembered(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.pools = [{"address": "NEWTOKEN", "dex": "pumpswap", "bonding": False},
+                         {"address": "CURVE", "dex": "pump-fun", "bonding": True}]
+            m = self.monitor(d, src)
+            m.poll()
+            self.assertIn(("solana", "NEWTOKEN"), m.watch)
+            self.assertNotIn(("solana", "CURVE"), m.watch)
+            self.assertIn(("solana", "CURVE"), m.was_bonding)
+
+
+class SourceParsingTests(unittest.TestCase):
+    def test_new_pools_parse(self):
+        payload = {"data": [
+            {"relationships": {"base_token": {"data": {"id": "solana_" + MINT}}, "dex": {"data": {"id": "pump-fun"}}}},
+            {"relationships": {"base_token": {"data": {"id": "solana_ABC"}}, "dex": {"data": {"id": "pumpswap"}}}}]}
+        got = sources.new_pools("solana", fetch=lambda url: payload)
+        self.assertEqual(got, [{"address": MINT, "dex": "pump-fun", "bonding": True},
+                               {"address": "ABC", "dex": "pumpswap", "bonding": False}])
+
+    def test_sources_survive_outage(self):
+        def down(url, **kw):
+            raise urllib.error.URLError("offline")
+        self.assertEqual(sources.new_pools("solana", fetch=down), [])
+        self.assertEqual(sources.bonding_pools(fetch=down), [])
+        self.assertEqual(sources.discover(["solana"], fetch=down), {})
+
+
+class TwitterTests(unittest.TestCase):
+    def test_extract_addresses(self):
+        text = f"aping $MOON {MINT} also 0x5523FAcb277F2bA73BaEF69c62C4093880164924 thisisjustaverylongwordwithnodigitsinit"
+        self.assertEqual(extract_addresses(text), ["0x5523FAcb277F2bA73BaEF69c62C4093880164924", MINT])
+
+    def feed(self, tweets, **cfg):
+        cfg = Config(x_bearer_token="t", x_accounts=["alice", "bob"], **cfg)
+        seen = {}
+
+        def fetch(url, headers=None):
+            seen["auth"], seen["url"] = headers["Authorization"], url
+            return {"data": tweets, "includes": {"users": [{"id": "1", "username": "alice"}, {"id": "2", "username": "bob"}]}}
+        return XFeed(cfg, fetch), seen
+
+    def test_mentions_need_distinct_callers(self):
+        x, seen = self.feed([{"id": "10", "author_id": "1", "text": f"buy {MINT}"},
+                             {"id": "11", "author_id": "1", "text": f"again {MINT}"}])
+        tweets = x.poll(now=1000)
+        self.assertEqual(seen["auth"], "Bearer t")
+        self.assertIn("from%3Aalice+OR+from%3Abob", seen["url"])
+        self.assertEqual([t["id"] for t in tweets], ["11", "10"])
+        self.assertEqual(x.hot(1000), [])  # same caller twice is one mention
+        x.fetch = lambda url, headers=None: {"data": [{"id": "12", "author_id": "2", "text": MINT}],
+                                              "includes": {"users": [{"id": "2", "username": "bob"}]}}
+        x.poll(now=1100)
+        self.assertEqual(x.since_id, "12")
+        self.assertEqual(x.hot(1100), [MINT])
+        self.assertEqual(x.hot(1100 + 2 * 3600), [])  # window expired
+
+    def test_disabled_without_token_and_reports_errors(self):
+        self.assertFalse(XFeed(Config()).enabled)
+        x, _ = self.feed([])
+
+        def denied(url, headers=None):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", None, None)
+        x.fetch = denied
+        self.assertEqual(x.poll(), [])
+        self.assertIn("plan", x.error)
+
+    def test_hot_coin_joins_watchlist_with_bonus(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.pair = pair(baseToken={"address": MINT, "symbol": "TW", "name": "Tw"})
+            src.discover = lambda chains: {}
+            src.fetch_pairs = lambda chain, addrs: {a: src.pair for a in addrs}
+            x, _ = self.feed([{"id": "10", "author_id": "1", "text": MINT}, {"id": "11", "author_id": "2", "text": MINT}])
+            m = Monitor(x.cfg, Path(d), src=src, xfeed=x)
+            m._say = lambda text: text
+            m.poll()
+            row = m.state["radar"][0]
+            self.assertEqual((row["symbol"], row["mentions"]), ("TW", 2))
+            self.assertIn("twitter", row["tags"])
+            self.assertTrue(any("callers" in r for r in row["reasons"]))
+            self.assertEqual(len(m.state["tweets"]), 2)
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        from callout_master.server import make_server
+        self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
+        self.m = Monitor(Config(), Path(self.dir.name), src=FakeSource())
+        self.m._say = lambda text: text
+        self.srv = make_server(self.m, 0)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.dir.cleanup()
+
+    def call(self, path, body=None, token=None, host=None):
+        headers = {"X-Token": token} if token else {}
+        if host:
+            headers["Host"] = host
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None,
+                                     headers=headers)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
+
+    def test_page_and_state(self):
+        code, page = self.call("/")
+        self.assertEqual(code, 200)
+        self.assertIn(self.srv.token, page)
+        self.m.poll()
+        state = json.loads(self.call("/api/state")[1])
+        self.assertEqual(state["callouts"][0]["symbol"], "MOON")
+        self.assertIn("all", state["stats"])
+
+    def test_writes_and_settings_need_token_and_local_host(self):
+        self.assertEqual(self.call("/api/watch", {"address": MINT})[0], 403)
+        self.assertEqual(self.call("/api/config")[0], 404)  # settings hidden without the token
+        self.assertEqual(self.call("/api/state", host="evil.example")[0], 403)
+        self.assertEqual(self.call("/api/watch", {"address": MINT}, self.srv.token)[0], 200)
+        self.assertEqual(self.call("/api/watch", {"address": "short"}, self.srv.token)[0], 400)
+        self.m.poll()
+        self.assertIn(("solana", MINT), self.m.watch)
+
+    def test_settings_roundtrip(self):
+        t = self.srv.token
+        self.assertEqual(self.call("/api/config", {"callout_score": "abc"}, t)[0], 400)
+        self.assertEqual(self.call("/api/config", {"callout_score": "72", "x_accounts": "@alice, bob", "rug_mode": "reject"}, t)[0], 200)
+        self.m.poll()
+        self.assertEqual((self.m.cfg.callout_score, self.m.cfg.x_accounts, self.m.cfg.rug_mode), (72.0, ["alice", "bob"], "reject"))
+        saved = json.loads((Path(self.dir.name) / "config.json").read_text())
+        self.assertEqual(saved["x_accounts"], ["alice", "bob"])
+        self.assertEqual(json.loads(self.call("/api/config", token=t)[1])["callout_score"], 72.0)
 
 
 if __name__ == "__main__":

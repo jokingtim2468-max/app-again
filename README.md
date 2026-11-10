@@ -1,81 +1,124 @@
 # Meme Coin Callout Master
 
-Watches DexScreener for meme coins showing the signs that tend to come before a run, sends a
-callout (console, Discord, Telegram), then paper-trades every callout so you can see whether
-the callouts actually make money before risking any.
+A Windows desktop app that watches meme coins across Solana, Base, Ethereum and BSC, calls out
+the ones showing signs of a run, flags launchpad migrations as they happen, and paper-trades
+every callout so you can see whether the callouts actually make money.
 
 It only alerts. It never places trades or touches a wallet — you act on callouts in your own
 terminal (Axiom).
 
-## What triggers a callout
+## Install (Windows)
 
-Every 30 seconds it pulls newly boosted / newly profiled tokens on Solana, Base, Ethereum and
-BSC, and scores each 0–100:
+Paste into Command Prompt:
+
+```bat
+curl -L -o "%TEMP%\CalloutMasterSetup.exe" https://github.com/jokingtim2468-max/app-again/releases/latest/download/CalloutMasterSetup.exe && "%TEMP%\CalloutMasterSetup.exe"
+```
+
+The wizard installs for your user only (no admin prompt). The app checks for a newer release
+each time it opens and each time it closes, and installs it silently. Both the command above
+and auto-update download from GitHub Releases without a login, so they work only while this
+repository is public and a release has been published.
+
+## The app
+
+A native window (Rust + the WebView2 that ships with Windows — no Electron) over a local
+monitor engine. Four feeds, refreshed every few seconds:
+
+- **Radar** — every watched coin that passes the safety filters, ranked by score. Click a row
+  for the reasons and warnings.
+- **Callouts & flagged** — every coin called out, with its live result since the call.
+- **Migrations** — pump.fun coins closing in on graduation, and coins that just migrated.
+- **Twitter callers** — posts from the caller accounts you follow, and the alert log.
+
+The bar under the title shows the track record, split by coin type and by high-risk.
+Paste any contract address into the box to watch it. Settings holds alert channels and
+thresholds.
+
+## Where coins come from
+
+| Source | What it finds |
+|---|---|
+| DexScreener boosts and profiles | Coins being promoted right now |
+| GeckoTerminal new pools | Every pool created in the last few minutes on each chain |
+| GeckoTerminal pump.fun list | Most-traded coins still on the bonding curve |
+| X (Twitter) search | Contract addresses posted by callers you follow |
+| You | Addresses pasted into the app |
+
+New pools are watched for 30 minutes; anything scoring 40+ is kept for two more hours and
+re-scored every 30 seconds, which is how spikes are caught.
+
+## Scoring
 
 | Signal | Points | What it means |
 |---|---|---|
-| Volume acceleration | 25 | Last 5 minutes trading far faster than the hourly average |
+| Volume acceleration | 25 | Last 5 minutes trading far faster than the coin's recent average |
 | Buy pressure | 20 | Buys outnumber sells in the last 5m and 1h |
 | Price momentum | 20 | Price starting to move (−10 if it already ran +200% in 1h: late) |
 | Turnover | 10 | 1h volume large compared to pool liquidity |
 | Freshness | 10 | Pair is hours old, not weeks |
 | Attention | 10 | Active DexScreener boosts, socials listed |
 | Trend | 5 | Price and trade count both up since the previous check |
-| Fresh migration | +8 | Token graduated from its launchpad in the last 6h |
+| Fresh migration | +8 | Graduated from its launchpad in the last 6h |
+| Twitter callers | +6 | Enough followed callers posted it in the last hour |
 
-Score ≥ 65 is a **CALLOUT**, ≥ 80 is **STRONG**. Each one is tagged `MIGRATED`, `BONDING`,
-`NEW PAIR` or `ESTABLISHED`.
+Score ≥ 65 is a **CALLOUT**, ≥ 80 is **STRONG**. A pair under 10 minutes old gets no
+acceleration or momentum points: there is no history to compare against.
 
 Never called: liquidity under $15k, market cap outside $30k–$20M, fewer than 8 trades in 5m,
 already down 70% on the day, nobody able to sell (honeypot pattern), liquidity dropping 25%+
 between checks.
 
-### Rug plays and dev-sell exits
+## Migrations
 
-Solana tokens that RugCheck marks dangerous are still called, labelled **HIGH RISK**, with the
-reason shown (set `"rug_mode": "reject"` to drop them instead). For every Solana callout the
-monitor records the creator wallet's balance and re-checks it every 2 minutes; if it falls by
-half or more you get a **DEV SOLD** alert and the paper trade closes at that price.
+- **About to migrate** — a pump.fun coin at 85%+ of its bonding curve with real volume gets an
+  alert. Progress is estimated from the coin's price using pump.fun's curve formula; pump.fun's
+  own API blocks automated access, so this is not read from them directly.
+- **Just migrated** — a launchpad coin whose open-market pool is under an hour old. These are
+  called at a lower score (45) and tagged `MIGRATION`. Detection covers pump.fun → PumpSwap,
+  LetsBonk and other Raydium LaunchLab pads, Meteora DBC, Moonshot and Boop on Solana, and
+  four.meme on BSC, plus any coin the monitor saw on a curve earlier that now has a real pool.
+
+## Rug plays and dev-sell exits
+
+Solana coins that RugCheck marks dangerous are still called, labelled **HIGH RISK**, with the
+reason shown (Settings can drop them instead). For every Solana callout the monitor records
+the creator wallet's balance and re-checks it every 2 minutes; if it falls by half or more you
+get a **DEV SOLD** alert and the paper trade closes at that price.
 
 That check goes through RugCheck's API, so it lags the chain. Treat it as a backup: the real
 exit is the sell-on-dev-sell order in Axiom, which reacts on-chain.
 
+## Twitter feed
+
+Needs your own X API bearer token (X charges for search access) and the handles of the callers
+you follow, both entered in Settings. A coin posted by 2 different callers within an hour joins
+the watchlist and gets the score bonus. Without a token the feed stays off and everything else
+works.
+
 ## Is it making money?
 
-```bash
-python -m callout_master stats
-```
-
 Each callout is entered at the alert price and closed at +50% (take profit), −30% (stop),
-dev sell, or after 24h, minus 3% assumed fees and slippage. Results are split by coin type and
-by clean vs high-risk, so you can see which kind of callout pays. Stops are recorded at the
-real price, so a coin that gaps from −10% to −80% between checks counts as −80%.
+dev sell, or after 24h, minus 3% assumed fees and slippage. Stops are recorded at the real
+price, so a coin that gaps from −10% to −80% between checks counts as −80%. The split by type
+(MIGRATED, NEW PAIR, PRE-MIGRATION, high-risk) shows which kind of callout pays.
 
-## Run it
+## Alerts on your phone
 
-Windows: download `CalloutMasterSetup.exe` from the repo's Releases page and run the wizard.
-The app checks for a newer release each time it starts and updates itself.
+Settings → Discord webhook URL (Server Settings → Integrations → Webhooks), or a Telegram bot
+token and chat ID (create a bot with @BotFather).
 
-From source (Python 3.10+, no dependencies):
+## Development
 
 ```bash
-python -m callout_master          # monitor forever
-python -m callout_master once     # one scan
-python -m unittest discover -s tests
+python -m unittest discover -s tests       # tests (Python 3.10+, no dependencies)
+python -m callout_master serve --open       # engine + page in your browser
+python -m callout_master stats              # track record as JSON
 ```
 
-## Settings
+Layout: `callout_master/` is the engine (sources, scoring, tracker, local server, page);
+`shell/` is the Rust window; `installer/` is the Inno Setup wizard.
 
-`config.json` is created on first run in `%APPDATA%\CalloutMaster` (Windows) or
-`~/.callout_master`. Every threshold above is in there. For phone alerts fill in either:
-
-- `discord_webhook_url` — Server Settings → Integrations → Webhooks → copy URL
-- `telegram_bot_token` + `telegram_chat_id` — create a bot with @BotFather
-
-## Releasing an update
-
-Bump `__version__` in `callout_master/__init__.py`, commit, then push a matching tag
-(`v0.1.1`). GitHub Actions builds the installer and publishes the release.
-
-Auto-update downloads from GitHub Releases without a login, so it only works while this
-repository is public.
+Every push builds the installer in GitHub Actions and test-installs it. To publish an update,
+bump `__version__` in `callout_master/__init__.py` and `version` in `shell/Cargo.toml`, commit,
+then push a matching tag (`v0.2.1`).

@@ -28,17 +28,27 @@ class Evaluation:
         return f"HIGH RISK {level}" if self.risky else level
 
 
-BONDING_DEXES = {"pumpfun", "launchlab", "moonshot", "moonit", "boop", "heaven", "believe"}
-LAUNCHPAD_SUFFIXES = ("pump", "bonk", "moon", "boop")
+BONDING_DEXES = {"pumpfun", "launchlab", "meteoradbc", "fourmeme", "moonshot", "moonit", "boop", "heaven", "believe"}
+# Launchpad mint-address suffixes: pump.fun / LetsBonk / Moonshot / Boop on Solana, four.meme on BSC.
+LAUNCHPAD_SUFFIXES = {"solana": ("pump", "bonk", "moon", "boop"), "bsc": ("4444",)}
+
+# pump.fun bonding curve: constant product on virtual reserves (30 SOL x 1.073B tokens).
+PUMP_VIRTUAL_SOL, PUMP_VIRTUAL_TOKENS = 30.0, 1_073_000_000.0
 
 
-def categorize(pair: dict, age_h: float) -> str:
+def pump_progress(price_native: float, graduation_sol: float = 85.0) -> float:
+    """Estimated % of the way to migration, from the token's price in SOL."""
+    raised = (PUMP_VIRTUAL_SOL * PUMP_VIRTUAL_TOKENS * price_native) ** 0.5 - PUMP_VIRTUAL_SOL
+    return max(0.0, min(100.0, 100 * raised / graduation_sol))
+
+
+def categorize(pair: dict, age_h: float, was_bonding: bool = False) -> str:
     """MIGRATED = launchpad token that graduated to a real pool (pair age = time since migration)."""
     dex = (pair.get("dexId") or "").lower()
     addr = ((pair.get("baseToken") or {}).get("address") or "").lower()
     if dex in BONDING_DEXES:
         return "BONDING"
-    if pair.get("chainId") == "solana" and addr.endswith(LAUNCHPAD_SUFFIXES):
+    if was_bonding or addr.endswith(LAUNCHPAD_SUFFIXES.get(pair.get("chainId"), ("\0",))):
         return "MIGRATED"
     return "NEW PAIR" if age_h < 24 else "ESTABLISHED"
 
@@ -76,10 +86,11 @@ def snapshot(pair: dict) -> dict:
     }
 
 
-def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config) -> Evaluation:
+def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
+             was_bonding: bool = False, mentions: int = 0) -> Evaluation:
     """prev = snapshot() of this token from the previous poll, if any."""
     s, ev = snapshot(pair), Evaluation()
-    ev.category = categorize(pair, s["age_h"])
+    ev.category = categorize(pair, s["age_h"], was_bonding)
 
     # ---- hard safety filters ----
     if s["price"] <= 0:
@@ -107,11 +118,17 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config) -> Ev
         return ev
 
     # ---- volume acceleration (25) ----
-    accel5 = s["v5"] * 12 / s["v1h"] if s["v1h"] > 0 else 0
-    accel1h = s["v1h"] * 6 / s["v6h"] if s["v6h"] > 0 else 0
+    # Averages are taken over the pair's real lifetime: for a 20-minute-old pair the "1h" volume
+    # is only 20 minutes of trading. Under 10 minutes there is no history to compare against.
+    age_min = s["age_h"] * 60
+    has_history = age_min >= 10
+    avg5 = s["v1h"] / min(12.0, max(age_min / 5, 1.0))
+    accel5 = s["v5"] / avg5 if has_history and avg5 > 0 else 0
+    avg1h = s["v6h"] / min(6.0, max(s["age_h"], 1.0))
+    accel1h = s["v1h"] / avg1h if s["age_h"] >= 1.5 and avg1h > 0 else 0
     pts = _scale(accel5, 1.0, 3.0, 17) + _scale(accel1h, 1.0, 2.5, 8)
     if pts >= 5:
-        ev.reasons.append(f"volume accelerating: 5m pace is {accel5:.1f}x the hourly average")
+        ev.reasons.append(f"volume accelerating: 5m pace is {accel5:.1f}x its recent average")
     ev.score += pts
 
     # ---- buy pressure (20) ----
@@ -123,7 +140,9 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config) -> Ev
     ev.score += pts
 
     # ---- price momentum (20), minus a penalty for being late ----
-    pts = _scale(s["c5"], 0, 15, 10) + _scale(s["c1h"], 0, 50, 10)
+    pts = _scale(s["c5"], 0, 15, 10) + _scale(s["c1h"], 0, 50, 10) if has_history else 0
+    if not has_history:
+        ev.warnings.append(f"only {age_min:.0f}m old - too new to measure momentum, score is buy pressure and turnover")
     if pts >= 5:
         ev.reasons.append(f"price moving: {s['c5']:+.1f}% in 5m, {s['c1h']:+.1f}% in 1h")
     if s["c1h"] > 200 or s["c6h"] > 500:
@@ -149,6 +168,11 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config) -> Ev
     if ev.category == "MIGRATED" and age < 6:
         ev.score += cfg.migrated_bonus
         ev.reasons.append(f"just migrated from its launchpad {age:.1f}h ago")
+
+    # ---- twitter callers ----
+    if mentions >= cfg.x_min_mentions:
+        ev.score += cfg.x_mention_bonus
+        ev.reasons.append(f"{mentions} followed callers posted it in the last {cfg.x_window_minutes:.0f}m")
 
     # ---- attention (10) ----
     pts = _scale(s["boosts"], 0, 100, 5) + (3 if s["socials"] else 0) + (2 if prev and s["boosts"] > prev["boosts"] else 0)

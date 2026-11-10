@@ -1,8 +1,10 @@
-# Push a tag like v0.1.0 to build the Windows installer and publish it as a GitHub release.
-# Installed copies check the latest release on startup and update themselves.
-name: Release Windows installer
+# Builds the Windows installer on every push to check it still builds.
+# Pushing a tag like v0.2.0 also publishes it as a GitHub release; installed copies check
+# the latest release when they open and close, and update themselves.
+name: Windows installer
 on:
   push:
+    branches: ["**"]
     tags: ["v*"]
 permissions:
   contents: write
@@ -14,23 +16,45 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Check tag matches app version
+      - name: Read app version
         shell: bash
         run: |
           v=$(python -c "import callout_master; print(callout_master.__version__)")
-          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != __version__ $v"; exit 1; }
           echo "APP_VERSION=$v" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/* && "v$v" != "$GITHUB_REF_NAME" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match __version__ $v"; exit 1
+          fi
       - run: python -m unittest discover -s tests
-      - run: pip install pyinstaller
-      - run: pyinstaller --onefile --console --name CalloutMaster run_callout.py
+      - name: Build engine
+        run: |
+          pip install pyinstaller
+          pyinstaller --noconfirm --onedir --console --name callout-engine run_callout.py
+          dist\callout-engine\callout-engine.exe --version
+      - name: Build app window
+        run: cargo build --release --locked --manifest-path shell/Cargo.toml
       - name: Build installer
         shell: pwsh
         run: |
-          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:APP_VERSION" installer\CalloutMaster.iss
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$env:APP_VERSION" installer\CalloutMaster.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $hash = (Get-FileHash dist\CalloutMasterSetup.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  CalloutMasterSetup.exe" | Out-File -Encoding ascii dist\CalloutMasterSetup.exe.sha256
+      - name: Smoke test a silent install
+        shell: pwsh
+        run: |
+          Start-Process dist\CalloutMasterSetup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/RELAUNCH=0" -Wait
+          $app = "$env:LOCALAPPDATA\Programs\CalloutMaster"
+          if (-not (Test-Path "$app\CalloutMaster.exe")) { throw "window exe not installed" }
+          & "$app\engine\callout-engine.exe" once --data-dir "$env:TEMP\cm-smoke"
+          if ($LASTEXITCODE -ne 0) { throw "engine scan failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalloutMasterSetup
+          path: dist/CalloutMasterSetup.exe*
       - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           files: |
             dist/CalloutMasterSetup.exe

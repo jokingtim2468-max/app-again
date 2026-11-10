@@ -7,11 +7,16 @@ import urllib.request
 
 DEX = "https://api.dexscreener.com"
 RUGCHECK = "https://api.rugcheck.xyz/v1"
+GECKO = "https://api.geckoterminal.com/api/v2"
+GECKO_NETWORKS = {"solana": "solana", "base": "base", "ethereum": "eth", "bsc": "bsc"}  # our chain -> gecko id
+# Launchpad bonding-curve venues: tokens here have not graduated to an open pool yet.
+BONDING_GECKO_DEXES = {"pump-fun", "meteora-dbc", "raydium-launchlab", "four-meme", "moonshot", "boop-fun"}
 DISCOVERY_PATHS = ("/token-boosts/latest/v1", "/token-boosts/top/v1", "/token-profiles/latest/v1")
 
 
-def get_json(url: str, timeout: float = 15):
-    req = urllib.request.Request(url, headers={"User-Agent": "callout-master", "Accept": "application/json"})
+def get_json(url: str, timeout: float = 15, headers: dict | None = None):
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "callout-master", "Accept": "application/json", **(headers or {})})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -66,3 +71,59 @@ def creator_balance(address: str, fetch=get_json) -> float | None:
         return float(bal) if bal is not None else None
     except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
         return None
+
+
+def new_pools(chain: str, fetch=get_json) -> list[dict]:
+    """Pools created in the last few minutes on a chain: [{address, dex, bonding}]."""
+    net = GECKO_NETWORKS.get(chain)
+    if not net:
+        return []
+    try:
+        data = fetch(f"{GECKO}/networks/{net}/new_pools?page=1").get("data") or []
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return []
+    out = []
+    for pool in data:
+        rel = pool.get("relationships") or {}
+        token = (((rel.get("base_token") or {}).get("data") or {}).get("id") or "").partition("_")[2]
+        dex = ((rel.get("dex") or {}).get("data") or {}).get("id") or ""
+        if token:
+            out.append({"address": token, "dex": dex, "bonding": dex in BONDING_GECKO_DEXES})
+    return out
+
+
+def bonding_pools(fetch=get_json) -> list[dict]:
+    """Most-traded pump.fun tokens still on the bonding curve (candidates to migrate)."""
+    try:
+        data = fetch(f"{GECKO}/networks/solana/dexes/pump-fun/pools?sort=h24_volume_usd_desc&page=1").get("data") or []
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return []
+    out = []
+    for pool in data:
+        a, rel = pool.get("attributes") or {}, pool.get("relationships") or {}
+        token = (((rel.get("base_token") or {}).get("data") or {}).get("id") or "").partition("_")[2]
+        tx = (a.get("transactions") or {}).get("h1") or {}
+        try:
+            out.append({
+                "address": token, "pool": a.get("address") or "",
+                "symbol": (a.get("name") or "?").split(" / ")[0],
+                "price_native": float(a.get("base_token_price_native_currency") or 0),
+                "price_usd": float(a.get("base_token_price_usd") or 0),
+                "mcap": float(a.get("fdv_usd") or 0),
+                "v1h": float((a.get("volume_usd") or {}).get("h1") or 0),
+                "buys1h": int(tx.get("buys") or 0), "sells1h": int(tx.get("sells") or 0),
+            })
+        except (TypeError, ValueError):
+            continue
+    return [p for p in out if p["address"] and p["price_native"] > 0]
+
+
+def resolve_chain(address: str, fetch=get_json) -> str | None:
+    """Which chain an address trades on (used for 0x addresses seen in tweets)."""
+    try:
+        pairs = fetch(f"{DEX}/latest/dex/search?q={address}").get("pairs") or []
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return None
+    pairs = [p for p in pairs if ((p.get("baseToken") or {}).get("address") or "").lower() == address.lower()]
+    pairs.sort(key=lambda p: (p.get("liquidity") or {}).get("usd") or 0, reverse=True)
+    return pairs[0].get("chainId") if pairs else None

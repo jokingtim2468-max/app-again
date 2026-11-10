@@ -13,7 +13,7 @@ from .config import Config
 def format_callout(level: str, pair: dict, ev, snap: dict) -> str:
     base = pair.get("baseToken") or {}
     lines = [
-        f"{'⚠️' if ev.risky else '🚀🚀' if 'STRONG' in level else '🚀'} {level} [{ev.category}]: ${base.get('symbol', '?')} ({base.get('name', '?')}) "
+        f"{'⚠️' if ev.risky else '🎓' if 'MIGRATION' in level else '🚀🚀' if 'STRONG' in level else '🚀'} {level} [{ev.category}]: ${base.get('symbol', '?')} ({base.get('name', '?')}) "
         f"on {pair.get('chainId')} - score {ev.score:.0f}/100",
         f"Price ${snap['price']:.10g} | MCap ${snap['mcap']:,.0f} | Liq ${snap['liq']:,.0f} | Age {snap['age_h']:.1f}h",
     ]

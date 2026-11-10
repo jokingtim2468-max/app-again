@@ -18,8 +18,9 @@ def _ver(tag: str) -> tuple[int, ...]:
     return tuple(int(p) for p in tag.lstrip("v").split(".") if p.isdigit())
 
 
-def check_and_update() -> bool:
-    """Returns True if an update was launched (caller should exit)."""
+def check_and_update(relaunch: bool = True) -> bool:
+    """Returns True if an update was launched (caller should exit).
+    relaunch=True on open (app restarts updated), False on close (it just installs)."""
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return False  # only the installed .exe self-updates
     try:
@@ -37,7 +38,7 @@ def check_and_update() -> bool:
         with open(path, "wb") as fh:
             fh.write(blob)
         print(f"Updating {__version__} -> {rel['tag_name']} ...", flush=True)
-        subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+        subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/RELAUNCH={int(relaunch)}"])
         return True
     except Exception as exc:
         print(f"[warn] update check failed: {exc!r}", file=sys.stderr)

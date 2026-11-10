@@ -2,26 +2,39 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import threading
+import webbrowser
 from pathlib import Path
 
 from . import __version__, updater
 from .config import Config, default_data_dir
 from .monitor import Monitor
 
+UPDATE_LAUNCHED = 10  # exit code telling the app window an installer is taking over
+
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="callout-master", description="Meme coin momentum callouts")
-    p.add_argument("command", nargs="?", default="run", choices=["run", "once", "stats"],
-                   help="run = monitor forever (default), once = single scan, stats = callout track record")
+    p = argparse.ArgumentParser(prog="callout-engine", description="Meme coin momentum callouts")
+    p.add_argument("command", nargs="?", default="serve", choices=["serve", "run", "once", "stats", "update"],
+                   help="serve = monitor + app page (default), run = console only, once = single scan, "
+                        "stats = callout track record, update = install a newer release if there is one")
     p.add_argument("--data-dir", type=Path, default=default_data_dir())
+    p.add_argument("--port", type=int, help="serve: port for the app page")
+    p.add_argument("--open", action="store_true", help="serve: open the page in your browser")
+    p.add_argument("--exit-with-parent", action="store_true", help="serve: stop when stdin closes")
+    p.add_argument("--relaunch", action="store_true", help="update: start the app again afterwards")
     p.add_argument("--version", action="version", version=__version__)
     args = p.parse_args(argv)
 
     args.data_dir.mkdir(parents=True, exist_ok=True)
     cfg = Config.load(args.data_dir)
-    monitor = Monitor(cfg, args.data_dir)
 
+    if args.command == "update":
+        return UPDATE_LAUNCHED if cfg.auto_update and updater.check_and_update(args.relaunch) else 0
+
+    monitor = Monitor(cfg, args.data_dir)
     if args.command == "stats":
         print(json.dumps(monitor.tracker.stats(), indent=2))
         return 0
@@ -30,9 +43,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Scanned {len(monitor.watch)} tokens, {len(sent)} alerts.")
         return 0
 
-    print(f"Callout Master {__version__} - settings: {args.data_dir / 'config.json'}")
-    if cfg.auto_update and updater.check_and_update():
-        return 0
+    if args.command == "serve":
+        from .server import make_server
+        server = make_server(monitor, args.port or cfg.port)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/"
+        print(f"Callout Master {__version__} - open {url}", flush=True)
+        if args.exit_with_parent:  # the app window holds our stdin; when it goes away, so do we
+            threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+        if args.open:
+            webbrowser.open(url)
     try:
         monitor.run_forever()
     except KeyboardInterrupt:

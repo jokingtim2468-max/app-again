@@ -1,0 +1,74 @@
+"""Local web server behind the app window. Listens on 127.0.0.1 only.
+
+Reads come from Monitor.state; writes are queued to the monitor thread. Writes and the
+settings (which hold your webhook and API tokens) need the per-launch token baked into the
+page, and every request must be addressed to localhost, so other sites cannot drive it."""
+from __future__ import annotations
+
+import copy
+import json
+import secrets
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .monitor import Monitor
+from .ui import PAGE
+
+
+def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
+    token = secrets.token_hex(16)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):  # quiet
+            pass
+
+        def _send(self, code: int, body, ctype="application/json"):
+            data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _local(self) -> bool:
+            host = (self.headers.get("Host") or "").split(":")[0]
+            return host in ("127.0.0.1", "localhost")
+
+        def _authed(self) -> bool:
+            return secrets.compare_digest(self.headers.get("X-Token") or "", token)
+
+        def do_GET(self):
+            if not self._local():
+                return self._send(403, {"error": "forbidden"})
+            if self.path == "/":
+                return self._send(200, PAGE.replace("__TOKEN__", token), "text/html")
+            if self.path == "/api/state":
+                return self._send(200, monitor.state)
+            if self.path == "/api/config" and self._authed():
+                return self._send(200, asdict(monitor.cfg))
+            self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            if not self._local() or not self._authed():
+                return self._send(403, {"error": "forbidden"})
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                if self.path == "/api/watch":
+                    address = str(body.get("address", "")).strip()
+                    if not 32 <= len(address) <= 44:
+                        raise ValueError("that does not look like a contract address")
+                    monitor.commands.put(("watch", {"address": address}))
+                elif self.path == "/api/config":
+                    copy.deepcopy(monitor.cfg).apply(body)  # validate before queueing
+                    monitor.commands.put(("config", body))
+                else:
+                    return self._send(404, {"error": "not found"})
+            except (ValueError, TypeError, AttributeError) as exc:
+                return self._send(400, {"error": str(exc)})
+            self._send(200, {"ok": True})
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    server.token = token
+    return server
