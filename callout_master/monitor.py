@@ -15,6 +15,7 @@ from pathlib import Path
 from . import __version__, alerts, signals, sources
 from .config import Config
 from .tracker import Tracker
+from .journal import Journal
 from .telegram import TelegramFeed
 from .twitter import XFeed
 
@@ -24,6 +25,7 @@ class Monitor:
                  tgfeed: TelegramFeed | None = None):
         self.cfg, self.src, self.data_dir = cfg, src, data_dir
         self.tracker = Tracker(data_dir / "callouts.db")
+        self.journal = Journal(data_dir / "callouts.db")
         self.x = xfeed or XFeed(cfg)
         self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
@@ -159,6 +161,7 @@ class Monitor:
                     if addr in dev_sold:
                         sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
                     for row in self.tracker.update(chain, addr, snap and snap["price"], cfg, now, addr in dev_sold):
+                        self.journal.close_for_signal(row["id"], row["last_price"], now)
                         sent.append(self._say(alerts.format_sell(row)))
                 if not pair or key not in self.watch:
                     continue
@@ -229,6 +232,7 @@ class Monitor:
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
+            "taken": self.journal.taken_ids(),
             "guard": {"paused_until": self.paused_until if self.paused_until > now else 0, "reason": self.pause_reason},
             "wallets": {"count": len(cfg.wallets), "error": self.wallet_error,
                         "holding": sum(len(h) for h in (self.wallet_held or {}).values())},
@@ -282,6 +286,7 @@ class Monitor:
                 self._watch("solana", mint, 7 * 86400, "wallet", now)
             for mint in before - after:
                 for row in self.tracker.close_bag("solana", mint, self.cfg, now):
+                    self.journal.close_for_signal(row["id"], row["last_price"], now)
                     sent.append(self._say(alerts.format_sell(row)))
         self.wallet_held = held
         return sent
@@ -292,8 +297,12 @@ class Monitor:
             self.rug[addr] = self.src.rugcheck_report(addr)
         creator, dev_bal = self._creator(addr, cfg.use_rugcheck)
         sym = (pair.get("baseToken") or {}).get("symbol", "?")
+        amount = sum(h.get(addr, 0) for h in (self.wallet_held or {}).values())
         self.tracker.record(chain, addr, sym, pair.get("url", ""), 0, snap["price"], now, "MY BAG", False,
                             dev_bal, creator, pair.get("pairAddress"), None, self.callers(addr, now))
+        bag = dict(self.tracker.last_callout(chain, addr))
+        bag["category"] = self._setup_of(chain, addr)
+        self.journal.open_auto("wallet", bag, round(amount * snap["price"], 2) or None, cfg.round_trip_cost_pct, now)
         p = snap["price"]
         return self._say(
             f"👜 You bought ${sym} - exit plan:\n"
@@ -301,6 +310,13 @@ class Monitor:
             f"STOP ${p * (1 + cfg.stop_loss_pct / 100):.10g} ({cfg.stop_loss_pct:g}%) | "
             f"trailing {cfg.trail_drop_pct:g}% once +{cfg.trail_arm_pct:g}% | max hold {cfg.track_hours * 60:g}m"
             + ("" if creator else " | dev wallet unknown") + f"\nCA: {addr}")
+
+    def _setup_of(self, chain: str, addr: str) -> str:
+        """The app's own read of a coin you bought yourself: its category, or 'own pick'."""
+        signal = self.tracker.db.execute(
+            "SELECT category FROM callouts WHERE chain=? AND address=? AND category!='MY BAG' "
+            "ORDER BY called_at DESC LIMIT 1", (chain, addr)).fetchone()
+        return f"signal: {signal['category']}" if signal else "own pick"
 
     def _loss_guard(self, now: float) -> list[str]:
         cfg = self.cfg
@@ -344,6 +360,10 @@ class Monitor:
         for cat in sorted({r["category"] for r in rows}):
             sub = [r["result_pct"] for r in rows if r["category"] == cat]
             lines.append(f"  {cat or '?'}: {len(sub)} closed, average {sum(sub) / len(sub):+.1f}%")
+        trades = [t for t in self.journal.trades() if t["status"] == "closed" and t["closed_at"] >= now - 86400]
+        if trades:
+            pnl = sum(t["pnl_usd"] for t in trades)
+            lines.append(f"Your journal: {len(trades)} trades closed, {pnl:+,.2f} USD")
         if cfg.bankroll_usd > 0:
             sized = [r for r in rows if r["size_usd"]]
             if sized:

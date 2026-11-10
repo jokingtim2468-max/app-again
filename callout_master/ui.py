@@ -76,9 +76,41 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #msg{color:var(--amber);font-size:11px}
+.tabs{display:flex;gap:2px;margin-left:10px}
+.tabs button{border:0;background:none;color:var(--mute);padding:5px 10px}
+.tabs button.on{color:var(--text);background:var(--hover)}
+#journal{flex:1;min-height:0;overflow:auto;padding:14px;display:none}
+#journal.on{display:block}
+main.off{display:none}
+.jbar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.jbar h2{font-size:13px;margin:0 auto 0 0;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:0 0 12px 1px}
+.card{background:var(--bg);padding:10px 12px;border:1px solid var(--line);margin:-1px 0 0 -1px}
+.card b{display:block;font:500 10px/1.6 Inter,"Segoe UI",sans-serif;color:var(--dim);letter-spacing:.6px;text-transform:uppercase}
+.card span{font-family:var(--mono);font-size:15px;font-weight:600}
+.card small{display:block;color:var(--dim);font-size:10px;margin-top:2px}
+#curve{width:100%;height:160px;display:block;border:1px solid var(--line);margin-bottom:12px}
+.breaks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:14px}
+.break{border:1px solid var(--line)}
+.break h3{padding:8px 10px 4px}
+.brow{display:flex;justify-content:space-between;gap:8px;padding:3px 10px;font-family:var(--mono);font-size:11px;color:var(--mute)}
+.brow:last-child{padding-bottom:8px}
+table.trades{width:100%;border-collapse:collapse;font-size:11px}
+.trades th{text-align:left;color:var(--dim);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+.trades td{padding:7px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);vertical-align:top}
+.trades tr:hover td{background:var(--hover);cursor:pointer}
+.trades td.note{font-family:inherit;color:var(--mute);max-width:260px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:11px;border:1px solid var(--line);border-radius:12px;padding:2px 8px;cursor:pointer;color:var(--mute);background:var(--bg)}
+.chip.on{color:var(--text);border-color:var(--blue);background:rgba(82,111,255,.12)}
+textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;width:100%;min-height:70px;margin-top:4px;resize:vertical}
+.take{color:var(--blue)!important}
+.danger{color:var(--red)!important}
+
 </style></head><body>
 <header>
   <h1>Callout Master<small id="ver"></small></h1>
+  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button></div>
   <span id="status">starting…</span>
   <span class="spacer"></span>
   <span id="msg"></span>
@@ -96,6 +128,33 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
   <section><h2>Callers <span id="xN"></span></h2><div id="board"></div><div class="list" id="tweets"></div>
     <h2>Alert log</h2><div class="list" id="log"></div></section>
 </main>
+<div id="journal">
+  <div class="jbar"><h2>Trading journal</h2><button id="addTrade">Add trade</button><a id="csv" download="trading-journal.csv"><button>Export CSV</button></a></div>
+  <div class="cards" id="cards"></div>
+  <svg id="curve" viewBox="0 0 1000 160" preserveAspectRatio="none"></svg>
+  <div class="breaks" id="breaks"></div>
+  <table class="trades"><thead><tr><th>Opened</th><th>Coin</th><th>Setup</th><th>Size</th><th>Entry → exit</th><th>P&amp;L</th><th>Plan</th><th>Mistakes</th><th>Feeling</th><th>Notes</th></tr></thead><tbody id="tradeRows"></tbody></table>
+</div>
+<dialog id="tdlg"><h2 id="tTitle">Trade</h2>
+  <form id="tform" method="dialog">
+    <input type="hidden" name="id">
+    <div class="grid2">
+      <label>Coin<input name="symbol" placeholder="$SYMBOL"></label>
+      <label>Setup<input name="setup" placeholder="MIGRATED, NEW PAIR, own pick…"></label>
+      <label>Entry price (USD)<input name="entry_price" type="number" step="any"></label>
+      <label>Exit price (USD, empty = still holding)<input name="exit_price" type="number" step="any"></label>
+      <label>Size (USD)<input name="size_usd" type="number" step="any"></label>
+      <label>Fees + slippage (USD)<input name="fees_usd" type="number" step="any"></label>
+      <label>Did you follow your plan?<select name="followed_plan"><option value="">not rated</option><option value="1">Yes</option><option value="0">No</option></select></label>
+      <label>How well did you trade it? (1–5, not how it paid)<select name="rating"><option value="">not rated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    </div>
+    <label>Mistakes</label><div class="chips" id="mistakeChips"></div>
+    <label>How you felt</label><div class="chips" id="emotionChips"></div>
+    <label>Notes — why you entered, what you saw, what you'd do differently<textarea name="notes"></textarea></label>
+    <label>Contract address<input name="address"></label>
+    <div class="actions"><button type="button" id="tDelete" class="danger" style="margin-right:auto">Delete</button><button type="button" id="tCancel">Cancel</button><button class="primary" id="tSave" type="button">Save</button></div>
+  </form>
+</dialog>
 <dialog id="dlg"><h2>Settings</h2>
   <form id="form" method="dialog">
     <label>Discord webhook URL<input name="discord_webhook_url"></label>
@@ -142,7 +201,7 @@ const money = n => n >= 1e9 ? "$" + (n/1e9).toFixed(2) + "B" : n >= 1e6 ? "$" + 
 const price = n => "$" + Number(n).toPrecision(4);
 const pct = n => (n >= 0 ? "+" : "") + Number(n).toFixed(1) + "%";
 const ago = t => { const s = Date.now()/1000 - t; return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s/60) + "m ago" : (s/3600).toFixed(1) + "h ago"; };
-const openRows = new Set(); let seenAlerts = null, termUrl = "", plan = {take_profit_pct: 20, stop_loss_pct: -20, track_hours: 1};
+const openRows = new Set(); let seenAlerts = null, taken = new Set(), termUrl = "", plan = {take_profit_pct: 20, stop_loss_pct: -20, track_hours: 1};
 
 function pctSpan(n, label) { const s = el("span", n >= 0 ? "up" : "down", pct(n)); if (label) s.textContent = label + " " + s.textContent; return s; }
 function badge(text, kind) { return el("span", "badge b-" + kind, text); }
@@ -193,7 +252,12 @@ function calloutRow(c) {
     const left = Math.max(0, Math.round((c.called_at + plan.track_hours * 3600 - Date.now()/1000) / 60));
     row.append(el("div", "sub plan", "Sell at " + price(c.entry_price * (1 + plan.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + plan.stop_loss_pct/100)) + " · " + left + "m left"));
   }
-  links(row, c); return row;
+  links(row, c);
+  if (c.category !== "MY BAG" && !taken.has(c.id)) {
+    const b = el("button", "take", "I took this"); b.onclick = async ev => { ev.stopPropagation(); try { const r = await post("/api/journal/take", {signal_id: c.id}); taken.add(c.id); say("Logged in your journal - add your notes there."); b.remove(); } catch (e) { say(e.message); } };
+    row.querySelector(".links").append(b);
+  } else if (taken.has(c.id)) row.querySelector(".links").append(el("span", "", "in journal"));
+  return row;
 }
 function nearRow(p) {
   const row = el("div", "row"), top = el("div", "top");
@@ -226,7 +290,7 @@ function statChip(name, s) {
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .18); } catch (e) {} }
 
 function render(s) {
-  termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan;
+  termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
   $("ver").textContent = "v" + s.version;
   const stale = s.updated && Date.now()/1000 - s.updated > 120;
   $("status").className = stale ? "stale" : "";
@@ -280,6 +344,113 @@ $("save").onclick = async () => {
   const body = {}; for (const f of $("form").elements) if (f.name) body[f.name] = f.value;
   try { await post("/api/config", body); $("dlg").close(); say("Settings saved."); } catch (e) { say(e.message); }
 };
+
+// ---------------- journal ----------------
+let jdata = null, view = "dash";
+const usd = n => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const cls = n => n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : "";
+function card(label, value, c, note) { const d = el("div", "card"); d.append(el("b", "", label), el("span", c || "", value)); if (note) d.append(el("small", "", note)); return d; }
+function showView(v) {
+  view = v; $("tabDash").className = v === "dash" ? "on" : ""; $("tabJournal").className = v === "journal" ? "on" : "";
+  document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
+  $("stats").style.display = v === "dash" ? "" : "none";
+  if (v === "journal") loadJournal();
+}
+$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal");
+async function loadJournal() {
+  try { jdata = await (await fetch("/api/journal", {headers: {"X-Token": TOKEN}})).json(); renderJournal(); } catch (e) { say("Could not load the journal"); }
+}
+function renderJournal() {
+  const st = jdata.stats, cards = $("cards"); cards.replaceChildren();
+  $("csv").href = "/api/journal.csv?t=" + TOKEN;
+  if (!st.closed) {
+    cards.append(card("Trades", String(jdata.trades.length), "", st.open + " open"));
+    cards.append(card("Getting started", "Log trades", "", "Coins bought in a watched wallet log themselves. Press \"I took this\" on a signal, or Add trade."));
+  } else {
+    cards.append(card("Net P&L", usd(st.total_pnl_usd), cls(st.total_pnl_usd), st.closed + " closed · " + st.open + " open"),
+      card("Win rate", st.win_rate_pct + "%", "", "avg win " + usd(st.avg_win_usd) + " · avg loss " + usd(st.avg_loss_usd)),
+      card("Profit factor", st.profit_factor == null ? "∞" : String(st.profit_factor), st.profit_factor == null || st.profit_factor >= 1 ? "up" : "down", "gross wins ÷ gross losses; above 1 makes money"),
+      card("Expectancy", usd(st.expectancy_usd), cls(st.expectancy_usd), "average result per trade"),
+      card("Max drawdown", usd(-st.max_drawdown_usd), st.max_drawdown_usd ? "down" : "", "worst fall from a high"),
+      card("Biggest win / loss", usd(st.largest_win_usd), "up", "loss " + usd(st.largest_loss_usd)),
+      card("Streaks", st.best_streak + "W / " + st.worst_streak + "L", "", "longest winning / losing run"),
+      card("Avg hold", st.avg_hold_min < 120 ? st.avg_hold_min + "m" : (st.avg_hold_min / 60).toFixed(1) + "h", "", ""));
+  }
+  drawCurve(st.curve || []);
+  const breaks = $("breaks"); breaks.replaceChildren();
+  const sections = [["By setup", st.by_setup], ["Plan discipline", st.by_plan], ["Mistakes (cost)", st.by_mistake], ["By feeling", st.by_emotion],
+                    ["By caller", st.by_caller], ["Hour you entered", st.by_hour], ["Day of week", st.by_weekday], ["How it was logged", st.by_source]];
+  for (const [title, data] of sections) {
+    if (!data || !Object.keys(data).length) continue;
+    const b = el("div", "break"); b.append(el("h3", "", title));
+    for (const [k, v] of Object.entries(data).sort((a, b) => b[1].pnl_usd - a[1].pnl_usd)) {
+      const r = el("div", "brow"); r.append(el("span", "", k.replace("tg:", "") + " · " + v.trades + " · " + v.win_rate_pct + "% win"), el("span", cls(v.pnl_usd), usd(v.pnl_usd))); b.append(r);
+    }
+    breaks.append(b);
+  }
+  const body = $("tradeRows"); body.replaceChildren();
+  if (!jdata.trades.length) { const tr = el("tr"), td = el("td", "note", "No trades yet."); td.colSpan = 10; tr.append(td); body.append(tr); }
+  for (const t of jdata.trades) {
+    const tr = el("tr"); tr.onclick = () => openTrade(t);
+    const pl = t.status === "open" ? el("span", "", "open") : el("span", cls(t.pnl_usd), usd(t.pnl_usd) + (t.pnl_pct == null ? "" : " (" + pct(t.pnl_pct) + ")"));
+    const cells = [new Date(t.opened_at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}),
+      "$" + t.symbol + (t.source === "manual" ? "" : " · " + t.source), t.setup || "—", usd(t.size_usd),
+      (t.entry_price ? price(t.entry_price) : "—") + " → " + (t.exit_price ? price(t.exit_price) : "…"), pl,
+      t.followed_plan == null ? "—" : t.followed_plan ? "yes" : "no", (t.mistakes || "—").split(",").join(", "),
+      (t.emotion || "—") + (t.rating ? " · " + "★".repeat(t.rating) : ""), t.notes || ""];
+    cells.forEach((c, i) => { const td = el("td", i === 9 ? "note" : ""); typeof c === "string" ? td.textContent = c : td.append(c); tr.append(td); });
+    body.append(tr);
+  }
+}
+function drawCurve(points) {
+  const svg = $("curve"); svg.replaceChildren();
+  const NS = "http://www.w3.org/2000/svg", mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.append(e); return e; };
+  if (points.length < 2) { const t = mk("text", {x: 500, y: 85, "text-anchor": "middle", fill: "#454a55", "font-size": 13}); t.textContent = "Your equity curve appears after two closed trades."; return; }
+  const ys = [0, ...points.map(p => p.equity)], lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const X = i => 10 + i * 980 / (points.length), Y = v => 150 - (v - lo) / span * 140;
+  mk("line", {x1: 0, x2: 1000, y1: Y(0), y2: Y(0), stroke: "#1f222a", "stroke-dasharray": "4 4"});
+  const d = "M" + X(0) + " " + Y(0) + points.map((p, i) => " L" + X(i + 1) + " " + Y(p.equity)).join("");
+  const last = points[points.length - 1].equity;
+  mk("path", {d, fill: "none", stroke: last >= 0 ? "#16c784" : "#ea3943", "stroke-width": 2, "vector-effect": "non-scaling-stroke"});
+}
+function chips(box, options, chosen, multi) {
+  box.replaceChildren();
+  for (const o of options) {
+    const c = el("span", "chip" + (chosen.includes(o) ? " on" : ""), o);
+    c.onclick = () => { if (!multi) box.querySelectorAll(".chip").forEach(x => x !== c && x.classList.remove("on")); c.classList.toggle("on"); };
+    box.append(c);
+  }
+}
+const picked = box => [...box.querySelectorAll(".chip.on")].map(c => c.textContent);
+function openTrade(t) {
+  t = t || {}; const f = $("tform");
+  $("tTitle").textContent = t.id ? "$" + t.symbol + " trade" : "Add a trade";
+  for (const name of ["id", "symbol", "setup", "entry_price", "exit_price", "size_usd", "fees_usd", "notes", "address"]) f.elements[name].value = t[name] == null ? "" : t[name];
+  f.elements.followed_plan.value = t.followed_plan == null ? "" : String(t.followed_plan);
+  f.elements.rating.value = t.rating == null ? "" : String(t.rating);
+  chips($("mistakeChips"), jdata.mistakes, (t.mistakes || "").split(","), true);
+  chips($("emotionChips"), jdata.emotions, [t.emotion || ""], false);
+  $("tDelete").style.display = t.id ? "" : "none";
+  $("tdlg").showModal();
+}
+$("addTrade").onclick = () => openTrade(null);
+$("tCancel").onclick = () => $("tdlg").close();
+$("tSave").onclick = async () => {
+  const f = $("tform"), body = {};
+  for (const name of ["id", "symbol", "setup", "entry_price", "exit_price", "size_usd", "fees_usd", "notes", "address", "followed_plan", "rating"]) body[name] = f.elements[name].value.trim();
+  if (!body.id) delete body.id;
+  body.symbol = body.symbol.replace(/^\$/, "");
+  body.mistakes = picked($("mistakeChips")).join(","); body.emotion = picked($("emotionChips"))[0] || "";
+  const existing = jdata.trades.find(t => String(t.id) === body.id);
+  if (body.exit_price && !(existing && existing.closed_at)) body.closed_at = Date.now() / 1000;
+  if (!body.exit_price) body.closed_at = "";
+  try { await post("/api/journal/save", body); $("tdlg").close(); loadJournal(); } catch (e) { say(e.message); }
+};
+$("tDelete").onclick = async () => {
+  if (!confirm("Delete this trade from your journal?")) return;
+  try { await post("/api/journal/delete", {id: $("tform").elements.id.value}); $("tdlg").close(); loadJournal(); } catch (e) { say(e.message); }
+};
+setInterval(() => { if (view === "journal" && !$("tdlg").open) loadJournal(); }, 15000);
 refresh(); setInterval(refresh, 3000);
 </script></body></html>
 """

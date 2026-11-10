@@ -138,6 +138,23 @@ gaps from −10% to −80% between checks counts as −80%.
 - **Daily summary** to Discord or Telegram at 22:00 (change or turn off in Settings): signals
   closed, win rate, average, best and worst, and what the suggested sizes would have made.
 
+## Trading journal
+
+The **Journal** tab (top left) keeps your real trades, the way stock traders do.
+
+- **Logs itself.** A coin landing in a watched wallet opens a trade; it closes when the coin
+  leaves. **I took this** on a signal logs it with the suggested size and closes it when the
+  signal closes. **Add trade** covers anything else. Automatic prices are the market price when
+  the app saw the trade, so click any trade to correct entry, exit, size or fees.
+- **Your notes on each trade:** did you follow your plan, mistakes (FOMO, chased a pump, ignored
+  stop, sold too early, held too long, oversized, revenge trade, no plan, ignored warning), how you
+  felt, a 1–5 rating of how well you traded it (not how it paid), and free notes.
+- **Stats:** net P&L, win rate, average win and loss, profit factor, expectancy per trade, max
+  drawdown, biggest win and loss, streaks, average hold, and an equity curve.
+- **Breakdowns** by setup, plan discipline, mistake (what each one cost you), feeling, caller,
+  hour you entered, day of week, and how the trade was logged.
+- **Export CSV** for Excel or Google Sheets. The nightly summary includes your journal P&L.
+
 ## Chrome extension (for Axiom)
 
 The installer puts the extension in `%LOCALAPPDATA%\Programs\CalloutMaster\extension`

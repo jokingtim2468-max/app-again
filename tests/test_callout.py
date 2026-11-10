@@ -643,5 +643,131 @@ class AddOnTests(unittest.TestCase):
             self.assertEqual(t.recent()[0]["callers"], "tg:x")
 
 
+
+class JournalTests(unittest.TestCase):
+    def setUp(self):
+        from callout_master.journal import Journal
+        self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
+        self.t = Tracker(Path(self.dir.name) / "callouts.db")
+        self.j = Journal(Path(self.dir.name) / "callouts.db")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_manual_trades_and_trader_stats(self):
+        day = 1_700_000_000
+        for i, (entry, exit_, size) in enumerate([(1, 1.5, 100), (1, 0.8, 100), (1, 1.2, 200), (1, 0.5, 50)]):
+            self.j.save({"symbol": f"C{i}", "entry_price": entry, "exit_price": exit_, "size_usd": size,
+                         "opened_at": day + i * 3600, "closed_at": day + i * 3600 + 600, "setup": "MIGRATED" if i % 2 else "NEW PAIR",
+                         "followed_plan": 1 if i < 2 else 0, "mistakes": "FOMO, oversized" if i == 3 else ""})
+        self.j.save({"symbol": "OPEN", "entry_price": 1, "size_usd": 10})
+        st = self.j.report()["stats"]
+        self.assertEqual((st["closed"], st["open"]), (4, 1))
+        self.assertEqual(st["total_pnl_usd"], 50 - 20 + 40 - 25)               # 45
+        self.assertEqual(st["win_rate_pct"], 50.0)
+        self.assertEqual(st["profit_factor"], round(90 / 45, 2))
+        self.assertEqual(st["expectancy_usd"], 11.25)
+        self.assertEqual(st["max_drawdown_usd"], 25.0)                         # 70 high -> 45
+        self.assertEqual((st["best_streak"], st["worst_streak"]), (1, 1))
+        self.assertEqual([p["equity"] for p in st["curve"]], [50, 30, 70, 45])
+        self.assertEqual(st["by_mistake"]["FOMO"]["pnl_usd"], -25)
+        self.assertEqual(st["by_plan"]["broke plan"]["pnl_usd"], 15)
+        self.assertEqual(st["avg_hold_min"], 10.0)
+
+    def test_validation(self):
+        for bad in ({"entry_price": 1}, {"symbol": "X", "rating": 9}, {"symbol": "X", "size_usd": -5}, {"symbol": "X", "entry_price": "abc"}):
+            with self.assertRaises(ValueError):
+                self.j.save(bad)
+
+    def test_edit_and_delete(self):
+        tid = self.j.save({"symbol": "X", "entry_price": 1, "size_usd": 100})
+        self.j.save({"id": tid, "exit_price": 2, "closed_at": 5, "notes": "took profit early", "emotion": "calm", "rating": 4})
+        t = self.j.trades()[0]
+        self.assertEqual((t["status"], t["pnl_usd"], t["notes"], t["rating"]), ("closed", 100.0, "took profit early", 4))
+        self.j.delete(tid)
+        self.assertEqual(self.j.trades(), [])
+
+    def test_took_signal_follows_it_and_fees(self):
+        self.t.record("solana", "A", "MOON", "", 70, 1.0, 1000, "MIGRATED", size_usd=100, callers=["tg:calls"])
+        sid = self.t.last_callout("solana", "A")["id"]
+        self.j.take(sid, 3.0)
+        self.assertEqual(self.j.take(sid, 3.0), self.j.trades()[0]["id"])     # only once
+        self.assertEqual(self.j.taken_ids(), [sid])
+        t = self.j.trades()[0]
+        self.assertEqual((t["setup"], t["callers"], t["fees_usd"], t["status"]), ("MIGRATED", "tg:calls", 3.0, "open"))
+        self.j.close_for_signal(sid, 1.2, 2000)
+        self.assertEqual(self.j.trades()[0]["pnl_usd"], 17.0)
+
+    def test_taking_a_closed_signal_logs_its_result(self):
+        self.t.record("solana", "A", "MOON", "", 70, 1.0, 1000, size_usd=50)
+        self.t.update("solana", "A", 0.7, Config(), 1100)
+        self.j.take(self.t.last_callout("solana", "A")["id"], 0)
+        t = self.j.trades()[0]
+        self.assertEqual((t["status"], t["exit_price"], t["pnl_usd"]), ("closed", 0.7, -15.0))
+
+    def test_csv_export(self):
+        self.j.save({"symbol": "Pokémon", "entry_price": 1, "exit_price": 1.1, "size_usd": 10, "closed_at": 5, "notes": 'said "moon", left'})
+        rows = list(__import__("csv").reader(self.j.csv().splitlines()))
+        self.assertEqual(rows[0][:3], ["id", "source", "symbol"])
+        self.assertEqual((rows[1][2], rows[1][11], rows[1][-1]), ("Pokémon", "1.0", 'said "moon", left'))
+
+
+class JournalWiringTests(unittest.TestCase):
+    def test_wallet_buy_and_sell_land_in_journal(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.discover = lambda chains: {}
+            src.wallet = {}
+            src.fetch_pairs = lambda chain, addrs: {a: pair(baseToken={"address": a, "symbol": "BAG", "name": "b"}) for a in addrs}
+            m = Monitor(Config(wallets=["W"]), Path(d), src=src)
+            m._say = lambda text: text
+            m.poll()
+            src.wallet, m.last_wallet = {"NewCoin": 50_000}, 0
+            m.poll()
+            t = m.journal.trades()[0]
+            self.assertEqual((t["source"], t["symbol"], t["size_usd"], t["setup"], t["status"]), ("wallet", "BAG", 50.0, "own pick", "open"))
+            src.wallet, m.last_wallet = {}, 0
+            m.poll()
+            self.assertEqual(m.journal.trades()[0]["status"], "closed")
+
+    def test_server_journal_api(self):
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            m._say = lambda text: text
+            m.poll()
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+            def call(path, body=None, token=True):
+                req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                             headers={"X-Token": srv.token} if token else {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, r.read().decode("utf-8-sig")
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read().decode()
+            try:
+                self.assertEqual(call("/api/journal", token=False)[0], 404)       # private
+                self.assertEqual(call("/api/journal/take", {"signal_id": 999})[0], 400)
+                sid = m.state["callouts"][0]["id"]
+                self.assertEqual(call("/api/journal/take", {"signal_id": sid})[0], 200)
+                self.assertEqual(call("/api/journal/save", {"symbol": "X", "rating": 7})[0], 400)
+                tid = json.loads(call("/api/journal/save", {"symbol": "X", "entry_price": 1, "exit_price": 2, "size_usd": 5})[1])["id"]
+                report = json.loads(call("/api/journal")[1])
+                self.assertEqual(len(report["trades"]), 2)
+                self.assertIn("FOMO", report["mistakes"])
+                self.assertEqual(call(f"/api/journal.csv?t=wrong", token=False)[0], 404)
+                code, text = call(f"/api/journal.csv?t={srv.token}", token=False)
+                self.assertEqual(code, 200)
+                self.assertIn("MOON", text)
+                self.assertEqual(call("/api/journal/delete", {"id": tid})[0], 200)
+                m.poll()
+                self.assertEqual(m.state["taken"], [sid])
+            finally:
+                srv.shutdown(); srv.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

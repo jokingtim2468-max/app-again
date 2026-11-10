@@ -47,6 +47,17 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.state)
             if self.path == "/api/config" and self._authed():
                 return self._send(200, asdict(monitor.cfg))
+            if self.path == "/api/journal" and self._authed():
+                return self._send(200, monitor.journal.report())
+            if self.path.startswith("/api/journal.csv?t=") and secrets.compare_digest(self.path.split("=", 1)[1], token):
+                data = monitor.journal.csv().encode("utf-8-sig")  # BOM so Excel reads the emoji/accents
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="trading-journal.csv"')
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             self._send(404, {"error": "not found"})
 
         def do_POST(self):
@@ -59,12 +70,18 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     if not 32 <= len(address) <= 44:
                         raise ValueError("that does not look like a contract address")
                     monitor.commands.put(("watch", {"address": address}))
+                elif self.path == "/api/journal/save":
+                    return self._send(200, {"id": monitor.journal.save(body)})
+                elif self.path == "/api/journal/delete":
+                    monitor.journal.delete(int(body["id"]))
+                elif self.path == "/api/journal/take":
+                    return self._send(200, {"id": monitor.journal.take(int(body["signal_id"]), monitor.cfg.round_trip_cost_pct)})
                 elif self.path == "/api/config":
                     copy.deepcopy(monitor.cfg).apply(body)  # validate before queueing
                     monitor.commands.put(("config", body))
                 else:
                     return self._send(404, {"error": "not found"})
-            except (ValueError, TypeError, AttributeError) as exc:
+            except (ValueError, TypeError, AttributeError, KeyError) as exc:
                 return self._send(400, {"error": str(exc)})
             self._send(200, {"ok": True})
 
