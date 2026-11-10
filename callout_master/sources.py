@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import urllib.error
 import urllib.request
+
+log = logging.getLogger("callout.sources")
 
 DEX = "https://api.dexscreener.com"
 RUGCHECK = "https://api.rugcheck.xyz/v1"
@@ -14,11 +17,23 @@ BONDING_GECKO_DEXES = {"pump-fun", "meteora-dbc", "raydium-launchlab", "four-mem
 DISCOVERY_PATHS = ("/token-boosts/latest/v1", "/token-boosts/top/v1", "/token-profiles/latest/v1")
 
 
+def _where(url: str) -> str:
+    """Host and path for logs: never the query string, which can hold API keys."""
+    return url.split("?", 1)[0].split("//", 1)[-1][:120]
+
+
 def get_json(url: str, timeout: float = 15, headers: dict | None = None):
     req = urllib.request.Request(
         url, headers={"User-Agent": "callout-master", "Accept": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        log.warning("%s answered HTTP %s", _where(url).split("/")[0], exc.code)
+        raise
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        log.warning("%s failed: %s", _where(url).split("/")[0], getattr(exc, "reason", exc))
+        raise
 
 
 def discover(chains: list[str], fetch=get_json) -> dict[tuple[str, str], int]:
@@ -106,9 +121,14 @@ def sol_balance(rpc: str, wallet: str, post=None) -> float | None:
 def _rpc_post(url: str, method: str, params: list):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "User-Agent": "callout-master"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        data = json.loads(resp.read().decode())
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode())
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        log.warning("Solana RPC %s (%s) failed: %s", _where(url).split("/")[0], method, getattr(exc, "reason", exc))
+        raise
     if "error" in data:
+        log.warning("Solana RPC %s refused %s: %s", _where(url).split("/")[0], method, data["error"].get("message"))
         raise ValueError(data["error"].get("message", "rpc error"))
     return data["result"]
 

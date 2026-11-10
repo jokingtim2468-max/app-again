@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import logging
 import re
 import time
 import urllib.error
@@ -12,6 +13,7 @@ from .config import Config
 from .twitter import extract_addresses
 
 POST_RE = re.compile(r'<div class="tgme_widget_message_wrap.*?(?=<div class="tgme_widget_message_wrap|\Z)', re.S)
+log = logging.getLogger("callout.telegram")
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{4,64}$")
 
 
@@ -60,10 +62,12 @@ class TelegramFeed:
                 continue
             try:
                 posts = parse_posts(self.fetch(channel))
-            except (urllib.error.URLError, TimeoutError, ValueError):
+            except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+                log.warning("t.me/s/%s failed: %s", channel, getattr(exc, "reason", exc))
                 failed.append(channel)
                 continue
             if not posts and channel not in self.last_id:
+                log.warning("Telegram channel %s has no public page (private, renamed or deleted)", channel)
                 failed.append(channel)  # private channel, wrong name, or preview disabled
                 continue
             first_look = channel not in self.last_id

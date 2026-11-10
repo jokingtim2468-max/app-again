@@ -13,7 +13,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__, alerts, signals, sources
+from . import __version__, alerts, diagnostics, signals, sources
 from .config import Config
 from .tracker import Tracker
 from .journal import Journal
@@ -32,6 +32,9 @@ class Monitor:
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
         self.last_paper_snap = 0.0
+        self.log_dir = data_dir / "logs"
+        self.health = {"started": time.time(), "polls": 0, "poll_failures": 0, "last_poll_s": 0.0}
+        self.last_report_day = ""
         self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
         self.tg = tgfeed or TelegramFeed(cfg)
@@ -260,6 +263,10 @@ class Monitor:
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
             "taken": self.journal.taken_ids(),
+            "health": {"problems_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600)),
+                       "errors_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600) if p["level"] in ("ERROR", "CRITICAL")),
+                       "suggestions": len(diagnostics.suggest(cfg, self.tracker.db.execute(
+                           "SELECT * FROM callouts WHERE status!='open'").fetchall()))},
             "mode": cfg.mode,
             "paper": {"equity_usd": round(self.paper.equity(), 2), "pending": len(self.paper.report()["pending"])},
             "pnl_to_check": self.book.pending(),
@@ -491,14 +498,27 @@ class Monitor:
         return text
 
     def run_forever(self) -> None:
-        print(f"Watching {', '.join(self.cfg.chains)} every {self.cfg.poll_seconds}s.", flush=True)
+        log = diagnostics.log
+        log.info("engine %s started, mode %s, watching %s", __version__, self.cfg.mode, ", ".join(self.cfg.chains))
         while not self.stop.is_set():
             started = time.time()
             try:
                 self.poll()
-                print(f"[{time.strftime('%H:%M:%S')}] watching {len(self.watch)} tokens", flush=True)
-            except Exception as exc:  # keep the monitor alive through any single bad cycle
-                print(f"[warn] poll failed: {exc!r}", file=sys.stderr)
+                self.health["polls"] += 1
+            except Exception:  # keep the monitor alive through any single bad cycle
+                self.health["poll_failures"] += 1
+                log.exception("scan failed")
+            self.health["last_poll_s"] = time.time() - started
+            if self.health["last_poll_s"] > self.cfg.poll_seconds:
+                log.warning("scan took %.0fs, longer than the %ss interval (watching %s coins)",
+                            self.health["last_poll_s"], self.cfg.poll_seconds, len(self.watch))
+            day = time.strftime("%Y-%m-%d")
+            if day != self.last_report_day and self.health["polls"] > 0:
+                self.last_report_day = day
+                try:
+                    diagnostics.save_report(self)
+                except Exception:
+                    log.exception("daily report could not be saved")
             next_scan = started + self.cfg.poll_seconds
             # Paper orders fill when their reaction delay is up, not at the next scan.
             while not self.stop.is_set() and time.time() < next_scan:
@@ -508,5 +528,5 @@ class Monitor:
                 if due and time.time() >= due:
                     try:
                         self.fill_due(time.time())
-                    except Exception as exc:
-                        print(f"[warn] paper fill failed: {exc!r}", file=sys.stderr)
+                    except Exception:
+                        diagnostics.log.exception("paper fill failed")

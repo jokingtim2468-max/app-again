@@ -76,6 +76,13 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #msg{color:var(--amber);font-size:11px}
+#hdot{color:var(--green)}#hdot.warn{color:var(--amber)}#hdot.bad{color:var(--red)}
+.tip{border:1px solid var(--line);padding:9px 11px;margin-bottom:8px}
+.tip b{display:block;margin-bottom:3px}.tip .m{font-size:12px}
+.tip .actions{margin-top:8px;justify-content:flex-start}
+.prob{font-family:var(--mono);font-size:11px;padding:5px 0;border-bottom:1px solid var(--line);color:var(--mute);overflow-wrap:anywhere}
+.prob .ERROR,.prob .CRITICAL{color:var(--red)}.prob .WARNING{color:var(--amber)}
+.prob pre{white-space:pre-wrap;color:var(--dim);margin:4px 0 0;max-height:120px;overflow:auto}
 .tabs{display:flex;gap:2px;margin-left:10px}
 .tabs button{border:0;background:none;color:var(--mute);padding:5px 10px}
 .tabs button.on{color:var(--text);background:var(--hover)}
@@ -144,6 +151,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <input id="add" placeholder="Paste a contract address to watch">
   <button id="addBtn">Watch</button>
   <label><input type="checkbox" id="sound" checked> Sound</label>
+  <button id="healthBtn" title="Health, suggestions and the report for Claude"><span id="hdot">●</span> Health</button>
   <button id="settingsBtn">Settings</button>
 </header>
 <div id="banner"></div>
@@ -205,6 +213,19 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
     <label>Contract address<input name="address"></label>
     <div class="actions"><button type="button" id="tDelete" class="danger" style="margin-right:auto">Delete</button><button type="button" id="tCancel">Cancel</button><button class="primary" id="tSave" type="button">Save</button></div>
   </form>
+</dialog>
+<dialog id="hdlg" style="width:760px"><h2>Health &amp; improvements</h2>
+  <div class="m" id="hsum" style="font-size:12px;margin-bottom:10px"></div>
+  <h3 style="padding:6px 0">Suggested changes <span class="m">(from the app's own results — nothing changes until you press Apply)</span></h3>
+  <div id="htips"></div>
+  <h3 style="padding:12px 0 6px">Problems</h3>
+  <div id="hprobs" style="max-height:220px;overflow:auto"></div>
+  <h3 style="padding:12px 0 6px">Fix it with Claude</h3>
+  <div class="m" style="font-size:12px;line-height:1.6">Copies a ready-made prompt: problems, results, paper account, suggestions and settings (secrets blanked out). Paste it into Claude Code with this app's repository open. A copy is also saved every day.</div>
+  <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">
+    <button class="primary" id="hcopy" type="button">Copy report for Claude</button><button id="hsave" type="button">Save report to file</button>
+    <span class="m" id="hpath" style="font-size:11px;align-self:center"></span>
+    <button id="hclose" type="button" style="margin-left:auto">Close</button></div>
 </dialog>
 <dialog id="dlg"><h2>Settings</h2>
   <form id="form" method="dialog">
@@ -350,6 +371,11 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
   if (s.mode) showMode(s.mode);
+  if (s.health) {
+    const hd = $("hdot"); hd.className = s.health.errors_1h ? "bad" : s.health.problems_1h > 20 ? "warn" : "";
+    $("healthBtn").title = s.health.errors_1h + " errors and " + s.health.problems_1h + " warnings in the last hour" + (s.health.suggestions ? " · " + s.health.suggestions + " suggestion(s)" : "");
+    $("healthBtn").lastChild.textContent = " Health" + (s.health.suggestions ? " (" + s.health.suggestions + ")" : "");
+  }
   if (s.paper) $("tabPaper").textContent = "Paper " + usd(s.paper.equity_usd) + (s.paper.pending ? " · " + s.paper.pending + " pending" : "");
   $("tabJournal").textContent = "P&L / Journal" + (s.pnl_to_check ? " (" + s.pnl_to_check + " to check)" : "");
   $("ver").textContent = "v" + s.version;
@@ -633,6 +659,42 @@ $("paperReset").onclick = async () => {
   try { await post("/api/paper/reset", {start_usd: Number(v)}); loadPaper(); say("Paper account reset."); } catch (e) { say(e.message); }
 };
 setInterval(() => { if (view === "paper") loadPaper(); }, 5000);
+
+// ---------------- health ----------------
+let report = "";
+async function loadHealth() {
+  let d; try { d = await (await fetch("/api/diagnostics", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { say("Engine not responding"); return; }
+  report = d.report;
+  const h = d.health, up = (Date.now() / 1000 - h.started) / 3600;
+  $("hsum").textContent = "Engine up " + up.toFixed(1) + " h · " + h.polls + " scans · last scan " + h.last_poll_s.toFixed(1) + " s · " + h.poll_failures + " failed scans · logs: " + d.log_dir;
+  const tips = $("htips"); tips.replaceChildren();
+  if (!d.suggestions.length) tips.append(el("div", "m", "Nothing to suggest yet. Each suggestion needs at least 10–15 closed signals of its kind, so they start appearing after a few days."));
+  for (const t of d.suggestions) {
+    const box = el("div", "tip"); box.append(el("b", "", t.title), el("div", "m", t.why));
+    const row = el("div", "actions"), yes = el("button", "primary", "Apply"), no = el("button", "", "Dismiss");
+    yes.type = no.type = "button";
+    yes.onclick = () => tipAction(t.id, "apply"); no.onclick = () => tipAction(t.id, "dismiss");
+    row.append(yes, no); box.append(row); tips.append(box);
+  }
+  const probs = $("hprobs"); probs.replaceChildren();
+  if (!d.problems.length) probs.append(el("div", "m", "No problems recorded."));
+  for (const p of d.problems) {
+    const r = el("div", "prob"); const lvl = el("span", p.level, p.level + " ");
+    r.append(lvl, document.createTextNode(p.count + "× " + p.source.replace("callout.", "") + ": " + p.message + " · last " + new Date(p.last * 1000).toLocaleTimeString()));
+    if (p.trace) r.append(el("pre", "", p.trace));
+    probs.append(r);
+  }
+}
+async function tipAction(id, action) {
+  try { await post("/api/suggestion", {id, action}); say(action === "apply" ? "Applied." : "Dismissed."); loadHealth(); } catch (e) { say(e.message); }
+}
+$("healthBtn").onclick = () => { $("hpath").textContent = ""; loadHealth(); $("hdlg").showModal(); };
+$("hclose").onclick = () => $("hdlg").close();
+$("hcopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(report); $("hpath").textContent = "Copied - paste it into Claude Code."; }
+  catch (e) { $("hpath").textContent = "Couldn't copy here - use Save report to file."; }
+};
+$("hsave").onclick = async () => { try { const r = await post("/api/report/save", {}); $("hpath").textContent = "Saved: " + r.path; } catch (e) { say(e.message); } };
 refresh(); setInterval(refresh, 3000);
 </script></body></html>
 """

@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import secrets
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import diagnostics
 from .monitor import Monitor
 from .ui import PAGE
 
@@ -47,6 +49,13 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.state)
             if self.path == "/api/config" and self._authed():
                 return self._send(200, asdict(monitor.cfg))
+            if self.path == "/api/diagnostics" and self._authed():
+                rows = monitor.tracker.db.execute("SELECT * FROM callouts").fetchall()
+                return self._send(200, {
+                    "health": monitor.health, "log_dir": str(monitor.log_dir),
+                    "problems": diagnostics.RECORDER.recent(),
+                    "suggestions": diagnostics.suggest(monitor.cfg, rows, monitor.paper.report()),
+                    "report": diagnostics.build_report(monitor)})
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/pnl" and self._authed():
@@ -76,6 +85,18 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     monitor.commands.put(("watch", {"address": address}))
                 elif self.path == "/api/journal/save":
                     return self._send(200, {"id": monitor.journal.save(body)})
+                elif self.path == "/api/suggestion":
+                    rows = monitor.tracker.db.execute("SELECT * FROM callouts").fetchall()
+                    tip = next((t for t in diagnostics.suggest(monitor.cfg, rows, monitor.paper.report())
+                                if t["id"] == body.get("id")), None)
+                    if tip is None:
+                        raise ValueError("that suggestion no longer applies")
+                    if body.get("action") == "apply":
+                        monitor.apply_settings(tip["change"])
+                        logging.getLogger("callout.suggestions").info("applied: %s", tip["title"])
+                    monitor.apply_settings({"dismissed_suggestions": [*monitor.cfg.dismissed_suggestions, tip["id"]]})
+                elif self.path == "/api/report/save":
+                    return self._send(200, {"path": str(diagnostics.save_report(monitor))})
                 elif self.path == "/api/paper/reset":
                     monitor.paper.reset(float(body.get("start_usd") or monitor.cfg.paper_start_usd))
                 elif self.path == "/api/pnl/flow":
@@ -93,6 +114,9 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     return self._send(404, {"error": "not found"})
             except (ValueError, TypeError, AttributeError, KeyError) as exc:
                 return self._send(400, {"error": str(exc)})
+            except Exception:
+                logging.getLogger("callout.server").exception("request %s failed", self.path)
+                return self._send(500, {"error": "something went wrong - it is in the log"})
             self._send(200, {"ok": True})
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)

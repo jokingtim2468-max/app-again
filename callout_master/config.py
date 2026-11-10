@@ -102,6 +102,8 @@ class Config:
     #       "real"  = signals go to you (phone, desktop) to trade yourself; the paper account pauses.
     mode: str = "paper"
 
+    dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
+
     # App
     port: int = 8765
     terminal_url: str = "https://axiom.trade/meme/{pair}"  # trade link shown for Solana coins

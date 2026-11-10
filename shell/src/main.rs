@@ -5,6 +5,7 @@
 //! when the app opens and again when it closes.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -17,6 +18,17 @@ use wry::WebViewBuilder;
 
 /// Exit code the engine returns when it has started an installer.
 const UPDATE_LAUNCHED: i32 = 10;
+
+/// Appends a line to %APPDATA%\CalloutMaster\logs\app.log (next to the engine's log).
+fn log_line(msg: &str) {
+    let base = std::env::var_os("APPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let dir = base.join("CalloutMaster").join("logs");
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("app.log")) {
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = writeln!(f, "{secs} {msg}");
+    }
+}
 
 fn engine(args: &[&str]) -> Command {
     let mut exe = std::env::current_exe().expect("own path");
@@ -49,17 +61,20 @@ fn start_engine(port: u16) -> Option<Child> {
     let mut child = engine(&["serve", "--port", &port.to_string(), "--exit-with-parent"])
         .stdin(Stdio::piped()) // the engine stops when this pipe closes, even if we crash
         .spawn()
+        .map_err(|e| log_line(&format!("could not start the engine: {e}")))
         .ok()?;
     let deadline = Instant::now() + Duration::from_secs(30);
     while Instant::now() < deadline {
         if TcpStream::connect(("127.0.0.1", port)).is_ok() {
             return Some(child);
         }
-        if matches!(child.try_wait(), Ok(Some(_))) {
+        if let Ok(Some(status)) = child.try_wait() {
+            log_line(&format!("engine exited during start-up: {status}"));
             return None;
         }
         std::thread::sleep(Duration::from_millis(150));
     }
+    log_line("engine did not answer within 30 seconds");
     let _ = child.kill();
     None
 }
@@ -68,11 +83,13 @@ fn main() -> wry::Result<()> {
     // Update on open: if a newer release exists the installer takes over and relaunches us.
     if let Ok(status) = engine(&["update", "--relaunch"]).status() {
         if status.code() == Some(UPDATE_LAUNCHED) {
+            log_line("update found on open: installer started");
             return Ok(());
         }
     }
 
     let port = free_port();
+    log_line(&format!("app opened, engine on port {port}"));
     let mut child = start_engine(port);
 
     let event_loop = EventLoop::new();

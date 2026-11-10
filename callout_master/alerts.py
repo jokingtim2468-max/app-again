@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 import urllib.error
 import urllib.parse
@@ -103,4 +104,4 @@ def send(text: str, cfg: Config) -> None:
         try:
             _post(url, payload)
         except (urllib.error.URLError, TimeoutError) as exc:
-            print(f"[warn] {name} alert failed: {exc}", file=sys.stderr)
+            logging.getLogger("callout.alerts").warning("%s alert not delivered: %s", name, getattr(exc, "reason", exc))

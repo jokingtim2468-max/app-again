@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from . import __version__, updater
+from . import __version__, diagnostics, updater
 from .config import Config, default_data_dir
 from .monitor import Monitor
 
@@ -29,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     args.data_dir.mkdir(parents=True, exist_ok=True)
+    diagnostics.setup_logging(args.data_dir)
+    sys.excepthook = lambda *exc: diagnostics.log.critical("crashed", exc_info=exc)
     cfg = Config.load(args.data_dir)
 
     if args.command == "update":

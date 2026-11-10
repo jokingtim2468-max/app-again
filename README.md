@@ -247,6 +247,26 @@ Posts already on a channel when the app starts are shown but not counted.
 Settings → Discord webhook URL (Server Settings → Integrations → Webhooks), or a Telegram bot
 token and chat ID (create a bot with @BotFather).
 
+## Logs, health and getting fixes
+
+- **Logs** are in `%APPDATA%\CalloutMaster\logs`: `engine.log` (data-source failures, alerts
+  that didn't send, update checks, crashes with full error details; 5 files of 2 MB, oldest
+  dropped) and `app.log` (the window: start-up problems and updates).
+- **Health** (top right) turns amber or red when problems pile up. It shows the problems,
+  grouped, with error details.
+- **Suggested changes:** the app reads its own results and proposes setting changes with the
+  numbers behind them — e.g. raise minimum liquidity when stops keep gapping far past the stop,
+  stop following a Telegram channel whose coins lose, shorten the max hold when time-outs lose.
+  Each needs 10–15 closed signals of its kind first. Nothing changes until you press **Apply**;
+  **Dismiss** hides it for good.
+- **Copy report for Claude** puts a ready-made prompt on the clipboard: problems, signal results
+  by type, risk and caller, how stops actually filled, the paper account, the suggestions and the
+  settings with every token, webhook and key blanked out. Paste it into Claude Code with this
+  repository open to get fixes. A copy is saved daily in `%APPDATA%\CalloutMaster\reports`
+  (the last 30 are kept).
+- The app only manages signals and paper positions **while it is running**. Close it with coins
+  open and no SELL alerts fire; keep your stop orders in Axiom as well.
+
 ## Development
 
 ```bash

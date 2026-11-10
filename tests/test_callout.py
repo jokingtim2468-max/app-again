@@ -1098,5 +1098,133 @@ class PaperTests(unittest.TestCase):
                 srv.shutdown(); srv.server_close()
 
 
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_logs_go_to_file_and_recorder_grouped(self):
+        import logging
+        from callout_master import diagnostics
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            folder = diagnostics.setup_logging(Path(d))
+            rec = diagnostics.RECORDER
+            rec.problems.clear()
+            lg = logging.getLogger("callout.test")
+            for _ in range(3):
+                lg.warning("dexscreener failed: timed out")
+            try:
+                1 / 0
+            except ZeroDivisionError:
+                lg.exception("scan failed")
+            probs = rec.recent()
+            self.assertEqual(probs[1]["count"], 3)
+            self.assertIn("ZeroDivisionError", probs[0]["trace"])
+            for h in logging.getLogger("callout").handlers:
+                h.flush()
+            self.assertIn("scan failed", (folder / "engine.log").read_text())
+            for h in list(logging.getLogger("callout").handlers):  # release the file for cleanup
+                if isinstance(h, logging.handlers.RotatingFileHandler):
+                    logging.getLogger("callout").removeHandler(h); h.close()
+
+    def test_failed_fetch_logged_without_api_key(self):
+        from callout_master import diagnostics, sources
+        diagnostics.RECORDER.problems.clear()
+        import logging
+        logging.getLogger("callout").addHandler(diagnostics.RECORDER)
+        with self.assertRaises(Exception):
+            sources.get_json("http://127.0.0.1:9/x?api-key=SECRET123", timeout=2)
+        msgs = " ".join(p["message"] for p in diagnostics.RECORDER.recent())
+        self.assertIn("127.0.0.1", msgs)
+        self.assertNotIn("SECRET123", msgs)
+
+    def test_redaction(self):
+        from callout_master.diagnostics import redact
+        cfg = Config(discord_webhook_url="https://discord.com/api/webhooks/1/abc", telegram_bot_token="",
+                     x_bearer_token="tok", wallets=["g2kai8M6mJQroTG1EGGtP4RQHaqStDgsXGkukLutzo9"],
+                     solana_rpc="https://mainnet.helius-rpc.com/?api-key=SECRET")
+        r = redact(cfg)
+        self.assertEqual((r["discord_webhook_url"], r["telegram_bot_token"], r["x_bearer_token"]), ("[set]", "[empty]", "[set]"))
+        self.assertEqual(r["wallets"], ["g2ka…tzo9"])
+        self.assertEqual(r["solana_rpc"], "mainnet.helius-rpc.com")
+        self.assertEqual(r["x_min_mentions"], 2)
+
+    def closed(self, t, n, price, **kw):
+        for i in range(n):
+            a = f"{kw.get('tag', 'C')}{i}"
+            t.record("solana", a, a, "", 70, 1.0, 1000, kw.get("category", "NEW PAIR"), kw.get("risky", False),
+                     callers=kw.get("callers", ()))
+            t.update("solana", a, price, Config(trims=[]), 1000 + kw.get("after", 10))
+
+    def test_suggestions_need_evidence(self):
+        from callout_master.diagnostics import suggest
+        t = Tracker(":memory:")
+        self.closed(t, 6, 0.5)
+        rows = t.db.execute("SELECT * FROM callouts").fetchall()
+        self.assertEqual(suggest(Config(), rows), [])                    # 6 signals: not enough to judge
+        self.closed(t, 14, 0.5, tag="D", category="MIGRATED", callers=["tg:badch"])
+        rows = t.db.execute("SELECT * FROM callouts").fetchall()
+        tips = {x["change"].__iter__().__next__(): x for x in suggest(Config(tg_channels=["badch", "ok"]), rows)}
+        self.assertEqual(tips["callout_score"]["change"], {"callout_score": 70})
+        self.assertEqual(tips["min_liquidity_usd"]["change"], {"min_liquidity_usd": 22000})  # stops gapped to -53%
+        self.assertEqual(tips["tg_channels"]["change"], {"tg_channels": ["ok"]})
+        self.assertIn("20 closed signals average", tips["callout_score"]["why"])
+        dismissed = Config(dismissed_suggestions=[tips["callout_score"]["id"]], tg_channels=["badch", "ok"])
+        self.assertNotIn("callout_score", {next(iter(x["change"])) for x in suggest(dismissed, rows)})
+
+    def test_report_and_api(self):
+        from callout_master import diagnostics
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(telegram_bot_token="SECRET-TOKEN"), Path(d), src=FakeSource())
+            m._say = lambda text: text
+            m.poll()
+            report = diagnostics.build_report(m)
+            for part in ("# Callout Master report", "## Problems", "## Signal results", "## Paper account",
+                         "## Suggestions", "## Settings", "jokingtim2468-max/app-again"):
+                self.assertIn(part, report)
+            self.assertNotIn("SECRET-TOKEN", report)
+            path = diagnostics.save_report(m)
+            self.assertTrue(path.name.startswith("report-") and path.read_text().startswith("# Callout Master report"))
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+            def call(path, body=None, token=True):
+                req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                             headers={"X-Token": srv.token} if token else {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, json.loads(r.read())
+                except urllib.error.HTTPError as e:
+                    return e.code, None
+            try:
+                self.assertEqual(call("/api/diagnostics", token=False)[0], 404)
+                code, dg = call("/api/diagnostics")
+                self.assertEqual(code, 200)
+                self.assertIn("# Callout Master report", dg["report"])
+                self.assertEqual(call("/api/suggestion", {"id": "nope", "action": "apply"})[0], 400)
+                self.assertEqual(call("/api/report/save", {})[0], 200)
+            finally:
+                srv.shutdown(); srv.server_close()
+
+    def test_apply_suggestion_via_api(self):
+        from callout_master import diagnostics
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            self.closed(m.tracker, 22, 0.5)
+            tip = diagnostics.suggest(m.cfg, m.tracker.db.execute("SELECT * FROM callouts").fetchall())[0]
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/api/suggestion",
+                                         data=json.dumps({"id": tip["id"], "action": "apply"}).encode(),
+                                         headers={"X-Token": srv.token})
+            try:
+                urllib.request.urlopen(req).close()
+                for k, v in tip["change"].items():
+                    self.assertEqual(getattr(m.cfg, k), v)
+                self.assertIn(tip["id"], m.cfg.dismissed_suggestions)
+                self.assertIn(tip["id"], json.loads((Path(d) / "config.json").read_text())["dismissed_suggestions"])
+            finally:
+                srv.shutdown(); srv.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@ verify its SHA-256 against the published checksum, run it silently, and exit."""
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import subprocess
 import sys
@@ -32,14 +33,14 @@ def check_and_update(relaunch: bool = True) -> bool:
         want = urllib.request.urlopen(assets[INSTALLER + ".sha256"], timeout=30).read().decode().split()[0].lower()
         blob = urllib.request.urlopen(assets[INSTALLER], timeout=300).read()
         if hashlib.sha256(blob).hexdigest() != want:
-            print("[warn] update checksum mismatch - skipping update", file=sys.stderr)
+            logging.getLogger("callout.update").error("update %s checksum mismatch - not installed", rel["tag_name"])
             return False
         path = os.path.join(tempfile.gettempdir(), INSTALLER)
         with open(path, "wb") as fh:
             fh.write(blob)
-        print(f"Updating {__version__} -> {rel['tag_name']} ...", flush=True)
+        logging.getLogger("callout.update").info("updating %s -> %s", __version__, rel["tag_name"])
         subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/RELAUNCH={int(relaunch)}"])
         return True
     except Exception as exc:
-        print(f"[warn] update check failed: {exc!r}", file=sys.stderr)
+        logging.getLogger("callout.update").warning("update check failed: %r", exc)
         return False
