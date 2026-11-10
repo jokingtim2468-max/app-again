@@ -1,0 +1,19 @@
+import hashlib
+from polybot import updater as u
+
+
+def test_version_compare():
+    assert u.is_newer("v0.1.1", "0.1.0") and u.is_newer("0.10.0", "0.9.9")
+    assert not u.is_newer("v0.1.0", "0.1.0") and not u.is_newer("garbage", "0.1.0")
+
+
+def test_pick_asset_and_checksum(tmp_path):
+    rel = {"assets": [{"name": "other.zip"}, {"name": "Polybot-Setup.exe", "browser_download_url": "x"}]}
+    assert u.pick_asset(rel)["browser_download_url"] == "x" and u.pick_asset({"assets": []}) is None
+    f = tmp_path / "a.exe"; f.write_bytes(b"abc")
+    good = "sha256:" + hashlib.sha256(b"abc").hexdigest()
+    assert u.verify(f, good) and not u.verify(f, "sha256:" + "0" * 64)
+
+
+def test_source_runs_never_self_update():
+    assert u.check_and_apply(relaunch=True) is False

@@ -54,7 +54,8 @@ def index():
 def status():
     tr = store.trades()
     settled = [t["pnl"] for t in tr if t["pnl"] is not None]
-    return {"mode": cfg.mode, "timeframe": cfg.timeframe, "killed": risk.killed,
+    from .version import __version__
+    return {"version": __version__, "mode": cfg.mode, "timeframe": cfg.timeframe, "killed": risk.killed,
             "realized_today": risk.realized_today, "caps": cfg.caps.__dict__,
             "loop": loop.state, "events": list(events), "summary": metrics.summarize(list(reversed(settled))).as_dict(), "trades": tr[:50]}
 

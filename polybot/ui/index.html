@@ -72,7 +72,7 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end}
 dialog .no{background:transparent;border:1px solid var(--line);color:var(--ink)}
 dialog .yes{background:var(--down);border:1px solid var(--down);color:#fff;font-weight:600}
 </style></head><body>
-<header><b>Polybot</b><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
+<header><b>Polybot</b><span class="num mute" id="ver"></span><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
 <span class="num mute" id="day">today $0.00</span><button id="kill">Stop trading</button></header>
 <main>
 <div class="strip">
@@ -121,7 +121,7 @@ const $=id=>document.getElementById(id),usd=v=>(v<0?'-$':'$')+Math.abs(v).toFixe
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
 async function tick(){try{const s=await (await fetch('/api/status')).json(),m=s.summary;
- $('tf').textContent=s.timeframe;$('mode').textContent=s.mode;$('mode').className='pill '+s.mode;
+ $('tf').textContent=s.timeframe;$('ver').textContent='v'+s.version;$('mode').textContent=s.mode;$('mode').className='pill '+s.mode;
  $('day').textContent='today '+usd(s.realized_today);$('pnl').textContent=usd(m.pnl_usd);$('pnl').className='big num '+(m.pnl_usd>=0?'up':'down');
  $('wr').textContent=m.trades+' trades, '+(m.win_rate*100).toFixed(2)+'% win';$('pf').textContent=m.trades?m.profit_factor.toFixed(2):'--';
  $('dd').textContent='max drawdown '+usd(m.max_drawdown_usd);$('be').textContent=m.trades?(m.breakeven_ask*100).toFixed(2)+'¢':'--';
