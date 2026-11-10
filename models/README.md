@@ -23,3 +23,10 @@ Known v1 limits: blocky mitten hands (no fingers), balaclava instead of a face, 
 does not show in the preview renders, the body is a smooth tube without cloth folds.
 Roblox: needs re-rigging to R15 to use Roblox animations (static mesh import works now, under the
 20k tri limit per part). Steam (Unity/Unreal): import the FBX.
+
+## Status (step-by-step rebuild)
+
+- Step 1 (done, awaiting review): `AR15_Carbine` v2 - profile-built with real boolean cutouts, ~17.5k tris,
+  Cycles studio renders in `refs_render/ar15_*`. Render with `scripts/render_studio.py`.
+- Step 2 (not started): soldier rebuild. The v1 soldier exports were removed; `build_soldier.py` still
+  targets the old rifle script and needs rewriting.
