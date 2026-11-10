@@ -26,3 +26,7 @@ Data hosts are blocked in the cloud session (Coinbase, Polymarket, Chainlink RPC
 - Chart overlays: dashed open line, amber running-average line (what settlement tracks), last-price tag, and a "what it takes to flip" readout.
 - Anti-vibe pass: stat tiles became one flat strip; market panel is the elevated hero (radius 10, deeper shadow); reference panels radius 4; grain overlay; one staggered load animation; glass only on the header and the stop dialog; browser confirm() replaced by a dialog; dot-joined stat string removed.
 - Colors unchanged, plus --low #13171a and --hero #1b2124.
+
+## Desktop app (2026-11-10)
+- v0.2.0: native Rust window (shell/, tao + wry on the system WebView2; no Electron) that starts the Python engine (backend\PolybotBackend.exe) and stops it on close.
+- Installer: Inno Setup wizard, per-user install. Auto-update checks GitHub Releases on open and on close. A release is built whenever polybot/version.py changes (keep shell/Cargo.toml version equal).

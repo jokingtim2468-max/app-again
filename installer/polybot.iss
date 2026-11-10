@@ -21,7 +21,12 @@ UninstallDisplayIcon={app}\Polybot.exe
 Name: "desktopicon"; Description: "Create a desktop shortcut"
 
 [Files]
-Source: "..\dist\Polybot\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\shell\target\release\polybot.exe"; DestDir: "{app}"; DestName: "Polybot.exe"; Flags: ignoreversion
+Source: "..\dist\PolybotBackend\*"; DestDir: "{app}\backend"; Flags: recursesubdirs ignoreversion
+
+[InstallDelete]
+; leftovers from 0.1.x, where the Python build sat directly in the app folder
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{autoprograms}\Polybot"; Filename: "{app}\Polybot.exe"

@@ -17,3 +17,10 @@ def test_pick_asset_and_checksum(tmp_path):
 
 def test_source_runs_never_self_update():
     assert u.check_and_apply(relaunch=True) is False
+
+
+def test_window_and_engine_versions_match():
+    import re, pathlib
+    from polybot.version import __version__
+    cargo = pathlib.Path(__file__).parent.parent.joinpath("shell", "Cargo.toml").read_text()
+    assert re.search(r'^version = "(.+)"', cargo, re.M).group(1) == __version__

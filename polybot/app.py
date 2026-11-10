@@ -1,4 +1,4 @@
-"""Desktop app entry: own window, no console, self-updating.
+"""Engine entry for the desktop app (the window itself is the Rust shell in shell/).
 Data (trade database, logs) lives in %LOCALAPPDATA%\\Polybot so updates never touch it."""
 from __future__ import annotations
 import os, shutil, socket, sys, threading, time
@@ -33,43 +33,30 @@ def port_open(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+UPDATE_STARTED = 10
+
+
 def main() -> None:
+    """Engine for the Rust window (shell/). Modes:
+      --check-update [--no-relaunch]  exit code 10 if an installer was started
+      --serve                         run the local server until killed"""
     d = data_dir()
     logf = open(d / "polybot.log", "a", buffering=1, encoding="utf-8")
     if getattr(sys, "frozen", False):
-        sys.stdout = sys.stderr = logf  # windowed apps have no console
+        sys.stdout = sys.stderr = logf  # no console in the installed app
     log = lambda m: print(time.strftime("%Y-%m-%d %H:%M:%S"), m, file=logf)
     from . import updater
     from .version import __version__
-    log(f"start {__version__}")
-    if updater.check_and_apply(relaunch=True, log=log):
-        return  # installer replaces files, then reopens the app
+    if "--check-update" in sys.argv:
+        started = updater.check_and_apply(relaunch="--no-relaunch" not in sys.argv, log=log)
+        sys.exit(UPDATE_STARTED if started else 0)
+    log(f"engine start {__version__}")
     prepare(d)
-    url = f"http://127.0.0.1:{PORT}"
-    if not port_open(PORT):  # otherwise another copy is already running: just show it
-        import uvicorn
-        from .server import app
-        srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_config=None))
-        threading.Thread(target=srv.run, daemon=True).start()
-        for _ in range(100):
-            if port_open(PORT):
-                break
-            time.sleep(0.1)
-    try:
-        import webview
-        webview.create_window(f"Polybot {__version__}", url, width=1340, height=920, min_size=(900, 600))
-        webview.start()
-    except Exception as e:  # no WebView2 runtime: fall back to the browser plus a small control window
-        log(f"window fallback: {e!r}")
-        import tkinter as tk, webbrowser
-        webbrowser.open(url)
-        root = tk.Tk(); root.title("Polybot")
-        tk.Label(root, text="Polybot is running in your browser.\nClose this window to stop it.", padx=24, pady=16).pack()
-        tk.Button(root, text="Open Polybot", command=lambda: webbrowser.open(url)).pack(pady=(0, 16))
-        root.mainloop()
-    log("closing")
-    updater.check_and_apply(relaunch=False, log=log)
-    os._exit(0)
+    if port_open(PORT):
+        log("port 8000 already in use; another engine is running"); return
+    import uvicorn
+    from .server import app
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_config=None)
 
 
 if __name__ == "__main__":
