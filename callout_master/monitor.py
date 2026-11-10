@@ -187,12 +187,13 @@ class Monitor:
                 if ev.score >= 40 and not ev.rejected:  # heating up: keep watching it longer
                     self._watch(chain, addr, 2 * 3600, "hot", now)
                 if level and self._should_alert(chain, addr, ev.score, now):
-                    dev_bal = self.src.creator_balance(addr) if check_rug and cfg.dev_sell_alerts else None
+                    creator, dev_bal = (self.src.creator_info(addr) if check_rug and cfg.dev_sell_alerts
+                                        else (None, None))
                     if dev_bal == 0:
                         ev.warnings.append("dev wallet already holds 0 - dev-sell trigger won't fire")
                     self.tracker.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"),
                                         pair.get("url", ""), ev.score, snap["price"], now,
-                                        ev.category, ev.risky, dev_bal)
+                                        ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"))
                     sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))

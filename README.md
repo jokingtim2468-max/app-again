@@ -118,6 +118,33 @@ The track-record bar applies the same exits to every signal, minus 3% assumed fe
 slippage, and splits results by coin type. Stops are recorded at the real price, so a coin that
 gaps from −10% to −80% between checks counts as −80%.
 
+## Chrome extension (for Axiom)
+
+The installer puts the extension in `%LOCALAPPDATA%\Programs\CalloutMaster\extension`
+(Start menu → Callout Master → Chrome extension folder). Add it once:
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and pick that folder.
+
+App updates replace the folder; Chrome picks up the new version the next time it starts.
+
+What it does, while the app is running:
+
+- **BUY / SELL NOW notifications** in Windows, even when the app window is hidden. Clicking one
+  opens the coin in Axiom.
+- **Panel on Axiom coin pages** for coins the app called: buy price, take-profit and stop prices
+  with copy buttons (paste them into Axiom's TP/SL), current P&L, time left, dev-wallet status.
+  It turns red and flashes on SELL NOW.
+- **On-chain dev-sell alarm.** It subscribes to the creator wallet through a Solana RPC
+  websocket, so it reacts to the dev's transaction as soon as the network reports it (well under
+  a second on a good RPC), instead of the app's 2-minute check. It then raises an alarm and
+  brings the coin's Axiom tab to the front. A balance check every 10 seconds backs it up.
+
+The extension never clicks or trades on Axiom. Your exits are the TP/SL and sell-on-dev-sell
+orders you set in Axiom, which run on Axiom's servers and react fastest. The public Solana RPC
+is rate-limited; for the quickest dev alarm, paste a free Helius or QuickNode URL into the
+extension's settings (click its icon → Settings).
+
 ## Callers feed
 
 - **Telegram (free):** enter public caller channel names in Settings. The app reads each

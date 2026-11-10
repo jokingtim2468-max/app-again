@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS callouts (
     called_at REAL, score REAL, entry_price REAL,
     category TEXT DEFAULT '', risky INTEGER DEFAULT 0,
     dev_balance REAL,                -- creator wallet holding at callout time (NULL = unknown)
+    creator TEXT,                    -- creator wallet address (Solana), for on-chain dev watching
+    pair TEXT,                       -- DEX pair address (what Axiom's coin page URL uses)
     peak_price REAL, last_price REAL,
     status TEXT DEFAULT 'open',      -- open | tp | trail | sl | dev | expired
     result_pct REAL, closed_at REAL
@@ -47,6 +49,10 @@ class Tracker:
         self.db = sqlite3.connect(str(path), check_same_thread=False)  # one writer: the monitor thread
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(callouts)")}
+        for column in ("creator", "pair"):  # databases from older versions
+            if column not in have:
+                self.db.execute(f"ALTER TABLE callouts ADD COLUMN {column} TEXT")
 
     def last_callout(self, chain: str, address: str):
         return self.db.execute(
@@ -54,12 +60,12 @@ class Tracker:
         ).fetchone()
 
     def record(self, chain, address, symbol, url, score, price, now=None,
-               category="", risky=False, dev_balance=None) -> None:
+               category="", risky=False, dev_balance=None, creator=None, pair=None) -> None:
         self.db.execute(
             "INSERT INTO callouts (chain,address,symbol,url,called_at,score,entry_price,category,risky,"
-            "dev_balance,peak_price,last_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "dev_balance,creator,pair,peak_price,last_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (chain, address, symbol, url, now or time.time(), score, price, category, int(risky),
-             dev_balance, price, price),
+             dev_balance, creator, pair, price, price),
         )
         self.db.commit()
 

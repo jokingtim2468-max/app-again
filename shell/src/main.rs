@@ -33,7 +33,11 @@ fn engine(args: &[&str]) -> Command {
     cmd
 }
 
+/// The browser extension looks for the app on 8765, so use it when it is free.
 fn free_port() -> u16 {
+    if TcpListener::bind("127.0.0.1:8765").is_ok() {
+        return 8765;
+    }
     TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .map(|a| a.port())

@@ -64,13 +64,19 @@ def rugcheck_summary(address: str, fetch=get_json) -> dict | None:
         return None
 
 
+def creator_info(address: str, fetch=get_json) -> tuple[str | None, float | None]:
+    """(deployer wallet, tokens it still holds) for a Solana token. Nones when unknown."""
+    try:
+        report = fetch(f"{RUGCHECK}/tokens/{address}/report", timeout=15)
+        bal = report.get("creatorBalance")
+        return report.get("creator") or None, (float(bal) if bal is not None else None)
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return None, None
+
+
 def creator_balance(address: str, fetch=get_json) -> float | None:
     """How many tokens the deployer wallet still holds (Solana). None when unknown."""
-    try:
-        bal = fetch(f"{RUGCHECK}/tokens/{address}/report", timeout=15).get("creatorBalance")
-        return float(bal) if bal is not None else None
-    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
-        return None
+    return creator_info(address, fetch)[1]
 
 
 def new_pools(chain: str, fetch=get_json) -> list[dict]:

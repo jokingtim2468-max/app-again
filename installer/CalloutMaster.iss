@@ -30,13 +30,17 @@ Name: "startup"; Description: "Start Callout Master when I sign in to Windows"; 
 [InstallDelete]
 ; Engine files change between versions; clear the old ones before copying.
 Type: filesandordirs; Name: "{app}\engine"
+Type: filesandordirs; Name: "{app}\extension"
 
 [Files]
 Source: "..\shell\target\release\CalloutMaster.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\callout-engine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Chrome extension, loaded unpacked from this folder; updates arrive with each app update.
+Source: "..\extension\*"; DestDir: "{app}\extension"; Excludes: "tests\*,package.json"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\Callout Master"; Filename: "{app}\CalloutMaster.exe"
+Name: "{group}\Chrome extension folder"; Filename: "{app}\extension"
 Name: "{group}\Callout track record"; Filename: "{cmd}"; Parameters: "/k """"{app}\engine\callout-engine.exe"" stats"""
 Name: "{userdesktop}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: desktopicon
 Name: "{userstartup}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: startup

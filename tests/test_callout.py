@@ -142,8 +142,13 @@ class FakeSource:
     def rugcheck_summary(self, addr):
         return {"risks": [{"name": "Creator history of rugged tokens", "level": "danger"}]}
 
+    creator = "DevWa11et1111111111111111111111111111111111"
+
     def creator_balance(self, addr):
         return self.dev
+
+    def creator_info(self, addr):
+        return self.creator, self.dev
 
 
 class MonitorTests(unittest.TestCase):
