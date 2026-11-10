@@ -239,6 +239,7 @@ class Monitor:
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
             "taken": self.journal.taken_ids(),
+            "pnl_to_check": self.book.pending(),
             "guard": {"paused_until": self.paused_until if self.paused_until > now else 0, "reason": self.pause_reason},
             "wallets": {"count": len(cfg.wallets), "error": self.wallet_error,
                         "holding": sum(len(h) for h in (self.wallet_held or {}).values())},
@@ -318,12 +319,10 @@ class Monitor:
                 tokens_usd += amount * sol_price  # wrapped SOL
             elif pair and ((pair.get("liquidity") or {}).get("usd") or 0) >= MIN_TOKEN_LIQ_USD:
                 tokens_usd += amount * float(pair.get("priceUsd") or 0)
-        hint = self.book.record(now, sum(sols), sol_price, tokens_usd, set(held))
-        if not hint:
-            return []
-        kind = "deposited" if hint["amount_usd"] > 0 else "withdrew"
-        return [self._say(f"💸 Looks like you {kind} ${abs(hint['amount_usd']):,.2f} of SOL. "
-                          f"Confirm it on the Journal tab so it isn't counted as profit or loss.")]
+        # A balance move that looks like a deposit is flagged on the P&L tab only: it stays out of
+        # the alert log and your phone so it never crowds the signal and caller feeds.
+        self.book.record(now, sum(sols), sol_price, tokens_usd, set(held))
+        return []
 
     def _record_bag(self, chain, addr, pair, snap, now) -> str:
         cfg = self.cfg

@@ -93,6 +93,11 @@ class WalletBook:
                 self.db.execute("UPDATE wallet_flows SET status=? WHERE id=?", (status, int(flow_id)))
             self.db.commit()
 
+    def pending(self) -> int:
+        """Balance moves waiting for you to say whether they were deposits."""
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM wallet_flows WHERE status='suggested'").fetchone()[0]
+
     # ---- reading ----
     def _value_at(self, rows: list, t: float) -> float | None:
         """Wallet value at time t: last snapshot at or before t, else the first one after."""

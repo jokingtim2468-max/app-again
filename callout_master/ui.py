@@ -122,6 +122,9 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 .flows{margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--mute)}
 .flows div{display:flex;gap:12px;padding:3px 0}
 .flows button{padding:0 6px;font-size:10px}
+.flows div{align-items:center}.flows .check{color:var(--amber)}
+.flows .switch{font-size:11px;padding:2px 8px;border-radius:12px;color:var(--mute)}
+.flows .switch.on{color:var(--green);border-color:rgba(22,199,132,.5)}
 .sep{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
 
 .danger{color:var(--red)!important}
@@ -324,6 +327,7 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 
 function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
+  $("tabJournal").textContent = "P&L / Journal" + (s.pnl_to_check ? " (" + s.pnl_to_check + " to check)" : "");
   $("ver").textContent = "v" + s.version;
   const stale = s.updated && Date.now()/1000 - s.updated > 120;
   $("status").className = stale ? "stale" : "";
@@ -507,17 +511,20 @@ async function loadPnl() {
   }
   drawValue(r.curve || []); drawDays(r.days || []);
   const hints = $("pnlHints"); hints.replaceChildren();
-  for (const f of r.flows.filter(f => f.status === "suggested")) {
-    const h = el("div", "hint");
-    h.append(el("span", "", (f.amount_usd > 0 ? "Looks like a deposit of " : "Looks like a withdrawal of ") + usd(Math.abs(f.amount_usd)) + " on " + new Date(f.t * 1000).toLocaleString() + ". Moving money isn't profit or loss."));
-    const yes = el("button", "", "Yes, " + (f.amount_usd > 0 ? "deposit" : "withdrawal")), no = el("button", "", "No, it was a trade");
-    yes.onclick = () => flowStatus(f.id, "confirmed"); no.onclick = () => flowStatus(f.id, "dismissed");
-    h.append(yes, no); hints.append(h);
-  }
+  const toCheck = r.flows.filter(f => f.status === "suggested").length;
+  $("tabJournal").textContent = "P&L / Journal" + (toCheck ? " (" + toCheck + " to check)" : "");
+  if (toCheck) hints.append(el("div", "hint", toCheck + (toCheck > 1 ? " balance moves look" : " balance move looks") + " like money moved in or out, not a trade. Flip the switch below if it was; it isn't counted until you do."));
   const list = $("flows"); list.replaceChildren();
-  for (const f of r.flows.filter(f => f.status === "confirmed").slice(0, 10)) {
-    const row = el("div"); row.append(el("span", "", new Date(f.t * 1000).toLocaleString()), el("span", cls(f.amount_usd), (f.amount_usd > 0 ? "deposit " : "withdrawal ") + usd(Math.abs(f.amount_usd))), el("span", "", f.note || ""));
-    const del = el("button", "", "remove"); del.onclick = () => flowStatus(f.id, "deleted"); row.append(del); list.append(row);
+  for (const f of r.flows.filter(f => f.status !== "dismissed" || f.note.endsWith("?")).slice(0, 15)) {
+    const counted = f.status === "confirmed", row = el("div", f.status === "suggested" ? "check" : "");
+    const kind = f.amount_usd > 0 ? "deposit" : "withdrawal";
+    row.append(el("span", "", new Date(f.t * 1000).toLocaleString()), el("span", cls(f.amount_usd), (f.amount_usd > 0 ? "+" : "-") + usd(Math.abs(f.amount_usd)).replace("-", "")),
+               el("span", "", f.note.endsWith("?") ? "spotted by the app" : f.note || "added by you"));
+    const sw = el("button", "switch" + (counted ? " on" : ""), counted ? "✓ " + kind + " (not profit)" : "✗ not a " + kind + " (counts as profit/loss)");
+    sw.title = "Click to change"; sw.onclick = () => flowStatus(f.id, counted ? "dismissed" : "confirmed");
+    row.append(sw);
+    if (!f.note.endsWith("?")) { const del = el("button", "", "remove"); del.onclick = () => flowStatus(f.id, "deleted"); row.append(del); }
+    list.append(row);
   }
 }
 async function flowStatus(id, status) { try { await post("/api/pnl/flow/status", {id, status}); loadPnl(); } catch (e) { say(e.message); } }

@@ -4,6 +4,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from callout_master import signals
+import callout_master.config as _config
+
+_PRELOADED = list(_config.DEFAULT_TG_CHANNELS)
+_config.DEFAULT_TG_CHANNELS[:] = []  # tests never touch real Telegram
 from callout_master.config import Config
 from callout_master.monitor import Monitor
 from callout_master.tracker import Tracker
@@ -863,7 +867,14 @@ class WalletPnlTests(unittest.TestCase):
             self.assertEqual((now["sol"], now["sol_price"], now["tokens_usd"], now["total_usd"]), (2.0, 150.0, 50.0, 350.0))
             src.sol, m.last_value, m.last_wallet = 5.0, 0, 0       # 3 SOL arrive, coins unchanged
             out = m.poll()
-            self.assertTrue(any("Looks like you deposited $450.00" in s for s in out), out)
+            self.assertFalse(any("deposit" in s.lower() for s in out))   # never in the alert log / phone
+            self.assertEqual(m.state["pnl_to_check"], 1)                   # flagged on the P&L tab instead
+            flow = m.book.report()["flows"][0]
+            self.assertEqual((flow["amount_usd"], flow["status"]), (450.0, "suggested"))
+            for status, counted in (("confirmed", 450.0), ("dismissed", 0.0), ("confirmed", 450.0)):  # flip any time
+                m.book.set_flow(flow["id"], status)
+                self.assertEqual(m.book.report()["periods"]["all"]["flows_usd"], counted)
+            self.assertEqual(m.book.pending(), 0)
             src.sol, m.last_value, m.last_wallet = None, 0, 0     # RPC hiccup: no fake loss recorded
             m.poll()
             self.assertEqual(len(m.book.report()["curve"]), 2)
@@ -895,6 +906,26 @@ class WalletPnlTests(unittest.TestCase):
                 self.assertEqual(call("/api/pnl")[1]["flows"], [])
             finally:
                 srv.shutdown(); srv.server_close()
+
+
+
+class TelegramDefaultsTests(unittest.TestCase):
+    def test_preloaded_channels_reach_new_and_old_installs_once(self):
+        self.assertEqual(len(_PRELOADED), 5)
+        saved = list(_config.DEFAULT_TG_CHANNELS)
+        _config.DEFAULT_TG_CHANNELS[:] = _PRELOADED
+        try:
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                self.assertEqual(Config.load(Path(d)).tg_channels, _PRELOADED)            # fresh install
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                (Path(d) / "config.json").write_text(json.dumps({"tg_channels": ["mine"]}))  # older install
+                cfg = Config.load(Path(d))
+                self.assertEqual(cfg.tg_channels, ["mine", *_PRELOADED])
+                cfg.tg_channels = ["mine"]                                                # you removed them
+                cfg.save(Path(d))
+                self.assertEqual(Config.load(Path(d)).tg_channels, ["mine"])              # they stay removed
+        finally:
+            _config.DEFAULT_TG_CHANNELS[:] = saved
 
 
 if __name__ == "__main__":

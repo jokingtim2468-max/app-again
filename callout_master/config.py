@@ -14,6 +14,11 @@ def default_data_dir() -> Path:
     return Path.home() / ".callout_master"
 
 
+# Free public Telegram channels that post Solana contract addresses (checked Nov 2026: public,
+# active that week). Several are paid promotion; the caller leaderboard shows which ones pay.
+DEFAULT_TG_CHANNELS = ["spydefi", "dexscreener_trending", "crypto_kingcall", "Maestrosdegen", "Memecoin_ChanneI"]
+
+
 @dataclass
 class Config:
     # What to watch
@@ -57,7 +62,8 @@ class Config:
     x_mention_bonus: float = 6
 
     # Telegram caller channels (free: reads the public t.me/s/<channel> page)
-    tg_channels: list[str] = field(default_factory=list)  # channel usernames, without @
+    tg_channels: list[str] = field(default_factory=lambda: list(DEFAULT_TG_CHANNELS))  # usernames, no @
+    tg_defaults_added: bool = True   # installs from before the default list get it added once
     tg_poll_seconds: int = 60
 
     # Holder risk (Solana, from RugCheck): % of supply in the 10 biggest non-pool wallets
@@ -120,6 +126,10 @@ class Config:
             for key, value in raw.items():
                 if key in known:
                     setattr(cfg, key, value)
+            if not raw.get("tg_defaults_added"):
+                cfg.tg_channels = list(dict.fromkeys([*cfg.tg_channels, *DEFAULT_TG_CHANNELS]))
+                cfg.tg_defaults_added = True
+                path.write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")
         else:
             data_dir.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")

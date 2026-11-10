@@ -145,13 +145,17 @@ The **P&L / Journal** tab opens with what you actually made, from your wallet ba
 plus a wallet-value chart and a bar for each of the last 30 days.
 
 - Add your wallet's public address in Settings → Your money (several, comma separated, are
-  added together). Every 5 minutes the app values them: SOL plus every coin held, at market
+  added together). Trading on Axiom? Axiom's wallet is a normal Solana wallet: copy its address
+  from Axiom's wallet menu and paste that. No Phantom needed, and never a private key. Every 5 minutes the app values them: SOL plus every coin held, at market
   price. Coins whose pool has under $500 of liquidity count as $0, so airdropped spam can't
   inflate your balance.
 - Profit for a period = value now − value at the start − money you put in + money you took out.
   Sending SOL in or out is not profit, so:
-  - when the SOL balance jumps while your coins stay the same, a yellow bar asks whether it
-    was a deposit or withdrawal; one click confirms or dismisses it;
+  - when the SOL balance jumps while your coins stay the same, the move is listed under the
+    charts with one switch: deposit (not profit) or not a deposit. Click to flip it any time.
+    Until you flip it, it counts as profit or loss. These checks only appear on this tab (with a
+    count on the tab name), never in the alert log or on your phone. Selling a coin is not
+    flagged: the coin leaves your wallet or its value drops by about what the SOL went up;
   - you can also record a deposit or withdrawal yourself under the charts.
 - Tracking starts when you add the wallet; earlier history isn't reconstructed.
 
@@ -201,8 +205,11 @@ extension's settings (click its icon → Settings).
 
 ## Callers feed
 
-- **Telegram (free):** enter public caller channel names in Settings. The app reads each
-  channel's public page every minute; no account or key. Private channels can't be read.
+- **Telegram (free):** comes with five public channels that post Solana contract addresses:
+  `spydefi`, `dexscreener_trending`, `crypto_kingcall`, `Maestrosdegen`, `Memecoin_ChanneI`
+  (checked November 2026; several are paid promotion, so watch the caller leaderboard). Add or
+  remove channels in Settings. The app reads each channel's public page every minute; no
+  account or key. Private channels can't be read.
 - **X (optional):** needs a paid X API token plus the account handles.
 
 A coin posted by 2 different callers within an hour joins the watchlist and gets a score bonus.
