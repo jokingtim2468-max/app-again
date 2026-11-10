@@ -20,3 +20,9 @@ Data hosts are blocked in the cloud session (Coinbase, Polymarket, Chainlink RPC
 - Kalshi KXBTC15M rule (VERIFIED, rules_primary): Yes iff the 60s-avg BRTI before close >= the 60s-avg BRTI before open. Close-vs-open, not a window TWAP. Quadratic fee.
 - The recorder logs real asks at every turn open: Polymarket 5m/15m and Kalshi 15m. The report is `python -m polybot.compare`.
 - First live signals: two 5m DOWN signals, both skipped because asks were 60c and 57c (above breakeven). A tiny sample, but it suggests the market often prices our side above 50c at the open.
+
+## UI update 2026-11-10
+- Live market chart is now 1-second candlesticks built from real Coinbase trades (polybot/ticks.py, /api/candles). Seconds with no trades are left empty.
+- Chart overlays: dashed open line, amber running-average line (what settlement tracks), last-price tag, and a "what it takes to flip" readout.
+- Anti-vibe pass: stat tiles became one flat strip; market panel is the elevated hero (radius 10, deeper shadow); reference panels radius 4; grain overlay; one staggered load animation; glass only on the header and the stop dialog; browser confirm() replaced by a dialog; dot-joined stat string removed.
+- Colors unchanged, plus --low #13171a and --hero #1b2124.

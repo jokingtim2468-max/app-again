@@ -16,6 +16,8 @@ risk = RiskState()
 app = FastAPI(title="polybot")
 from .paper import PaperLoop, events
 loop = PaperLoop(cfg, store, risk)
+from .ticks import Ticker
+ticker = Ticker()
 from .recorder import Recorder
 from . import compare
 recorder = Recorder(cfg.db_path, _j.loads(_fz.read_text()) if _fz.exists() else None)
@@ -26,6 +28,12 @@ def _start():
     if cfg.mode in ("paper", "live"):
         loop.start()
     recorder.start()
+    ticker.start()
+
+
+@app.get("/api/candles")
+def candles(since: int = 0):
+    return {"candles": ticker.book.since(since), "error": ticker.error}
 
 
 @app.get("/api/venues")

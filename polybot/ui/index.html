@@ -1,78 +1,207 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Polybot Desk</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0e1113;--panel:#161a1d;--line:#262c31;--ink:#d9dee2;--mute:#7c868e;--up:#2fb36b;--down:#e0524a;--warn:#d9a441}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",sans-serif}
+:root{--bg:#0c0f11;--low:#13171a;--panel:#171c1f;--hero:#1b2124;--line:#252c31;--ink:#dde2e5;--mute:#7d8890;
+ --up:#2fb36b;--down:#e0524a;--warn:#d9a441;--ease:cubic-bezier(.3,1.5,.6,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",sans-serif}
+/* grain: keeps the large flat dark areas from looking sterile */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opacity:.05;mix-blend-mode:overlay;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 .num{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
-header{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;padding:10px 16px;
- background:rgba(22,26,29,.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
-@supports not (backdrop-filter:blur(1px)){header{background:var(--panel)}}
-header b{font-weight:600}.pill{padding:2px 8px;border-radius:4px;border:1px solid var(--line);color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+
+/* floating chrome: the only glass on the page besides the stop dialog */
+header{position:sticky;top:0;z-index:5;display:flex;gap:14px;align-items:center;padding:10px 20px;
+ background:rgba(19,23,26,.66);backdrop-filter:blur(16px) saturate(1.3);
+ border-bottom:1px solid rgba(255,255,255,.09);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+@supports not (backdrop-filter:blur(1px)){header{background:var(--low)}}
+header b{font-weight:600;letter-spacing:.01em}
+.pill{padding:2px 8px;border-radius:3px;border:1px solid var(--line);color:var(--mute)}
 .pill.paper{color:var(--warn);border-color:var(--warn)}.pill.live{color:var(--down);border-color:var(--down)}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:16px;max-width:1280px;margin:auto}
-section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
-section.wide{grid-column:1/-1}h2{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--mute)}
-.big{font-size:28px}.up{color:var(--up)}.down{color:var(--down)}
+button{font:inherit;cursor:pointer;border-radius:4px;padding:7px 14px;transition:transform .14s var(--ease),background .15s}
+button:active{transform:scale(.95)}
+#kill{margin-left:auto;background:transparent;color:var(--down);border:1px solid var(--down)}
+#kill:hover{background:rgba(224,82,74,.12)}#kill[disabled]{opacity:.5;cursor:default}
+
+main{max-width:1280px;margin:auto;padding:0 20px 40px}
+/* level 0: stat strip sits on the page, no box */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);margin-bottom:18px}
+.strip>div{padding:18px 18px 16px;border-left:1px solid var(--line)}.strip>div:first-child{border-left:0;padding-left:0}
+.strip h2{margin:0 0 4px}.big{font-size:26px;line-height:1.2}
+@media(max-width:760px){.strip{grid-template-columns:1fr 1fr}.strip>div:nth-child(3){border-left:0;padding-left:0}}
+h2{font-size:13px;font-weight:500;color:var(--mute);margin:0 0 10px}
+/* level 1: reference panels, low and quiet */
+section{background:var(--low);border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-bottom:12px}
+/* level 2: the market panel is the thing you watch, so it lifts */
+#mkt{background:var(--hero);border-color:#2e363b;border-radius:10px;padding:18px 20px;margin-top:20px;
+ box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -18px rgba(0,0,0,.7)}
 table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
 th{color:var(--mute);font-weight:400}td:first-child,th:first-child{text-align:left}
-#kill{margin-left:auto;background:transparent;color:var(--down);border:1px solid var(--down);padding:6px 12px;border-radius:4px;
- font:inherit;cursor:pointer;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}#kill:active{transform:scale(.96)}
-.mgrid{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:760px){.mgrid{grid-template-columns:1fr}}
-.books{display:grid;grid-template-columns:1fr 1fr;gap:10px}#mchart{width:100%;height:160px;background:#121518;border-radius:4px}
-#mclock{font-size:22px;margin-bottom:6px}
-#kill[disabled]{opacity:.5;cursor:default}.empty{color:var(--mute)}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+.empty{color:var(--mute);margin:8px 0 0}
+
+.mhead{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.mhead h2{margin:0;color:var(--ink);font-size:15px}#mclock{font-size:22px;margin-left:auto}
+.mgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:20px}
+@media(max-width:860px){.mgrid{grid-template-columns:1fr}}
+#chartwrap{position:relative;height:320px;background:#101417;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#cv{width:100%;height:100%;display:block}
+#cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute)}
+.read{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 28px;margin-top:12px}
+.read dt{color:var(--mute);font-size:12px}.read dd{margin:0}
+.read div{min-width:0}
+#flip{margin-top:10px}[hidden]{display:none!important}
+.books h2{margin-top:0}.books table+h2{margin-top:16px}
+
+/* one orchestrated entrance, once */
+@media(prefers-reduced-motion:no-preference){
+ .strip,main>section{opacity:0;transform:translateY(10px);animation:rise .5s cubic-bezier(.2,.7,.2,1) forwards}
+ .strip{animation-delay:.05s}main>section:nth-of-type(1){animation-delay:.14s}main>section:nth-of-type(2){animation-delay:.2s}
+ main>section:nth-of-type(3){animation-delay:.26s}main>section:nth-of-type(4){animation-delay:.34s}
+ @keyframes rise{to{opacity:1;transform:none}}}
+
+dialog{border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:22px 24px;max-width:380px;color:var(--ink);
+ background:rgba(30,36,40,.72);backdrop-filter:blur(18px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+@supports not (backdrop-filter:blur(1px)){dialog{background:var(--panel)}}
+dialog::backdrop{background:rgba(6,8,9,.55);backdrop-filter:blur(3px)}
+dialog h3{margin:0 0 8px;font-size:16px}dialog p{margin:0 0 18px;color:#b9c1c6}
+dialog .row{display:flex;gap:10px;justify-content:flex-end}
+dialog .no{background:transparent;border:1px solid var(--line);color:var(--ink)}
+dialog .yes{background:var(--down);border:1px solid var(--down);color:#fff;font-weight:600}
 </style></head><body>
 <header><b>Polybot</b><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
-<span class="num" id="day">today $0.00</span><button id="kill">Stop trading</button></header>
+<span class="num mute" id="day">today $0.00</span><button id="kill">Stop trading</button></header>
 <main>
-<section><h2>Net P&amp;L (settled)</h2><div class="big num" id="pnl">$0.00</div><div class="num" id="wr"></div></section>
-<section><h2>Profit factor (dollars)</h2><div class="big num" id="pf">--</div><div class="num" id="dd"></div></section>
-<section><h2>Breakeven ask</h2><div class="big num" id="be">--</div>
- <div class="empty">Any fill above this price loses money on average.</div></section>
-<section><h2>Risk caps</h2><div class="num" id="caps"></div></section>
-<section class="wide"><h2>Bot activity: <span id="loop" class="num"></span></h2><div class="num" id="ev" style="max-height:140px;overflow:auto;color:var(--mute)"></div></section>
-<section class="wide"><h2>Trades</h2><table><thead><tr><th>Turn</th><th>Side</th><th>Fill</th><th>Shares</th><th>P&amp;L</th></tr></thead>
-<tbody id="tr"></tbody></table><p class="empty" id="none">No trades yet. The bot only enters a turn when it locked its decision before that turn opened and the ask was below breakeven.</p></section>
-<section class="wide"><h2>Venues: same turn, real asks at the open</h2>
-<table class="num"><thead><tr><th>Venue</th><th>Turns</th><th>Signals</th><th>Ask ≤ breakeven</th><th>Avg ask on signal</th><th>Settled</th><th>Win %</th><th>PF ($)</th><th>P&amp;L</th></tr></thead><tbody id="ven"></tbody></table>
-<p class="empty">Polymarket settles on a Chainlink window average. Kalshi settles on BRTI close vs open. Nothing here counts as evidence until each row has a month of settled turns.</p></section>
-<section class="wide" id="mkt"><h2>Live market: <span id="mq">loading</span></h2>
-<div class="mgrid"><div><div class="num" id="mclock"></div>
-<svg id="mchart" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
-<div class="empty num" id="mstat"></div></div>
-<div class="books"><div><h2 class="up">Up</h2><table class="num" id="bup"></table></div>
-<div><h2 class="down">Down</h2><table class="num" id="bdn"></table></div></div></div>
-<p class="empty">BTC line is Coinbase spot, a stand-in. Settlement uses the Chainlink 60s-TWAP stream, which can disagree on close turns.</p></section>
+<div class="strip">
+ <div><h2>Net P&amp;L, settled</h2><div class="big num" id="pnl">$0.00</div><div class="num mute" id="wr"></div></div>
+ <div><h2>Profit factor, dollars</h2><div class="big num" id="pf">--</div><div class="num mute" id="dd"></div></div>
+ <div><h2>Breakeven ask</h2><div class="big num" id="be">--</div><div class="mute">Fills above this lose on average.</div></div>
+ <div><h2>Risk caps</h2><div class="num" id="caps"></div></div>
+</div>
+
+<section><h2>Bot activity: <span id="loop" class="num"></span></h2>
+ <div class="num mute" id="ev" style="max-height:132px;overflow:auto"></div></section>
+
+<section><h2>Trades</h2><table><thead><tr><th>Turn</th><th>Side</th><th>Fill</th><th>Shares</th><th>P&amp;L</th></tr></thead>
+ <tbody id="tr"></tbody></table>
+ <p class="empty" id="none">No trades yet. The bot enters only when it locked a side before the turn opened and the ask, after fees, sits under breakeven.</p></section>
+
+<section><h2>Venues: same turn, real asks at the open</h2>
+ <table class="num"><thead><tr><th>Venue</th><th>Turns</th><th>Signals</th><th>Ask ≤ breakeven</th><th>Avg ask on signal</th><th>Settled</th><th>Win %</th><th>PF ($)</th><th>P&amp;L</th></tr></thead><tbody id="ven"></tbody></table>
+ <p class="empty">Polymarket settles on a Chainlink window average. Kalshi settles on BRTI close vs open. Nothing here counts as evidence until each row has a month of settled turns.</p></section>
+
+<section id="mkt">
+ <div class="mhead"><h2 id="mq">Finding the current market</h2><span class="num" id="lead"></span><span class="num" id="mclock"></span></div>
+ <div class="mgrid">
+  <div>
+   <div id="chartwrap"><canvas id="cv"></canvas><div id="cmsg">Waiting for the first trades of this turn.</div></div>
+   <dl class="read num">
+    <div><dt>Open</dt><dd id="r_open">--</dd></div><div><dt>Last</dt><dd id="r_last">--</dd></div>
+    <div><dt>Average so far</dt><dd id="r_avg">--</dd></div><div><dt>Gap to open</dt><dd id="r_gap">--</dd></div>
+   </dl>
+   <div id="flip" class="mute"></div>
+  </div>
+  <div class="books"><h2 class="up">Up</h2><table class="num" id="bup"></table>
+   <h2 class="down">Down</h2><table class="num" id="bdn"></table></div>
+ </div>
+ <p class="empty">One-second candles from real Coinbase trades. Settlement uses the Chainlink 60s-TWAP stream, which can disagree with Coinbase on close turns.</p>
+</section>
 </main>
+
+<dialog id="dlg"><h3>Stop all trading?</h3>
+ <p>The bot places no new orders until you restart it. Open positions still settle on their own.</p>
+ <div class="row"><button class="no" id="dno">Keep running</button><button class="yes" id="dyes">Stop trading</button></div></dialog>
+
 <script>
-const $=id=>document.getElementById(id),usd=v=>(v<0?'-$':'$')+Math.abs(v).toFixed(2);
+const $=id=>document.getElementById(id),usd=v=>(v<0?'-$':'$')+Math.abs(v).toFixed(2),
+ px=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
 async function tick(){try{const s=await (await fetch('/api/status')).json(),m=s.summary;
-$('tf').textContent=s.timeframe;$('mode').textContent=s.mode;$('mode').className='pill '+s.mode;
-$('day').textContent='today '+usd(s.realized_today);$('pnl').textContent=usd(m.pnl_usd);$('pnl').className='big num '+(m.pnl_usd>=0?'up':'down');
-$('wr').textContent=m.trades+' trades, '+(m.win_rate*100).toFixed(2)+'% win';$('pf').textContent=m.trades?m.profit_factor.toFixed(2):'--';
-$('dd').textContent='max drawdown '+usd(m.max_drawdown_usd);$('be').textContent=m.trades?(m.breakeven_ask*100).toFixed(2)+'¢':'--';
-const c=s.caps;$('caps').innerHTML=`flat ${usd(c.flat_bet_usd)} / max ${usd(c.max_bet_usd)}<br>daily stop ${usd(c.daily_loss_stop_usd)}<br>margin ${(c.edge_margin*100).toFixed(0)}¢`;
-$('loop').textContent=s.loop;$('ev').innerHTML=s.events.map(e=>new Date(e.t*1000).toLocaleTimeString()+'  '+e.msg).join('<br>')||'nothing yet';
-$('kill').disabled=s.killed;if(s.killed)$('kill').textContent='Stopped';
-$('none').hidden=s.trades.length>0;$('tr').innerHTML=s.trades.map(t=>`<tr><td class="num">${new Date(t.turn_start*1000).toISOString().slice(5,16).replace('T',' ')}</td>
+ $('tf').textContent=s.timeframe;$('mode').textContent=s.mode;$('mode').className='pill '+s.mode;
+ $('day').textContent='today '+usd(s.realized_today);$('pnl').textContent=usd(m.pnl_usd);$('pnl').className='big num '+(m.pnl_usd>=0?'up':'down');
+ $('wr').textContent=m.trades+' trades, '+(m.win_rate*100).toFixed(2)+'% win';$('pf').textContent=m.trades?m.profit_factor.toFixed(2):'--';
+ $('dd').textContent='max drawdown '+usd(m.max_drawdown_usd);$('be').textContent=m.trades?(m.breakeven_ask*100).toFixed(2)+'¢':'--';
+ const c=s.caps;$('caps').innerHTML=`${usd(c.flat_bet_usd)} per bet, ${usd(c.max_bet_usd)} ceiling<br>stops for the day at -${usd(c.daily_loss_stop_usd).replace('-','')}<br>${(c.edge_margin*100).toFixed(0)}¢ safety margin`;
+ $('loop').textContent=s.loop;$('ev').innerHTML=s.events.map(e=>new Date(e.t*1000).toLocaleTimeString()+'  '+e.msg).join('<br>')||'The first decision is logged 15 seconds before the next turn opens.';
+ $('kill').disabled=s.killed;if(s.killed)$('kill').textContent='Stopped';
+ $('none').hidden=s.trades.length>0;$('tr').innerHTML=s.trades.map(t=>`<tr><td class="num">${new Date(t.turn_start*1000).toISOString().slice(5,16).replace('T',' ')}</td>
 <td class="${t.side>0?'up':'down'}">${t.side>0?'Up':'Down'}</td><td class="num">${(t.ask*100).toFixed(1)}¢</td><td class="num">${t.shares.toFixed(2)}</td>
-<td class="num">${t.pnl==null?'open':usd(t.pnl)}</td></tr>`).join('')}catch(e){$('mode').textContent='server offline'}}
-$('kill').onclick=async()=>{if(confirm('Stop all trading until restart?')){await fetch('/api/kill',{method:'POST'});tick()}};
+<td class="num ${t.pnl==null?'':t.pnl>=0?'up':'down'}">${t.pnl==null?'open':usd(t.pnl)}</td></tr>`).join('')}
+ catch(e){$('mode').textContent='server offline';$('loop').textContent='Lost contact with the bot. Check that the black window running it is still open.'}}
+
+$('kill').onclick=()=>$('dlg').showModal();$('dno').onclick=()=>$('dlg').close();
+$('dyes').onclick=async()=>{await fetch('/api/kill',{method:'POST'});$('dlg').close();tick()};
+
 async function ven(){try{const v=await (await fetch('/api/venues')).json();
-$('ven').innerHTML=v.report.length?v.report.map(r=>`<tr><td>${r.venue} ${r.tf}</td><td>${r.turns}</td><td>${r.signals}</td><td>${r.tradeable} (${r.tradeable_pct.toFixed(0)}%)</td>
+ $('ven').innerHTML=v.report.length?v.report.map(r=>`<tr><td>${r.venue} ${r.tf}</td><td>${r.turns}</td><td>${r.signals}</td><td>${r.tradeable} (${r.tradeable_pct.toFixed(0)}%)</td>
 <td>${r.avg_signal_ask==null?'--':(r.avg_signal_ask*100).toFixed(1)+'¢'}</td><td>${r.settled}</td><td>${r.settled?(r.win_rate*100).toFixed(1):'--'}</td>
-<td>${r.settled?r.pf.toFixed(2):'--'}</td><td>${r.settled?usd(r.pnl):'--'}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">Recording starts at the next turn open.</td></tr>'}catch(e){}}
-ven();setInterval(ven,10000);
-function bookRows(b){return '<tr><th>bid</th><th>ask</th></tr>'+[0,1,2,3,4].map(i=>`<tr><td>${b.bids[i]?(b.bids[i][0]*100).toFixed(0)+'¢ ×'+b.bids[i][1].toFixed(0):''}</td><td>${b.asks[i]?(b.asks[i][0]*100).toFixed(0)+'¢ ×'+b.asks[i][1].toFixed(0):''}</td></tr>`).join('')}
-let M=null;async function mkt(){try{M=await (await fetch('/api/market')).json();if(!M.ok){$('mq').textContent=M.reason;return}
-$('mq').textContent=M.question;$('bup').innerHTML=bookRows(M.book.up);$('bdn').innerHTML=bookRows(M.book.down);
-const P=M.path,o=M.open_proxy;if(P.length&&o){const ys=P.map(p=>p[1]).concat([o]),lo=Math.min(...ys)-5,hi=Math.max(...ys)+5,
-X=t=>(t-M.start)/(M.end-M.start)*600,Y=v=>160-(v-lo)/(hi-lo)*160,last=P[P.length-1][1],col=M.twap_proxy>=o?'var(--up)':'var(--down)';
-$('mchart').innerHTML=`<line x1="0" x2="600" y1="${Y(o)}" y2="${Y(o)}" stroke="#7c868e" stroke-dasharray="4 4"/>
-<polyline fill="none" stroke="${col}" stroke-width="2" points="${P.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
-$('mstat').textContent=`open ${o.toFixed(2)} · last ${last.toFixed(2)} · avg so far ${M.twap_proxy.toFixed(2)} → ${M.twap_proxy>=o?'Up':'Down'} leading`}}catch(e){$('mq').textContent='market feed offline'}}
-function clock(){if(!M||!M.ok)return;const r=Math.max(0,M.end-Date.now()/1000|0);$('mclock').textContent=`${String(r/60|0).padStart(2,'0')}:${String(r%60).padStart(2,'0')} left`;if(r===0)mkt()}
-tick();setInterval(tick,2000);mkt();setInterval(mkt,5000);setInterval(clock,1000);
+<td>${r.settled?r.pf.toFixed(2):'--'}</td><td>${r.settled?usd(r.pnl):'--'}</td></tr>`).join(''):'<tr><td colspan="9" class="mute">Recording starts at the next turn open.</td></tr>'}catch(e){}}
+
+const ct=p=>(Math.round(p*1000)/10)+'¢';
+function bookRows(b){return '<tr><th>bid</th><th>ask</th></tr>'+[0,1,2,3,4].map(i=>`<tr><td>${b.bids[i]?ct(b.bids[i][0])+' ×'+b.bids[i][1].toFixed(0):''}</td><td>${b.asks[i]?ct(b.asks[i][0])+' ×'+b.asks[i][1].toFixed(0):''}</td></tr>`).join('')}
+
+let M=null;const C=new Map();let feedErr=null;
+async function mkt(){try{const m=await (await fetch('/api/market')).json();
+ if(!m.ok){$('mq').textContent='Polymarket has not listed this turn yet. Retrying.';return}
+ if(M&&M.start!==m.start)for(const k of [...C.keys()])if(k<m.start)C.delete(k);
+ M=m;$('mq').textContent=m.question;$('bup').innerHTML=bookRows(m.book.up);$('bdn').innerHTML=bookRows(m.book.down)}
+ catch(e){$('mq').textContent='Market feed unreachable. It retries every 5 seconds.'}}
+
+async function cand(){if(!M||!M.ok)return;try{
+ const keys=[...C.keys()],last=keys.length?Math.max(...keys):M.start;
+ const r=await (await fetch('/api/candles?since='+Math.max(M.start,last-2))).json();feedErr=r.error;
+ for(const k of r.candles)if(k[0]<M.end)C.set(k[0],k.slice(1))}catch(e){feedErr='bot server not answering'}
+ draw()}
+
+function draw(){const cv=$('cv'),w=cv.clientWidth,h=cv.clientHeight,d=window.devicePixelRatio||1;
+ if(cv.width!==w*d||cv.height!==h*d){cv.width=w*d;cv.height=h*d}
+ const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+ const rows=[...C.entries()].filter(e=>e[0]>=M.start).sort((a,b)=>a[0]-b[0]);
+ // open: Coinbase 1m candle open; in the first seconds before that exists, the first trade of the window
+ const o=M.open_proxy||(rows.length&&rows[0][0]<=M.start+3?rows[0][1][0]:null);
+ $('cmsg').hidden=rows.length>0;
+ if(!rows.length){for(const i of ['r_open','r_last','r_avg','r_gap'])$(i).textContent='--';$('flip').textContent='';$('lead').textContent='';$('cmsg').textContent=feedErr?'Coinbase trade feed unreachable ('+feedErr+'). The chart resumes on its own once it answers.':'Waiting for the first trades of this turn.';return}
+ const UP=css('--up'),DN=css('--down'),MU=css('--mute'),WA=css('--warn'),PR=66,PB=20,pw=w-PR,ph=h-PB,span=M.end-M.start;
+ let lo=Infinity,hi=-Infinity;for(const [,k] of rows){lo=Math.min(lo,k[2]);hi=Math.max(hi,k[1])}
+ if(o){lo=Math.min(lo,o);hi=Math.max(hi,o)}const pad=Math.max((hi-lo)*.1,2);lo-=pad;hi+=pad;
+ const X=t=>(t-M.start+.5)/span*pw,Y=v=>ph-(v-lo)/(hi-lo)*ph;
+ g.font='11px "JetBrains Mono",monospace';g.textBaseline='middle';
+ // time not yet played
+ const now=Date.now()/1000;if(now<M.end){g.fillStyle='rgba(255,255,255,.022)';g.fillRect(X(now),0,pw-X(now),ph)}
+ g.strokeStyle='rgba(255,255,255,.05)';g.fillStyle=MU;g.lineWidth=1;
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(0,y);g.lineTo(pw,y);g.stroke();g.fillText(px(v),pw+6,Math.min(ph-6,Math.max(7,y)))}
+ for(let t=M.start+60;t<M.end;t+=60){const x=Math.round(X(t-.5))+.5;g.beginPath();g.moveTo(x,0);g.lineTo(x,ph);g.stroke();g.fillText('+'+((t-M.start)/60)+'m',x-10,h-9)}
+ // candles
+ const bw=Math.max(1,pw/span*.7);
+ for(const [t,k] of rows){const up=k[3]>=k[0],x=X(t);g.strokeStyle=g.fillStyle=up?UP:DN;
+  g.beginPath();g.moveTo(Math.round(x)+.5,Y(k[1]));g.lineTo(Math.round(x)+.5,Y(k[2]));g.stroke();
+  const y1=Y(Math.max(k[0],k[3])),y2=Y(Math.min(k[0],k[3]));g.fillRect(x-bw/2,y1,bw,Math.max(1,y2-y1))}
+ // running average of 1s closes: this is what settlement tracks
+ let sum=0,n=0;g.strokeStyle=WA;g.lineWidth=1.5;g.beginPath();
+ for(const [t,k] of rows){sum+=k[3];n++;const y=Y(sum/n);n===1?g.moveTo(X(t),y):g.lineTo(X(t),y)}g.stroke();
+ const avg=sum/n,last=rows[rows.length-1][1][3],full=rows[0][0]<=M.start+3;
+ const tag=(v,col,txt)=>{const y=Math.min(ph-8,Math.max(8,Y(v)));g.fillStyle=col;g.fillRect(pw+1,y-8,PR-1,16);g.fillStyle='#0c0f11';g.fillText(txt,pw+6,y)};
+ if(o){g.setLineDash([5,4]);g.strokeStyle=MU;g.lineWidth=1;g.beginPath();g.moveTo(0,Y(o));g.lineTo(pw,Y(o));g.stroke();g.setLineDash([]);tag(o,MU,'open')}
+ tag(avg,WA,'avg');tag(last,last>=(o||last)?UP:DN,px(last));
+ // readout
+ const A=full?avg:(M.twap_proxy||avg);
+ $('r_last').textContent=px(last);$('r_avg').textContent=px(A)+(full?'':' (1m data)');
+ if(o){$('r_open').textContent=px(o);const gap=A-o,upLead=gap>=0;
+  $('r_gap').textContent=(gap>=0?'+':'-')+px(Math.abs(gap));$('r_gap').className=upLead?'up':'down';
+  $('lead').textContent=(upLead?'Up':'Down')+' leading';$('lead').className='num '+(upLead?'up':'down');
+  const e=Math.max(1,Math.min(span,now-M.start)),r=M.end-now;
+  if(r>1){const need=(o*span-A*e)/r;
+   $('flip').textContent=`For ${upLead?'Down':'Up'} to win, BTC has to average ${upLead?'below':'at least'} ${px(need)} for the remaining ${Math.round(r)}s. That is ${px(Math.abs(need-last))} ${need>=last?'above':'below'} the last trade.`}
+  else $('flip').textContent='Window closed. Waiting for Polymarket to post the result.'}
+ if(!full)$('flip').textContent+=' The candles start partway through this turn, so the average uses 1-minute data until the next turn.'}
+
+function clock(){if(!M||!M.ok)return;const r=Math.max(0,M.end-Math.floor(Date.now()/1000));
+ $('mclock').textContent=`${String(r/60|0).padStart(2,'0')}:${String(r%60).padStart(2,'0')} left`;if(r===0)mkt()}
+
+tick();setInterval(tick,2000);ven();setInterval(ven,10000);
+mkt().then(cand);setInterval(mkt,5000);setInterval(cand,1000);setInterval(clock,1000);addEventListener('resize',()=>M&&draw());
 </script></body></html>
