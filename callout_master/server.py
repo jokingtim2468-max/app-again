@@ -47,6 +47,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.state)
             if self.path == "/api/config" and self._authed():
                 return self._send(200, asdict(monitor.cfg))
+            if self.path == "/api/paper" and self._authed():
+                return self._send(200, monitor.paper.report())
             if self.path == "/api/pnl" and self._authed():
                 return self._send(200, monitor.book.report())
             if self.path == "/api/journal" and self._authed():
@@ -74,6 +76,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     monitor.commands.put(("watch", {"address": address}))
                 elif self.path == "/api/journal/save":
                     return self._send(200, {"id": monitor.journal.save(body)})
+                elif self.path == "/api/paper/reset":
+                    monitor.paper.reset(float(body.get("start_usd") or monitor.cfg.paper_start_usd))
                 elif self.path == "/api/pnl/flow":
                     return self._send(200, {"id": monitor.book.add_flow(body["amount_usd"], body.get("note", ""))})
                 elif self.path == "/api/pnl/flow/status":
@@ -83,8 +87,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 elif self.path == "/api/journal/take":
                     return self._send(200, {"id": monitor.journal.take(int(body["signal_id"]), monitor.cfg.round_trip_cost_pct)})
                 elif self.path == "/api/config":
-                    copy.deepcopy(monitor.cfg).apply(body)  # validate before queueing
-                    monitor.commands.put(("config", body))
+                    copy.deepcopy(monitor.cfg).apply(body)  # validate first: a bad value changes nothing
+                    monitor.apply_settings(body)
                 else:
                     return self._send(404, {"error": "not found"})
             except (ValueError, TypeError, AttributeError, KeyError) as exc:

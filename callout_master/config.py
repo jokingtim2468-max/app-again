@@ -88,7 +88,19 @@ class Config:
     wallet_seconds: int = 30
     pnl_seconds: int = 300           # how often to value your wallets for the P&L page
 
+    # Paper trading: a pretend account that buys every BUY signal and sells/trims on every exit,
+    # with a human reaction delay, the price after the delay, pool price impact and fees.
+    paper_start_usd: float = 1000
+    paper_buy_delay_s: float = 20     # seeing the alert, opening Axiom, clicking buy
+    paper_sell_delay_s: float = 10
+    paper_fee_pct: float = 1.0        # trading-platform fee per side
+    paper_tx_fee_usd: float = 0.05    # network + priority fee per transaction
+
     summary_hour: int = 22           # daily summary to Discord/Telegram at this local hour (-1 = off)
+
+    # Mode: "paper" = the paper account trades every signal; nothing is sent to your phone.
+    #       "real"  = signals go to you (phone, desktop) to trade yourself; the paper account pauses.
+    mode: str = "paper"
 
     # App
     port: int = 8765
@@ -106,6 +118,10 @@ class Config:
     trail_arm_pct: float = 15     # once up this much, a trailing stop is armed...
     trail_drop_pct: float = 10    # ...and fires when price falls this far from its high
     track_hours: float = 1        # max hold
+    # Trimming: "gain%:sell%" steps, sell% of the ORIGINAL position. Empty = sell everything at
+    # take_profit_pct instead. After the first trim the stop moves up to break-even.
+    trims: list[str] = field(default_factory=lambda: ["20:50", "50:25"])
+    breakeven_after_trim: bool = True
     pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
     round_trip_cost_pct: float = 3.0  # fees + slippage assumed per trade
 
@@ -126,6 +142,8 @@ class Config:
             for key, value in raw.items():
                 if key in known:
                     setattr(cfg, key, value)
+            if cfg.mode not in ("paper", "real"):  # unknown or older value: alerts-only meant real
+                cfg.mode = "real" if cfg.mode == "alerts" else "paper"
             if not raw.get("tg_defaults_added"):
                 cfg.tg_channels = list(dict.fromkeys([*cfg.tg_channels, *DEFAULT_TG_CHANNELS]))
                 cfg.tg_defaults_added = True
@@ -145,6 +163,8 @@ class Config:
             if kind is list:
                 value = [v.strip().lstrip("@") for v in (value.split(",") if isinstance(value, str) else value)]
                 value = [v for v in value if v]
+            elif key == "mode" and value not in ("paper", "real"):
+                raise ValueError("mode must be paper or real")
             elif kind is bool:
                 value = value in (True, "true", "True", "1", 1, "on")
             else:

@@ -26,6 +26,30 @@ def position_size(cfg: Config, liq_usd: float) -> tuple[float, str] | None:
     return round(size, 2), why
 
 
+def exit_plan(cfg: Config, p: float) -> str:
+    from .tracker import trim_ladder
+    ladder = trim_ladder(cfg)
+    if ladder:
+        steps = " | ".join(f"TRIM {share * 100:g}% at ${p * (1 + gain / 100):.10g} (+{gain:g}%)" for gain, share in ladder)
+        rest = 1 - sum(share for _, share in ladder)
+        targets = f"BUY near ${p:.10g} | {steps}" + (f" | rest {rest * 100:g}% rides" if rest > 1e-9 else "")
+    else:
+        targets = f"BUY near ${p:.10g} | SELL at ${p * (1 + cfg.take_profit_pct / 100):.10g} (+{cfg.take_profit_pct:g}%)"
+    stop = f"STOP ${p * (1 + cfg.stop_loss_pct / 100):.10g} ({cfg.stop_loss_pct:g}%)"
+    if ladder and cfg.breakeven_after_trim:
+        stop += ", moves to break-even after the first trim"
+    return (f"{targets} | {stop} | trailing {cfg.trail_drop_pct:g}% once +{cfg.trail_arm_pct:g}% | "
+            f"max hold {cfg.track_hours * 60:g}m")
+
+
+def format_trim(trim) -> str:
+    row = trim["row"]
+    left = (row["remaining"] or 0) * 100
+    return (f"✂️ TRIM ${row['symbol']}: sell {trim['fraction'] * 100:g}% of your original position now "
+            f"(+{trim['pct']:.1f}%, price ${row['last_price']:.10g}). {left:g}% left"
+            + (", stop now at break-even." if left > 0 else ".") + f"\nCA: {row['address']}")
+
+
 def format_sell(row) -> str:
     peak = (row["peak_price"] / row["entry_price"] - 1) * 100
     if row["status"] == "you":
@@ -46,10 +70,7 @@ def format_callout(level: str, pair: dict, ev, snap: dict, cfg: Config) -> str:
     ]
     lines += [f"  + {r}" for r in ev.reasons]
     lines += [f"  ! {w}" for w in ev.warnings]
-    p = snap["price"]
-    lines.append(f"BUY near ${p:.10g} | SELL at ${p * (1 + cfg.take_profit_pct / 100):.10g} (+{cfg.take_profit_pct:g}%) "
-                 f"| STOP ${p * (1 + cfg.stop_loss_pct / 100):.10g} ({cfg.stop_loss_pct:g}%) "
-                 f"| trailing {cfg.trail_drop_pct:g}% once +{cfg.trail_arm_pct:g}% | max hold {cfg.track_hours * 60:g}m")
+    lines.append(exit_plan(cfg, snap["price"]))
     sized = position_size(cfg, snap["liq"])
     if sized:
         lines.append(f"SIZE: ${sized[0]:,.2f} ({sized[1]})")

@@ -89,6 +89,30 @@ get a **DEV SOLD** alert and the paper trade closes at that price.
 That check goes through RugCheck's API, so it lags the chain. Treat it as a backup: the real
 exit is the sell-on-dev-sell order in Axiom, which reacts on-chain.
 
+## Modes: Paper and Real
+
+The switch at the top of the app:
+
+- **Paper** (default): a pretend account starting at $1,000 trades every signal for you, as if
+  you had followed each one. Nothing goes to your phone or desktop notifications.
+- **Real**: BUY / TRIM / SELL signals go to your phone (Discord / Telegram) and desktop
+  (extension) for you to trade on Axiom. The paper account pauses.
+
+## Paper trading
+
+The **Paper** tab shows the paper balance, profit today / this week / this month / all time, a
+balance chart, open positions and every fill. It is built to be honest rather than flattering:
+
+- **Reaction time.** Each buy fills 20 seconds after the signal (seeing the alert, opening
+  Axiom, clicking) and each sell or trim 10 seconds after, at the price at that moment, not the
+  alert price. The fills table shows how far the price moved while "you" reacted.
+- **Price impact.** Fills use the pool's real size: a big order in a small pool fills worse.
+- **Fees.** 1% platform fee per side plus $0.05 network fee per transaction.
+- **Sizing.** The same risk rule as the BUY alerts, applied to the paper balance: a stop-loss
+  costs 2% of it, at most 25% of it per coin, at most 1% of the pool.
+- If the paper balance runs out, signals are skipped and listed. **Reset…** starts over with
+  any balance. All the delays and fees are in Settings.
+
 ## Buy and sell signals
 
 Every callout is a **BUY** alert with its exit plan in real prices:
@@ -97,11 +121,14 @@ Every callout is a **BUY** alert with its exit plan in real prices:
 BUY near $0.0001 | SELL at $0.00012 (+20%) | STOP $0.00008 (-20%) | trailing 10% once +15% | max hold 60m
 ```
 
-After that the app tracks the coin and sends **SELL NOW** when the first of these happens:
+After that the app tracks the coin. **TRIM** alerts take profit in steps: sell 50% of the
+position at +20%, another 25% at +50% (change the steps in Settings, or leave them empty to sell
+everything at the take-profit). After the first trim the stop moves up to break-even, so the rest
+can't turn into a loss on a slow fade. **SELL NOW** comes when the first of these happens:
 
 | Exit | Default |
 |---|---|
-| Take profit | +20% |
+| Trims | 50% at +20%, 25% at +50%, the rest rides |
 | Trailing stop | price falls 10% from its high after being up 15%+ |
 | Stop loss | −20% |
 | Dev sold | creator wallet dumped half or more (Solana) |

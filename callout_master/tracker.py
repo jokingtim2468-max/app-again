@@ -13,6 +13,26 @@ from pathlib import Path
 
 from .config import Config
 
+
+def trim_ladder(cfg: Config) -> list[tuple[float, float]]:
+    """[(gain %, share of the original position)] from cfg.trims like ["20:50", "50:25"]."""
+    steps = []
+    for item in cfg.trims or []:
+        try:
+            gain, sell = (float(x) for x in str(item).split(":"))
+        except ValueError:
+            continue
+        if gain > 0 and 0 < sell <= 100:
+            steps.append((gain, sell / 100))
+    steps.sort()
+    total, out = 0.0, []
+    for gain, share in steps:  # never more than the whole position
+        share = min(share, 1 - total)
+        if share > 0:
+            out.append((gain, share))
+            total += share
+    return out
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS callouts (
     id INTEGER PRIMARY KEY,
@@ -24,6 +44,9 @@ CREATE TABLE IF NOT EXISTS callouts (
     pair TEXT,                       -- DEX pair address (what Axiom's coin page URL uses)
     size_usd REAL,                   -- suggested position size at the BUY (NULL = sizing off)
     callers TEXT DEFAULT '',         -- Telegram/X callers that posted it before the BUY, comma separated
+    remaining REAL DEFAULT 1,        -- share of the position still held after trims
+    realized_pct REAL DEFAULT 0,     -- % gain already banked by trims (weighted by share sold)
+    trims INTEGER DEFAULT 0,         -- trim steps done
     peak_price REAL, last_price REAL,
     status TEXT DEFAULT 'open',      -- open | tp | trail | sl | dev | expired | you
     result_pct REAL, closed_at REAL
@@ -53,7 +76,8 @@ class Tracker:
         self.db.executescript(SCHEMA)
         have = {r[1] for r in self.db.execute("PRAGMA table_info(callouts)")}
         for column, kind in (("creator", "TEXT"), ("pair", "TEXT"), ("size_usd", "REAL"),
-                             ("callers", "TEXT DEFAULT ''")):  # databases from older versions
+                             ("callers", "TEXT DEFAULT ''"), ("remaining", "REAL DEFAULT 1"),
+                             ("realized_pct", "REAL DEFAULT 0"), ("trims", "INTEGER DEFAULT 0")):  # databases from older versions
             if column not in have:
                 self.db.execute(f"ALTER TABLE callouts ADD COLUMN {column} {kind}")
 
@@ -86,36 +110,63 @@ class Tracker:
     def update(self, chain: str, address: str, price: float | None, cfg: Config, now=None,
                dev_sold: bool = False) -> list[sqlite3.Row]:
         """Feed the latest price to open callouts. Returns the ones that just closed."""
+        return self.step(chain, address, price, cfg, now, dev_sold)[1]
+
+    def step(self, chain: str, address: str, price: float | None, cfg: Config, now=None,
+             dev_sold: bool = False) -> tuple[list[dict], list[sqlite3.Row]]:
+        """Feed the latest price to open callouts. Returns (trims done now, callouts closed now).
+        A trim is {"row", "fraction" (of the original position), "pct" (gain at the trim)}."""
         now = now or time.time()
-        closed = []
+        trims_out, closed = [], []
+        ladder = trim_ladder(cfg)
         rows = self.db.execute(
             "SELECT * FROM callouts WHERE chain=? AND address=? AND status='open'", (chain, address)
         ).fetchall()
         for row in rows:
             last = price if price and price > 0 else row["last_price"]
             pct = (last / row["entry_price"] - 1) * 100
-            peak_pct = (max(row["peak_price"], last) / row["entry_price"] - 1) * 100
+            peak = max(row["peak_price"], last)
+            peak_pct = (peak / row["entry_price"] - 1) * 100
+            remaining = row["remaining"] if row["remaining"] is not None else 1.0
+            realized = row["realized_pct"] or 0.0
+            done = row["trims"] or 0
+            new_trims = []
+            while ladder and done < len(ladder) and remaining > 1e-9 and pct >= ladder[done][0]:
+                share = min(ladder[done][1], remaining)
+                realized += share * pct
+                remaining -= share
+                done += 1
+                new_trims.append((share, pct))
+            stop = max(cfg.stop_loss_pct, 0.0) if done and cfg.breakeven_after_trim else cfg.stop_loss_pct
             status = "open"
-            if pct >= cfg.take_profit_pct:
+            if remaining <= 1e-9:
+                status = "tp"
+            elif not ladder and pct >= cfg.take_profit_pct:
                 status, pct = "tp", cfg.take_profit_pct
-            elif peak_pct >= cfg.trail_arm_pct and last <= max(row["peak_price"], last) * (1 - cfg.trail_drop_pct / 100):
-                status = "trail"
-            elif pct <= cfg.stop_loss_pct:
+            elif pct <= stop:
                 status = "sl"  # keep the real pct: gaps through the stop are real losses
+            elif peak_pct >= cfg.trail_arm_pct and last <= peak * (1 - cfg.trail_drop_pct / 100):
+                status = "trail"
             elif dev_sold:
                 status = "dev"
             elif now - row["called_at"] >= cfg.track_hours * 3600:
                 status = "expired"
-            self.db.execute(
-                "UPDATE callouts SET last_price=?, peak_price=MAX(peak_price, ?), status=?, result_pct=?, closed_at=?"
-                " WHERE id=?",
-                (last, last, status, pct - cfg.round_trip_cost_pct if status != "open" else None,
-                 now if status != "open" else None, row["id"]),
-            )
+            result = None
             if status != "open":
-                closed.append(self.db.execute("SELECT * FROM callouts WHERE id=?", (row["id"],)).fetchone())
+                realized += remaining * pct
+                remaining = 0.0
+                result = realized - cfg.round_trip_cost_pct
+            self.db.execute(
+                "UPDATE callouts SET last_price=?, peak_price=?, status=?, result_pct=?, closed_at=?, remaining=?,"
+                " realized_pct=?, trims=? WHERE id=?",
+                (last, peak, status, result, now if status != "open" else None, remaining, realized, done, row["id"]),
+            )
+            fresh = self.db.execute("SELECT * FROM callouts WHERE id=?", (row["id"],)).fetchone()
+            trims_out += [{"row": fresh, "fraction": share, "pct": at} for share, at in new_trims]
+            if status != "open":
+                closed.append(fresh)
         self.db.commit()
-        return closed
+        return trims_out, closed
 
     def close_bag(self, chain: str, address: str, cfg: Config, now=None) -> list[sqlite3.Row]:
         """You sold a coin from your wallet: close its open MY BAG signal at the last price."""
@@ -123,8 +174,10 @@ class Tracker:
         rows = self.db.execute("SELECT * FROM callouts WHERE chain=? AND address=? AND status='open' AND category='MY BAG'",
                                (chain, address)).fetchall()
         for row in rows:
-            pct = (row["last_price"] / row["entry_price"] - 1) * 100 - cfg.round_trip_cost_pct
-            self.db.execute("UPDATE callouts SET status='you', result_pct=?, closed_at=? WHERE id=?", (pct, now, row["id"]))
+            rem = row["remaining"] if row["remaining"] is not None else 1.0
+            pct = (row["realized_pct"] or 0) + rem * (row["last_price"] / row["entry_price"] - 1) * 100 - cfg.round_trip_cost_pct
+            self.db.execute("UPDATE callouts SET status='you', result_pct=?, closed_at=?, remaining=0 WHERE id=?",
+                            (pct, now, row["id"]))
         self.db.commit()
         return [self.db.execute("SELECT * FROM callouts WHERE id=?", (r["id"],)).fetchone() for r in rows]
 

@@ -98,7 +98,7 @@ class SignalTests(unittest.TestCase):
 
 class TrackerTests(unittest.TestCase):
     def setUp(self):
-        self.cfg, self.t = Config(), Tracker(":memory:")
+        self.cfg, self.t = Config(trims=[]), Tracker(":memory:")
 
     def test_take_profit_stop_loss_and_expiry(self):
         for addr in ("A", "B", "C"):
@@ -168,7 +168,7 @@ class FakeSource:
 class MonitorTests(unittest.TestCase):
     def test_alert_once_then_cooldown_then_result(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
-            cfg, src = Config(), FakeSource()
+            cfg, src = Config(trims=[]), FakeSource()
             m = Monitor(cfg, Path(d), src=src)
             m._say = lambda text: text  # no console noise
             first = m.poll()
@@ -395,7 +395,7 @@ class ServerTests(unittest.TestCase):
 
 class ExitPlanTests(unittest.TestCase):
     def setUp(self):
-        self.cfg, self.t = Config(), Tracker(":memory:")
+        self.cfg, self.t = Config(trims=[]), Tracker(":memory:")
         self.t.record("solana", "A", "A", "", 70, 1.0, now=1000)
 
     def test_trailing_stop_locks_in_gain(self):
@@ -420,7 +420,7 @@ class ExitPlanTests(unittest.TestCase):
         from callout_master import alerts
         ev = signals.evaluate(pair(), None, None, self.cfg)
         text = alerts.format_callout("CALLOUT", pair(), ev, signals.snapshot(pair()), self.cfg)
-        self.assertIn("BUY near $0.001 | SELL at $0.0012 (+20%) | STOP $0.0008 (-20%)", text)
+        self.assertIn("BUY near $0.001 | SELL at $0.0012 (+20%) | STOP $0.0008 (-20%) | trailing", text)
         self.assertIn("max hold 60m", text)
 
     def test_already_pumped_is_marked_down(self):
@@ -616,7 +616,7 @@ class AddOnTests(unittest.TestCase):
 
     def test_caller_leaderboard(self):
         t = Tracker(":memory:")
-        cfg = Config()
+        cfg = Config(trims=[])
         t.record("solana", "A", "A", "", 70, 1.0, 1000, callers=["tg:good", "@x"])
         t.record("solana", "B", "B", "", 70, 1.0, 1000, callers=["tg:bad"])
         t.update("solana", "A", 1.3, cfg, 1001)
@@ -626,7 +626,7 @@ class AddOnTests(unittest.TestCase):
 
     def test_daily_summary_once_per_day(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
-            m = self.mon(d, bankroll_usd=1000)
+            m = self.mon(d, bankroll_usd=1000, trims=[])
             m.last_summary_day = ""
             now = time.time()
             m.tracker.record("solana", "A", "WIN", "", 70, 1.0, now, size_usd=100)
@@ -926,6 +926,176 @@ class TelegramDefaultsTests(unittest.TestCase):
                 self.assertEqual(Config.load(Path(d)).tg_channels, ["mine"])              # they stay removed
         finally:
             _config.DEFAULT_TG_CHANNELS[:] = saved
+
+
+
+class TrimTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg, self.t = Config(), Tracker(":memory:")   # default ladder: 50% at +20%, 25% at +50%
+        self.t.record("solana", "A", "A", "", 70, 1.0, 1000)
+
+    def test_ladder_parsing(self):
+        from callout_master.tracker import trim_ladder
+        self.assertEqual(trim_ladder(Config()), [(20.0, 0.5), (50.0, 0.25)])
+        self.assertEqual(trim_ladder(Config(trims=["50:80", "20:50", "junk", "10:0"])), [(20.0, 0.5), (50.0, 0.5)])
+
+    def test_trims_then_breakeven_stop(self):
+        trims, closed = self.t.step("solana", "A", 1.25, self.cfg, 1010)
+        self.assertEqual([(t["fraction"], t["pct"]) for t in trims], [(0.5, 25.0)])
+        self.assertEqual(closed, [])
+        self.assertEqual(self.t.step("solana", "A", 1.30, self.cfg, 1020), ([], []))
+        trims, closed = self.t.step("solana", "A", 0.99, self.cfg, 1030)   # back under entry: break-even stop
+        self.assertEqual(trims, [])
+        row = closed[0]
+        self.assertEqual(row["status"], "sl")
+        self.assertAlmostEqual(row["result_pct"], 0.5 * 25 + 0.5 * -1 - 3)   # banked half at +25%
+
+    def test_gap_through_both_steps_and_trail_the_rest(self):
+        trims, _ = self.t.step("solana", "A", 1.6, self.cfg, 1010)
+        self.assertEqual([t["fraction"] for t in trims], [0.5, 0.25])
+        self.assertAlmostEqual(trims[-1]["row"]["remaining"], 0.25)
+        _, closed = self.t.step("solana", "A", 1.4, self.cfg, 1020)       # 12.5% off the high: trailing stop
+        self.assertEqual(closed[0]["status"], "trail")
+        self.assertAlmostEqual(closed[0]["result_pct"], 0.75 * 60 + 0.25 * 40 - 3)
+
+    def test_full_ladder_closes_position(self):
+        _, closed = self.t.step("solana", "A", 1.6, Config(trims=["20:50", "50:50"]), 1010)
+        self.assertEqual((closed[0]["status"], closed[0]["remaining"]), ("tp", 0))
+
+    def test_trim_alert_and_plan_text(self):
+        from callout_master import alerts
+        plan = alerts.exit_plan(self.cfg, 0.001)
+        self.assertIn("TRIM 50% at $0.0012 (+20%) | TRIM 25% at $0.0015 (+50%) | rest 25% rides", plan)
+        self.assertIn("moves to break-even", plan)
+        trims, _ = self.t.step("solana", "A", 1.25, self.cfg, 1010)
+        self.assertIn("✂️ TRIM $A: sell 50% of your original position now (+25.0%", alerts.format_trim(trims[0]))
+
+
+
+class PaperTests(unittest.TestCase):
+    def test_fill_math(self):
+        from callout_master.paper import buy_fill, sell_fill
+        cfg = Config()
+        qty, fee, impact = buy_fill(100, 1.0, 20_000, cfg)          # $100 into a pool with $10k a side
+        self.assertAlmostEqual(fee, 1.05)
+        self.assertAlmostEqual(impact, 98.95 / 10_000 * 100)
+        self.assertAlmostEqual(qty, 98.95 / (1 + 98.95 / 10_000))
+        out, fee2, imp2 = sell_fill(qty, 1.0, 20_000, cfg)
+        self.assertLess(out, 98.95)                                 # round trip always costs
+        self.assertGreater(out, 96)
+        self.assertLess(buy_fill(100, 1.0, 2_000, cfg)[0], qty)      # thin pool fills worse
+
+    def run_paper(self, d, **cfg):
+        src = FakeSource()
+        m = Monitor(Config(**cfg), Path(d), src=src)
+        m._say = lambda text: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        return m, src
+
+    def test_follows_buy_trims_and_sell_with_delay(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m, src = self.run_paper(d, bankroll_usd=0)
+            m.poll()                                                # BUY signal: order waits 20s
+            self.assertEqual(m.paper.report()["open"], [])
+            sig = m.state["callouts"][0]
+            pend = m.paper.report()["pending"][0]
+            self.assertAlmostEqual(pend["due_at"] - pend["created_at"], 20)
+            src.pair = pair(priceUsd="0.0011")                       # price moved while you reacted
+            now = time.time() + 21
+            m.paper.process(now, {"TOKEN": (0.0011, 60_000)}, m.cfg, m._paper_size)
+            r = m.paper.report(now)
+            pos = r["open"][0]
+            self.assertEqual(pos["cost_usd"], 100.0)                # 2% risk / 20% stop on $1000
+            self.assertEqual(r["cash_usd"], 900.0)
+            self.assertAlmostEqual(r["fills"][0]["price"], 0.0011)
+            self.assertAlmostEqual(r["stats"]["avg_reaction_move_pct"], 10.0)
+            # trim at +25%: sells half of the ORIGINAL position after the sell delay
+            m.paper.on_trim(sig, 0.5, m.cfg, now)
+            m.paper.process(now + 11, {"TOKEN": (0.00125, 60_000)}, m.cfg, m._paper_size)
+            pos = m.paper.report(now + 11)["open"][0]
+            self.assertAlmostEqual(pos["qty"], pos["original_qty"] / 2)
+            m.paper.on_close(sig, "STOP LOSS hit", m.cfg, now + 20)
+            m.paper.process(now + 31, {"TOKEN": (0.001, 60_000)}, m.cfg, m._paper_size)
+            r = m.paper.report(now + 31)
+            self.assertEqual(r["open"], [])
+            self.assertEqual(r["stats"]["trades"], 1)
+            self.assertEqual(len(r["fills"]), 3)
+            self.assertAlmostEqual(r["equity_usd"], r["cash_usd"])
+            self.assertAlmostEqual(r["stats"]["fees_usd"], 2.16, places=1)  # 1% a side + $0.05 a transaction
+
+    def test_engine_end_to_end_signal_to_paper_sell(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m, src = self.run_paper(d, paper_buy_delay_s=0, paper_sell_delay_s=0)
+            m.poll()
+            m.fill_due(time.time() + 1)
+            self.assertEqual(len(m.paper.report()["open"]), 1)
+            src.pair = pair(priceUsd="0.0016")                       # +60%: both trims
+            m.poll()
+            m.fill_due(time.time() + 1)
+            r = m.paper.report()
+            self.assertEqual(sorted(f["reason"] for f in r["fills"] if f["side"] == "sell"), ["TRIM 25%", "TRIM 50%"])
+            self.assertAlmostEqual(r["open"][0]["qty"], r["open"][0]["original_qty"] * 0.25)
+            self.assertTrue(any("📝 Paper SELL $MOON" in l["text"] for l in m.log))
+
+    def test_skips_when_out_of_cash_and_reset(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m, _ = self.run_paper(d, paper_start_usd=0.5)
+            m.poll()
+            lines = m.paper.process(time.time() + 30, {"TOKEN": (0.001, 60_000)}, m.cfg, m._paper_size)
+            self.assertIn("not enough cash", lines[0])
+            m.paper.reset(500)
+            self.assertEqual((m.paper.report()["equity_usd"], m.paper.report()["fills"]), (500.0, []))
+            with self.assertRaises(ValueError):
+                m.paper.reset(0)
+
+    def test_modes(self):
+        sent = []
+        import callout_master.alerts as alerts_mod
+        real = alerts_mod.send
+        alerts_mod.send = lambda text, cfg: sent.append(text)
+        try:
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                self.assertEqual(Config().mode, "paper")                    # paper by default
+                m = Monitor(Config(mode="paper"), Path(d), src=FakeSource())
+                self.assertTrue(any("🟢 BUY" in s for s in m.poll()))       # still in the app
+                self.assertEqual(sent, [])                                  # nothing to your phone
+                self.assertEqual(len(m.paper.report()["pending"]), 1)
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                m = Monitor(Config(mode="real"), Path(d), src=FakeSource())
+                m.poll()
+                self.assertTrue(sent)                                       # signals reach you
+                self.assertEqual(m.paper.report()["pending"], [])           # paper account paused
+        finally:
+            alerts_mod.send = real
+        with self.assertRaises(ValueError):
+            Config().apply({"mode": "yolo"})
+        for saved, expect in (("both", "paper"), ("alerts", "real"), ("real", "real")):
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                (Path(d) / "config.json").write_text(json.dumps({"mode": saved, "tg_defaults_added": True}))
+                self.assertEqual(Config.load(Path(d)).mode, expect)
+
+    def test_paper_api(self):
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+            def call(path, body=None, token=True):
+                req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                             headers={"X-Token": srv.token} if token else {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, json.loads(r.read())
+                except urllib.error.HTTPError as e:
+                    return e.code, None
+            try:
+                self.assertEqual(call("/api/paper", token=False)[0], 404)
+                self.assertEqual(call("/api/paper")[1]["equity_usd"], 1000.0)
+                self.assertEqual(call("/api/paper/reset", {"start_usd": 250})[0], 200)
+                self.assertEqual(call("/api/paper")[1]["start_usd"], 250.0)
+                self.assertEqual(call("/api/paper/reset", {"start_usd": -1})[0], 400)
+            finally:
+                srv.shutdown(); srv.server_close()
 
 
 if __name__ == "__main__":

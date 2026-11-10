@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Callout Master for Axiom",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "description": "Buy/sell signals from the Callout Master app, an on-chain dev-sell alarm, and your exit plan on Axiom coin pages.",
   "permissions": ["notifications", "storage", "alarms", "tabs"],
   "host_permissions": ["http://127.0.0.1/*", "https://axiom.trade/*"],

@@ -5,6 +5,7 @@ dict replaced whole at the end of each poll, so the web server can read it witho
 Requests from the window (add a token, change settings) arrive through `self.commands`."""
 from __future__ import annotations
 
+import dataclasses
 import queue
 import sys
 import threading
@@ -16,6 +17,7 @@ from . import __version__, alerts, signals, sources
 from .config import Config
 from .tracker import Tracker
 from .journal import Journal
+from .paper import PaperAccount
 from .pnl import MIN_TOKEN_LIQ_USD, WalletBook
 from .telegram import TelegramFeed
 from .twitter import XFeed
@@ -28,6 +30,8 @@ class Monitor:
         self.tracker = Tracker(data_dir / "callouts.db")
         self.journal = Journal(data_dir / "callouts.db")
         self.book = WalletBook(data_dir / "callouts.db")
+        self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
+        self.last_paper_snap = 0.0
         self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
         self.tg = tgfeed or TelegramFeed(cfg)
@@ -151,7 +155,7 @@ class Monitor:
         sent += self._loss_guard(now)  # before scoring, so no BUY slips out the cycle it trips
         dev_sold = self._dev_sellers(now)
         open_tokens = set(self.tracker.open_tokens())
-        radar = []
+        radar, quotes = [], {}
 
         by_chain: dict[str, list[str]] = {}
         for chain, addr in set(self.watch) | open_tokens:
@@ -162,13 +166,23 @@ class Monitor:
             for addr in addrs:
                 key, pair = (chain, addr), pairs.get(addr)
                 snap = signals.snapshot(pair) if pair else None
+                if snap and snap["price"] > 0:
+                    quotes[addr] = (snap["price"], snap["liq"])
 
                 if key in open_tokens:
                     if addr in dev_sold:
                         sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
-                    for row in self.tracker.update(chain, addr, snap and snap["price"], cfg, now, addr in dev_sold):
-                        self.journal.close_for_signal(row["id"], row["last_price"], now)
+                    trims, closed = self.tracker.step(chain, addr, snap and snap["price"], cfg, now, addr in dev_sold)
+                    for trim in trims:
+                        sent.append(self._say(alerts.format_trim(trim)))
+                        if self._paper_on(trim["row"]):
+                            self.paper.on_trim(trim["row"], trim["fraction"], cfg, now)
+                    for row in closed:
+                        # the journal's exit is the blended price of all trims plus the final sell
+                        self.journal.close_for_signal(row["id"], row["entry_price"] * (1 + row["realized_pct"] / 100), now)
                         sent.append(self._say(alerts.format_sell(row)))
+                        if self._paper_on(row):
+                            self.paper.on_close(row, alerts.SELL_REASONS.get(row["status"], row["status"]), cfg, now)
                 if not pair or key not in self.watch:
                     continue
 
@@ -224,11 +238,18 @@ class Monitor:
                                             ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"),
                                             sized and sized[0], self.callers(addr, now))
                         sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
+                        if cfg.mode == "paper":
+                            self.paper.on_buy(self.tracker.last_callout(chain, addr), cfg, now)
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))
 
         sent += self._loss_guard(now)
         sent += self._daily_summary(now)
+        self.paper.mark(quotes)
+        self._paper_fills(now, quotes)
+        if now - self.last_paper_snap >= 300:
+            self.last_paper_snap = now
+            self.paper.snapshot(now)
         radar.sort(key=lambda r: r["score"], reverse=True)
         self.state = {
             "version": __version__, "updated": time.time(), "watching": len(self.watch),
@@ -239,6 +260,8 @@ class Monitor:
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
             "taken": self.journal.taken_ids(),
+            "mode": cfg.mode,
+            "paper": {"equity_usd": round(self.paper.equity(), 2), "pending": len(self.paper.report()["pending"])},
             "pnl_to_check": self.book.pending(),
             "guard": {"paused_until": self.paused_until if self.paused_until > now else 0, "reason": self.pause_reason},
             "wallets": {"count": len(cfg.wallets), "error": self.wallet_error,
@@ -257,6 +280,38 @@ class Monitor:
                 "reasons": ev.reasons, "warnings": ev.warnings, "top10_pct": ev.top10_pct}
 
     # ---------------- add-ons ----------------
+    def apply_settings(self, changes: dict) -> None:
+        """Settings from the app window take effect at once (the next scan picks up the rest)."""
+        self.cfg.apply(changes)
+        self.cfg.save(self.data_dir)
+        self.state = {**self.state, "mode": self.cfg.mode, "terminal_url": self.cfg.terminal_url}
+
+    # ---------------- paper trading ----------------
+    def _paper_on(self, row) -> bool:
+        return self.cfg.mode == "paper" and row["category"] != "MY BAG"
+
+    def _paper_size(self, equity: float, liq: float) -> float:
+        sized = alerts.position_size(dataclasses.replace(self.cfg, bankroll_usd=equity), liq)
+        return sized[0] if sized else 0.0
+
+    def _paper_fills(self, now: float, quotes: dict) -> None:
+        for line in self.paper.process(now, quotes, self.cfg, self._paper_size):
+            self.log.appendleft({"time": now, "text": line})  # app only: never sent to your phone
+
+    def fill_due(self, now: float) -> None:
+        """Between scans: price just the coins with paper orders due, and fill them."""
+        quotes, by_chain = {}, {}
+        for chain, addr in self.paper.due_tokens(now):
+            by_chain.setdefault(chain, []).append(addr)
+        for chain, addrs in by_chain.items():
+            for addr, pair in self.src.fetch_pairs(chain, addrs).items():
+                snap = signals.snapshot(pair)
+                if snap["price"] > 0:
+                    quotes[addr] = (snap["price"], snap["liq"])
+        self._paper_fills(now, quotes)
+        self.state = {**self.state, "log": list(self.log),
+                      "paper": {"equity_usd": round(self.paper.equity(), 2), "pending": len(self.paper.report()["pending"])}}
+
     def _creator(self, addr: str, from_report: bool) -> tuple[str | None, float | None]:
         if not (from_report and self.cfg.dev_sell_alerts):
             return None, None
@@ -336,13 +391,8 @@ class Monitor:
         bag = dict(self.tracker.last_callout(chain, addr))
         bag["category"] = self._setup_of(chain, addr)
         self.journal.open_auto("wallet", bag, round(amount * snap["price"], 2) or None, cfg.round_trip_cost_pct, now)
-        p = snap["price"]
-        return self._say(
-            f"👜 You bought ${sym} - exit plan:\n"
-            f"SELL at ${p * (1 + cfg.take_profit_pct / 100):.10g} (+{cfg.take_profit_pct:g}%) | "
-            f"STOP ${p * (1 + cfg.stop_loss_pct / 100):.10g} ({cfg.stop_loss_pct:g}%) | "
-            f"trailing {cfg.trail_drop_pct:g}% once +{cfg.trail_arm_pct:g}% | max hold {cfg.track_hours * 60:g}m"
-            + ("" if creator else " | dev wallet unknown") + f"\nCA: {addr}")
+        return self._say(f"👜 You bought ${sym} - exit plan:\n" + alerts.exit_plan(cfg, snap["price"]).replace("BUY near", "bought near")
+                         + ("" if creator else " | dev wallet unknown") + f"\nCA: {addr}")
 
     def _setup_of(self, chain: str, addr: str) -> str:
         """The app's own read of a coin you bought yourself: its category, or 'own pick'."""
@@ -436,7 +486,8 @@ class Monitor:
 
     def _say(self, text: str) -> str:
         self.log.appendleft({"time": time.time(), "text": text})
-        alerts.send(text, self.cfg)
+        if self.cfg.mode == "real":  # paper mode: everything stays inside the app
+            alerts.send(text, self.cfg)
         return text
 
     def run_forever(self) -> None:
@@ -448,4 +499,14 @@ class Monitor:
                 print(f"[{time.strftime('%H:%M:%S')}] watching {len(self.watch)} tokens", flush=True)
             except Exception as exc:  # keep the monitor alive through any single bad cycle
                 print(f"[warn] poll failed: {exc!r}", file=sys.stderr)
-            self.stop.wait(max(1.0, self.cfg.poll_seconds - (time.time() - started)))
+            next_scan = started + self.cfg.poll_seconds
+            # Paper orders fill when their reaction delay is up, not at the next scan.
+            while not self.stop.is_set() and time.time() < next_scan:
+                due = self.paper.next_due()
+                wake = min(next_scan, max(due, time.time() + 1)) if due else next_scan
+                self.stop.wait(max(0.5, wake - time.time()))
+                if due and time.time() >= due:
+                    try:
+                        self.fill_due(time.time())
+                    except Exception as exc:
+                        print(f"[warn] paper fill failed: {exc!r}", file=sys.stderr)

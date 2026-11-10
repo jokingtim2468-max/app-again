@@ -81,6 +81,9 @@ dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
 .tabs button.on{color:var(--text);background:var(--hover)}
 #journal{flex:1;min-height:0;overflow:auto;padding:14px;display:none}
 #journal.on{display:block}
+.pview{flex:1;min-height:0;overflow:auto;padding:14px;display:none}.pview.on{display:block}
+#modeSwitch{margin-left:4px;border:1px solid var(--line);border-radius:6px;padding:1px}
+#modeSwitch button.on{color:var(--blue);background:rgba(82,111,255,.12)}#modeSwitch button.on.real{color:var(--green);background:rgba(22,199,132,.12)}
 main.off{display:none}
 .jbar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 .jbar h2{font-size:13px;margin:0 auto 0 0;font-weight:600}
@@ -132,7 +135,9 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 </style></head><body>
 <header>
   <h1>Callout Master<small id="ver"></small></h1>
-  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button></div>
+  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button></div>
+  <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
+    <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
   <span class="spacer"></span>
   <span id="msg"></span>
@@ -150,6 +155,16 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <section><h2>Callers <span id="xN"></span></h2><div id="board"></div><div class="list" id="tweets"></div>
     <h2>Alert log</h2><div class="list" id="log"></div></section>
 </main>
+<div id="paperView" class="pview">
+  <div class="jbar"><h2>Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
+  <div class="periods" id="paperCards"></div>
+  <div class="charts"><div><h3>Paper balance</h3><svg id="paperChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
+    <div><h3>How it trades</h3><div class="m" id="paperRules" style="font-size:11px;line-height:1.7"></div></div></div>
+  <h3 style="padding:8px 0 4px">Open positions</h3>
+  <table class="trades"><thead><tr><th>Coin</th><th>Bought</th><th>Cost</th><th>Held</th><th>Value now</th><th>P&amp;L</th></tr></thead><tbody id="paperOpen"></tbody></table>
+  <h3 style="padding:14px 0 4px">Every fill</h3>
+  <table class="trades"><thead><tr><th>Time</th><th>Coin</th><th>Side</th><th>Why</th><th>Market price</th><th>Moved while reacting</th><th>USD</th><th>Fees</th><th>Impact</th></tr></thead><tbody id="paperFills"></tbody></table>
+</div>
 <div id="journal">
   <div class="pnl">
     <div class="jbar"><h2>Wallet profit &amp; loss</h2><span class="m" id="pnlNow"></span></div>
@@ -212,6 +227,12 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
       <label>Stop loss (%)<input name="stop_loss_pct" type="number" max="-1"></label>
       <label>Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
       <label>Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
+      <label>Trims (gain%:sell% of position, comma separated; empty = sell all at target)<input name="trims"></label>
+      <label>Paper: starting balance (USD, used on reset)<input name="paper_start_usd" type="number" min="1"></label>
+      <label>Paper: your reaction time to buy (seconds)<input name="paper_buy_delay_s" type="number" min="0"></label>
+      <label>Paper: your reaction time to sell (seconds)<input name="paper_sell_delay_s" type="number" min="0"></label>
+      <label>Paper: platform fee per side (%)<input name="paper_fee_pct" type="number" min="0" step="0.1"></label>
+      <label>Paper: network fee per transaction (USD)<input name="paper_tx_fee_usd" type="number" min="0" step="0.01"></label>
       <label>Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
     </div>
     <h2 style="margin-top:16px">Your money</h2>
@@ -284,6 +305,7 @@ function calloutRow(c) {
   const score = el("span", "score " + (now >= 0 ? "up" : "down"), pct(now)); top.append(score);
   const sub = el("div", "sub", (c.category === "MY BAG" ? "You bought " : "Buy ") + ago(c.called_at) + " at " + price(c.entry_price) + (c.category === "MY BAG" ? "" : " · score " + Math.round(c.score)) + (c.size_usd ? " · size " + money(c.size_usd) : "") + " · high " + pct((c.peak_price / c.entry_price - 1) * 100) + (c.callers ? " · via " + c.callers.split(",").join(", ") : ""));
   row.append(top, sub);
+  if (c.trims) row.append(el("div", "sub", "✂️ trimmed " + Math.round((1 - c.remaining) * 100) + "% · banked " + pct(c.realized_pct) + " on that part"));
   if (c.status === "open") {
     const left = Math.max(0, Math.round((c.called_at + plan.track_hours * 3600 - Date.now()/1000) / 60));
     row.append(el("div", "sub plan", "Sell at " + price(c.entry_price * (1 + plan.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + plan.stop_loss_pct/100)) + " · " + left + "m left"));
@@ -327,6 +349,8 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 
 function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
+  if (s.mode) showMode(s.mode);
+  if (s.paper) $("tabPaper").textContent = "Paper " + usd(s.paper.equity_usd) + (s.paper.pending ? " · " + s.paper.pending + " pending" : "");
   $("tabJournal").textContent = "P&L / Journal" + (s.pnl_to_check ? " (" + s.pnl_to_check + " to check)" : "");
   $("ver").textContent = "v" + s.version;
   const stale = s.updated && Date.now()/1000 - s.updated > 120;
@@ -389,13 +413,22 @@ const cls = n => n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : "";
 function card(label, value, c, note) { const d = el("div", "card"); d.append(el("b", "", label), el("span", c || "", value)); if (note) d.append(el("small", "", note)); return d; }
 function showView(v) {
   view = v; $("tabDash").className = v === "dash" ? "on" : ""; $("tabJournal").className = v === "journal" ? "on" : "";
+  $("tabPaper").className = v === "paper" ? "on" : ""; $("paperView").className = "pview" + (v === "paper" ? " on" : "");
+  if (v === "paper") loadPaper();
   document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
   $("stats").style.display = v === "dash" ? "" : "none";
   if (v === "journal") loadJournal();
   if (v === "journal") loadPnl();
 }
 $("tabJournal").textContent = "P&L / Journal";
-$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal");
+$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper");
+let mode = "paper";
+function showMode(m) { mode = m; document.querySelectorAll("#modeSwitch button").forEach(b => b.className = b.dataset.mode === m ? (m === "real" ? "on real" : "on") : ""); }
+document.querySelectorAll("#modeSwitch button").forEach(b => b.onclick = async () => {
+  if (b.dataset.mode === mode) return;
+  if (b.dataset.mode === "real" && !confirm("Switch to Real? BUY / TRIM / SELL signals will go to your phone and desktop for you to trade. The paper account pauses.")) return;
+  try { await post("/api/config", {mode: b.dataset.mode}); showMode(b.dataset.mode); say(b.dataset.mode === "real" ? "Real mode: signals come to you." : "Paper mode: the app trades on paper."); } catch (e) { say(e.message); }
+});
 async function loadJournal() {
   try { jdata = await (await fetch("/api/journal", {headers: {"X-Token": TOKEN}})).json(); renderJournal(); } catch (e) { say("Could not load the journal"); }
 }
@@ -555,6 +588,51 @@ function drawDays(days) {
     const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = d.day + ": " + usd(d.pnl_usd); r.append(t); });
 }
 setInterval(() => { if (view === "journal" && !$("tdlg").open) { loadJournal(); loadPnl(); } }, 15000);
+
+// ---------------- paper trading ----------------
+async function loadPaper() {
+  let r, cfg;
+  try { r = await (await fetch("/api/paper", {headers: {"X-Token": TOKEN}})).json(); cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
+  $("paperNote").textContent = "Started with " + usd(r.start_usd) + " on " + new Date(r.started_at * 1000).toLocaleDateString() + (cfg.mode === "real" ? " · paused while in Real mode" : "");
+  const cards = $("paperCards"); cards.replaceChildren();
+  const box = (label, big, c, small) => { const d = el("div", "period"); d.append(el("b", "", label), el("span", "big " + (c || ""), big)); if (small) d.append(el("small", "", small)); cards.append(d); };
+  box("Paper balance", usd(r.equity_usd), cls(r.equity_usd - r.start_usd), "cash " + usd(r.cash_usd) + " · " + r.open.length + " open");
+  for (const [k, label] of [["today", "Today"], ["week", "This week"], ["month", "This month"], ["all", "All time"]]) {
+    const p = r.periods[k]; box(label, usd(p.pnl_usd), cls(p.pnl_usd), p.pnl_pct == null ? "" : pct(p.pnl_pct));
+  }
+  box("Closed trades", String(r.stats.trades), "", r.stats.win_rate_pct == null ? "none yet" : r.stats.win_rate_pct + "% won · fees paid " + usd(r.stats.fees_usd));
+  const trims = (cfg.trims || []).map(t => { const [g, q] = t.split(":"); return "sell " + q + "% at +" + g + "%"; }).join(", ");
+  $("paperRules").textContent = "Buys every BUY signal " + cfg.paper_buy_delay_s + "s after it fires (your reaction time) at the price then, sized so the stop costs " + cfg.risk_per_trade_pct + "% of the paper balance. " +
+    (trims ? "Trims: " + trims + "; then the stop moves to break-even and the rest rides a " + cfg.trail_drop_pct + "% trailing stop. " : "") +
+    "Sells " + cfg.paper_sell_delay_s + "s after each SELL / TRIM. Every fill pays " + cfg.paper_fee_pct + "% fee + $" + cfg.paper_tx_fee_usd + " network fee and price impact from the pool's size." +
+    (r.stats.avg_reaction_move_pct ? " On average the price moved " + pct(r.stats.avg_reaction_move_pct) + " while 'you' reacted." : "");
+  const pts = r.curve.map(c => ({t: c.t, total_usd: c.equity})); drawSeries("paperChart", pts);
+  const open = $("paperOpen"); open.replaceChildren();
+  if (!r.open.length) { const tr = el("tr"), td = el("td", "note", r.pending.length ? r.pending.length + " order(s) waiting out the reaction delay…" : "No open positions."); td.colSpan = 6; tr.append(td); open.append(tr); }
+  for (const p of r.open) { const tr = el("tr");
+    [ "$" + p.symbol, new Date(p.opened_at * 1000).toLocaleTimeString(), usd(p.cost_usd), Math.round(100 * p.qty / p.original_qty) + "% of buy", usd(p.value_usd)].forEach(t => tr.append(el("td", "", t)));
+    const pl = el("td"); pl.append(el("span", cls(p.pnl_usd), usd(p.pnl_usd) + " (" + pct(p.pnl_pct) + ")")); tr.append(pl); open.append(tr); }
+  const fills = $("paperFills"); fills.replaceChildren();
+  if (!r.fills.length) { const tr = el("tr"), td = el("td", "note", "No fills yet. The first BUY signal will show up here " + cfg.paper_buy_delay_s + "s after it fires."); td.colSpan = 9; tr.append(td); fills.append(tr); }
+  for (const f of r.fills) { const tr = el("tr");
+    const moved = f.alert_price ? pct((f.price / f.alert_price - 1) * 100) : "—";
+    [new Date(f.t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"}), "$" + f.symbol, f.side.toUpperCase(), f.reason, price(f.price), moved, usd(f.usd), usd(f.fees_usd), f.impact_pct.toFixed(2) + "%"].forEach(t => tr.append(el("td", "", t)));
+    fills.append(tr); }
+}
+function drawSeries(id, pts) {
+  const mk = svgIn(id);
+  if (pts.length < 2) { mk("text", {x: 500, y: 90, "text-anchor": "middle", fill: "#454a55", "font-size": 13}, "The line appears after the first trades."); return; }
+  const vs = pts.map(p => p.total_usd), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1, t0 = pts[0].t, tspan = pts[pts.length - 1].t - t0 || 1;
+  const X = t => 8 + (t - t0) / tspan * 984, Y = v => 160 - (v - lo) / span * 150;
+  const d = pts.map((p, i) => (i ? "L" : "M") + X(p.t) + " " + Y(p.total_usd)).join(" ");
+  mk("path", {d, fill: "none", stroke: vs[vs.length - 1] >= vs[0] ? "#16c784" : "#ea3943", "stroke-width": 2, "vector-effect": "non-scaling-stroke"});
+}
+$("paperReset").onclick = async () => {
+  const v = prompt("Start the paper account again with how many USD? (all paper trades are cleared)", "1000");
+  if (v === null) return;
+  try { await post("/api/paper/reset", {start_usd: Number(v)}); loadPaper(); say("Paper account reset."); } catch (e) { say(e.message); }
+};
+setInterval(() => { if (view === "paper") loadPaper(); }, 5000);
 refresh(); setInterval(refresh, 3000);
 </script></body></html>
 """

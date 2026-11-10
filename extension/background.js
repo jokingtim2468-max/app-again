@@ -9,6 +9,7 @@ const REASONS = { tp: "Take profit hit", trail: "Trailing stop: dropped off its 
 
 let settings = { ...DEFAULTS };
 let known = null;          // callout id -> status, from the previous poll
+let knownLeft = {};        // callout id -> share still held, to spot trims
 let devSold = {};          // mint -> event
 let watch = null;
 let polling = null;
@@ -62,11 +63,17 @@ async function poll() {
   }
   const plan = state.plan || {};
   const signals = state.callouts.map(c => ({ ...c, axiom: axiomUrl(state, c) }));
-  const now = {};
-  for (const c of signals) now[c.id] = c.status;
+  const now = {}, left = {};
+  for (const c of signals) { now[c.id] = c.status; left[c.id] = c.remaining; }
+  const quiet = state.mode === "paper";  // paper-only mode: the app trades on paper, no pop-ups
 
-  if (known) {
+  if (known && !quiet) {
     for (const c of signals) {
+      if (known[c.id] === "open" && c.status === "open" && knownLeft[c.id] != null && c.remaining < knownLeft[c.id] - 1e-6) {
+        notify("trim:" + c.id + ":" + c.trims, `✂️ TRIM $${c.symbol}`,
+               `Sell ${Math.round((knownLeft[c.id] - c.remaining) * 100)}% of your original position now. ` +
+               `${Math.round(c.remaining * 100)}% left, stop moved to break-even.`, true);
+      }
       const before = known[c.id];
       if (before === undefined && c.status === "open" && c.category === "MY BAG") {
         notify("buy:" + c.id, `👜 Tracking your $${c.symbol}`,
@@ -83,6 +90,7 @@ async function poll() {
     }
   }
   known = now;
+  knownLeft = left;
 
   const open = signals.filter(c => c.status === "open" && c.chain === "solana");
   watch.sync(open).catch(() => {});
