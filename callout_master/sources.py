@@ -92,6 +92,17 @@ def wallet_tokens(rpc: str, wallet: str, post=None) -> dict[str, float] | None:
     return held
 
 
+WSOL = "So11111111111111111111111111111111111111112"
+
+
+def sol_balance(rpc: str, wallet: str, post=None) -> float | None:
+    """SOL in a wallet. None on failure."""
+    try:
+        return (post or _rpc_post)(rpc, "getBalance", [wallet])["value"] / 1e9
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _rpc_post(url: str, method: str, params: list):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "User-Agent": "callout-master"})

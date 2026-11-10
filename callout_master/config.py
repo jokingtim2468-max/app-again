@@ -80,6 +80,7 @@ class Config:
     wallets: list[str] = field(default_factory=list)
     solana_rpc: str = "https://api.mainnet-beta.solana.com"
     wallet_seconds: int = 30
+    pnl_seconds: int = 300           # how often to value your wallets for the P&L page
 
     summary_hour: int = 22           # daily summary to Discord/Telegram at this local hour (-1 = off)
 

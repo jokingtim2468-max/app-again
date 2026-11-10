@@ -147,6 +147,11 @@ class FakeSource:
     def wallet_tokens(self, rpc, wallet):
         return None if self.wallet is None else dict(self.wallet)
 
+    sol = 2.0
+
+    def sol_balance(self, rpc, wallet):
+        return self.sol
+
     creator = "DevWa11et1111111111111111111111111111111111"
 
     def creator_balance(self, addr):
@@ -765,6 +770,129 @@ class JournalWiringTests(unittest.TestCase):
                 self.assertEqual(call("/api/journal/delete", {"id": tid})[0], 200)
                 m.poll()
                 self.assertEqual(m.state["taken"], [sid])
+            finally:
+                srv.shutdown(); srv.server_close()
+
+
+
+class WalletPnlTests(unittest.TestCase):
+    def setUp(self):
+        from callout_master.pnl import WalletBook
+        self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
+        self.b = WalletBook(Path(self.dir.name) / "callouts.db")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def at(self, y, mo, d, h=12):
+        return time.mktime((y, mo, d, h, 0, 0, 0, 0, -1))
+
+    def test_periods_and_all_time(self):
+        b = self.b
+        b.record(self.at(2026, 10, 20), 10, 100, 0, set())       # $1000 start
+        b.record(self.at(2026, 10, 31, 23), 10, 110, 0, set())   # $1100 going into the month
+        b.record(self.at(2026, 11, 8, 23), 10, 120, 0, set())    # $1200 going into the week (Mon 9th)
+        b.record(self.at(2026, 11, 10, 23), 10, 125, 0, set())   # $1250 going into today (Wed 11th)
+        now = self.at(2026, 11, 11, 15)
+        b.record(now, 10, 130, 50, {"BAG"})                      # $1350 now
+        r = b.report(now)
+        self.assertEqual(r["now"]["total_usd"], 1350.0)
+        self.assertEqual(r["periods"]["today"]["pnl_usd"], 100.0)
+        self.assertEqual(r["periods"]["week"]["pnl_usd"], 150.0)
+        self.assertEqual(r["periods"]["month"]["pnl_usd"], 250.0)
+        self.assertEqual(r["periods"]["all"]["pnl_usd"], 350.0)
+        self.assertEqual(r["periods"]["all"]["pnl_pct"], 35.0)
+        self.assertEqual(r["days"][-1]["pnl_usd"], 100.0)
+
+    def test_deposits_and_withdrawals_are_not_profit(self):
+        b, t0 = self.b, self.at(2026, 11, 10, 9)
+        b.record(t0, 10, 100, 0, set())                          # $1000
+        b.add_flow(500, "topped up", t0 + 60)
+        b.record(t0 + 120, 15, 100, 0, set())                    # $1500 after deposit
+        b.add_flow(-200, "rent", t0 + 180)
+        b.record(t0 + 240, 13.5, 100, 0, set())                  # $1350: made +50 net
+        p = b.report(t0 + 300)["periods"]["all"]
+        self.assertEqual((p["pnl_usd"], p["flows_usd"]), (50.0, 300.0))
+        self.assertEqual(p["pnl_pct"], round(100 * 50 / 1500, 2))
+        b.add_flow(300, "just sent", t0 + 260)                  # newer than the last snapshot
+        self.assertEqual(b.report(t0 + 270)["periods"]["all"]["pnl_usd"], 50.0)
+        b.record(t0 + 300, 16.5, 100, 0, set())                 # snapshot sees it: still +50
+        self.assertEqual(b.report(t0 + 310)["periods"]["all"]["pnl_usd"], 50.0)
+        with self.assertRaises(ValueError):
+            b.add_flow(0)
+
+    def test_deposit_is_spotted_but_trades_are_not(self):
+        b, t0 = self.b, self.at(2026, 11, 10, 9)
+        b.record(t0, 10, 100, 200, {"A"})
+        self.assertIsNone(b.record(t0 + 300, 9, 100, 290, {"A"}))           # bought more of A: a trade
+        self.assertIsNone(b.record(t0 + 600, 8, 100, 300, {"A", "B"}))      # new coin: a trade
+        hint = b.record(t0 + 900, 13, 100, 302, {"A", "B"})                 # +5 SOL, coins steady
+        self.assertEqual(hint["amount_usd"], 500.0)
+        self.assertEqual(b.report(t0 + 901)["periods"]["all"]["pnl_usd"], 1602 - 1200)  # not counted until confirmed
+        b.set_flow(hint["id"], "confirmed")
+        self.assertEqual(b.report(t0 + 901)["periods"]["all"]["pnl_usd"], 1602 - 1200 - 500)
+        hint2 = b.record(t0 + 1200, 11, 100, 302, {"A", "B"})
+        b.set_flow(hint2["id"], "dismissed")
+        flows = b.report(t0 + 1201)["flows"]
+        self.assertEqual(sorted(f["status"] for f in flows), ["confirmed", "dismissed"])
+        with self.assertRaises(ValueError):
+            b.set_flow(hint2["id"], "bogus")
+
+    def test_monitor_values_wallet(self):
+        from callout_master import sources as real
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.discover = lambda chains: {}
+            src.wallet = {"BAG": 1000, "SPAM": 1e9}
+
+            def pairs(chain, addrs):
+                out = {}
+                for a in addrs:
+                    if a == real.WSOL:
+                        out[a] = {"priceUsd": "150", "liquidity": {"usd": 1e8}}
+                    elif a == "BAG":
+                        out[a] = pair(baseToken={"address": a, "symbol": "BAG", "name": "b"}, priceUsd="0.05")
+                    elif a == "SPAM":
+                        out[a] = pair(baseToken={"address": a, "symbol": "SPAM", "name": "s"}, priceUsd="1", liquidity={"usd": 10})
+                return out
+            src.fetch_pairs = pairs
+            m = Monitor(Config(wallets=["W"]), Path(d), src=src)
+            m._say = lambda text: text
+            m.poll()
+            now = m.book.report()["now"]
+            self.assertEqual((now["sol"], now["sol_price"], now["tokens_usd"], now["total_usd"]), (2.0, 150.0, 50.0, 350.0))
+            src.sol, m.last_value, m.last_wallet = 5.0, 0, 0       # 3 SOL arrive, coins unchanged
+            out = m.poll()
+            self.assertTrue(any("Looks like you deposited $450.00" in s for s in out), out)
+            src.sol, m.last_value, m.last_wallet = None, 0, 0     # RPC hiccup: no fake loss recorded
+            m.poll()
+            self.assertEqual(len(m.book.report()["curve"]), 2)
+
+    def test_pnl_api(self):
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            m.book.record(time.time() - 60, 1, 100, 0, set())
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+            def call(path, body=None, token=True):
+                req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                             headers={"X-Token": srv.token} if token else {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, json.loads(r.read())
+                except urllib.error.HTTPError as e:
+                    return e.code, None
+            try:
+                self.assertEqual(call("/api/pnl", token=False)[0], 404)
+                self.assertEqual(call("/api/pnl/flow", {"amount_usd": 25, "note": "x"})[0], 200)
+                self.assertEqual(call("/api/pnl/flow", {"amount_usd": "abc"})[0], 400)
+                code, r = call("/api/pnl")
+                self.assertEqual((code, r["now"]["total_usd"], r["flows"][0]["amount_usd"]), (200, 100.0, 25.0))
+                self.assertEqual(call("/api/pnl/flow/status", {"id": r["flows"][0]["id"], "status": "deleted"})[0], 200)
+                self.assertEqual(call("/api/pnl")[1]["flows"], [])
             finally:
                 srv.shutdown(); srv.server_close()
 

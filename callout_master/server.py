@@ -47,6 +47,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.state)
             if self.path == "/api/config" and self._authed():
                 return self._send(200, asdict(monitor.cfg))
+            if self.path == "/api/pnl" and self._authed():
+                return self._send(200, monitor.book.report())
             if self.path == "/api/journal" and self._authed():
                 return self._send(200, monitor.journal.report())
             if self.path.startswith("/api/journal.csv?t=") and secrets.compare_digest(self.path.split("=", 1)[1], token):
@@ -72,6 +74,10 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     monitor.commands.put(("watch", {"address": address}))
                 elif self.path == "/api/journal/save":
                     return self._send(200, {"id": monitor.journal.save(body)})
+                elif self.path == "/api/pnl/flow":
+                    return self._send(200, {"id": monitor.book.add_flow(body["amount_usd"], body.get("note", ""))})
+                elif self.path == "/api/pnl/flow/status":
+                    monitor.book.set_flow(int(body["id"]), str(body["status"]))
                 elif self.path == "/api/journal/delete":
                     monitor.journal.delete(int(body["id"]))
                 elif self.path == "/api/journal/take":

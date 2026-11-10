@@ -16,6 +16,7 @@ from . import __version__, alerts, signals, sources
 from .config import Config
 from .tracker import Tracker
 from .journal import Journal
+from .pnl import MIN_TOKEN_LIQ_USD, WalletBook
 from .telegram import TelegramFeed
 from .twitter import XFeed
 
@@ -26,6 +27,8 @@ class Monitor:
         self.cfg, self.src, self.data_dir = cfg, src, data_dir
         self.tracker = Tracker(data_dir / "callouts.db")
         self.journal = Journal(data_dir / "callouts.db")
+        self.book = WalletBook(data_dir / "callouts.db")
+        self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
         self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
@@ -104,6 +107,9 @@ class Monitor:
         if cfg.wallets and now - self.last_wallet >= cfg.wallet_seconds:
             self.last_wallet = now
             sent += self._scan_wallets(now)
+        if cfg.wallets and self.wallet_held is not None and now - self.last_value >= cfg.pnl_seconds:
+            self.last_value = now
+            sent += self._value_wallets(now)
 
         self.watch = {k: t for k, t in self.watch.items() if t > now}
         if len(self.watch) > cfg.max_watch:  # keep the tokens we intend to watch longest
@@ -290,6 +296,34 @@ class Monitor:
                     sent.append(self._say(alerts.format_sell(row)))
         self.wallet_held = held
         return sent
+
+    def _value_wallets(self, now: float) -> list[str]:
+        """Snapshot what your wallets are worth: SOL plus every coin held, in USD."""
+        sols = [self.src.sol_balance(self.cfg.solana_rpc, w) for w in self.cfg.wallets]
+        if any(s is None for s in sols) or self.wallet_error:
+            return []  # a partial read would look like a loss; skip this one
+        held: dict[str, float] = {}
+        for h in self.wallet_held.values():
+            for mint, amount in h.items():
+                held[mint] = held.get(mint, 0) + amount
+        pairs = self.src.fetch_pairs("solana", [sources.WSOL, *held])
+        sol_pair = pairs.get(sources.WSOL)
+        sol_price = float((sol_pair or {}).get("priceUsd") or 0)
+        if sol_price <= 0:
+            return []
+        tokens_usd = 0.0
+        for mint, amount in held.items():
+            pair = pairs.get(mint)
+            if mint == sources.WSOL:
+                tokens_usd += amount * sol_price  # wrapped SOL
+            elif pair and ((pair.get("liquidity") or {}).get("usd") or 0) >= MIN_TOKEN_LIQ_USD:
+                tokens_usd += amount * float(pair.get("priceUsd") or 0)
+        hint = self.book.record(now, sum(sols), sol_price, tokens_usd, set(held))
+        if not hint:
+            return []
+        kind = "deposited" if hint["amount_usd"] > 0 else "withdrew"
+        return [self._say(f"💸 Looks like you {kind} ${abs(hint['amount_usd']):,.2f} of SOL. "
+                          f"Confirm it on the Journal tab so it isn't counted as profit or loss.")]
 
     def _record_bag(self, chain, addr, pair, snap, now) -> str:
         cfg = self.cfg

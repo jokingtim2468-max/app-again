@@ -138,6 +138,23 @@ gaps from −10% to −80% between checks counts as −80%.
 - **Daily summary** to Discord or Telegram at 22:00 (change or turn off in Settings): signals
   closed, win rate, average, best and worst, and what the suggested sizes would have made.
 
+## Wallet profit & loss
+
+The **P&L / Journal** tab opens with what you actually made, from your wallet balance:
+**Today**, **This week** (from Monday), **This month** and **All time**, in dollars and percent,
+plus a wallet-value chart and a bar for each of the last 30 days.
+
+- Add your wallet's public address in Settings → Your money (several, comma separated, are
+  added together). Every 5 minutes the app values them: SOL plus every coin held, at market
+  price. Coins whose pool has under $500 of liquidity count as $0, so airdropped spam can't
+  inflate your balance.
+- Profit for a period = value now − value at the start − money you put in + money you took out.
+  Sending SOL in or out is not profit, so:
+  - when the SOL balance jumps while your coins stay the same, a yellow bar asks whether it
+    was a deposit or withdrawal; one click confirms or dismisses it;
+  - you can also record a deposit or withdrawal yourself under the charts.
+- Tracking starts when you add the wallet; earlier history isn't reconstructed.
+
 ## Trading journal
 
 The **Journal** tab (top left) keeps your real trades, the way stock traders do.

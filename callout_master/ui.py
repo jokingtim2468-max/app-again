@@ -105,6 +105,25 @@ table.trades{width:100%;border-collapse:collapse;font-size:11px}
 .chip.on{color:var(--text);border-color:var(--blue);background:rgba(82,111,255,.12)}
 textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;width:100%;min-height:70px;margin-top:4px;resize:vertical}
 .take{color:var(--blue)!important}
+.pnl{margin-bottom:22px}
+.periods{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin:0 0 12px 1px}
+.period{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:12px 14px}
+.period b{display:block;font:500 10px/1.6 Inter,"Segoe UI",sans-serif;color:var(--dim);letter-spacing:.6px;text-transform:uppercase}
+.period .big{font-family:var(--mono);font-size:22px;font-weight:600;display:block;margin:2px 0}
+.period small{color:var(--dim);font-size:11px;font-family:var(--mono)}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:10px}
+@media(max-width:1000px){.charts{grid-template-columns:1fr}}
+.charts svg{width:100%;height:170px;display:block;border:1px solid var(--line)}
+.charts h3{padding:0 0 4px}
+.flowbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:var(--mute)}
+.flowbar input{width:110px}.flowbar input.note{width:180px}
+.hint{border:1px solid var(--amber);color:var(--amber);padding:8px 10px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hint span{flex:1;min-width:200px}
+.flows{margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--mute)}
+.flows div{display:flex;gap:12px;padding:3px 0}
+.flows button{padding:0 6px;font-size:10px}
+.sep{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
+
 .danger{color:var(--red)!important}
 
 </style></head><body>
@@ -129,6 +148,20 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
     <h2>Alert log</h2><div class="list" id="log"></div></section>
 </main>
 <div id="journal">
+  <div class="pnl">
+    <div class="jbar"><h2>Wallet profit &amp; loss</h2><span class="m" id="pnlNow"></span></div>
+    <div id="pnlHints"></div>
+    <div class="periods" id="periods"></div>
+    <div class="charts">
+      <div><h3>Wallet value</h3><svg id="valueChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
+      <div><h3>Profit by day (last 30)</h3><svg id="dayChart" viewBox="0 0 300 170" preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="flowbar">Moved money in or out? Record it so it isn't counted as profit:
+      <input id="flowAmt" type="number" step="any" placeholder="USD"><input id="flowNote" class="note" placeholder="note (optional)">
+      <button id="addDeposit">Deposit</button><button id="addWithdraw">Withdrawal</button></div>
+    <div class="flows" id="flows"></div>
+  </div>
+  <hr class="sep">
   <div class="jbar"><h2>Trading journal</h2><button id="addTrade">Add trade</button><a id="csv" download="trading-journal.csv"><button>Export CSV</button></a></div>
   <div class="cards" id="cards"></div>
   <svg id="curve" viewBox="0 0 1000 160" preserveAspectRatio="none"></svg>
@@ -355,7 +388,9 @@ function showView(v) {
   document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
   $("stats").style.display = v === "dash" ? "" : "none";
   if (v === "journal") loadJournal();
+  if (v === "journal") loadPnl();
 }
+$("tabJournal").textContent = "P&L / Journal";
 $("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal");
 async function loadJournal() {
   try { jdata = await (await fetch("/api/journal", {headers: {"X-Token": TOKEN}})).json(); renderJournal(); } catch (e) { say("Could not load the journal"); }
@@ -450,7 +485,69 @@ $("tDelete").onclick = async () => {
   if (!confirm("Delete this trade from your journal?")) return;
   try { await post("/api/journal/delete", {id: $("tform").elements.id.value}); $("tdlg").close(); loadJournal(); } catch (e) { say(e.message); }
 };
-setInterval(() => { if (view === "journal" && !$("tdlg").open) loadJournal(); }, 15000);
+
+// ---------------- wallet P&L ----------------
+async function loadPnl() {
+  let r;
+  try { r = await (await fetch("/api/pnl", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
+  const periods = $("periods"); periods.replaceChildren();
+  if (!r.now) {
+    $("pnlNow").textContent = "";
+    const d = el("div", "period"); d.append(el("b", "", "Not tracking yet"),
+      el("small", "", "Add your wallet's public address in Settings → Your money. The app values it every 5 minutes; profit shows from then on."));
+    periods.append(d);
+  } else {
+    $("pnlNow").textContent = "Worth " + usd(r.now.total_usd) + " now · " + r.now.sol.toFixed(3) + " SOL @ " + usd(r.now.sol_price) + " + coins " + usd(r.now.tokens_usd) + " · tracking since " + new Date(r.now.since * 1000).toLocaleDateString();
+    for (const [key, label] of [["today", "Today"], ["week", "This week"], ["month", "This month"], ["all", "All time"]]) {
+      const p = r.periods[key], d = el("div", "period");
+      d.append(el("b", "", label), el("span", "big " + cls(p.pnl_usd), usd(p.pnl_usd)));
+      d.append(el("small", "", (p.pnl_pct == null ? "" : pct(p.pnl_pct) + " · ") + "from " + usd(p.start_usd) + (p.flows_usd ? " · moved in/out " + usd(p.flows_usd) : "")));
+      periods.append(d);
+    }
+  }
+  drawValue(r.curve || []); drawDays(r.days || []);
+  const hints = $("pnlHints"); hints.replaceChildren();
+  for (const f of r.flows.filter(f => f.status === "suggested")) {
+    const h = el("div", "hint");
+    h.append(el("span", "", (f.amount_usd > 0 ? "Looks like a deposit of " : "Looks like a withdrawal of ") + usd(Math.abs(f.amount_usd)) + " on " + new Date(f.t * 1000).toLocaleString() + ". Moving money isn't profit or loss."));
+    const yes = el("button", "", "Yes, " + (f.amount_usd > 0 ? "deposit" : "withdrawal")), no = el("button", "", "No, it was a trade");
+    yes.onclick = () => flowStatus(f.id, "confirmed"); no.onclick = () => flowStatus(f.id, "dismissed");
+    h.append(yes, no); hints.append(h);
+  }
+  const list = $("flows"); list.replaceChildren();
+  for (const f of r.flows.filter(f => f.status === "confirmed").slice(0, 10)) {
+    const row = el("div"); row.append(el("span", "", new Date(f.t * 1000).toLocaleString()), el("span", cls(f.amount_usd), (f.amount_usd > 0 ? "deposit " : "withdrawal ") + usd(Math.abs(f.amount_usd))), el("span", "", f.note || ""));
+    const del = el("button", "", "remove"); del.onclick = () => flowStatus(f.id, "deleted"); row.append(del); list.append(row);
+  }
+}
+async function flowStatus(id, status) { try { await post("/api/pnl/flow/status", {id, status}); loadPnl(); } catch (e) { say(e.message); } }
+async function addFlow(sign) {
+  const v = Math.abs(parseFloat($("flowAmt").value));
+  if (!v) { say("Enter the amount in USD"); return; }
+  try { await post("/api/pnl/flow", {amount_usd: sign * v, note: $("flowNote").value}); $("flowAmt").value = ""; $("flowNote").value = ""; loadPnl(); } catch (e) { say(e.message); }
+}
+$("addDeposit").onclick = () => addFlow(1); $("addWithdraw").onclick = () => addFlow(-1);
+function svgIn(id) { const svg = $(id); svg.replaceChildren(); const NS = "http://www.w3.org/2000/svg";
+  return (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; svg.append(e); return e; }; }
+function drawValue(pts) {
+  const mk = svgIn("valueChart");
+  if (pts.length < 2) { mk("text", {x: 500, y: 90, "text-anchor": "middle", fill: "#454a55", "font-size": 13}, "The value line appears after the second snapshot (about 5 minutes)."); return; }
+  const vs = pts.map(p => p.total_usd), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1, t0 = pts[0].t, tspan = pts[pts.length - 1].t - t0 || 1;
+  const X = t => 8 + (t - t0) / tspan * 984, Y = v => 160 - (v - lo) / span * 150;
+  const d = pts.map((p, i) => (i ? "L" : "M") + X(p.t) + " " + Y(p.total_usd)).join(" ");
+  mk("path", {d: d + ` L${X(pts[pts.length - 1].t)} 170 L${X(t0)} 170 Z`, fill: "rgba(82,111,255,.08)"});
+  mk("path", {d, fill: "none", stroke: "#526fff", "stroke-width": 2, "vector-effect": "non-scaling-stroke"});
+}
+function drawDays(days) {
+  const mk = svgIn("dayChart");
+  if (!days.length) { mk("text", {x: 150, y: 90, "text-anchor": "middle", fill: "#454a55", "font-size": 12}, "No days yet."); return; }
+  const m = Math.max(1, ...days.map(d => Math.abs(d.pnl_usd))), w = 300 / days.length, mid = 85;
+  mk("line", {x1: 0, x2: 300, y1: mid, y2: mid, stroke: "#1f222a"});
+  days.forEach((d, i) => { const h = Math.abs(d.pnl_usd) / m * 75;
+    const r = mk("rect", {x: i * w + w * .15, width: w * .7, y: d.pnl_usd >= 0 ? mid - h : mid, height: Math.max(h, .5), fill: d.pnl_usd >= 0 ? "#16c784" : "#ea3943"});
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = d.day + ": " + usd(d.pnl_usd); r.append(t); });
+}
+setInterval(() => { if (view === "journal" && !$("tdlg").open) { loadJournal(); loadPnl(); } }, 15000);
 refresh(); setInterval(refresh, 3000);
 </script></body></html>
 """
