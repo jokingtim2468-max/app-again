@@ -22,6 +22,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 UninstallDisplayIcon={app}\CalloutMaster.exe
+SetupIconFile=..\shell\icons\app.ico
 
 [Tasks]
 Name: "startup"; Description: "Start Callout Master when I sign in to Windows (paper trading and alerts only run while the app is open)"
@@ -33,15 +34,16 @@ Type: filesandordirs; Name: "{app}\extension"
 
 [Files]
 Source: "..\shell\target\release\CalloutMaster.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\shell\icons\app.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\callout-engine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Chrome extension, loaded unpacked from this folder; updates arrive with each app update.
 Source: "..\extension\*"; DestDir: "{app}\extension"; Excludes: "tests\*,package.json"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{group}\Callout Master"; Filename: "{app}\CalloutMaster.exe"
+Name: "{group}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; IconFilename: "{app}\app.ico"
 Name: "{group}\Chrome extension folder"; Filename: "{app}\extension"
-Name: "{userdesktop}\Callout Master"; Filename: "{app}\CalloutMaster.exe"
-Name: "{userstartup}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: startup
+Name: "{userdesktop}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; IconFilename: "{app}\app.ico"
+Name: "{userstartup}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; IconFilename: "{app}\app.ico"; Tasks: startup
 
 [Run]
 ; Opens the app as soon as installing finishes (no checkbox). Silent updates follow /RELAUNCH.

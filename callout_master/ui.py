@@ -4,6 +4,7 @@
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAE10lEQVR4nLWXW4jVVRTGf2v/r8e5WHNpmkoLTR21h8yI0G5gvviUqeBTUARlUUkQGRQVQkiEXYgmgughIkMiulCRUFRagtWoac443fAyOo53a+b8L3uvHv5ndKK52Rk/2C+Hw/6+/a1v/VlLOAcDuOlz504JNF7u1C50Tpsrv1cDZ4z0GeNvzhh4/7fdu/cPcgHIkONmts17NHf5mmRgoDlNE5yzVXIXMMYjjCKiuNTnG3/d3s6O9RURKqxY4bFxo53Rdm17lqX3Hz96hCxNLIIUuiYCCooGYeQ1NLUQBMHr3Z3bV7FihScAM2Zf+3CWpi8fOXwgBQIRT0AniHwQgqpVILuk5YowiMJHuvdsf0Xa2ua3pnmyp6/vUJ3Nc0Sk2pqPClV1nu/T3Nx6OvSjOcYZViZJeXKepXqhyQFExORZqklSvsgZVhpn7U1pUtaJq/e4ZJCmZVVnF/qKNjnnBjuh2ntBpDgAquCGzZI468SpNvkTEvVBwtxCZtHcAQ6Mh0wKR9Nr/AkhTzJQRRpqkZZ6zJWNmFmX4nb3kH+5B0K/cGMYVCdABNIc09ZK+OAizNQGpKEGiUOIPPT439hdB9C+MxAML6K61BtBkxR/8VzC5dcjTXVgHXpmAD3Zj57oh9RWSnQhHHCKxCHZhx0ggrdgOmZKAyQ5EofYnoPo8b8hDkYsQXUOqEIc4H49TP7JdkxjLeSuSL4nuD+PolkOZuScn58DptJiTgtykeK1l0wmXr8SqS+hWcXy0Ef3HRv7ynERV3pbz5TRU/1F6j0DAprmxI8vwVx+MapK2v4Vdsd+9OAJ8q2/I6E/0rcAGI8DRopglTPCe27GzGghffNbXHcvYAnvvhX/9jkokH++i/Str5GPtyO+KUIYjVz/sQV4pnitCPEzdxAsvQ6c4i+4muSlTbhDJwnvuw11ivvtCMnznyI1JShnqHWj9v8YAgTxfPRMGWksET23DP/GaWh/CkaQySWiJ5ZAOSscKmckaz8q/l8bg3Xge2OSw3AZEMFpSnK6Dze3lviNu/CvvwoAu7mb8mMbsF2HkVIIoY/URCQvb8Lu2IfUVchhXOT/dUAMzpYp1U1l2g0PYZdOo+eqnagR8ve2kbzwGZpk2J/2E957C8Gd80nf+Z5s4zakflLRgueJfwkQQJ3lmpte5fK2RehO0It8fv1+Ldr+A9SGSBxAmpO8+AXZu1vR4/3Fp3eUpI/fAUDEEMSNuBxMM/D2zySbviGqb0LVFq/0PKTWK1IeVKr4Pye4/whQHL9sXs3sBWsZ+KuXP7atJ6itL8gH66paEI4zaKMK0Mp8Xtzr8PxJnOjdyncfLEbV4vkxYkbo5SrJFZwvyDHjGWXQRFX8oGYIh1ZNNBy38YwakaPGeN6WMIz/NYarurNn4sdzACUMYxHjbTFi3YYoik8FQSRaMF5QqKoLgkiiOD5lHBtMV1dHj+cFTzU0tRhUc1W9QBOyoKqKqm1oajGeFzzZ2fnjoSGr2bzXsjRZdexYL1maWikGzQnbzVSVIAy9xsYWgjBq7+7seGBwNRN4WuBZN7PtutXWZmvK5YGWJCmjzlUvQcEYQxjFRHGp1/eCdXs7f3qJs8vpORjAzZo17zICs8zlulDVtjIB67mId8j4soXMvd/V1dHDkPX8H+dMUIpu6YtvAAAAAElFTkSuQmCC">
 <title>Callout Master</title>
 <style>
 :root{--bg:#06070a;--panel:#0b0c10;--hover:#121419;--line:#16181e;--text:#e4e6eb;--mute:#6b7180;--dim:#454a55;
@@ -26,6 +27,7 @@ body.shell .winbtns{display:flex}
 .edge.nw,.edge.ne,.edge.sw,.edge.se{width:8px;height:8px}
 .edge.nw{top:0;left:0;cursor:nwse-resize}.edge.se{bottom:0;right:0;cursor:nwse-resize}
 .edge.ne{top:0;right:0;cursor:nesw-resize}.edge.sw{bottom:0;left:0;cursor:nesw-resize}
+h1 .mark{vertical-align:-4px;margin-right:8px}
 .back{display:none}.back.on{display:inline-block}
 .more{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
 .morelbl{color:var(--mute);font-size:11px;margin:8px 0 4px}
@@ -163,7 +165,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 
 </style></head><body>
 <header>
-  <h1>Callout Master<small id="ver"></small></h1>
+  <h1><svg class="mark" width="18" height="18" viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0b0c10" stroke="#23262e" stroke-width="3"/><path d="M18 58 L32 46 L41 52 L56 32" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 L60 28 L58 39" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="58" r="5" fill="#526fff"/></svg>Callout Master<small id="ver"></small></h1>
   <button id="backBtn" class="back">&larr; Callouts</button>
   <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>

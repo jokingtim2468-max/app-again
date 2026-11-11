@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::{ResizeDirection, WindowBuilder};
+use tao::window::{Icon, ResizeDirection, WindowBuilder};
 use wry::WebViewBuilder;
 
 /// Exit code the engine returns when it has started an installer.
@@ -125,6 +125,7 @@ fn main() -> wry::Result<()> {
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
     let builder = WindowBuilder::new()
         .with_title("Callout Master")
+        .with_window_icon(Icon::from_rgba(include_bytes!("../icons/app64.rgba").to_vec(), 64, 64).ok())
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(1500.0, 920.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0));

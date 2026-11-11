@@ -13,6 +13,7 @@ Type=Application
 Name=Callout Master
 Comment=Meme coin callouts and paper trading
 Exec=$app/callout-master
+Icon=$app/icon.png
 Terminal=false
 Categories=Finance;"
 printf '%s\n' "$desktop" > "$HOME/.local/share/applications/callout-master.desktop"

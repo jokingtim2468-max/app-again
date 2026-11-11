@@ -8,6 +8,7 @@ pyinstaller --noconfirm --onedir --console --name callout-engine \
 mkdir -p dist/CalloutMaster
 cp -a build/linux/dist/callout-engine dist/CalloutMaster/engine
 cp -a extension linux/callout-master linux/install.sh dist/CalloutMaster/
+cp shell/icons/app.png dist/CalloutMaster/icon.png
 rm -rf dist/CalloutMaster/extension/tests
 tar -C dist -czf dist/CalloutMaster-linux-x86_64.tar.gz CalloutMaster
 (cd dist && sha256sum CalloutMaster-linux-x86_64.tar.gz > CalloutMaster-linux-x86_64.tar.gz.sha256)
