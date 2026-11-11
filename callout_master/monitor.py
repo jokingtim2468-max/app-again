@@ -21,6 +21,7 @@ from .journal import Journal
 from .paper import PaperAccount
 from .pnl import MIN_TOKEN_LIQ_USD, WalletBook
 from .telegram import TelegramFeed
+from .traders import TraderBook, parse as trader_parse
 from .twitter import XFeed
 
 
@@ -30,6 +31,8 @@ class Monitor:
         self.cfg, self.src, self.data_dir = cfg, src, data_dir
         self.tracker = Tracker(data_dir / "callouts.db")
         self.journal = Journal(data_dir / "callouts.db")
+        self.traders = TraderBook(self.tracker.db)
+        self.last_trader = 0.0
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
         self.last_paper_snap = 0.0
@@ -122,6 +125,10 @@ class Monitor:
                 chain = "solana" if not addr.startswith("0x") else self.src.resolve_chain(addr)
                 if chain in cfg.chains:
                     self._watch(chain, addr, cfg.watch_hours * 3600, "callers", now)
+
+        if cfg.traders and now - self.last_trader >= cfg.trader_seconds:
+            self.last_trader = now
+            sent += self._scan_traders(now)
 
         if cfg.wallets and now - self.last_wallet >= cfg.wallet_seconds:
             self.last_wallet = now
@@ -276,6 +283,7 @@ class Monitor:
             "radar": radar[:80], "callouts": self.tracker.recent(100), "near": self.near[:30],
             "migrations": list(self.migrations), "tweets": list(self.tweets), "log": list(self.log),
             "stats": self.tracker.stats(), "twitter": self._twitter_status(),
+            "traders": self.trader_view(),
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
@@ -488,6 +496,42 @@ class Monitor:
                     sent.append(self._say(alerts.format_sell(row)))
         self.wallet_held = held
         return sent
+
+    def _scan_traders(self, now: float) -> list[str]:
+        """Followed traders: log what they buy and sell; alert on buys by proven winners."""
+        cfg, sent = self.cfg, []
+        for wallet, name in trader_parse(cfg.traders).items():
+            tokens = self.src.wallet_tokens(cfg.solana_rpc, wallet)
+            if tokens is None:
+                continue  # RPC hiccup: try again next scan, never treat it as "sold everything"
+            mints = self.traders.changes(wallet, tokens)
+            pairs = self.src.fetch_pairs("solana", sorted(mints)) if mints else {}
+            ok = bool(pairs) or not mints or bool(self.src.fetch_pairs("solana", [sources.WSOL]))
+            buys, sells = self.traders.scan(wallet, tokens, pairs, now, lookup_ok=ok)
+            rec = self.traders.record(wallet)
+            proven = TraderBook.proven(rec, cfg.trader_min_trades, cfg.trader_min_win_rate)
+            for b in buys:
+                self._watch("solana", b["mint"], cfg.watch_hours * 3600, "trader", now)
+                if proven and now >= self.paused_until:
+                    p = b["pair"]
+                    sent.append(self._say(
+                        f"👤 TRADER BUY: {name} bought ${b['symbol']} (~${b['usd']:,.0f}) - their record: "
+                        f"{rec['win_rate_pct']:.0f}% wins over {rec['closed']} trades, avg {rec['avg_result_pct']:+.0f}%\n"
+                        f"MC ${float(p.get('marketCap') or p.get('fdv') or 0):,.0f} | Price ${float(p.get('priceUsd') or 0):.8g}\n"
+                        f"CA: {b['mint']}\n{p.get('url', '')}"))
+            for row in sells:
+                if proven:
+                    sent.append(self._say(f"👤 TRADER SOLD: {name} sold ${row['symbol']} "
+                                          f"({row['result_pct']:+.0f}% from when they bought)"))
+        return sent
+
+    def trader_view(self) -> list[dict]:
+        cfg, out = self.cfg, []
+        for wallet, name in trader_parse(cfg.traders).items():
+            rec = self.traders.record(wallet)
+            out.append({"name": name, "wallet": wallet, **rec,
+                        "proven": TraderBook.proven(rec, cfg.trader_min_trades, cfg.trader_min_win_rate)})
+        return sorted(out, key=lambda r: (not r["proven"], -r["win_rate_pct"]))
 
     def _value_wallets(self, now: float) -> list[str]:
         """Snapshot what your wallets are worth: SOL plus every coin held, in USD."""

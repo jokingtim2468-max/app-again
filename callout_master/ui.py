@@ -279,6 +279,9 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
       <label>Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
     </div>
     <label>Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
+    <label>Traders to follow (e.g. FOMO traders) — Name:WalletAddress, comma separated. Public address only. Their buys alert you once they are proven winners<input name="traders"></label>
+    <label>Trader needs this many closed trades before alerting<input name="trader_min_trades" type="number" min="1"></label>
+    <label>…and at least this win rate (%)<input name="trader_min_win_rate" type="number" min="0" max="100"></label>
     <label>Solana RPC URL (a free Helius URL is faster than the public one)<input name="solana_rpc"></label>
     <label>Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
     <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
@@ -416,6 +419,14 @@ function render(s) {
   if (callers.length) {
     board.append(el("h3", "", "Caller leaderboard"));
     for (const [name, v] of callers.slice(0, 8)) { const r = el("div", "board"); r.append(el("span", "", name.replace("tg:", "") + " · " + v.closed + " closed · " + v.win_rate_pct + "% win"), pctSpan(v.avg_result_pct)); board.append(r); }
+  }
+  if ((s.traders || []).length) {
+    board.append(el("h3", "", "Traders you follow"));
+    for (const t of s.traders) {
+      const r = el("div", "board");
+      r.append(el("span", "", (t.proven ? "✅ " : "⏳ ") + t.name + " · " + t.closed + " closed · " + t.win_rate_pct + "% win" + (t.open ? " · " + t.open + " open" : "") + (t.proven ? "" : " · learning")), pctSpan(t.avg_result_pct));
+      board.append(r);
+    }
   }
   $("radarN").textContent = s.radar.length + " passing safety filters"; $("calloutN").textContent = s.callouts.length ? s.callouts.length + " total" : "";
   fill("radar", s.radar, radarRow, "No coin passes the safety filters right now. New pools are scanned every minute.");

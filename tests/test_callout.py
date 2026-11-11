@@ -1468,5 +1468,62 @@ class LiveSwingTests(unittest.TestCase):
             self.assertEqual(m.swing_tick(time.time(), {}), [])                   # too little history: no buy
 
 
+class TraderTests(unittest.TestCase):
+    def book(self):
+        import sqlite3
+        from callout_master.traders import TraderBook
+        db = sqlite3.connect(":memory:"); db.row_factory = sqlite3.Row
+        return TraderBook(db)
+
+    @staticmethod
+    def px(price, sym="X"):
+        return {"priceUsd": str(price), "baseToken": {"symbol": sym}}
+
+    def test_parse_names(self):
+        from callout_master.traders import parse
+        self.assertEqual(parse(["Joe:WALLET1", "WALLETADDRESS2"]), {"WALLET1": "Joe", "WALLETADDRESS2": "WALL…ESS2"})
+
+    def test_buys_sells_and_proven_record(self):
+        from callout_master.traders import TraderBook
+        b, W = self.book(), "W"
+        self.assertEqual(b.scan(W, {"OLD": 1e6}, {}, now=0), ([], []))       # first look: learn only
+        self.assertEqual(b.changes(W, {"OLD": 1e6, "A": 1e6}), {"A"})
+        buys, _ = b.scan(W, {"OLD": 1e6, "A": 1e6, "DUST": 1}, {"A": self.px(0.001, "AAA"), "DUST": self.px(0.001)}, now=1)
+        self.assertEqual([x["symbol"] for x in buys], ["AAA"])               # dust ignored
+        self.assertEqual(b.changes(W, {"OLD": 1e6, "DUST": 1}), {"A"})        # A sold: needs a price
+        _, sells = b.scan(W, {"OLD": 1e6, "DUST": 1}, {"A": self.px(0.002)}, now=2)
+        self.assertAlmostEqual(sells[0]["result_pct"], 100.0)
+        _, gone = b.scan(W, {"OLD": 1e6}, {}, now=3)                          # OLD was held before we started
+        self.assertEqual(gone, [])
+        rec = b.record(W)
+        self.assertEqual((rec["closed"], rec["wins"]), (1, 1))
+        self.assertFalse(TraderBook.proven(rec, 5, 55))                       # not enough trades yet
+        self.assertTrue(TraderBook.proven(rec, 1, 55))
+
+    def test_failed_price_lookup_never_books_a_fake_loss(self):
+        b, W = self.book(), "W"
+        b.scan(W, {}, {}, now=0)
+        b.scan(W, {"A": 1e6}, {"A": self.px(0.001)}, now=1)
+        self.assertEqual(b.scan(W, {}, {}, now=2, lookup_ok=False), ([], []))   # lookup down: wait
+        _, sells = b.scan(W, {}, {"A": self.px(0.0005)}, now=3)
+        self.assertAlmostEqual(sells[0]["result_pct"], -50.0)
+        self.assertEqual(b.record(W)["net_pct"], -50.0)
+
+    def test_monitor_alerts_only_for_proven_traders(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            m = Monitor(Config(traders=["Ace:WALLETACE"], trader_min_trades=1, trader_seconds=0), Path(d), src=src)
+            m._say = lambda text: text
+            holdings = iter([{}, {"TOKEN": 1e6}, {}, {"TOKEN": 1e6}])
+            src.wallet_tokens = lambda rpc, w: next(holdings)
+            self.assertEqual(m._scan_traders(1), [])                     # learn
+            self.assertEqual(m._scan_traders(2), [])                     # buy, but not proven yet
+            self.assertIn(("solana", "TOKEN"), m.watch)                  # still put on the radar
+            src.pair = pair(priceUsd="0.002")
+            m._scan_traders(3)                                           # sold at +100%: now proven
+            out = m._scan_traders(4)
+            self.assertTrue(any("TRADER BUY: Ace bought" in t for t in out), out)
+            self.assertTrue(m.trader_view()[0]["proven"])
+
 if __name__ == "__main__":
     unittest.main()

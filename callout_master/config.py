@@ -96,6 +96,13 @@ class Config:
     wallets: list[str] = field(default_factory=list)
     solana_rpc: str = "https://api.mainnet-beta.solana.com"
     wallet_seconds: int = 30
+    # Traders you follow (e.g. FOMO traders) by their PUBLIC wallet: "Name:Address", comma
+    # separated. Read-only. A trader's buys alert you only once they are proven: at least
+    # trader_min_trades closed trades, win rate >= trader_min_win_rate %, and net profit.
+    traders: list[str] = field(default_factory=list)
+    trader_seconds: int = 45
+    trader_min_trades: int = 5
+    trader_min_win_rate: float = 55.0
     pnl_seconds: int = 300           # how often to value your wallets for the P&L page
 
     # Paper trading: a pretend account that buys every BUY signal and sells/trims on every exit,
