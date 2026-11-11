@@ -38,7 +38,7 @@ class Config:
     # their own NEWS category so their results are tracked separately and you see the tag. Not
     # ruled out. Edit this list as new stories trend.
     news_keywords: list[str] = field(default_factory=lambda: [
-        "gta", "gta6", "gtavi", "gta 6", "leonida", "vicecity", "rockstar"])
+        "gta", "gta6", "gtavi", "gta 6", "leonida", "vicecity", "rockstar", "dacity"])
     # Fake-token filter: a real coin trades a decent slice of its market cap each day. Coins
     # claiming $30M+ "market cap" on ~$200k/day (UODF, XTO, USPR...) are fakes. Daily volume must
     # be at least this % of market cap. Only applies to coins 24h+ old, so new launches and
@@ -132,7 +132,7 @@ class Config:
     # Swing trades: coins worth holding hours to days (rules in swing.py, same as the backtest)
     swing_enabled: bool = True
     swing_scan_minutes: float = 10
-    swing_max_charts: int = 8           # charts downloaded per scan (GeckoTerminal allows ~30 calls a minute)
+    swing_max_charts: int = 12          # charts downloaded per scan (GeckoTerminal allows ~30 calls a minute)
     swing_trims: list[str] = field(default_factory=lambda: ["100:50", "300:25"])
     swing_stop_loss_pct: float = -30
     swing_trail_arm_pct: float = 40

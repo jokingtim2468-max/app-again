@@ -171,6 +171,39 @@ def creator_balance(address: str, fetch=get_json) -> float | None:
     return creator_info(address, fetch)[1]
 
 
+# Where hot coins show up after launch, without anyone paying for a boost. One is asked per
+# GeckoTerminal tick, in turn, to stay under its rate limit.
+MOVER_LISTS = [
+    ("solana", "trending_pools?duration=5m&page=1"),
+    ("solana", "trending_pools?duration=1h&page=1"),
+    ("solana", "dexes/pumpswap/pools?sort=h24_volume_usd_desc&page=1"),
+    ("solana", "trending_pools?duration=6h&page=1"),
+    ("solana", "trending_pools?duration=1h&page=2"),
+    ("solana", "dexes/raydium/pools?sort=h24_volume_usd_desc&page=1"),
+    ("base", "trending_pools?duration=1h&page=1"),
+    ("bsc", "trending_pools?duration=1h&page=1"),
+    ("ethereum", "trending_pools?duration=1h&page=1"),
+]
+
+
+def movers(index: int, chains: list[str], fetch=get_json) -> tuple[str, list[str]]:
+    """Token addresses on mover list number `index` (wraps around): (chain, [addresses])."""
+    lists = [m for m in MOVER_LISTS if m[0] in chains]
+    if not lists:
+        return "", []
+    chain, path = lists[index % len(lists)]
+    try:
+        data = fetch(f"{GECKO}/networks/{GECKO_NETWORKS[chain]}/{path}").get("data") or []
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return chain, []
+    out = []
+    for pool in data:
+        token = ((((pool.get("relationships") or {}).get("base_token") or {}).get("data") or {}).get("id") or "")
+        if token.partition("_")[2]:
+            out.append(token.partition("_")[2])
+    return chain, out
+
+
 def new_pools(chain: str, fetch=get_json) -> list[dict]:
     """Pools created in the last few minutes on a chain: [{address, dex, bonding}]."""
     net = GECKO_NETWORKS.get(chain)

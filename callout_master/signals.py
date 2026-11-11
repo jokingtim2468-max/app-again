@@ -102,6 +102,7 @@ def snapshot(pair: dict) -> dict:
         "age_h": (time.time() - created / 1000) / 3600 if created else 1e9,
         "boosts": _num(pair.get("boosts"), "active"),
         "socials": len(info.get("socials") or []), "websites": len(info.get("websites") or []),
+        "dex_paid": bool(info.get("imageUrl") or info.get("header")),  # DexScreener profile = paid
     }
 
 
@@ -244,8 +245,11 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     pts = _scale(s["boosts"], 0, 100, 5) + (3 if s["socials"] else 0) + (2 if prev and s["boosts"] > prev["boosts"] else 0)
     if s["boosts"]:
         ev.reasons.append(f"{s['boosts']:.0f} active DexScreener boosts")
-    if not s["socials"] and not s["websites"]:
-        ev.warnings.append("no socials or website listed")
+    if s["dex_paid"]:
+        ev.reasons.append("Dex paid (DexScreener profile) - dev is investing in it")
+    elif not s["socials"] and not s["websites"]:
+        ev.warnings.append("not Dex paid yet and no socials listed - normal early (big coins often pay "
+                           "late), check before sizing up")
     ev.score += min(pts, 10)
 
     # ---- poll-over-poll trend (5) ----

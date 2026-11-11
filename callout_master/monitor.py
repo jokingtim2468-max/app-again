@@ -46,6 +46,7 @@ class Monitor:
         self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
         self.tags: dict[tuple[str, str], set[str]] = {}     # token -> how we found it
+        self.mover_turn = 0                                  # which trending list to ask next
         self.prev: dict[tuple[str, str], dict] = {}         # token -> previous snapshot
         self.rug: dict[str, dict | None] = {}               # solana address -> rugcheck summary
         self.was_bonding: set[tuple[str, str]] = set()      # seen on a launchpad curve
@@ -100,6 +101,11 @@ class Monitor:
                         self.was_bonding.add((chain, pool["address"]))  # watched via the curve list instead
                     else:
                         self._watch(chain, pool["address"], cfg.new_pool_watch_minutes * 60, "new", now)
+            # coins already running that nobody boosted: trending + top-volume pools, one list a tick
+            chain, found = self.src.movers(self.mover_turn, cfg.chains)
+            self.mover_turn += 1
+            for addr in found:
+                self._watch(chain, addr, cfg.watch_hours * 3600, "trending", now)
             if "solana" in cfg.chains:
                 sent += self._near_migration(now)
 
@@ -337,7 +343,11 @@ class Monitor:
         for (chain, addr), p in pairs_by_token.items():  # on the radar with a swing-sized market cap
             if chain == "solana" and swing.SwingRules().min_mcap <= (p.get("marketCap") or p.get("fdv") or 0):
                 cands.setdefault(addr, p.get("pairAddress"))
-        order = sorted(cands, key=lambda a: self.swing_seen.get(a, 0))[: cfg.swing_max_charts]  # least recently checked
+        def heat(a):  # hottest first among coins not checked in the last 30 min, then least recently checked
+            p = pairs_by_token.get(("solana", a)) or {}
+            fresh = now - self.swing_seen.get(a, 0) >= 1800
+            return (not fresh, -float((p.get("priceChange") or {}).get("h1") or 0), self.swing_seen.get(a, 0))
+        order = sorted(cands, key=heat)[: cfg.swing_max_charts]
         view = []
         for addr in order:
             self.swing_seen[addr] = now

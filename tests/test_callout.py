@@ -159,6 +159,11 @@ class FakeSource:
     def new_pools(self, chain):
         return self.pools if chain == "solana" else []
 
+    trending: list = []
+
+    def movers(self, index, chains):
+        return "solana", list(self.trending)
+
     def bonding_pools(self):
         return [dict(b) for b in self.bonding]
 
@@ -282,6 +287,15 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(m.state["callouts"][0]["category"], "MIGRATED")
             self.assertEqual(m.state["radar"][0]["category"], "MIGRATED")
 
+    def test_unboosted_movers_are_watched(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.trending = ["RUNNER"]
+            m = self.monitor(d, src)
+            m.poll()
+            self.assertIn(("solana", "RUNNER"), m.watch)
+            self.assertIn("trending", m.tags[("solana", "RUNNER")])
+
     def test_new_pools_are_watched_and_bonding_ones_remembered(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             src = FakeSource()
@@ -295,6 +309,17 @@ class MigrationTests(unittest.TestCase):
 
 
 class SourceParsingTests(unittest.TestCase):
+    def test_movers_parse_and_rotate(self):
+        payload = {"data": [{"relationships": {"base_token": {"data": {"id": "solana_RUNNER"}}}}]}
+        seen = []
+        fetch = lambda url: (seen.append(url), payload)[1]
+        self.assertEqual(sources.movers(0, ["solana"], fetch=fetch), ("solana", ["RUNNER"]))
+        sources.movers(1, ["solana"], fetch=fetch)
+        self.assertNotEqual(seen[0], seen[1])                                  # a different list each tick
+        self.assertEqual(sources.movers(0, ["base"], fetch=fetch)[0], "base")  # only chains you watch
+        def down(url): raise urllib.error.URLError("x")
+        self.assertEqual(sources.movers(0, ["solana"], fetch=down), ("solana", []))
+
     def test_new_pools_parse(self):
         payload = {"data": [
             {"relationships": {"base_token": {"data": {"id": "solana_" + MINT}}, "dex": {"data": {"id": "pump-fun"}}}},
