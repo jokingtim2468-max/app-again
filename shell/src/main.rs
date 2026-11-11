@@ -3,6 +3,10 @@
 //! Starts the monitor engine (engine/callout-engine.exe, installed next to this file) on a
 //! free local port and shows its page in the system WebView. The engine checks for updates
 //! when the app opens and again when it closes.
+//!
+//! The window has no Windows title bar: the page draws its own (drag, double-click to
+//! maximise, minimise / maximise / close, resize from the edges) and asks for those actions
+//! over the webview's IPC channel.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::io::Write;
@@ -12,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoop};
-use tao::window::WindowBuilder;
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::window::{ResizeDirection, WindowBuilder};
 use wry::WebViewBuilder;
 
 /// Exit code the engine returns when it has started an installer.
@@ -92,27 +96,77 @@ fn main() -> wry::Result<()> {
     log_line(&format!("app opened, engine on port {port}"));
     let mut child = start_engine(port);
 
-    let event_loop = EventLoop::new();
-    let window = WindowBuilder::new()
+    let event_loop = EventLoopBuilder::<String>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+    let builder = WindowBuilder::new()
         .with_title("Callout Master")
+        .with_decorations(false)
         .with_inner_size(LogicalSize::new(1500.0, 920.0))
-        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
-        .build(&event_loop)
-        .expect("create window");
+        .with_min_inner_size(LogicalSize::new(900.0, 600.0));
+    #[cfg(windows)]
+    let builder = {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        builder.with_undecorated_shadow(true)
+    };
+    let window = builder.build(&event_loop).expect("create window");
 
-    let builder = match child {
+    // The page draws the title bar only when it knows it is inside this window.
+    let shell_flag = "window.__CALLOUT_SHELL__ = true;";
+    let webview = match child {
         Some(_) => WebViewBuilder::new().with_url(format!("http://127.0.0.1:{port}/")),
         None => WebViewBuilder::new().with_html(
-            "<body style='background:#0b0e14;color:#d7dce5;font:16px system-ui;padding:40px'>\
+            "<body style='background:#06070a;color:#e4e6eb;font:16px system-ui;padding:40px;margin:0'>\
+             <div style='position:fixed;top:0;left:0;right:0;height:34px;display:flex;justify-content:flex-end' \
+             onmousedown=\"if(event.target===this)window.ipc.postMessage('drag')\">\
+             <button onclick=\"window.ipc.postMessage('close')\" style='background:none;border:0;color:#e4e6eb;\
+             width:46px;font-size:16px;cursor:pointer'>&#x2715;</button></div>\
              <h2>Callout Master could not start its engine</h2>\
              <p>Reinstall the app from the latest release, then open it again.</p></body>",
         ),
-    };
-    let _webview = builder.build(&window)?;
+    }
+    .with_initialization_script(shell_flag)
+    .with_ipc_handler(move |req| {
+        let _ = proxy.send_event(req.body().to_string());
+    });
+    let _webview = webview.build(&window)?;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
+        let close = match event {
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => true,
+            Event::UserEvent(cmd) => {
+                match cmd.as_str() {
+                    "drag" => {
+                        let _ = window.drag_window();
+                    }
+                    "minimize" => window.set_minimized(true),
+                    "maximize" => window.set_maximized(!window.is_maximized()),
+                    other => {
+                        if let Some(dir) = other.strip_prefix("resize:") {
+                            let d = match dir {
+                                "n" => Some(ResizeDirection::North),
+                                "s" => Some(ResizeDirection::South),
+                                "e" => Some(ResizeDirection::East),
+                                "w" => Some(ResizeDirection::West),
+                                "ne" => Some(ResizeDirection::NorthEast),
+                                "nw" => Some(ResizeDirection::NorthWest),
+                                "se" => Some(ResizeDirection::SouthEast),
+                                "sw" => Some(ResizeDirection::SouthWest),
+                                _ => None,
+                            };
+                            if let Some(d) = d {
+                                if !window.is_maximized() {
+                                    let _ = window.drag_resize_window(d);
+                                }
+                            }
+                        }
+                    }
+                }
+                cmd == "close"
+            }
+            _ => false,
+        };
+        if close {
             if let Some(mut engine_proc) = child.take() {
                 drop(engine_proc.stdin.take());
                 let _ = engine_proc.kill();

@@ -13,6 +13,25 @@ PAGE = r"""<!doctype html>
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:12px/1.4 Inter,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#1f222a;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+/* Inside the app window: no Windows title bar, the header is the title bar */
+body.shell header{padding-right:150px;user-select:none}
+.winbtns{display:none;position:absolute;top:0;right:0;height:32px}
+body.shell .winbtns{display:flex}
+.winbtns button{width:46px;height:32px;border:0;border-radius:0;background:none;color:var(--dim);font-size:13px;padding:0;cursor:default}
+.winbtns button:hover{background:#16181e;color:var(--text)}
+.winbtns button.x:hover{background:#c42b1c;color:#fff}
+.edge{position:fixed;z-index:50}
+.edge.n,.edge.s{left:6px;right:6px;height:5px;cursor:ns-resize}.edge.n{top:0}.edge.s{bottom:0}
+.edge.e,.edge.w{top:6px;bottom:6px;width:5px;cursor:ew-resize}.edge.e{right:0}.edge.w{left:0}
+.edge.nw,.edge.ne,.edge.sw,.edge.se{width:8px;height:8px}
+.edge.nw{top:0;left:0;cursor:nwse-resize}.edge.se{bottom:0;right:0;cursor:nwse-resize}
+.edge.ne{top:0;right:0;cursor:nesw-resize}.edge.sw{bottom:0;left:0;cursor:nesw-resize}
+.back{display:none}.back.on{display:inline-block}
+.more{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.morelbl{color:var(--mute);font-size:11px;margin:8px 0 4px}
+.moretools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.moretools #add{flex:1;min-width:240px}
+.viewtabs{flex-wrap:wrap}
+.moretools label{display:flex;flex-direction:row;gap:6px;align-items:center;margin:0}
 header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;min-height:44px;padding:6px 14px;position:relative;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 h1{font-size:13px;font-weight:600;margin:0;letter-spacing:.2px}
 h1 small{color:var(--dim);font-weight:400;margin-left:6px;font-family:var(--mono);font-size:11px}
@@ -145,17 +164,14 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 </style></head><body>
 <header>
   <h1>Callout Master<small id="ver"></small></h1>
-  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
+  <button id="backBtn" class="back">&larr; Callouts</button>
   <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
   <span class="spacer"></span>
   <span id="msg"></span>
-  <input id="add" placeholder="Paste a contract address to watch">
-  <button id="addBtn">Watch</button>
-  <label><input type="checkbox" id="sound" checked> Sound</label>
-  <button id="healthBtn" title="Health, suggestions and the report for Claude"><span id="hdot">●</span> Health</button>
   <button id="settingsBtn">Settings</button>
+  <div class="winbtns"><button data-win="minimize" title="Minimise">&#x2014;</button><button data-win="maximize" title="Maximise">&#x25A2;</button><button data-win="close" class="x" title="Close">&#x2715;</button></div>
 </header>
 <div id="banner"></div>
 <div id="stats"></div>
@@ -241,6 +257,17 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
     <button id="hclose" type="button" style="margin-left:auto">Close</button></div>
 </dialog>
 <dialog id="dlg"><h2>Settings</h2>
+  <div class="more">
+    <div class="morelbl">Views</div>
+  <div class="tabs viewtabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
+    <div class="morelbl">Tools</div>
+    <div class="moretools">
+      <input id="add" placeholder="Paste a contract address to watch">
+      <button id="addBtn">Watch</button>
+      <label><input type="checkbox" id="sound" checked> Sound</label>
+      <button id="healthBtn" title="Health, suggestions and the report for Claude"><span id="hdot">●</span> Health</button>
+    </div>
+  </div>
   <form id="form" method="dialog">
     <label>Discord webhook URL<input name="discord_webhook_url"></label>
     <div class="grid2">
@@ -477,6 +504,8 @@ const usd = n => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocale
 const cls = n => n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : "";
 function card(label, value, c, note) { const d = el("div", "card"); d.append(el("b", "", label), el("span", c || "", value)); if (note) d.append(el("small", "", note)); return d; }
 function showView(v) {
+  $("backBtn").className = "back" + (v === "dash" ? "" : " on");
+  if ($("dlg").open && v !== view) $("dlg").close();
   view = v; $("tabDash").className = v === "dash" ? "on" : ""; $("tabJournal").className = v === "journal" ? "on" : "";
   $("tabPaper").className = v === "paper" ? "on" : ""; $("paperView").className = "pview" + (v === "paper" ? " on" : "");
   $("tabWhale").className = v === "whale" ? "on" : ""; $("whaleView").className = "pview" + (v === "whale" ? " on" : "");
@@ -490,7 +519,7 @@ function showView(v) {
   if (v === "journal") loadPnl();
 }
 $("tabJournal").textContent = "P&L / Journal";
-$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper"); $("tabWhale").onclick = () => showView("whale"); $("tabSwing").onclick = () => showView("swing");
+$("backBtn").onclick = () => showView("dash"); $("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper"); $("tabWhale").onclick = () => showView("whale"); $("tabSwing").onclick = () => showView("swing");
 let mode = "paper";
 function showMode(m) { mode = m; document.querySelectorAll("#modeSwitch button").forEach(b => b.className = b.dataset.mode === m ? (m === "real" ? "on real" : "on") : ""); }
 document.querySelectorAll("#modeSwitch button").forEach(b => b.onclick = async () => {
@@ -731,7 +760,7 @@ async function loadHealth() {
 async function tipAction(id, action) {
   try { await post("/api/suggestion", {id, action}); say(action === "apply" ? "Applied." : "Dismissed."); loadHealth(); } catch (e) { say(e.message); }
 }
-$("healthBtn").onclick = () => { $("hpath").textContent = ""; loadHealth(); $("hdlg").showModal(); };
+$("healthBtn").onclick = () => { if ($("dlg").open) $("dlg").close(); $("hpath").textContent = ""; loadHealth(); $("hdlg").showModal(); };
 $("hclose").onclick = () => $("hdlg").close();
 $("hcopy").onclick = async () => {
   try { await navigator.clipboard.writeText(report); $("hpath").textContent = "Copied - paste it into Claude Code."; }
@@ -772,6 +801,21 @@ function renderSwing() {
     const coin = el("td"); const a = el("a", "", "$" + r.symbol); if (r.url.startsWith("https://")) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; } coin.append(a); tr.append(coin);
     tr.append(el("td", "", money(r.mcap)), el("td", r.chg24 >= 0 ? "up" : "down", r.chg24 == null ? "—" : pct(r.chg24)));
     tr.append(el("td", r.ok ? "up" : "note", (r.ok ? "📈 BUY: " : "skip: ") + r.why)); body.append(tr);
+  }
+}
+// ---- custom title bar (only inside the app window; a normal browser keeps its own) ----
+if (window.__CALLOUT_SHELL__ && window.ipc) {
+  document.body.classList.add("shell");
+  const send = m => window.ipc.postMessage(m);
+  const header = document.querySelector("header");
+  const blank = t => t === header || t.tagName === "H1" || t.tagName === "SMALL" || t.classList.contains("spacer") || t.id === "status" || t.id === "msg";
+  // Windows eats the dblclick event once a drag starts, so read the click count on the press itself.
+  header.addEventListener("mousedown", e => { if (e.button === 0 && blank(e.target)) send(e.detail === 2 ? "maximize" : "drag"); });
+  for (const b of document.querySelectorAll(".winbtns button")) b.onclick = () => send(b.dataset.win);
+  for (const d of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+    const edge = document.createElement("div"); edge.className = "edge " + d;
+    edge.addEventListener("mousedown", e => { if (e.button === 0) { e.preventDefault(); send("resize:" + d); } });
+    document.body.append(edge);
   }
 }
 refresh(); setInterval(refresh, 3000);

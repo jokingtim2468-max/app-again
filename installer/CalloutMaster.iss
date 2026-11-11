@@ -24,7 +24,6 @@ CloseApplications=force
 UninstallDisplayIcon={app}\CalloutMaster.exe
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"
 Name: "startup"; Description: "Start Callout Master when I sign in to Windows (paper trading and alerts only run while the app is open)"
 
 [InstallDelete]
@@ -41,15 +40,15 @@ Source: "..\extension\*"; DestDir: "{app}\extension"; Excludes: "tests\*,package
 [Icons]
 Name: "{group}\Callout Master"; Filename: "{app}\CalloutMaster.exe"
 Name: "{group}\Chrome extension folder"; Filename: "{app}\extension"
-Name: "{group}\Callout track record"; Filename: "{cmd}"; Parameters: "/k """"{app}\engine\callout-engine.exe"" stats"""
-Name: "{userdesktop}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: desktopicon
+Name: "{userdesktop}\Callout Master"; Filename: "{app}\CalloutMaster.exe"
 Name: "{userstartup}\Callout Master"; Filename: "{app}\CalloutMaster.exe"; Tasks: startup
 
 [Run]
-Filename: "{app}\CalloutMaster.exe"; Description: "Launch Callout Master"; Flags: nowait postinstall; Check: ShouldLaunch
+; Opens the app as soon as installing finishes (no checkbox). Silent updates follow /RELAUNCH.
+Filename: "{app}\CalloutMaster.exe"; Flags: nowait; Check: ShouldLaunch
 
 [Code]
-{ Wizard install: offer to launch. Silent update on open (/RELAUNCH=1): start the app again.
+{ Wizard install: launch. Silent update on open (/RELAUNCH=1): start the app again.
   Silent update on close (/RELAUNCH=0): install only. }
 function ShouldLaunch: Boolean;
 begin
