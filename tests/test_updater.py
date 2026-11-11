@@ -24,3 +24,13 @@ def test_window_and_engine_versions_match():
     from polybot.version import __version__
     cargo = pathlib.Path(__file__).parent.parent.joinpath("shell", "Cargo.toml").read_text()
     assert re.search(r'^version = "(.+)"', cargo, re.M).group(1) == __version__
+
+
+def test_ignores_other_apps_releases():
+    rels = [{"tag_name": "v0.21.0", "assets": [{"name": "CalloutMasterSetup.exe"}]},
+            {"tag_name": "v0.30.0", "assets": [{"name": "Polybot-Setup.exe"}]},          # untagged-as-ours
+            {"tag_name": "polybot-v0.2.0", "assets": [{"name": "Polybot-Setup.exe"}]},
+            {"tag_name": "polybot-v0.3.0", "assets": [{"name": "Polybot-Setup.exe"}]},
+            {"tag_name": "polybot-v0.9.0", "draft": True, "assets": [{"name": "Polybot-Setup.exe"}]}]
+    assert u.newest_ours(rels)["tag_name"] == "polybot-v0.3.0"
+    assert u.is_newer("polybot-v0.3.0", "0.2.0") and u.newest_ours(rels[:1]) is None

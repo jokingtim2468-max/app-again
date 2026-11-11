@@ -41,4 +41,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$env:VER" installer\Output\Polybot-Setup.exe --title "Polybot $env:VER" --notes "Automatic build of version $env:VER." --target $env:GITHUB_SHA
+        run: gh release create "polybot-v$env:VER" installer\Output\Polybot-Setup.exe --title "Polybot $env:VER" --notes "Automatic build of version $env:VER." --target $env:GITHUB_SHA

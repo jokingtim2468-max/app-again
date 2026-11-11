@@ -7,12 +7,16 @@ import httpx
 from .version import __version__
 
 REPO = "jokingtim2468-max/app-again"
-API = f"https://api.github.com/repos/{REPO}/releases/latest"
+API = f"https://api.github.com/repos/{REPO}/releases"
+TAG_PREFIX = "polybot-v"   # other apps publish releases in this repo too; only these tags are ours
 ASSET = "Polybot-Setup.exe"
 
 
 def parse(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in v.strip().lstrip("vV").split("."))
+    v = v.strip()
+    if v.startswith(TAG_PREFIX):
+        v = v[len(TAG_PREFIX):]
+    return tuple(int(x) for x in v.lstrip("vV").split("."))
 
 
 def is_newer(remote: str, local: str = __version__) -> bool:
@@ -26,10 +30,22 @@ def pick_asset(release: dict) -> dict | None:
     return next((a for a in release.get("assets", []) if a.get("name") == ASSET), None)
 
 
+def newest_ours(releases: list[dict]) -> dict | None:
+    mine = [r for r in releases if str(r.get("tag_name", "")).startswith(TAG_PREFIX)
+            and not r.get("draft") and not r.get("prerelease") and pick_asset(r)]
+    ok = []
+    for r in mine:
+        try:
+            ok.append((parse(r["tag_name"]), r))
+        except ValueError:
+            continue
+    return max(ok, key=lambda x: x[0])[1] if ok else None
+
+
 def latest(timeout: float = 5.0) -> dict | None:
-    r = httpx.get(API, timeout=timeout, headers={"User-Agent": "polybot-updater",
-                                                 "Accept": "application/vnd.github+json"})
-    return r.json() if r.status_code == 200 else None
+    r = httpx.get(API, params={"per_page": 50}, timeout=timeout,
+                  headers={"User-Agent": "polybot-updater", "Accept": "application/vnd.github+json"})
+    return newest_ours(r.json()) if r.status_code == 200 else None
 
 
 def verify(path: Path, digest: str | None) -> bool:
