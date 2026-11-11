@@ -16,6 +16,8 @@ def default_data_dir() -> Path:
 
 # Free public Telegram channels that post Solana contract addresses (checked Nov 2026: public,
 # active that week). Several are paid promotion; the caller leaderboard shows which ones pay.
+# Traders followed out of the box (public wallets; verified on GMGN / Kolscan).
+DEFAULT_TRADERS = ["unipcs:5M8ACGKEXG1ojKDTMH3sMqhTihTgHYMSsZc6W8i7QW3Y"]  # Bonk Guy, @theunipcs
 DEFAULT_TG_CHANNELS = ["spydefi", "dexscreener_trending", "crypto_kingcall", "Maestrosdegen", "Memecoin_ChanneI"]
 
 
@@ -99,7 +101,8 @@ class Config:
     # Traders you follow (e.g. FOMO traders) by their PUBLIC wallet: "Name:Address", comma
     # separated. Read-only. A trader's buys alert you only once they are proven: at least
     # trader_min_trades closed trades, win rate >= trader_min_win_rate %, and net profit.
-    traders: list[str] = field(default_factory=list)
+    traders: list[str] = field(default_factory=lambda: list(DEFAULT_TRADERS))
+    traders_defaults_added: bool = True  # older installs get the default traders added once
     trader_seconds: int = 45
     trader_min_trades: int = 5
     trader_min_win_rate: float = 55.0
@@ -190,9 +193,14 @@ class Config:
                     setattr(cfg, key, value)
             if cfg.mode not in ("paper", "real"):  # unknown or older value: alerts-only meant real
                 cfg.mode = "real" if cfg.mode == "alerts" else "paper"
+            changed = False
             if not raw.get("tg_defaults_added"):
                 cfg.tg_channels = list(dict.fromkeys([*cfg.tg_channels, *DEFAULT_TG_CHANNELS]))
-                cfg.tg_defaults_added = True
+                cfg.tg_defaults_added = changed = True
+            if not raw.get("traders_defaults_added"):
+                cfg.traders = list(dict.fromkeys([*cfg.traders, *DEFAULT_TRADERS]))
+                cfg.traders_defaults_added = changed = True
+            if changed:
                 path.write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")
         else:
             data_dir.mkdir(parents=True, exist_ok=True)

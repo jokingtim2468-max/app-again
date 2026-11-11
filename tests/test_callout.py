@@ -1479,6 +1479,15 @@ class TraderTests(unittest.TestCase):
     def px(price, sym="X"):
         return {"priceUsd": str(price), "baseToken": {"symbol": sym}}
 
+    def test_default_trader_reaches_old_installs_once(self):
+        import json
+        with TemporaryDirectory() as d:
+            (Path(d) / "config.json").write_text(json.dumps({"traders": ["me:ABC"]}))
+            cfg = Config.load(Path(d))
+            self.assertEqual(cfg.traders, ["me:ABC", *_config.DEFAULT_TRADERS])
+            cfg.traders = ["me:ABC"]; cfg.save(Path(d))                     # user removed him: stays removed
+            self.assertEqual(Config.load(Path(d)).traders, ["me:ABC"])
+
     def test_parse_names(self):
         from callout_master.traders import parse
         self.assertEqual(parse(["Joe:WALLET1", "WALLETADDRESS2"]), {"WALLET1": "Joe", "WALLETADDRESS2": "WALL…ESS2"})
