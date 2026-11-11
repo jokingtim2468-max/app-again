@@ -1,4 +1,4 @@
-# Builds and test-installs the Windows installer on every push.
+# Builds and test-installs the Windows installer and the Linux tarball on every push.
 # When the app version (callout_master/__init__.py) has no release yet, publishes one as
 # v<version>; installed copies check the latest release when they open and close.
 name: Windows installer
@@ -9,7 +9,30 @@ on:
 permissions:
   contents: write
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest discover -s tests
+      - name: Build Linux tarball
+        run: |
+          pip install pyinstaller
+          bash linux/build.sh
+      - name: Smoke test an install
+        run: |
+          mkdir -p /tmp/cm && tar -C /tmp/cm -xzf dist/CalloutMaster-linux-x86_64.tar.gz
+          bash /tmp/cm/CalloutMaster/install.sh
+          ~/.local/share/CalloutMaster/engine/callout-engine --version
+          ~/.local/share/CalloutMaster/engine/callout-engine once --data-dir /tmp/cm-smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalloutMasterLinux
+          path: dist/CalloutMaster-linux-x86_64.tar.gz*
   build:
+    needs: linux
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +82,10 @@ jobs:
         with:
           name: CalloutMasterSetup
           path: dist/CalloutMasterSetup.exe*
+      - uses: actions/download-artifact@v4
+        with:
+          name: CalloutMasterLinux
+          path: dist
       - name: Is this version already released?
         id: released
         shell: bash
@@ -79,3 +106,5 @@ jobs:
           files: |
             dist/CalloutMasterSetup.exe
             dist/CalloutMasterSetup.exe.sha256
+            dist/CalloutMaster-linux-x86_64.tar.gz
+            dist/CalloutMaster-linux-x86_64.tar.gz.sha256

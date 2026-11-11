@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Callout Master for Linux: checks for an update, then starts the engine and opens the app page
+# in your browser. Data lives in ~/.local/share/CalloutMaster-data (or $CALLOUT_DATA).
+set -u
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+engine="$here/engine/callout-engine"
+data="${CALLOUT_DATA:-$HOME/.local/share/CalloutMaster-data}"
+"$engine" update --data-dir "$data"
+if [ $? -eq 10 ]; then exec "$here/callout-master" "$@"; fi   # updated in place: start the new one
+exec "$engine" serve --open --data-dir "$data" "$@"
