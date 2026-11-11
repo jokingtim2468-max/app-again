@@ -10,6 +10,12 @@ If the Sandbox MCP is connected, read it with `obsidian_vault` (action `read`) b
 and update those notes when the project changes. If it isn't connected, `README.md` and
 `docs/` in this repo cover the features and the latest backtest.
 
+## Other projects in this repo
+This repo holds many projects, one per branch (Apollo Trading, Tickbench backtester, polybot,
+gold bots, game-dev model, 3D models, Sandbox MCP prompts). Check them before building something
+new — list with `git branch -r`, read with `git show origin/<branch>:README.md`. The vault note
+`Projects/app-again Repo - Project Map.md` describes each one.
+
 ## Rules that must not be broken
 - No auto-trading of real money. Alerts only; the user trades on Axiom.
 - FOMO's terms ban trading bots: never automate a FOMO account.
