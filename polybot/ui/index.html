@@ -144,9 +144,10 @@ async function botsTick(){try{const b=await (await fetch('/api/bots')).json();
  if(!b.roster){$('bots').innerHTML='<tr><td colspan="7" class="mute">No trained bots yet. Train them with: python -m polybot.evolve run</td></tr>';return}
  const T=b.test&&b.test.per_bot||{};
  $('bots').innerHTML=b.roster.map(r=>{const g=r.genes,v=r.val,t=T['band_'+g.lo+'-'+g.hi];return `<tr><td>${(g.lo*100).toFixed(0)}–${(g.hi*100).toFixed(0)}¢</td>
- <td class="${r.active?'up':'mute'}">${r.active?'trading (paper)':'benched'}</td><td>${v.trades}</td><td>${(v.win_rate*100).toFixed(1)}</td><td>${v.profit_factor.toFixed(2)}</td>
+ <td class="${r.active?'warn':'mute'}" style="${r.active?'color:var(--warn)':''}">${r.active?'paper only':'benched'}</td><td>${v.trades}</td><td>${(v.win_rate*100).toFixed(1)}</td><td>${v.profit_factor.toFixed(2)}</td>
  <td class="${v.pnl_usd>=0?'up':'down'}">${usd(v.pnl_usd)}</td><td>${t?`<span class="${t.pnl_usd>=0?'up':'down'}">${usd(t.pnl_usd)}</span> on ${t.trades}`:'not run'}</td></tr>`}).join('');
- const G=b.generations||[];$('botnote').textContent=`${G.length} generations bred. A bot trades only if it made money on validation turns it never trained on. Benched bots stay off.`}catch(e){}}
+ const G=b.generations||[];const tp=b.test&&b.test.roster&&b.test.roster.spread_2c;
+ $('botnote').textContent=`${G.length} generations bred on 272 days of real Polymarket prices. `+(tp?`On the held-back test turns the active bots made ${usd(tp.pnl_usd)} (profit factor ${tp.profit_factor.toFixed(2)}), so none has earned live trading. The paper bot keeps collecting evidence on new turns.`:'Not yet tested on held-back turns.')}catch(e){}}
 botsTick();setInterval(botsTick,30000);
 async function ven(){try{const v=await (await fetch('/api/venues')).json();
  $('ven').innerHTML=v.report.length?v.report.map(r=>`<tr><td>${r.venue} ${r.tf}</td><td>${r.turns}</td><td>${r.signals}</td><td>${r.tradeable} (${r.tradeable_pct.toFixed(0)}%)</td>

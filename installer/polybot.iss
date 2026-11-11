@@ -14,11 +14,10 @@ OutputBaseFilename=Polybot-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+DisableReadyPage=yes
+DisableFinishedPage=yes
 CloseApplications=force
 UninstallDisplayIcon={app}\Polybot.exe
-
-[Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"
 
 [Files]
 Source: "..\shell\target\release\polybot.exe"; DestDir: "{app}"; DestName: "Polybot.exe"; Flags: ignoreversion
@@ -30,10 +29,11 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{autoprograms}\Polybot"; Filename: "{app}\Polybot.exe"
-Name: "{autodesktop}\Polybot"; Filename: "{app}\Polybot.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Polybot"; Filename: "{app}\Polybot.exe"
 
 [Run]
-Filename: "{app}\Polybot.exe"; Description: "Open Polybot"; Flags: nowait postinstall; Check: Relaunch
+; launches by itself as the wizard finishes (and after silent self-updates opened from the app)
+Filename: "{app}\Polybot.exe"; Flags: nowait; Check: Relaunch
 
 [Code]
 function Relaunch: Boolean;

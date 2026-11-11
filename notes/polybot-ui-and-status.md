@@ -30,3 +30,11 @@ Data hosts are blocked in the cloud session (Coinbase, Polymarket, Chainlink RPC
 ## Desktop app (2026-11-10)
 - v0.2.0: native Rust window (shell/, tao + wry on the system WebView2; no Electron) that starts the Python engine (backend\PolybotBackend.exe) and stops it on close.
 - Installer: Inno Setup wizard, per-user install. Auto-update checks GitHub Releases on open and on close. A release is built whenever polybot/version.py changes (keep shell/Cargo.toml version equal).
+
+## v2 bots: PPO + evolution on real Polymarket prices (2026-11-11)
+- Data: 272 days (2026-02-12 to 2026-11-10) of closed 5m BTC markets, ~78k turns, real ~1/min prices + official outcomes (polybot/dataset.py).
+- Round 1 (15 gens, 4 price bands x 4 bots): best validation bot 35-55c PF 1.85, +$94.85. First clean test (2026-09-17 to 11-10): roster PF 0.94, -$10.13 at 2c spread; -$48.27 with fills delayed one point. FAILED. (params/evo/test_result_round1.json)
+- Round 2 (worst-of-3-period fitness, min 300 trades): only 35-55c passed. Second look (contaminated): PF 0.98, -$7.98; delayed fill -$90.44. FAILED. (params/evo/test_result_round2.json)
+- Conclusion: no edge after fees/spread at 1-minute decisions. Apparent edge disappears when fills are delayed, meaning it is a speed effect. 35-55c bot runs paper-only; live locked.
+- Activity log: logs/activity-YYYY-MM-DD.jsonl (JSON Lines), /api/activity.
+- Desktop: custom frameless window (own title bar), centred logo + real-milestone progress bar loading screen, installer always creates desktop shortcut and launches on finish.

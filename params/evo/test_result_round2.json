@@ -1,0 +1,149 @@
+{
+ "turns": 15608,
+ "from": 1789651500,
+ "to": 1794354900,
+ "active_bots": [
+  1
+ ],
+ "roster": {
+  "spread_1c": {
+   "trades": 644,
+   "wins": 310,
+   "win_rate": 0.4813664596273292,
+   "pnl_usd": 1.3121862411499023,
+   "gross_gain_usd": 348.01473355293274,
+   "gross_loss_usd": 346.70254731178284,
+   "profit_factor": 1.0037847608889066,
+   "max_drawdown_usd": 40.40077769756317,
+   "breakeven_ask": 0.4813664596273292,
+   "avg_price_paid": 0.46322205662727356,
+   "ev_pct_per_trade": 0.20375636219978333
+  },
+  "spread_2c": {
+   "trades": 619,
+   "wins": 295,
+   "win_rate": 0.4765751211631664,
+   "pnl_usd": -7.977417469024658,
+   "gross_gain_usd": 328.3198300600052,
+   "gross_loss_usd": 336.29724752902985,
+   "profit_factor": 0.9762786715394213,
+   "max_drawdown_usd": 42.00828206539154,
+   "breakeven_ask": 0.4765751211631664,
+   "avg_price_paid": 0.46473342180252075,
+   "ev_pct_per_trade": -1.2887587547302246
+  },
+  "spread_2c_fill_delayed_one_point": {
+   "trades": 619,
+   "wins": 295,
+   "win_rate": 0.4765751211631664,
+   "pnl_usd": -90.44089913368225,
+   "gross_gain_usd": 247.91119968891144,
+   "gross_loss_usd": 338.3520988225937,
+   "profit_factor": 0.7327018231942382,
+   "max_drawdown_usd": 95.25832319259644,
+   "breakeven_ask": 0.4765751211631664,
+   "avg_price_paid": 0.49146202206611633,
+   "ev_pct_per_trade": -14.610807418823242
+  },
+  "spread_3c": {
+   "trades": 595,
+   "wins": 281,
+   "win_rate": 0.4722689075630252,
+   "pnl_usd": -15.653419017791748,
+   "gross_gain_usd": 310.2259294986725,
+   "gross_loss_usd": 325.87934851646423,
+   "profit_factor": 0.951965599879058,
+   "max_drawdown_usd": 51.46263015270233,
+   "breakeven_ask": 0.4722689075630252,
+   "avg_price_paid": 0.4664958119392395,
+   "ev_pct_per_trade": -2.630826234817505
+  }
+ },
+ "per_bot": {
+  "band_0.05-0.35": {
+   "active": false,
+   "trades": 316,
+   "wins": 71,
+   "win_rate": 0.22468354430379747,
+   "pnl_usd": -75.79899144172668,
+   "gross_gain_usd": 181.86502695083618,
+   "gross_loss_usd": 257.66401839256287,
+   "profit_factor": 0.7058223654408607,
+   "max_drawdown_usd": 78.13947200775146,
+   "breakeven_ask": 0.22468354430379747,
+   "avg_price_paid": 0.2675965130329132,
+   "ev_pct_per_trade": -23.987018585205078
+  },
+  "band_0.35-0.55": {
+   "active": true,
+   "trades": 619,
+   "wins": 295,
+   "win_rate": 0.4765751211631664,
+   "pnl_usd": -7.977417469024658,
+   "gross_gain_usd": 328.3198300600052,
+   "gross_loss_usd": 336.29724752902985,
+   "profit_factor": 0.9762786715394213,
+   "max_drawdown_usd": 42.00828206539154,
+   "breakeven_ask": 0.4765751211631664,
+   "avg_price_paid": 0.46473342180252075,
+   "ev_pct_per_trade": -1.2887587547302246
+  },
+  "band_0.55-0.75": {
+   "active": false,
+   "trades": 907,
+   "wins": 506,
+   "win_rate": 0.557883131201764,
+   "pnl_usd": -66.62893760204315,
+   "gross_gain_usd": 346.0803442001343,
+   "gross_loss_usd": 412.70928180217743,
+   "profit_factor": 0.8385572107535488,
+   "max_drawdown_usd": 73.9788179397583,
+   "breakeven_ask": 0.557883131201764,
+   "avg_price_paid": 0.5851647853851318,
+   "ev_pct_per_trade": -7.346077919006348
+  },
+  "band_0.75-0.95": {
+   "active": false,
+   "trades": 762,
+   "wins": 587,
+   "win_rate": 0.7703412073490814,
+   "pnl_usd": -42.15687847137451,
+   "gross_gain_usd": 135.3921753168106,
+   "gross_loss_usd": 177.54905378818512,
+   "profit_factor": 0.7625620775108867,
+   "max_drawdown_usd": 46.34973454475403,
+   "breakeven_ask": 0.7703412073490814,
+   "avg_price_paid": 0.8030315637588501,
+   "ev_pct_per_trade": -5.532398700714111
+  }
+ },
+ "baselines": {
+  "never_trade": {
+   "pnl_usd": 0.0,
+   "trades": 0
+  },
+  "always_favourite_at_first_point": {
+   "trades": 15608,
+   "wins": 9528,
+   "win_rate": 0.610456176319836,
+   "pnl_usd": -740.4500628709793,
+   "gross_gain_usd": 5507.806819200516,
+   "gross_loss_usd": 6248.256882071495,
+   "profit_factor": 0.8814949390132154,
+   "max_drawdown_usd": 767.2383675575256,
+   "breakeven_ask": 0.610456176319836
+  },
+  "always_underdog_at_first_point": {
+   "trades": 15608,
+   "wins": 6080,
+   "win_rate": 0.389543823680164,
+   "pnl_usd": -1781.5156302452087,
+   "gross_gain_usd": 8143.0444675683975,
+   "gross_loss_usd": 9924.560097813606,
+   "profit_factor": 0.8204942473331711,
+   "max_drawdown_usd": 1788.9311459064484,
+   "breakeven_ask": 0.389543823680164
+  }
+ },
+ "note": "SECOND LOOK: this slice was already seen in round 1; treat as contaminated, not proof"
+}

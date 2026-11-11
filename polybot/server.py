@@ -93,7 +93,8 @@ def bots():
     import json as J
     d = Path("params/evo")
     rd = lambda n: J.loads((d / n).read_text()) if (d / n).exists() else None
-    return {"roster": rd("roster.json"), "generations": rd("gen_log.json"), "test": rd("test_result.json")}
+    return {"roster": rd("roster.json"), "generations": rd("gen_log.json"),
+            "test": rd("test_result_round2.json") or rd("test_result_round1.json") or rd("test_result.json")}
 
 
 @app.get("/api/activity")

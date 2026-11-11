@@ -15,7 +15,8 @@ OUT = Path("params/evo")
 BANDS = [(0.05, 0.35), (0.35, 0.55), (0.55, 0.75), (0.75, 0.95)]   # price paid per share
 PER_NICHE = 4
 VAL_HS = 0.02          # validation charges a 2c half-spread: stricter than training
-MIN_TRADES = 150
+MIN_TRADES = 300
+FOLDS = 3              # validation split into 3 chronological periods; fitness = worst period
 
 
 def load_split(tf="5m"):
@@ -61,13 +62,22 @@ def breed(pa, pb, rng):
     return {"genes": genes, "w": w, "opt": ppo.Adam(w, genes["lr"]), "born": pa.get("gen", 0), "parents": [pa["id"], pb["id"]]}
 
 
-def fitness(s):
+def fitness(s, folds=None):
     if s["trades"] < MIN_TRADES:
         return -1e6 + s["trades"]
-    return s["pnl_usd"] - 0.5 * s["max_drawdown_usd"]
+    base = s["pnl_usd"] - 0.5 * s["max_drawdown_usd"]
+    if folds:                                   # must hold up in every period, not one lucky stretch
+        return min(min(f["pnl_usd"] for f in folds) * FOLDS, base)
+    return base
 
 
-def run(generations=12, iters=6, seed=7):
+def fold_stats(a, va, stats):
+    n = len(va["up_won"]); cuts = np.linspace(0, n, FOLDS + 1).astype(int)
+    return [ppo.evaluate(a["w"], {k: v[cuts[i]:cuts[i + 1]] for k, v in va.items()}, a["genes"], stats, VAL_HS)
+            for i in range(FOLDS)]
+
+
+def run(generations=12, iters=6, seed=11):
     OUT.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed)
     tr, va, te, stats = load_split()
@@ -85,7 +95,8 @@ def run(generations=12, iters=6, seed=7):
             for _ in range(iters):
                 ppo.train_iter(a["w"], a["opt"], tr, a["genes"], stats, rng)
             a["val"] = ppo.evaluate(a["w"], va, a["genes"], stats, VAL_HS)
-            a["fit"] = fitness(a["val"])
+            a["folds"] = fold_stats(a, va, stats)
+            a["fit"] = fitness(a["val"], a["folds"])
         row = {"gen": gen, "niches": []}
         nxt = []
         for ni in range(len(BANDS)):
@@ -114,8 +125,11 @@ def _save(pop, stats):
         if not grp:
             continue
         b = max(grp, key=lambda a: a["fit"])
-        ok = b["val"]["trades"] >= MIN_TRADES and b["val"]["pnl_usd"] > 0 and b["val"]["profit_factor"] > 1.05
-        roster.append({"id": b["id"], "niche": ni, "genes": b["genes"], "w": b["w"], "val": b["val"], "fit": b["fit"], "active": bool(ok)})
+        ok = (b["val"]["trades"] >= MIN_TRADES and b["val"]["profit_factor"] > 1.05
+              and all(f["pnl_usd"] > 0 for f in b.get("folds", [])))
+        roster.append({"id": b["id"], "niche": ni, "genes": b["genes"], "w": b["w"], "val": b["val"], "fit": b["fit"],
+                       "folds": [{k: f[k] for k in ("trades", "pnl_usd", "profit_factor")} for f in b.get("folds", [])],
+                       "active": bool(ok)})
     with open(OUT / "roster.pkl", "wb") as f:
         pickle.dump({"roster": roster, "stats": stats, "feats": env.FEATS}, f)
     (OUT / "roster.json").write_text(json.dumps([{k: v for k, v in r.items() if k != "w"} for r in roster], indent=1))
@@ -134,10 +148,12 @@ def roster_decide(R, d, hs):
     return step, act, who, tables
 
 
-def test():
-    out = OUT / "test_result.json"
+def test(label="test_result"):
+    """Round 1 used this slice once (test_result_round1.json). Later rounds are SECOND LOOKS:
+    the slice is no longer unseen, so their results are labelled contaminated."""
+    out = OUT / f"{label}.json"
     if out.exists():
-        sys.exit("test slice already scored once; refusing to re-run")
+        sys.exit(f"{out} already exists; refusing to re-run")
     R = pickle.load(open(OUT / "roster.pkl", "rb"))
     tr, va, te, _ = load_split()
     res = {"turns": int(len(te["up_won"])), "from": int(te["start"][0]), "to": int(te["start"][-1]),
@@ -146,6 +162,11 @@ def test():
         step, act, who, tables = roster_decide(R, te, hs)
         res["roster"][f"spread_{int(hs*100)}c"] = ppo.trade_stats(step, act, tables)[0]
         if hs == 0.02:
+            # Stress: same decisions, but filled at the NEXT price point (~1 min later) + 2c.
+            nxt = np.minimum(step + 1, te["mask"].shape[1] - 1)
+            ok = (step >= 0) & te["mask"][np.arange(len(step)), nxt]
+            dstep = np.where(ok, nxt, -1)
+            res["roster"]["spread_2c_fill_delayed_one_point"] = ppo.trade_stats(dstep, act * ok, tables)[0]
             for r in R["roster"]:
                 res["per_bot"][f"band_{r['genes']['lo']}-{r['genes']['hi']}"] = {
                     "active": r["active"], **ppo.evaluate(r["w"], te, r["genes"], R["stats"], hs)}
@@ -156,6 +177,8 @@ def test():
             res["baselines"]["never_trade"] = {"pnl_usd": 0.0, "trades": 0}
             res["baselines"]["always_favourite_at_first_point"] = metrics.summarize(np.where(fav_up, ru[i, k], rd[i, k]).tolist()).as_dict()
             res["baselines"]["always_underdog_at_first_point"] = metrics.summarize(np.where(fav_up, rd[i, k], ru[i, k]).tolist()).as_dict()
+    res["note"] = ("FIRST LOOK: clean out-of-sample" if label == "test_result_round1" else
+                   "SECOND LOOK: this slice was already seen in round 1; treat as contaminated, not proof")
     out.write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
 
@@ -164,4 +187,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "run":
         run(int(sys.argv[2]) if len(sys.argv) > 2 else 12)
     else:
-        test()
+        test(sys.argv[2] if len(sys.argv) > 2 else "test_result")
