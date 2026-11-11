@@ -44,7 +44,14 @@ def main() -> None:
     logf = open(d / "polybot.log", "a", buffering=1, encoding="utf-8")
     if getattr(sys, "frozen", False):
         sys.stdout = sys.stderr = logf  # no console in the installed app
-    log = lambda m: print(time.strftime("%Y-%m-%d %H:%M:%S"), m, file=logf)
+    from . import activity
+
+    def log(m):
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), m, file=logf)
+        try:
+            os.chdir(d); activity.record("app", m)
+        except OSError:
+            pass
     from . import updater
     from .version import __version__
     if "--check-update" in sys.argv:
@@ -52,6 +59,7 @@ def main() -> None:
         sys.exit(UPDATE_STARTED if started else 0)
     log(f"engine start {__version__}")
     prepare(d)
+    activity.prune()
     if port_open(PORT):
         log("port 8000 already in use; another engine is running"); return
     import uvicorn

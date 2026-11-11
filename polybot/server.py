@@ -88,9 +88,25 @@ def market():
             "open_proxy": open_px, "twap_proxy": twap, "path": path, "book": sides}
 
 
+@app.get("/api/bots")
+def bots():
+    import json as J
+    d = Path("params/evo")
+    rd = lambda n: J.loads((d / n).read_text()) if (d / n).exists() else None
+    return {"roster": rd("roster.json"), "generations": rd("gen_log.json"), "test": rd("test_result.json")}
+
+
+@app.get("/api/activity")
+def activity_log(days: int = 1, kind: str | None = None, limit: int = 500):
+    from . import activity
+    return {"rows": activity.read(days, kind, limit)}
+
+
 @app.post("/api/kill")
 def kill():
     risk.killed = True
+    from . import activity
+    activity.record("control", "kill switch pressed")
     return {"killed": True}
 
 

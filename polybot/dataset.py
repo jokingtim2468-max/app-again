@@ -65,11 +65,11 @@ def fetch_day(tf: str, day_start: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def build(tf: str, max_days: int = 400, out: str = "data_cache") -> None:
+def build(tf: str, max_days: int = 400, out: str = "data_cache", first: int = 1) -> None:
     d = Path(out) / f"pm_{tf}"; d.mkdir(parents=True, exist_ok=True)
     today = int(time.time()) // 86400 * 86400
     empty = 0
-    for k in range(1, max_days + 1):          # newest first, so partial runs are contiguous
+    for k in range(first, max_days + 1):          # newest first, so partial runs are contiguous
         day = today - k * 86400
         f = d / f"{day}.parquet"
         if f.exists():
@@ -92,4 +92,5 @@ def load(tf: str, out: str = "data_cache") -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else "5m", int(sys.argv[2]) if len(sys.argv) > 2 else 400)
+    build(sys.argv[1] if len(sys.argv) > 1 else "5m", int(sys.argv[2]) if len(sys.argv) > 2 else 400,
+          first=int(sys.argv[3]) if len(sys.argv) > 3 else 1)

@@ -100,6 +100,8 @@ def run(generations=12, iters=6, seed=7):
         pop = nxt
         row["secs"] = round(time.time() - t, 1); log.append(row)
         print(json.dumps(row), flush=True)
+        from . import activity
+        activity.record("training", f"generation {gen} done", **row)
         (OUT / "gen_log.json").write_text(json.dumps(log, indent=1))
         _save(pop, stats)
     return pop

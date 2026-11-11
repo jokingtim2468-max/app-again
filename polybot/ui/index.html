@@ -89,6 +89,10 @@ dialog .yes{background:var(--down);border:1px solid var(--down);color:#fff;font-
  <tbody id="tr"></tbody></table>
  <p class="empty" id="none">No trades yet. The bot enters only when it locked a side before the turn opened and the ask, after fees, sits under breakeven.</p></section>
 
+<section><h2>Bots: one specialist per entry price, bred over generations</h2>
+ <table class="num"><thead><tr><th>Buys between</th><th>Status</th><th>Validation trades</th><th>Win %</th><th>PF ($)</th><th>P&amp;L</th><th>Test P&amp;L (2¢ spread)</th></tr></thead><tbody id="bots"></tbody></table>
+ <p class="empty" id="botnote"></p></section>
+
 <section><h2>Venues: same turn, real asks at the open</h2>
  <table class="num"><thead><tr><th>Venue</th><th>Turns</th><th>Signals</th><th>Ask ≤ breakeven</th><th>Avg ask on signal</th><th>Settled</th><th>Win %</th><th>PF ($)</th><th>P&amp;L</th></tr></thead><tbody id="ven"></tbody></table>
  <p class="empty">Polymarket settles on a Chainlink window average. Kalshi settles on BRTI close vs open. Nothing here counts as evidence until each row has a month of settled turns.</p></section>
@@ -136,6 +140,14 @@ async function tick(){try{const s=await (await fetch('/api/status')).json(),m=s.
 $('kill').onclick=()=>$('dlg').showModal();$('dno').onclick=()=>$('dlg').close();
 $('dyes').onclick=async()=>{await fetch('/api/kill',{method:'POST'});$('dlg').close();tick()};
 
+async function botsTick(){try{const b=await (await fetch('/api/bots')).json();
+ if(!b.roster){$('bots').innerHTML='<tr><td colspan="7" class="mute">No trained bots yet. Train them with: python -m polybot.evolve run</td></tr>';return}
+ const T=b.test&&b.test.per_bot||{};
+ $('bots').innerHTML=b.roster.map(r=>{const g=r.genes,v=r.val,t=T['band_'+g.lo+'-'+g.hi];return `<tr><td>${(g.lo*100).toFixed(0)}–${(g.hi*100).toFixed(0)}¢</td>
+ <td class="${r.active?'up':'mute'}">${r.active?'trading (paper)':'benched'}</td><td>${v.trades}</td><td>${(v.win_rate*100).toFixed(1)}</td><td>${v.profit_factor.toFixed(2)}</td>
+ <td class="${v.pnl_usd>=0?'up':'down'}">${usd(v.pnl_usd)}</td><td>${t?`<span class="${t.pnl_usd>=0?'up':'down'}">${usd(t.pnl_usd)}</span> on ${t.trades}`:'not run'}</td></tr>`}).join('');
+ const G=b.generations||[];$('botnote').textContent=`${G.length} generations bred. A bot trades only if it made money on validation turns it never trained on. Benched bots stay off.`}catch(e){}}
+botsTick();setInterval(botsTick,30000);
 async function ven(){try{const v=await (await fetch('/api/venues')).json();
  $('ven').innerHTML=v.report.length?v.report.map(r=>`<tr><td>${r.venue} ${r.tf}</td><td>${r.turns}</td><td>${r.signals}</td><td>${r.tradeable} (${r.tradeable_pct.toFixed(0)}%)</td>
 <td>${r.avg_signal_ask==null?'--':(r.avg_signal_ask*100).toFixed(1)+'¢'}</td><td>${r.settled}</td><td>${r.settled?(r.win_rate*100).toFixed(1):'--'}</td>

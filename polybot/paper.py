@@ -22,8 +22,14 @@ FEE = 0.07
 events: deque = deque(maxlen=60)
 
 
-def log(msg: str) -> None:
+def log(msg: str, kind: str = "bot", **fields) -> None:
+    from . import activity
     events.appendleft({"t": int(time.time()), "msg": msg})
+    k = kind
+    if kind == "bot":
+        k = ("error" if msg.startswith(("error", "recorder error")) else "settle" if "settled" in msg
+             else "trade" if ("entered" in msg or "skipped" in msg) else "decision" if "locked" in msg else "bot")
+    activity.record(k, msg, **fields)
 
 
 def recent_1m(minutes: int) -> pd.DataFrame:
@@ -65,6 +71,22 @@ class PaperLoop(threading.Thread):
         self.state = "waiting"
 
     def run(self):
+        from . import live_policy
+        self.R = live_policy.load()
+        if self.R:
+            object.__setattr__(self.cfg, "timeframe", "5m")
+            ex = Executor(self.cfg, self.store, self.risk, 1.0)   # bands + caps gate entries; see v2_step
+            ex.fee_rate = FEE
+            bots = [f"{r['genes']['lo']:.2f}-{r['genes']['hi']:.2f}" for r in self.R["roster"] if r["active"]]
+            log(f"v2 paper loop: evolved bots for price bands {bots}")
+            self.pts: dict[int, tuple[list, list]] = {}
+            while True:
+                try:
+                    self.v2_step(ex)
+                    self.settle()
+                except Exception as e:
+                    log(f"error: {e!r}"); traceback.print_exc()
+                time.sleep(1)
         if not self.frozen:
             self.state = "no frozen params: run `python -m polybot.research insample` first"
             log(self.state); return
@@ -81,6 +103,53 @@ class PaperLoop(threading.Thread):
             except Exception as e:
                 log(f"error: {e!r}"); traceback.print_exc()
             time.sleep(1)
+
+    def v2_step(self, ex):
+        """Every ~60s inside a turn: record the live price point, ask the roster, enter at most once."""
+        from . import live_policy
+        L = 300; now = time.time(); cur = int(now) // L * L; t = int(now - cur)
+        ts, ps = self.pts.setdefault(cur, ([], []))
+        if cur in self.entered or not (15 <= t <= 275) or (ts and t - ts[-1] < 60):
+            self.state = f"turn {cur}: {len(ts)} checks, {'entered' if cur in self.entered else 'watching'}"
+            return
+        m = pm.market_by_slug(f"btc-updown-5m-{cur}")
+        if not m:
+            return
+        tok = pm.token_ids(m); bu, bd = pm.book(tok["up"]), pm.book(tok["down"])
+        au, ad = pm.best_ask(bu), pm.best_ask(bd)
+        bids = [float(b["price"]) for b in bu.get("bids", [])]
+        if not au or not bids:
+            return
+        mid = (au[0] + max(bids)) / 2
+        ts.append(t); ps.append(mid)
+        x = live_policy.observe(cur, ts, ps, recent_1m(120))
+        if x is None:
+            return
+        a, bot = live_policy.choose(self.R, x, t, au[0] if au else None, ad[0] if ad else None)
+        if bot is None:
+            return
+        self.entered.add(cur)
+        band = f"{bot['genes']['lo']:.2f}-{bot['genes']['hi']:.2f}"
+        r = ex.submit(cur, 1 if a == 1 else -1, tok["up" if a == 1 else "down"])
+        log(f"{cur} t+{t}s bot {band}: {'Up' if a == 1 else 'Down'} {'entered' if r['ok'] else 'skipped'} {r}")
+
+    def settle(self):
+        now = time.time()
+        for t in open_trades(self.store):
+            if now < t["turn_start"] + 330:
+                continue
+            m = pm.market_by_slug(f"btc-updown-5m-{t['turn_start']}")
+            op = json.loads(m["outcomePrices"]) if m and m.get("outcomePrices") else None
+            if not op or set(op) - {"0", "1"}:
+                continue
+            up_won = op[0] == "1"
+            won = up_won if t["side"] > 0 else not up_won
+            fee = t["shares"] * metrics.taker_fee_per_share(t["ask"], FEE)
+            pnl = (t["shares"] if won else 0.0) - t["stake"] - fee
+            settle(self.store, t["id"], won, pnl)
+            self.risk.realized_today += pnl
+            self.risk.open_positions = max(0, self.risk.open_positions - 1)
+            log(f"{t['turn_start']}: settled {'WIN' if won else 'LOSS'} {pnl:+.2f}")
 
     def step(self, p, ex):
         L = self.cfg.turn_seconds
