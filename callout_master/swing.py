@@ -65,7 +65,7 @@ def entry_signal(candles: list[list[float]], i: int, supply: float, r: SwingRule
     if not r.min_mcap <= mcap <= r.max_mcap:
         return False, f"market cap ${mcap:,.0f} out of range"
     v24 = sum(c[5] for c in candles[max(0, i - 24 * H + 1): i + 1])
-    if r.min_daily_volume_pct_of_mcap > 0 and v24 < mcap * r.min_daily_volume_pct_of_mcap / 100:
+    if i >= 24 * H and r.min_daily_volume_pct_of_mcap > 0 and v24 < mcap * r.min_daily_volume_pct_of_mcap / 100:
         return False, f"fake-looking: ${v24:,.0f} daily volume on ${mcap:,.0f} market cap"
     closes = [c[4] for c in candles[: i + 1]]
     span = int(r.ema_h * H)

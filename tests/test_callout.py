@@ -70,8 +70,9 @@ class SignalTests(unittest.TestCase):
         fake = pair(marketCap=40_000_000, pairCreatedAt=(time.time() - 5 * 86400) * 1000,
                     volume={"m5": 2_000, "h1": 10_000, "h6": 60_000, "h24": 200_000})
         self.assertIn("fake-looking", signals.evaluate(fake, None, None, Config(max_market_cap_usd=1e9)).rejected)
-        # young coin: 2h old, $500k MC, $30k traded so far -> scaled bar (~$833), passes
-        self.assertFalse(signals.fake_volume(30_000, 500_000, 2, 2.0))
+        # coins under a day old are never judged by it, however thin
+        self.assertFalse(signals.fake_volume(100, 50_000_000, 2, 2.0))
+        self.assertFalse(signals.fake_volume(100, 50_000_000, 23.9, 2.0))
         self.assertTrue(signals.fake_volume(30_000, 50_000_000, 24, 2.0))
         self.assertFalse(signals.fake_volume(0, 50_000_000, 24, 0))  # 0 = off
 
@@ -1364,7 +1365,8 @@ class SwingTests(unittest.TestCase):
         flat_vol = chart([1.0] * 32 + [1.02 ** k for k in range(1, 40)])     # rising price, flat volume
         self.assertEqual(entry_signal(flat_vol, 60, 1e6, r)[1], "volume not rising")
         strict = SwingRules(min_daily_volume_pct_of_mcap=100)  # demand a full market cap of volume a day
-        self.assertIn("fake-looking", entry_signal(c, ok[0], 1e6, strict)[1])
+        self.assertNotIn("fake", entry_signal(c, ok[0], 1e6, strict)[1])        # under a day old: not judged
+        self.assertIn("fake-looking", entry_signal(c, len(c) - 1, 1e6, strict)[1])
 
     def test_runner_trims_twice_and_rides(self):
         from callout_master import backtest

@@ -36,7 +36,8 @@ class Config:
     min_m5_txns: int = 8
     # Fake-token filter: a real coin trades a decent slice of its market cap each day. Coins
     # claiming $30M+ "market cap" on ~$200k/day (UODF, XTO, USPR...) are fakes. Daily volume must
-    # be at least this % of market cap (scaled down for coins younger than 24h). 0 = off.
+    # be at least this % of market cap. Only applies to coins 24h+ old, so new launches and
+    # short-term callouts are never ruled out by it. 0 = off.
     min_daily_volume_pct_of_mcap: float = 2.0
     max_h24_drop_pct: float = -70.0
     liquidity_pull_ratio: float = 0.75  # liquidity below 75% of last poll = pulled

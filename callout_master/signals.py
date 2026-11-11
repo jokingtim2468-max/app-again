@@ -91,13 +91,12 @@ def snapshot(pair: dict) -> dict:
 
 
 def fake_volume(v24h: float, mcap: float, age_h: float, min_pct: float) -> bool:
-    """True when a coin's daily volume is too small for its claimed market cap (fake / dead
-    token). For coins younger than 24h the 24h volume only covers their life so far, so the
-    bar is scaled by age (but never below 1 hour's worth)."""
-    if min_pct <= 0 or mcap <= 0:
+    """True when a coin a day or more old trades too little for its claimed market cap (fake /
+    dead token). Coins under 24h are never judged by this, so fresh launches and short-term
+    callouts are not ruled out just for being new."""
+    if min_pct <= 0 or mcap <= 0 or age_h < 24:
         return False
-    span = min(max(age_h, 1.0), 24.0) / 24.0
-    return v24h < mcap * min_pct / 100 * span
+    return v24h < mcap * min_pct / 100
 
 
 def insider_risk(rug: dict) -> tuple[int, float]:
