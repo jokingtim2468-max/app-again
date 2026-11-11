@@ -7,3 +7,4 @@ shell/target/
 dist/
 build/
 *.spec
+params/evo/*.pkl

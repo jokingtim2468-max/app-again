@@ -18,10 +18,14 @@ def _c() -> httpx.Client:
 
 def market_by_slug(slug: str) -> dict | None:
     with _c() as c:
-        r = c.get(f"{GAMMA}/markets", params={"slug": slug})
-        r.raise_for_status()
-        js = r.json()
-        return js[0] if js else None
+        # Gamma hides closed markets unless asked, so try open first, then closed.
+        for extra in ({}, {"closed": "true"}):
+            r = c.get(f"{GAMMA}/markets", params={"slug": slug, **extra})
+            r.raise_for_status()
+            js = r.json()
+            if js:
+                return js[0]
+        return None
 
 
 def token_ids(market: dict) -> dict[str, str]:
