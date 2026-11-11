@@ -146,10 +146,10 @@ def gecko_trending(fetch=get_json) -> list[dict]:
     return [o for o in out if o["pool"] and o["token"]]
 
 
-def candles_15m(pool: str, fetch=get_json) -> list[list[float]]:
-    """Up to ~10 days of 15-minute candles [t, open, high, low, close, volume_usd], oldest first."""
+def candles_15m(pool: str, fetch=get_json, minutes: int = 15) -> list[list[float]]:
+    """Up to 1000 candles of `minutes` (1, 5 or 15) [t, open, high, low, close, volume_usd], oldest first."""
     try:
-        data = fetch(f"{GECKO}/networks/solana/pools/{pool}/ohlcv/minute?aggregate=15&limit=1000&currency=usd")
+        data = fetch(f"{GECKO}/networks/solana/pools/{pool}/ohlcv/minute?aggregate={minutes}&limit=1000&currency=usd")
     except (urllib.error.URLError, TimeoutError, ValueError):
         return []
     rows = (((data or {}).get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []

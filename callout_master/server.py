@@ -56,6 +56,11 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     "problems": diagnostics.RECORDER.recent(),
                     "suggestions": diagnostics.suggest(monitor.cfg, rows, monitor.paper.report()),
                     "report": diagnostics.build_report(monitor)})
+            if self.path.startswith("/api/coin?a=") and self._authed():
+                addr = self.path.split("=", 1)[1].split("&")[0]
+                if not addr.isalnum() or len(addr) > 64:
+                    return self._send(400, {"error": "bad address"})
+                return self._send(200, monitor.coin_overview(addr))
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/pnl" and self._authed():

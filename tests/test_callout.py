@@ -190,7 +190,7 @@ class FakeSource:
     def gecko_trending(self):
         return list(self.trending)
 
-    def candles_15m(self, pool):
+    def candles_15m(self, pool, minutes=15):
         return self.chart
 
     creator = "DevWa11et1111111111111111111111111111111111"
@@ -1609,6 +1609,25 @@ class DecisionLogTests(unittest.TestCase):
             self.assertEqual([r["kind"] for r in rows], ["eval", "price", "price", "alert"])
             text = decisions.summary(rows)
             self.assertIn("RUN", text.split("then went up")[1])                    # 5x after we passed on it
+
+
+class CoinOverviewTests(unittest.TestCase):
+    def test_overview_has_card_chart_signals_and_fills(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.chart = [[1000 + 900 * i, 1.0, 1.1, 0.9, 1.0, 50.0] for i in range(60)]
+            src.pair = pair(pairAddress="POOL")
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text: text
+            m.poll()                                              # sees TOKEN, may call it
+            m.tracker.record("solana", "TOKEN", "TOK", "", 70, 0.001, time.time())
+            o = m.coin_overview("TOKEN")
+            self.assertTrue(o["found"])
+            self.assertEqual(len(o["candles"]), 60)
+            self.assertTrue(o["signals"])
+            for k in ("image", "socials", "dex_paid", "v24h", "mcap", "symbol"):
+                self.assertIn(k, o)
+            self.assertIsInstance(o["fills"], list)
 
 
 class LinuxUpdateTests(unittest.TestCase):

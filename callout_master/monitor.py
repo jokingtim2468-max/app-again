@@ -51,6 +51,8 @@ class Monitor:
         self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
         self.tags: dict[tuple[str, str], set[str]] = {}     # token -> how we found it
+        self.last_pair: dict[str, tuple] = {}                # addr -> (chain, latest pair, when)
+        self.candle_cache: dict[str, tuple] = {}             # pool -> (when, candles)
         self.mover_turn = 0                                  # which trending list to ask next
         self.prev: dict[tuple[str, str], dict] = {}         # token -> previous snapshot
         self.rug: dict[str, dict | None] = {}               # solana address -> rugcheck summary
@@ -193,6 +195,7 @@ class Monitor:
                 if snap and snap["price"] > 0:
                     quotes[addr] = (snap["price"], self._liq(snap))
                     pairs_seen[key] = pair
+                    self.last_pair[addr] = (chain, pair, now)
 
                 if key in open_tokens:
                     if addr in dev_sold:
@@ -284,7 +287,8 @@ class Monitor:
         radar.sort(key=lambda r: r["score"], reverse=True)
         self.state = {
             "version": __version__, "updated": time.time(), "watching": len(self.watch),
-            "radar": radar[:80], "callouts": self.tracker.recent(100), "near": self.near[:30],
+            "radar": radar[:80], "callouts": [{**c, **self.card_meta(self.last_pair[c["address"]][1])} if c["address"] in self.last_pair else c
+                                          for c in self.tracker.recent(100)], "near": self.near[:30],
             "migrations": list(self.migrations), "tweets": list(self.tweets), "log": list(self.log),
             "stats": self.tracker.stats(), "twitter": self._twitter_status(),
             "traders": self.trader_view(),
@@ -310,15 +314,71 @@ class Monitor:
         }
         return sent
 
+    @staticmethod
+    def card_meta(pair: dict) -> dict:
+        """What a coin card shows besides the numbers: picture, socials, Dex paid."""
+        info = pair.get("info") or {}
+        socials = [{"type": (x.get("type") or "link").lower(), "url": x.get("url", "")} for x in info.get("socials") or []]
+        socials += [{"type": "web", "url": w.get("url", "")} for w in (info.get("websites") or [])[:1]]
+        txns = pair.get("txns") or {}
+        return {"image": info.get("imageUrl") or "", "socials": [x for x in socials if x["url"].startswith("https://")][:4],
+                "dex_paid": bool(info.get("imageUrl") or info.get("header")), "dex": pair.get("dexId", ""),
+                "v24h": float((pair.get("volume") or {}).get("h24") or 0),
+                "c6h": float((pair.get("priceChange") or {}).get("h6") or 0),
+                "c24h": float((pair.get("priceChange") or {}).get("h24") or 0),
+                "b24h": int((txns.get("h24") or {}).get("buys") or 0), "s24h": int((txns.get("h24") or {}).get("sells") or 0),
+                "b1h": int((txns.get("h1") or {}).get("buys") or 0), "s1h": int((txns.get("h1") or {}).get("sells") or 0)}
+
     def _radar_row(self, chain, addr, pair, snap, ev, level, mentions) -> dict:
         base = pair.get("baseToken") or {}
-        return {"chain": chain, "address": addr, "pair": pair.get("pairAddress", ""),
+        return {**self.card_meta(pair),"chain": chain, "address": addr, "pair": pair.get("pairAddress", ""),
                 "symbol": base.get("symbol", "?"), "name": base.get("name", ""), "url": pair.get("url", ""),
                 "score": ev.score, "level": level, "category": ev.category, "risky": ev.risky,
                 "tags": sorted(self.tags.get((chain, addr), ())), "mentions": mentions,
                 "price": snap["price"], "mcap": snap["mcap"], "liq": snap["liq"], "age_h": round(snap["age_h"], 2),
                 "c5": snap["c5"], "c1h": snap["c1h"], "v5": snap["v5"],
                 "reasons": ev.reasons, "warnings": ev.warnings, "top10_pct": ev.top10_pct}
+
+    def coin_overview(self, addr: str) -> dict:
+        """Everything about one coin for the overview: card data, 15m chart, what the bot decided,
+        every signal it gave and every paper fill - the material for the replay."""
+        from . import decisions as decision_log
+        chain, pair, _ = self.last_pair.get(addr, (None, None, 0))
+        if pair is None:
+            for ch in self.cfg.chains:
+                pair = self.src.fetch_pairs(ch, [addr]).get(addr)
+                if pair:
+                    chain = ch
+                    break
+        out = {"address": addr, "chain": chain, "found": pair is not None, "candles": []}
+        if pair:
+            snap = signals.snapshot(pair)
+            base = pair.get("baseToken") or {}
+            out.update(self.card_meta(pair), symbol=base.get("symbol", "?"), name=base.get("name", ""),
+                       url=pair.get("url", ""), pair=pair.get("pairAddress", ""),
+                       **{k: snap[k] for k in ("price", "mcap", "liq", "age_h", "c5", "c1h", "v1h")},
+                       supply=snap["mcap"] / snap["price"] if snap["price"] else 0)
+            pool = pair.get("pairAddress", "")
+            cached = self.candle_cache.get(pool)
+            if chain == "solana" and pool and not (cached and time.time() - cached[0] < 60):
+                cs = self.src.candles_15m(pool)
+                if 0 < len(cs) < 48:   # young coin: minute candles show its life in detail
+                    cs = self.src.candles_15m(pool, minutes=1) or cs
+                if cs:
+                    self.candle_cache[pool] = cached = (time.time(), cs)
+            out["candles"] = cached[1] if cached else []
+        out["signals"] = [dict(r) for r in self.tracker.db.execute(
+            "SELECT * FROM callouts WHERE address=? ORDER BY called_at", (addr,))]
+        ids = [r["id"] for r in out["signals"]]
+        out["fills"] = [dict(r) for r in self.paper.db.execute(
+            f"SELECT * FROM paper_fills WHERE signal_id IN ({','.join('?' * len(ids))}) ORDER BY t", ids)] if ids else []
+        try:
+            rows = decision_log.load(self.data_dir / "logs", days=14)
+            out["decisions"] = [r for r in rows if r.get("addr") == addr or
+                                (r["kind"] == "alert" and addr in r.get("text", ""))][-200:]
+        except Exception:
+            out["decisions"] = []
+        return out
 
     # ---------------- add-ons ----------------
     def apply_settings(self, changes: dict) -> None:
