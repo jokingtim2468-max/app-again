@@ -30,4 +30,10 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
   `node --test extension/tests/devwatch.test.js`.
 - Release: bump `__version__` (`callout_master/__init__.py`) and `version` (`shell/Cargo.toml` +
   `Cargo.lock`), push; CI publishes `v<version>` and installed apps auto-update.
-- Main work branch: `vibe-coded/friendly-mayer-erkrk8`.
+- Main work branch: `vibe-coded/busy-einstein-uns7ig` (continued from `vibe-coded/friendly-mayer-erkrk8`).
+- **Release every update without asking**: after any change, bump the version and push so CI
+  publishes it (standing permission from the user).
+- Callouts cover short- and long-term coins: never rule out a coin just for being new; age-based
+  filters belong only where they are needed (e.g. the fake-token filter judges coins 24h+ old).
+- Obsidian notes: don't read/update them often. Update only after changes were made and then
+  ~1 hour passed with no chat. Only reread this project's own notes; never search the whole vault.
