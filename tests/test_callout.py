@@ -1538,6 +1538,49 @@ class TraderTests(unittest.TestCase):
             self.assertTrue(any("TRADER BUY: Ace bought" in t for t in out), out)
             self.assertTrue(m.trader_view()[0]["proven"])
 
+class BaseBreakTests(unittest.TestCase):
+    @staticmethod
+    def chart(closes, vols):
+        return [[i * 14400, c, c * 1.02, c * 0.98, c, v] for i, (c, v) in enumerate(zip(closes, vols))]
+
+    def base_then_break(self):
+        # 6 days of launch noise, 7 days of a rising-floor range (1.0-1.6), then a breakout on volume
+        launch = [1.0 + 0.3 * (k % 3) for k in range(36)]
+        base = [1.0 + 0.02 * k + 0.25 * (k % 2) for k in range(42)]
+        run = [base[-1] * 1.15 ** k for k in range(1, 30)]
+        vols = [2000.0] * 78 + [20000.0] * 29
+        return self.chart(launch + base + run, vols)
+
+    def test_entry_needs_base_higher_lows_and_volume(self):
+        from callout_master import basebreak as bb
+        r, cs = bb.BaseRules(), self.base_then_break()
+        self.assertEqual(bb.entry_signal(cs, 20, 1e5, r)[1], "no base")              # too young
+        ok, why = bb.entry_signal(cs, 78, 1e5, r)
+        self.assertTrue(ok, why)
+        quiet = [c[:5] + [2000.0] for c in cs]
+        self.assertEqual(bb.entry_signal(quiet, 78, 1e5, r)[1], "breakout without volume")
+        falling = self.chart([2.0 - 0.01 * k for k in range(78)] + [3.0], [2000.0] * 78 + [20000.0])
+        self.assertEqual(bb.entry_signal(falling, 78, 1e5, r)[1], "no base")         # lower lows
+
+    def test_simulation_trims_and_rides(self):
+        from callout_master import basebreak as bb
+        trades = bb.simulate(self.base_then_break(), 1e5, 1e7, 1.0)
+        self.assertEqual(len(trades), 1)
+        t = trades[0]
+        self.assertEqual([e["why"] for e in t["exits"][:2]], ["sold 25% at 3x", "sold 25% at 10x"])
+        self.assertGreater(t["multiple"], 5)
+
+    def test_failed_break_stops_out_below_base(self):
+        from callout_master import basebreak as bb
+        cs = self.base_then_break()[:79]
+        cs += self.chart([0.8] * 5, [2000.0] * 5)
+        for k, c in enumerate(cs[79:]):
+            c[0] = (79 + k) * 14400
+        t = bb.simulate(cs, 1e5, 1e7, 1.0)[0]
+        self.assertIn(t["exits"][0]["why"], ("closed back below the base", "hard stop"))
+        self.assertLess(t["multiple"], 1)
+
+
 class LinuxUpdateTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "linux only")
     def test_unpack_replaces_a_running_engine(self):
