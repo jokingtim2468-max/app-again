@@ -22,6 +22,7 @@ class BaseRules:
     min_age_days: float = 5          # survived launch
     base_days: float = 7             # the sideways range we look back over
     max_range: float = 3.5           # base high / base low (wider = not a base)
+    range_on_closes: bool = False    # measure the range on 4h closes instead of wicks (less spike noise)
     min_mcap: float = 100_000
     max_mcap: float = 10_000_000
     min_turnover_pct: float = 0.5    # avg 4h volume >= this % of market cap (alive, not faked)
@@ -40,12 +41,14 @@ def base_of(candles: list[list[float]], i: int, r: BaseRules) -> dict | None:
         return None
     base = candles[i - n: i]
     lo, hi = min(c[3] for c in base), max(c[2] for c in base)
-    if lo <= 0 or hi / lo > r.max_range:
+    lo_i, hi_i = (4, 4) if r.range_on_closes else (3, 2)
+    rlo, rhi = min(c[lo_i] for c in base), max(c[hi_i] for c in base)
+    if lo <= 0 or rlo <= 0 or rhi / rlo > r.max_range:
         return None
     third = n // 3
-    if min(c[3] for c in base[-third:]) <= min(c[3] for c in base[:third]):
+    if min(c[lo_i] for c in base[-third:]) <= min(c[lo_i] for c in base[:third]):
         return None  # dips are not bottoming higher
-    return {"low": lo, "high": hi, "top_close": max(c[4] for c in base),
+    return {"low": rlo, "high": rhi, "top_close": max(c[4] for c in base),
             "avg_vol": sum(c[5] for c in base) / n}
 
 
