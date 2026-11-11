@@ -46,6 +46,7 @@ h3{font-size:10px;font-weight:500;color:var(--dim);letter-spacing:.6px;text-tran
 .b-MIGRATED,.b-MIGRATION{color:var(--purple);background:rgba(155,123,255,.1)}
 .b-NEW{color:var(--blue);background:rgba(82,111,255,.1)}
 .b-MY{color:var(--text);background:#1f222a}
+.b-NEWS{color:var(--amber);background:rgba(240,185,11,.1);border:1px solid rgba(240,185,11,.35)}
 #banner{display:none;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px}
 #banner.on{display:block}#banner.guard{background:rgba(234,57,67,.08);color:var(--red)}#banner.warn{color:var(--amber)}
 .board{display:flex;justify-content:space-between;padding:4px 12px;font-family:var(--mono);font-size:11px;color:var(--mute)}

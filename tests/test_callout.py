@@ -76,6 +76,17 @@ class SignalTests(unittest.TestCase):
         self.assertTrue(signals.fake_volume(30_000, 50_000_000, 24, 2.0))
         self.assertFalse(signals.fake_volume(0, 50_000_000, 24, 0))  # 0 = off
 
+    def test_news_coins_get_their_own_category(self):
+        gta = pair(baseToken={"address": "TOKEN", "symbol": "GTA6", "name": "GTA 6 Trailer"})
+        ev = signals.evaluate(gta, None, None, self.cfg)
+        self.assertEqual(ev.rejected, "")                    # tagged, not ruled out
+        self.assertEqual(ev.category, "NEWS")
+        self.assertTrue(any("news coin" in w for w in ev.warnings))
+        for name in ("Leonida", "Vice City Cat", "GTAVI"):
+            self.assertTrue(signals.news_theme({"baseToken": {"name": name, "symbol": "X"}}, self.cfg.news_keywords), name)
+        for name in ("Vegetable", "Agitator", "Rocket"):
+            self.assertEqual(signals.news_theme({"baseToken": {"name": name, "symbol": "Y"}}, self.cfg.news_keywords), "", name)
+
     def test_liquidity_pull_rejected(self):
         prev = signals.snapshot(pair(liquidity={"usd": 100_000}))
         self.assertIn("pulled", signals.evaluate(pair(), prev, None, self.cfg).rejected)

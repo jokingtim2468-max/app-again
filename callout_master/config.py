@@ -34,6 +34,11 @@ class Config:
     min_market_cap_usd: float = 30_000
     max_market_cap_usd: float = 20_000_000
     min_m5_txns: int = 8
+    # News coins: coins named after a news story (GTA6 trailer, a celebrity post...) are called as
+    # their own NEWS category so their results are tracked separately and you see the tag. Not
+    # ruled out. Edit this list as new stories trend.
+    news_keywords: list[str] = field(default_factory=lambda: [
+        "gta", "gta6", "gtavi", "gta 6", "leonida", "vicecity", "rockstar"])
     # Fake-token filter: a real coin trades a decent slice of its market cap each day. Coins
     # claiming $30M+ "market cap" on ~$200k/day (UODF, XTO, USPR...) are fakes. Daily volume must
     # be at least this % of market cap. Only applies to coins 24h+ old, so new launches and

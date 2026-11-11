@@ -6,6 +6,7 @@ sellers, price starting to move, high turnover against liquidity, a fresh pair, 
 """
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -19,7 +20,7 @@ class Evaluation:
     warnings: list[str] = field(default_factory=list)
     rejected: str = ""  # non-empty = failed a hard filter
     risky: bool = False  # RugCheck danger flags present (rug play)
-    category: str = ""   # MIGRATED | BONDING | NEW PAIR | ESTABLISHED
+    category: str = ""   # MIGRATED | BONDING | NEW PAIR | ESTABLISHED | NEWS
     top10_pct: float | None = None  # supply held by the 10 biggest non-pool wallets
     insiders: int = 0               # linked insider wallets RugCheck found
     insider_pct: float = 0.0        # % of supply those wallets hold now
@@ -43,6 +44,20 @@ def pump_progress(price_native: float, graduation_sol: float = 85.0) -> float:
     """Estimated % of the way to migration, from the token's price in SOL."""
     raised = (PUMP_VIRTUAL_SOL * PUMP_VIRTUAL_TOKENS * price_native) ** 0.5 - PUMP_VIRTUAL_SOL
     return max(0.0, min(100.0, 100 * raised / graduation_sol))
+
+
+def news_theme(pair: dict, keywords: list[str]) -> str:
+    """The news keyword a coin is named after, or "". Short keywords must match the whole name or
+    symbol (so "gta" doesn't hit "VEGETABLE"); 5+ letter ones may appear anywhere in it."""
+    base = pair.get("baseToken") or {}
+    name = re.sub(r"[^a-z0-9]", "", (base.get("name") or "").lower())
+    sym = re.sub(r"[^a-z0-9]", "", (base.get("symbol") or "").lower())
+    for kw in keywords:
+        k = re.sub(r"[^a-z0-9]", "", kw.lower())
+        if k and (k in (name, sym) or (len(k) >= 4 and (name.startswith(k) or sym.startswith(k)))
+                  or (len(k) >= 5 and (k in name or k in sym))):
+            return kw
+    return ""
 
 
 def categorize(pair: dict, age_h: float, was_bonding: bool = False) -> str:
@@ -131,6 +146,11 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     """prev = snapshot() of this token from the previous poll, if any."""
     s, ev = snapshot(pair), Evaluation()
     ev.category = categorize(pair, s["age_h"], was_bonding)
+    theme = news_theme(pair, cfg.news_keywords)
+    if theme:
+        if ev.category in ("NEW PAIR", "ESTABLISHED"):  # launchpad categories keep their own logic
+            ev.category = "NEWS"
+        ev.warnings.append(f"news coin ({theme}) - these spike and fade fast; past ones mostly lost")
 
     # ---- hard safety filters ----
     if s["price"] <= 0:

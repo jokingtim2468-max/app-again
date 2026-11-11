@@ -360,6 +360,9 @@ class Monitor:
                 self.tracker.record("solana", addr, sym, pair.get("url", ""), 0, snap["price"], now, "SWING", False,
                                     None, None, pair.get("pairAddress"), sized and sized[0])
                 self._watch("solana", addr, scfg.track_hours * 3600 + 3600, "swing", now)
+                theme = signals.news_theme(pair, self.cfg.news_keywords)
+                if theme:
+                    why += f"\n⚠️ news coin ({theme}) - these spike and fade fast; past ones mostly lost"
                 text = (f"📈 SWING BUY ${sym}: {why}\n{alerts.exit_plan(scfg, snap['price'])}"
                         + (f"\nSIZE: ${sized[0]:,.2f}" if sized else "") + f"\nCA: {addr}\n{pair.get('url', '')}")
                 sent.append(self._say(text))
