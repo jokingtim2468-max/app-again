@@ -156,6 +156,15 @@ class FakeSource:
     def sol_balance(self, rpc, wallet):
         return self.sol
 
+    trending: list = []
+    chart: list = []
+
+    def gecko_trending(self):
+        return list(self.trending)
+
+    def candles_15m(self, pool):
+        return self.chart
+
     creator = "DevWa11et1111111111111111111111111111111111"
 
     def creator_balance(self, addr):
@@ -1311,6 +1320,102 @@ class CelebTests(unittest.TestCase):
             self.assertEqual((order["reason"], order["share"]), ("CELEB signal", 0.5))
             self.assertEqual(m._cfg_for("CELEBpump").stop_loss_pct, -35)  # its own exit plan
             self.assertEqual(m._liq(signals.snapshot(p)), 20000)         # curve with no pool: estimated from MC
+
+
+
+def chart(prices, start=1_700_000_000, vol=None):
+    """15-minute candles from a list of closes (open = previous close)."""
+    out, prev = [], prices[0]
+    for i, c in enumerate(prices):
+        hi, lo = max(prev, c) * 1.01, min(prev, c) * 0.99
+        out.append([start + i * 900, prev, hi, lo, c, (vol[i] if vol else 1000.0)])
+        prev = c
+    return out
+
+
+class SwingTests(unittest.TestCase):
+    def runner(self):
+        # 8h flat, then a steady climb on rising volume to 6x
+        flat = [1.0] * 32
+        climb = [1.0 * (1.02 ** k) for k in range(1, 95)]
+        vol = [1000.0] * 32 + [1000.0 * (1 + k / 10) for k in range(1, 95)]
+        return chart(flat + climb, vol=vol)
+
+    def test_entry_needs_history_trend_and_volume(self):
+        from callout_master.swing import SwingRules, entry_signal
+        r = SwingRules()
+        c = self.runner()
+        self.assertEqual(entry_signal(c, 10, 1e6, r)[1], "too young")
+        self.assertFalse(entry_signal(c, 31, 1e6, r)[0])             # flat: no trend
+        ok = [i for i in range(len(c)) if entry_signal(c, i, 1e6, r)[0]]
+        self.assertTrue(ok and ok[0] > 32)
+        self.assertIn("MC $250,000", entry_signal(chart([0.25] * 40 + [0.25 * 1.03 ** k for k in range(1, 40)],
+                                                         vol=[1000] * 40 + [5000] * 39), 50, 1e6, r)[1] + "MC $250,000")
+        flat_vol = chart([1.0] * 32 + [1.02 ** k for k in range(1, 40)])     # rising price, flat volume
+        self.assertEqual(entry_signal(flat_vol, 60, 1e6, r)[1], "volume not rising")
+
+    def test_runner_trims_twice_and_rides(self):
+        from callout_master import backtest
+        coin = {"symbol": "RUN", "candles": self.runner(), "supply": 1e6, "price": 6.0, "liq": 3e6, "gem": False}
+        res = backtest.run([coin])
+        t = res["trades"][0]
+        whys = [e["why"] for e in t["exits"]]
+        self.assertEqual(whys[:2], ["trim 50% at +100%", "trim 25% at +300%"])
+        self.assertGreater(t["pnl"], 0)
+        self.assertGreater(res["final"], res["start"])
+        self.assertGreater(t["entry"], 1.0)                          # bought after the signal, not at the bottom
+
+    def test_dump_is_stopped_and_gap_fills_at_open(self):
+        from callout_master import backtest
+        prices = [1.0] * 32 + [1.02 ** k for k in range(1, 30)]
+        prices += [prices[-1] * 0.4] * 10                            # one candle gaps -60%
+        vol = [1000.0] * 32 + [1000.0 * (1 + k / 10) for k in range(1, 30)] + [5000.0] * 10
+        cs = chart(prices, vol=vol)
+        gap = len(prices) - 10
+        cs[gap][1] = cs[gap][2] = prices[gap - 1] * 0.4                 # opens straight at -60%: a real gap
+        coin = {"symbol": "DUMP", "candles": cs, "supply": 1e6, "price": 1.0, "liq": 3e6, "gem": False}
+        res = backtest.run([coin])
+        t = res["trades"][0]
+        self.assertEqual(t["exits"][0]["why"], "stop-loss")
+        self.assertLess(t["pnl_pct"], -40)                           # the gap goes straight through the -30% stop
+        self.assertAlmostEqual(t["exits"][0]["price"], prices[gap - 1] * 0.4)    # filled at the open, not the stop
+
+    def test_account_limits(self):
+        from callout_master.backtest import Account
+        a = Account()
+        self.assertAlmostEqual(a.size(1000, -30, 1e9), 1000 * 0.02 / 0.30)   # stop costs 2%
+        self.assertEqual(a.size(1000, -30, 5_000), 50)                       # 1% of a small pool
+        qty, fee = a.buy(100, 1.0, 1e6)
+        self.assertEqual((fee, a.cash), (1.0, 900))
+
+
+
+class LiveSwingTests(unittest.TestCase):
+    def test_live_scan_uses_the_backtested_rules(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            src.discover = lambda chains: {}
+            runner = SwingTests().runner()
+            last = runner[-1][4]
+            src.trending = [{"pool": "POOL1", "token": "SWINGTOKEN"}]
+            src.chart = runner[:60]                                   # a chart that is breaking out right now
+            src.fetch_pairs = lambda chain, addrs: {a: pair(baseToken={"address": a, "symbol": "SWG", "name": "s"},
+                                                            priceUsd=str(runner[59][4]), fdv=runner[59][4] * 1e6,
+                                                            marketCap=runner[59][4] * 1e6, pairAddress="POOL1") for a in addrs}
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text: text
+            out = m.swing_tick(time.time(), {})
+            self.assertTrue(out and out[0].startswith("📈 SWING BUY $SWG"), out)
+            self.assertIn("TRIM 50% at", out[0])
+            row = m.tracker.last_callout("solana", "SWINGTOKEN")
+            self.assertEqual(row["category"], "SWING")
+            self.assertEqual(m._cfg_for("SWINGTOKEN").track_hours, 168)          # holds up to 7 days
+            self.assertEqual(m.paper.report()["pending"][0]["reason"], "BUY signal")
+            self.assertEqual(m.swing_tick(time.time(), {}), [])                   # not again inside the scan interval
+            src.chart = runner[:10]
+            m.last_swing = 0
+            m.swing_seen.clear()
+            self.assertEqual(m.swing_tick(time.time(), {}), [])                   # too little history: no buy
 
 
 if __name__ == "__main__":

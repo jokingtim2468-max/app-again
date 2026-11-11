@@ -17,7 +17,7 @@ UPDATE_LAUNCHED = 10  # exit code telling the app window an installer is taking 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="callout-engine", description="Meme coin momentum callouts")
-    p.add_argument("command", nargs="?", default="serve", choices=["serve", "run", "once", "stats", "update"],
+    p.add_argument("command", nargs="?", default="serve", choices=["serve", "run", "once", "stats", "update", "backtest"],
                    help="serve = monitor + app page (default), run = console only, once = single scan, "
                         "stats = callout track record, update = install a newer release if there is one")
     p.add_argument("--data-dir", type=Path, default=default_data_dir())
@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--open", action="store_true", help="serve: open the page in your browser")
     p.add_argument("--exit-with-parent", action="store_true", help="serve: stop when stdin closes")
     p.add_argument("--relaunch", action="store_true", help="update: start the app again afterwards")
+    p.add_argument("--refresh", action="store_true", help="backtest: download fresh charts")
     p.add_argument("--version", action="version", version=__version__)
     args = p.parse_args(argv)
 
@@ -33,6 +34,11 @@ def main(argv: list[str] | None = None) -> int:
     sys.excepthook = lambda *exc: diagnostics.log.critical("crashed", exc_info=exc)
     cfg = Config.load(args.data_dir)
 
+    if args.command == "backtest":
+        from . import backtest
+        _, _, text = backtest.main(args.data_dir / "backtest", refresh=args.refresh)
+        print(text)
+        return 0
     if args.command == "update":
         return UPDATE_LAUNCHED if cfg.auto_update and updater.check_and_update(args.relaunch) else 0
 

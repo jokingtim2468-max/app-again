@@ -142,7 +142,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 </style></head><body>
 <header>
   <h1>Callout Master<small id="ver"></small></h1>
-  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button></div>
+  <div class="tabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
   <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
@@ -167,6 +167,11 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <div class="jbar"><h2>Whale watch: celebrity posts → new coins</h2><span class="m" id="whaleNote"></span></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every new post from the accounts below is read for words a coin could be named after. For 30 minutes the app hunts DexScreener for coins with those names created after the post, and alerts the first one with real trading — with the post attached, to your phone even in Paper mode. The paper account buys it at half size with its own exit plan: sell 50% at +100%, 25% at +300%, the rest rides a 25% trailing stop; stop −35%; max 3 hours. Bots buy these within seconds and most of these coins die within the hour — the Paper tab shows whether the runners pay for the rest.</div>
   <div class="list" id="whaleList" style="overflow:visible"></div>
+</div>
+<div id="swingView" class="pview">
+  <div class="jbar"><h2>Swing trades: coins to hold for hours to days</h2></div>
+  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every 10 minutes the app reads the 15-minute charts of trending and on-radar coins and buys (on paper, and as a 📈 SWING BUY alert) when all of these hold: 6h+ of history, market cap $250k–$50M, price above its rising 8-hour average, within 10% of its 24h high, volume in the last 4h at least 1.5x the 4h before, not up more than 150% in 4h, not more than 50% below its high. It then sells 50% at 2x and 25% at 4x, moves the stop to break-even, and lets the rest ride a 30% trailing stop for up to 7 days (stop −30%). These are exactly the rules the backtest ran.</div>
+  <table class="trades"><thead><tr><th>Checked</th><th>Coin</th><th>Market cap</th><th>24h</th><th>Decision</th></tr></thead><tbody id="swingRows"></tbody></table>
 </div>
 <div id="paperView" class="pview">
   <div class="jbar"><h2>Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
@@ -378,6 +383,7 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
   if (s.mode) showMode(s.mode);
+  if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
   if (s.whale) {
     whale = s.whale;
     const found = whale.reduce((n, p) => n + p.matches.length, 0);
@@ -456,6 +462,8 @@ function showView(v) {
   view = v; $("tabDash").className = v === "dash" ? "on" : ""; $("tabJournal").className = v === "journal" ? "on" : "";
   $("tabPaper").className = v === "paper" ? "on" : ""; $("paperView").className = "pview" + (v === "paper" ? " on" : "");
   $("tabWhale").className = v === "whale" ? "on" : ""; $("whaleView").className = "pview" + (v === "whale" ? " on" : "");
+  $("tabSwing").className = v === "swing" ? "on" : ""; $("swingView").className = "pview" + (v === "swing" ? " on" : "");
+  if (v === "swing") renderSwing();
   if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
   document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
@@ -464,7 +472,7 @@ function showView(v) {
   if (v === "journal") loadPnl();
 }
 $("tabJournal").textContent = "P&L / Journal";
-$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper"); $("tabWhale").onclick = () => showView("whale");
+$("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper"); $("tabWhale").onclick = () => showView("whale"); $("tabSwing").onclick = () => showView("swing");
 let mode = "paper";
 function showMode(m) { mode = m; document.querySelectorAll("#modeSwitch button").forEach(b => b.className = b.dataset.mode === m ? (m === "real" ? "on real" : "on") : ""); }
 document.querySelectorAll("#modeSwitch button").forEach(b => b.onclick = async () => {
@@ -733,6 +741,19 @@ function renderWhale() {
     }
     if (p.url && p.url.startsWith("https://")) { const a = el("a", "", "Open post"); a.href = p.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "11px"; row.append(a); }
     box.append(row);
+  }
+}
+
+// ---------------- swing ----------------
+let swingRows = [];
+function renderSwing() {
+  const body = $("swingRows"); body.replaceChildren();
+  if (!swingRows.length) { const tr = el("tr"), td = el("td", "note", "The first scan runs a few minutes after the app starts."); td.colSpan = 5; tr.append(td); body.append(tr); return; }
+  for (const r of swingRows) {
+    const tr = el("tr"); tr.append(el("td", "", new Date(r.at * 1000).toLocaleTimeString()));
+    const coin = el("td"); const a = el("a", "", "$" + r.symbol); if (r.url.startsWith("https://")) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; } coin.append(a); tr.append(coin);
+    tr.append(el("td", "", money(r.mcap)), el("td", r.chg24 >= 0 ? "up" : "down", r.chg24 == null ? "—" : pct(r.chg24)));
+    tr.append(el("td", r.ok ? "up" : "note", (r.ok ? "📈 BUY: " : "skip: ") + r.why)); body.append(tr);
   }
 }
 refresh(); setInterval(refresh, 3000);

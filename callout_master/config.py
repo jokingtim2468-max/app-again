@@ -119,6 +119,16 @@ class Config:
     celeb_track_hours: float = 3
     celeb_risk_mult: float = 0.5        # size: half of a normal signal
 
+    # Swing trades: coins worth holding hours to days (rules in swing.py, same as the backtest)
+    swing_enabled: bool = True
+    swing_scan_minutes: float = 10
+    swing_max_charts: int = 8           # charts downloaded per scan (GeckoTerminal allows ~30 calls a minute)
+    swing_trims: list[str] = field(default_factory=lambda: ["100:50", "300:25"])
+    swing_stop_loss_pct: float = -30
+    swing_trail_arm_pct: float = 40
+    swing_trail_drop_pct: float = 30
+    swing_track_hours: float = 168
+
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
     # App

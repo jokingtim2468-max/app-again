@@ -37,6 +37,9 @@ class Monitor:
         self.health = {"started": time.time(), "polls": 0, "poll_failures": 0, "last_poll_s": 0.0}
         self.last_report_day = ""
         self.celeb = CelebWatch(cfg)
+        self.last_swing = 0.0
+        self.swing_seen: dict[str, float] = {}      # token -> last time its chart was checked
+        self.swing_view: list[dict] = []            # latest scan, for the app
         self.last_celeb = 0.0
         self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
@@ -161,7 +164,7 @@ class Monitor:
         sent += self._loss_guard(now)  # before scoring, so no BUY slips out the cycle it trips
         dev_sold = self._dev_sellers(now)
         open_tokens = set(self.tracker.open_tokens())
-        radar, quotes = [], {}
+        radar, quotes, pairs_seen = [], {}, {}
 
         by_chain: dict[str, list[str]] = {}
         for chain, addr in set(self.watch) | open_tokens:
@@ -174,6 +177,7 @@ class Monitor:
                 snap = signals.snapshot(pair) if pair else None
                 if snap and snap["price"] > 0:
                     quotes[addr] = (snap["price"], self._liq(snap))
+                    pairs_seen[key] = pair
 
                 if key in open_tokens:
                     if addr in dev_sold:
@@ -251,6 +255,10 @@ class Monitor:
 
         sent += self._loss_guard(now)
         sent += self._daily_summary(now)
+        try:
+            sent += self.swing_tick(now, pairs_seen)
+        except Exception:
+            diagnostics.log.exception("swing scan failed")
         self.paper.mark(quotes)
         self._paper_fills(now, quotes)
         if now - self.last_paper_snap >= 300:
@@ -267,6 +275,7 @@ class Monitor:
                      "track_hours": cfg.track_hours},
             "taken": self.journal.taken_ids(),
             "whale": self.celeb.view(),
+            "swing": self.swing_view,
             "health": {"problems_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600)),
                        "errors_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600) if p["level"] in ("ERROR", "CRITICAL")),
                        "suggestions": len(diagnostics.suggest(cfg, self.tracker.db.execute(
@@ -305,7 +314,58 @@ class Monitor:
     def _cfg_for(self, addr: str):
         row = self.tracker.db.execute("SELECT category FROM callouts WHERE address=? AND status='open' LIMIT 1",
                                       (addr,)).fetchone()
-        return self.celeb_cfg() if row and row["category"] == "CELEB" else self.cfg
+        if row and row["category"] == "CELEB":
+            return self.celeb_cfg()
+        if row and row["category"] == "SWING":
+            return self.swing_cfg()
+        return self.cfg
+
+    def swing_cfg(self):
+        c = self.cfg
+        return dataclasses.replace(c, trims=c.swing_trims, stop_loss_pct=c.swing_stop_loss_pct,
+                                   trail_arm_pct=c.swing_trail_arm_pct, trail_drop_pct=c.swing_trail_drop_pct,
+                                   track_hours=c.swing_track_hours, take_profit_pct=100)
+
+    def swing_tick(self, now: float, pairs_by_token: dict) -> list[str]:
+        """Check the charts of trending and on-radar coins against the swing rules (swing.py)."""
+        from . import swing
+        cfg, sent = self.cfg, []
+        if not cfg.swing_enabled or now - self.last_swing < cfg.swing_scan_minutes * 60:
+            return sent
+        self.last_swing = now
+        cands = {t["token"]: t["pool"] for t in self.src.gecko_trending()}
+        for (chain, addr), p in pairs_by_token.items():  # on the radar with a swing-sized market cap
+            if chain == "solana" and swing.SwingRules().min_mcap <= (p.get("marketCap") or p.get("fdv") or 0):
+                cands.setdefault(addr, p.get("pairAddress"))
+        order = sorted(cands, key=lambda a: self.swing_seen.get(a, 0))[: cfg.swing_max_charts]  # least recently checked
+        view = []
+        for addr in order:
+            self.swing_seen[addr] = now
+            pool = cands[addr]
+            pair = pairs_by_token.get(("solana", addr)) or self.src.fetch_pairs("solana", [addr]).get(addr)
+            if not pair or not pool:
+                continue
+            price, fdv = float(pair.get("priceUsd") or 0), float(pair.get("fdv") or pair.get("marketCap") or 0)
+            cs = self.src.candles_15m(pool)
+            if price <= 0 or fdv <= 0 or len(cs) < 30:
+                continue
+            ok, why = swing.entry_signal(cs, len(cs) - 1, fdv / price, swing.SwingRules())
+            sym = (pair.get("baseToken") or {}).get("symbol", "?")
+            view.append({"symbol": sym, "address": addr, "url": pair.get("url", ""), "ok": ok, "why": why,
+                         "mcap": fdv, "chg24": ((pair.get("priceChange") or {}).get("h24")), "at": now})
+            if ok and not self.tracker.last_callout("solana", addr):
+                snap = signals.snapshot(pair)
+                scfg = self.swing_cfg()
+                sized = alerts.position_size(scfg, self._liq(snap))
+                self.tracker.record("solana", addr, sym, pair.get("url", ""), 0, snap["price"], now, "SWING", False,
+                                    None, None, pair.get("pairAddress"), sized and sized[0])
+                self._watch("solana", addr, scfg.track_hours * 3600 + 3600, "swing", now)
+                text = (f"📈 SWING BUY ${sym}: {why}\n{alerts.exit_plan(scfg, snap['price'])}"
+                        + (f"\nSIZE: ${sized[0]:,.2f}" if sized else "") + f"\nCA: {addr}\n{pair.get('url', '')}")
+                sent.append(self._say(text))
+                self.paper.on_buy(self.tracker.last_callout("solana", addr), scfg, now)
+        self.swing_view = (view + self.swing_view)[:60]
+        return sent
 
     def celeb_cfg(self):
         c = self.cfg

@@ -133,6 +133,29 @@ def _rpc_post(url: str, method: str, params: list):
     return data["result"]
 
 
+def gecko_trending(fetch=get_json) -> list[dict]:
+    """Solana pools trending on GeckoTerminal: [{pool, token}]."""
+    try:
+        data = fetch(f"{GECKO}/networks/solana/trending_pools?page=1").get("data") or []
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return []
+    out = []
+    for p in data:
+        token = (((p.get("relationships") or {}).get("base_token") or {}).get("data") or {}).get("id", "")
+        out.append({"pool": (p.get("attributes") or {}).get("address", ""), "token": token.partition("_")[2]})
+    return [o for o in out if o["pool"] and o["token"]]
+
+
+def candles_15m(pool: str, fetch=get_json) -> list[list[float]]:
+    """Up to ~10 days of 15-minute candles [t, open, high, low, close, volume_usd], oldest first."""
+    try:
+        data = fetch(f"{GECKO}/networks/solana/pools/{pool}/ohlcv/minute?aggregate=15&limit=1000&currency=usd")
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return []
+    rows = (((data or {}).get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []
+    return sorted(([float(x) for x in r] for r in rows), key=lambda r: r[0])
+
+
 def creator_info(address: str, fetch=get_json) -> tuple[str | None, float | None]:
     """(deployer wallet, tokens it still holds) for a Solana token. Nones when unknown."""
     try:

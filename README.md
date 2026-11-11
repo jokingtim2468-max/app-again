@@ -273,6 +273,39 @@ Posts already on a channel when the app starts are shown but not counted.
 Settings → Discord webhook URL (Server Settings → Integrations → Webhooks), or a Telegram bot
 token and chat ID (create a bot with @BotFather).
 
+## Swing trades (hold for hours to days)
+
+The **📈 Swing** tab looks for coins worth holding rather than flipping. Every 10 minutes it
+reads the 15-minute charts of trending and on-radar coins and signals a **📈 SWING BUY** when all
+of these hold:
+
+- 6+ hours of trading history, market cap $250k–$50M
+- price above its 8-hour average, and that average rising
+- within 10% of its 24-hour high, on 4-hour volume at least 1.5x the 4 hours before
+- not up more than 150% in 4 hours (not late), not more than 50% below its all-time high (not dead)
+
+Exit plan: sell 50% at 2x and 25% at 4x, move the stop to break-even, let the rest ride a 30%
+trailing stop (armed at +40%) for up to 7 days; stop-loss −30%. The paper account trades every
+swing signal automatically. The rules live in one file (`callout_master/swing.py`) shared by the
+app and the backtest, so a backtest result is a result for the bot you run.
+
+### Backtest
+
+```bash
+python -m callout_master backtest
+```
+
+Downloads up to ~10 days of 15-minute charts for GeckoTerminal's trending, busiest and launchpad
+coins (plus name searches), then runs the swing bot through all of them on one clock in a
+simulated FOMO-style account: $1,000, 1% fee per buy and sell, price impact from pool size, buys
+at the next candle's open after a signal, stops filled at the open when the price gaps through
+them. Each coin is labelled a "gem" by its own chart (10x from first candle to best), not by hand.
+The report lists every trade and why it was made, gems vs normal coins, and gems the bot missed.
+
+Limits: the history is ~10 days, so older coins start mid-life; pool depth in the past is
+estimated from today's; and the coin lists are what is busy *now*, which favours survivors — a
+backtest on them flatters any strategy.
+
 ## Logs, health and getting fixes
 
 - **Logs** are in `%APPDATA%\CalloutMaster\logs`: `engine.log` (data-source failures, alerts
