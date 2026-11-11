@@ -302,6 +302,9 @@ at the next candle's open after a signal, stops filled at the open when the pric
 them. Each coin is labelled a "gem" by its own chart (10x from first candle to best), not by hand.
 The report lists every trade and why it was made, gems vs normal coins, and gems the bot missed.
 
+First run (78 coins, ~20 days): $1,000 → $1,084.92, 27 trades, 33% won; trades on gems
++$206, on normal coins −$121. Full report: `docs/backtest-2026-11-11.md`.
+
 Limits: the history is ~10 days, so older coins start mid-life; pool depth in the past is
 estimated from today's; and the coin lists are what is busy *now*, which favours survivors — a
 backtest on them flatters any strategy.
