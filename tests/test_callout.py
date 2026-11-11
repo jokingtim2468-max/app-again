@@ -1485,8 +1485,11 @@ class TraderTests(unittest.TestCase):
             (Path(d) / "config.json").write_text(json.dumps({"traders": ["me:ABC"]}))
             cfg = Config.load(Path(d))
             self.assertEqual(cfg.traders, ["me:ABC", *_config.DEFAULT_TRADERS])
-            cfg.traders = ["me:ABC"]; cfg.save(Path(d))                     # user removed him: stays removed
+            cfg.traders = ["me:ABC"]; cfg.save(Path(d))                     # user removed them: stays removed
             self.assertEqual(Config.load(Path(d)).traders, ["me:ABC"])
+            # a 0.15.0 install (unipcs added, then removed) gets only the newer defaults
+            (Path(d) / "config.json").write_text(json.dumps({"traders": [], "traders_defaults_added": True}))
+            self.assertEqual(Config.load(Path(d)).traders, _config.DEFAULT_TRADERS[1:])
 
     def test_parse_names(self):
         from callout_master.traders import parse

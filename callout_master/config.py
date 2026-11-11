@@ -17,7 +17,19 @@ def default_data_dir() -> Path:
 # Free public Telegram channels that post Solana contract addresses (checked Nov 2026: public,
 # active that week). Several are paid promotion; the caller leaderboard shows which ones pay.
 # Traders followed out of the box (public wallets; verified on GMGN / Kolscan).
-DEFAULT_TRADERS = ["unipcs:5M8ACGKEXG1ojKDTMH3sMqhTihTgHYMSsZc6W8i7QW3Y"]  # Bonk Guy, @theunipcs
+# Picked 2026-11-11 from GMGN's 30-day Solana leaderboard: profitable over 30 days, 74%+ win rate
+# over both 7 and 30 days, holds long enough for a human to follow (hours, not seconds), no bot /
+# sandwich / arbitrage tags, no serial token launchers, and under 5k followers.
+DEFAULT_TRADERS = [
+    "unipcs:5M8ACGKEXG1ojKDTMH3sMqhTihTgHYMSsZc6W8i7QW3Y",       # Bonk Guy, @theunipcs
+    "6kkj (90% win):6kkjU6JUUwP7v3wsZPvXbmEjvTTQvfAiUhWZTCQ8p1Qh",
+    "J6mE (90% win):J6mE1hRVPbouz86YDAMDU1MWRNFdgWccuLBwMTKH2u3j",
+    "866S (84% win):866SrsMfwKsErATZDCLAPbxH3NuqjKn7zQ1xXMqixoz1",
+    "GeUn (83% win):GeUnv1jmtviRbR7Gu1JnXSGkUMUgFVBHuEVQVpTaUX1W",
+    "twam (80% win):twamwHjS9pQcaV2drMjYVyfMFRRhyXeEac2AT7jd9LU",
+    "ENsk (74% win):ENskGQev2bXPjaCYPV9bUcPLv3635Y18BWzLN95x4soC",
+    "8xiS (73% win):8xiSugaCSFAMd1Cfosz82wiUKvHDmzKYPTjE4sAVaftH",
+]
 DEFAULT_TG_CHANNELS = ["spydefi", "dexscreener_trending", "crypto_kingcall", "Maestrosdegen", "Memecoin_ChanneI"]
 
 
@@ -102,7 +114,7 @@ class Config:
     # separated. Read-only. A trader's buys alert you only once they are proven: at least
     # trader_min_trades closed trades, win rate >= trader_min_win_rate %, and net profit.
     traders: list[str] = field(default_factory=lambda: list(DEFAULT_TRADERS))
-    traders_defaults_added: bool = True  # older installs get the default traders added once
+    traders_defaults_seen: list[str] = field(default_factory=lambda: list(DEFAULT_TRADERS))  # each default added once
     trader_seconds: int = 45
     trader_min_trades: int = 5
     trader_min_win_rate: float = 55.0
@@ -197,9 +209,14 @@ class Config:
             if not raw.get("tg_defaults_added"):
                 cfg.tg_channels = list(dict.fromkeys([*cfg.tg_channels, *DEFAULT_TG_CHANNELS]))
                 cfg.tg_defaults_added = changed = True
-            if not raw.get("traders_defaults_added"):
-                cfg.traders = list(dict.fromkeys([*cfg.traders, *DEFAULT_TRADERS]))
-                cfg.traders_defaults_added = changed = True
+            seen = raw.get("traders_defaults_seen")
+            if seen is None:  # 0.15.0 installs already got unipcs via a yes/no flag
+                seen = DEFAULT_TRADERS[:1] if raw.get("traders_defaults_added") else []
+            new = [t for t in DEFAULT_TRADERS if t not in seen]
+            if new or "traders_defaults_seen" not in raw:
+                cfg.traders = list(dict.fromkeys([*cfg.traders, *new]))
+                cfg.traders_defaults_seen = [*seen, *new]
+                changed = True
             if changed:
                 path.write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")
         else:
