@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Polybot</title><link rel="icon" href="/favicon.png">
+<style>
+html,body{margin:0;height:100%;background:#0c0f11;color:#7d8890;font:13px 'Segoe UI',sans-serif;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wrap{position:fixed;inset:32px 0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
+.logo{display:flex;flex-direction:column;align-items:center;gap:14px}
+.logo svg{width:84px;height:84px}
+.logo b{color:#dde2e5;font-size:22px;font-weight:600;letter-spacing:.04em}
+.bar{width:280px;height:4px;border-radius:2px;background:#1b2124;overflow:hidden}
+.fill{height:100%;width:0;background:#2fb36b;border-radius:2px;transition:width .35s cubic-bezier(.2,.7,.2,1)}
+#m{min-height:18px;text-align:center;max-width:420px;line-height:1.45}
+@media(prefers-reduced-motion:no-preference){.logo .c{transform-origin:center;animation:rise 1.6s ease-in-out infinite}
+ .logo .c:nth-child(2){animation-delay:.2s}.logo .c:nth-child(3){animation-delay:.4s}
+ @keyframes rise{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.82)}}}
+</style></head><body>
+<div class="wrap">
+ <div class="logo">
+  <svg aria-hidden="true" viewBox="0 0 84 84">
+ <rect x="1" y="1" width="82" height="82" rx="18" fill="#13171a" stroke="#2a3237" stroke-width="2"/>
+ <line x1="26" y1="22" x2="26" y2="62" stroke="#e0524a" stroke-width="3" stroke-linecap="round"/><rect x="19.5" y="30" width="13" height="22" rx="2.5" fill="#e0524a"/>
+ <line x1="42" y1="16" x2="42" y2="58" stroke="#2fb36b" stroke-width="3" stroke-linecap="round"/><rect x="35.5" y="24" width="13" height="26" rx="2.5" fill="#2fb36b"/>
+ <line x1="58" y1="12" x2="58" y2="50" stroke="#2fb36b" stroke-width="3" stroke-linecap="round"/><rect x="51.5" y="18" width="13" height="22" rx="2.5" fill="#2fb36b"/>
+</svg>
+  <b>Polybot</b>
+ </div>
+ <div class="bar"><div class="fill" id="f"></div></div>
+ <div id="m">Starting the trading engine</div>
+</div>
+<script>
+// Real milestones: engine answering, then its status, market feed and price feed. The bar only
+// moves when a milestone is reached (plus a slow creep while waiting so it never looks frozen).
+const f=document.getElementById('f'),m=document.getElementById('m'),B='';
+let pct=0,floor=0,t0=Date.now();
+const start=Number(new URLSearchParams(location.search).get('p')||30);
+const set=(p,msg)=>{floor=Math.max(floor,p);pct=Math.max(pct,p);f.style.width=pct+'%';if(msg)m.textContent=msg};
+setInterval(()=>{if(pct<floor+12&&pct<92){pct+=0.4;f.style.width=pct+'%'}},120);
+async function j(u){const r=await fetch(B+u,{cache:'no-store'});if(!r.ok)throw 0;return r.json()}
+async function go(){
+ try{await j('/api/status');}catch(e){
+  if(Date.now()-t0>60000){m.textContent='The engine did not start. Close Polybot and open it again. If it keeps happening, send %LOCALAPPDATA%\\Polybot\\polybot.log';return}
+  set(Math.min(30,(Date.now()-t0)/400),'Starting the trading engine');return setTimeout(go,250)}
+ set(Math.max(start,45),'Loading your trades and bots');
+ try{await j('/api/bots')}catch(e){}
+ set(65,'Connecting to the live market');
+ for(let i=0;i<20;i++){try{const k=await j('/api/market');if(k.ok)break}catch(e){}await new Promise(r=>setTimeout(r,400))}
+ set(85,'Opening the price feed');
+ try{await j('/api/candles?since=0')}catch(e){}
+ set(100,'Ready');setTimeout(()=>location.replace('/'),380);
+}
+go();
+</script></body></html>

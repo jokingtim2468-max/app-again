@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Polybot Desk</title>
+<title>Polybot</title>
+<link rel="icon" href="/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0c0f11;--low:#13171a;--panel:#171c1f;--hero:#1b2124;--line:#252c31;--ink:#dde2e5;--mute:#7d8890;
@@ -72,7 +73,7 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end}
 dialog .no{background:transparent;border:1px solid var(--line);color:var(--ink)}
 dialog .yes{background:var(--down);border:1px solid var(--down);color:#fff;font-weight:600}
 </style></head><body>
-<header><b>Polybot</b><span class="num mute" id="ver"></span><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
+<header><img src="/logo.svg" width="22" height="22" alt="" style="margin-right:-4px"><b>Polybot</b><span class="num mute" id="ver"></span><span class="pill num" id="tf">--</span><span class="pill" id="mode">--</span>
 <span class="num mute" id="day">today $0.00</span><button id="kill">Stop trading</button></header>
 <main>
 <div class="strip">

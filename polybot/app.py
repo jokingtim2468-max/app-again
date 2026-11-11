@@ -20,10 +20,13 @@ def bundle_dir() -> Path:
 
 def prepare(d: Path) -> None:
     """Work from the data dir; frozen strategy params ship with each version and are refreshed."""
-    src = bundle_dir() / "params" / "frozen.json"
-    (d / "params").mkdir(exist_ok=True)
-    if src.exists() and src.resolve() != (d / "params" / "frozen.json").resolve():
-        shutil.copyfile(src, d / "params" / "frozen.json")
+    src = bundle_dir() / "params"
+    (d / "params" / "evo").mkdir(parents=True, exist_ok=True)
+    for rel in ("frozen.json", "evo/roster.pkl", "evo/roster.json", "evo/gen_log.json",
+                "evo/test_result_round1.json", "evo/test_result_round2.json"):
+        a, b = src / rel, d / "params" / rel
+        if a.exists() and a.resolve() != b.resolve():
+            shutil.copyfile(a, b)
     os.chdir(d)
 
 
@@ -67,5 +70,17 @@ def main() -> None:
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_config=None)
 
 
+def run() -> None:
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        with open(data_dir() / "polybot.log", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + " ENGINE CRASHED\n" + traceback.format_exc() + "\n")
+        raise
+
+
 if __name__ == "__main__":
-    main()
+    run()

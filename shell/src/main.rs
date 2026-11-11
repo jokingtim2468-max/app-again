@@ -12,6 +12,8 @@ use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::WindowBuilder;
+#[cfg(windows)]
+use tao::platform::windows::IconExtWindows;
 use wry::WebViewBuilder;
 
 const UPDATE_STARTED: i32 = 10;
@@ -29,7 +31,7 @@ const CHROME: &str = r##"(function(){
   if (document.getElementById('pb-bar')) return;
   const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
   const b=document.createElement('div'); b.id='pb-bar';
-  b.innerHTML='<div class="t">'+document.title+'</div><button data-a="min" title="Minimise">&#8212;</button><button data-a="max" title="Maximise">&#9633;</button><button class="x" data-a="close" title="Close">&#10005;</button>';
+  b.innerHTML='<div class="t"><img src="http://127.0.0.1:8000/favicon.png" width="16" height="16" style="margin-right:8px" onerror="this.remove()">'+document.title+'</div><button data-a="min" title="Minimise">&#8212;</button><button data-a="max" title="Maximise">&#9633;</button><button class="x" data-a="close" title="Close">&#10005;</button>';
   b.querySelector('.t').addEventListener('mousedown',e=>{if(e.button===0)window.ipc.postMessage(e.detail===2?'max':'drag')});
   b.querySelectorAll('button').forEach(x=>x.addEventListener('click',()=>window.ipc.postMessage(x.dataset.a)));
   document.body.prepend(b);
@@ -57,38 +59,27 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;m
 </style></head><body>
 <div class="wrap">
  <div class="logo">
-  <svg viewBox="0 0 84 84" aria-hidden="true">
-   <rect x="1" y="1" width="82" height="82" rx="18" fill="#13171a" stroke="#252c31"/>
-   <g class="c"><line x1="26" y1="22" x2="26" y2="62" stroke="#e0524a" stroke-width="2"/><rect x="20" y="30" width="12" height="22" rx="2" fill="#e0524a"/></g>
-   <g class="c"><line x1="42" y1="16" x2="42" y2="58" stroke="#2fb36b" stroke-width="2"/><rect x="36" y="24" width="12" height="26" rx="2" fill="#2fb36b"/></g>
-   <g class="c"><line x1="58" y1="12" x2="58" y2="50" stroke="#2fb36b" stroke-width="2"/><rect x="52" y="18" width="12" height="22" rx="2" fill="#2fb36b"/></g>
-  </svg>
+  <svg aria-hidden="true" viewBox="0 0 84 84">
+ <rect x="1" y="1" width="82" height="82" rx="18" fill="#13171a" stroke="#2a3237" stroke-width="2"/>
+ <line x1="26" y1="22" x2="26" y2="62" stroke="#e0524a" stroke-width="3" stroke-linecap="round"/><rect x="19.5" y="30" width="13" height="22" rx="2.5" fill="#e0524a"/>
+ <line x1="42" y1="16" x2="42" y2="58" stroke="#2fb36b" stroke-width="3" stroke-linecap="round"/><rect x="35.5" y="24" width="13" height="26" rx="2.5" fill="#2fb36b"/>
+ <line x1="58" y1="12" x2="58" y2="50" stroke="#2fb36b" stroke-width="3" stroke-linecap="round"/><rect x="51.5" y="18" width="13" height="22" rx="2.5" fill="#2fb36b"/>
+</svg>
   <b>Polybot</b>
  </div>
  <div class="bar"><div class="fill" id="f"></div></div>
  <div id="m">Starting the trading engine</div>
 </div>
 <script>
-// Real milestones: engine answering, then its status, market feed and price feed. The bar only
-// moves when a milestone is reached (plus a slow creep while waiting so it never looks frozen).
-const f=document.getElementById('f'),m=document.getElementById('m'),B='http://127.0.0.1:8000';
-let pct=0,floor=0,t0=Date.now();
-const set=(p,msg)=>{floor=Math.max(floor,p);pct=Math.max(pct,p);f.style.width=pct+'%';if(msg)m.textContent=msg};
-setInterval(()=>{if(pct<floor+12&&pct<92){pct+=0.4;f.style.width=pct+'%'}},120);
-async function j(u){const r=await fetch(B+u,{cache:'no-store'});if(!r.ok)throw 0;return r.json()}
-async function go(){
- try{await j('/api/status');}catch(e){
-  if(Date.now()-t0>60000){m.textContent='The engine did not start. Close Polybot and open it again. If it keeps happening, send %LOCALAPPDATA%\\Polybot\\polybot.log';return}
-  set(Math.min(30,(Date.now()-t0)/400),'Starting the trading engine');return setTimeout(go,250)}
- set(45,'Loading your trades and bots');
- try{await j('/api/bots')}catch(e){}
- set(65,'Connecting to the live market');
- for(let i=0;i<20;i++){try{const k=await j('/api/market');if(k.ok)break}catch(e){}await new Promise(r=>setTimeout(r,400))}
- set(85,'Opening the price feed');
- try{await j('/api/candles?since=0')}catch(e){}
- set(100,'Ready');setTimeout(()=>location.replace(B),380);
-}
-go();
+// This page has no web address, so the browser forbids it from reading the engine's replies (CORS).
+// It only checks that the engine answers at all, then hands over to the engine's own /boot page,
+// which can read real progress.
+const f=document.getElementById('f'),m=document.getElementById('m');let pct=0,t0=Date.now();
+setInterval(()=>{if(pct<28){pct+=0.35;f.style.width=pct+'%'}},120);
+(function go(){fetch('http://127.0.0.1:8000/api/status',{mode:'no-cors',cache:'no-store'})
+ .then(()=>location.replace('http://127.0.0.1:8000/boot?p='+Math.round(pct)))
+ .catch(()=>{if(Date.now()-t0>90000){m.textContent='The engine did not start. Close Polybot and open it again. If it keeps happening, send the file %LOCALAPPDATA%\Polybot\polybot.log';return}
+  setTimeout(go,300)})})();
 </script></body></html>"##;
 
 fn engine(args: &[&str]) -> Command {
@@ -104,6 +95,14 @@ fn engine(args: &[&str]) -> Command {
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     c
+}
+
+/// The Polybot logo for the title bar, taskbar and Alt-Tab; embedded in the exe by build.rs.
+fn app_icon() -> Option<tao::window::Icon> {
+    #[cfg(windows)]
+    { return tao::window::Icon::from_resource(1, None).ok(); }
+    #[cfg(not(windows))]
+    { None }
 }
 
 fn engine_up() -> bool {
@@ -123,6 +122,7 @@ fn main() {
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
         .with_decorations(false)
+        .with_window_icon(app_icon())
         .with_title(concat!("Polybot ", env!("CARGO_PKG_VERSION")))
         .with_inner_size(LogicalSize::new(1340.0, 920.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))

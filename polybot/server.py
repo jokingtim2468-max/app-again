@@ -50,6 +50,21 @@ def index():
     return FileResponse(UI)
 
 
+@app.get("/boot")
+def boot():
+    return FileResponse(UI.parent / "boot.html")
+
+
+@app.get("/favicon.png")
+def favicon():
+    return FileResponse(UI.parent / "favicon.png", media_type="image/png")
+
+
+@app.get("/logo.svg")
+def logo():
+    return FileResponse(UI.parent / "logo.svg", media_type="image/svg+xml")
+
+
 @app.get("/api/status")
 def status():
     tr = store.trades()

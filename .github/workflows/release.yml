@@ -24,7 +24,8 @@ jobs:
       - name: Build engine
         run: >
           pyinstaller --noconfirm --windowed --name PolybotBackend
-          --add-data "polybot/ui;polybot/ui" --add-data "params/frozen.json;params"
+          --add-data "polybot/ui;polybot/ui" --add-data "params/frozen.json;params" --add-data "params/evo;params/evo"
+          --icon assets/polybot.ico
           --collect-submodules uvicorn
           polybot_app.py
       - name: Build window (Rust)

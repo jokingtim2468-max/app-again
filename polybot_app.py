@@ -1,3 +1,3 @@
-from polybot.app import main
+from polybot.app import run
 
-main()
+run()

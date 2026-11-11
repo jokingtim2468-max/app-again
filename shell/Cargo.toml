@@ -1,7 +1,10 @@
 [package]
 name = "polybot"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
+
+[build-dependencies]
+winresource = "0.1"
 
 [dependencies]
 tao = "0.34"

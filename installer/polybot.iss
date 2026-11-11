@@ -18,6 +18,7 @@ DisableReadyPage=yes
 DisableFinishedPage=yes
 CloseApplications=force
 UninstallDisplayIcon={app}\Polybot.exe
+SetupIconFile=..\assets\polybot.ico
 
 [Files]
 Source: "..\shell\target\release\polybot.exe"; DestDir: "{app}"; DestName: "Polybot.exe"; Flags: ignoreversion
@@ -29,7 +30,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{autoprograms}\Polybot"; Filename: "{app}\Polybot.exe"
-Name: "{autodesktop}\Polybot"; Filename: "{app}\Polybot.exe"
+Name: "{autodesktop}\Polybot"; Filename: "{app}\Polybot.exe"; IconFilename: "{app}\Polybot.exe"
 
 [Run]
 ; launches by itself as the wizard finishes (and after silent self-updates opened from the app)
