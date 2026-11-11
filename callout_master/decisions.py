@@ -8,8 +8,9 @@ Files: <data dir>/logs/decisions-YYYY-MM-DD.jsonl (UTC days, last 14 kept). Each
           the reject reason changes, or it becomes callable) - not every 30 seconds.
           Fields: chain, addr, sym, how (how we found it), score, level, rejected, cat,
           mcap, liq, price, age_h, c5, c1h, c6h, v1h, reasons, warnings.
-  price   a watched coin's price, at most every 30 minutes. With "eval" this answers
-          "what happened to the coins we skipped?" - the main question for improving the rules.
+  price   a watched coin's price, market cap, liquidity, volume and buys/sells, at most every 30
+          minutes. With "eval" this answers "what happened to the coins we skipped?", and it is
+          the coin model's training data: every coin the bot watched, including the ones that died.
   swing   one swing chart check: addr, sym, ok, why, mcap.
   trader  a followed trader bought or sold: wallet, name, side, mint, sym, usd / result_pct.
   alert   every message the bot sent (or would send in Paper mode): text.
@@ -66,7 +67,9 @@ class DecisionLog:
                        reasons=ev.reasons, warnings=ev.warnings)
         if now - self.last_price.get(addr, 0) >= PRICE_EVERY_S:
             self.last_price[addr] = now
-            self.write("price", now, addr=addr, sym=sym, price=snap["price"], mcap=round(snap["mcap"]))
+            self.write("price", now, addr=addr, sym=sym, price=snap["price"], mcap=round(snap["mcap"]),
+                       liq=round(snap["liq"]), v1h=round(snap["v1h"]), v24h=round(snap.get("v24h", 0)),
+                       b1h=snap.get("b1h", 0), s1h=snap.get("s1h", 0), age_h=round(snap["age_h"], 2))
 
 
 def load(folder: Path, days: int = 30) -> list[dict]:
