@@ -1,0 +1,106 @@
+"""Decision log: everything the bot decides, one JSON object per line, so it can be studied and
+the rules improved.
+
+Files: <data dir>/logs/decisions-YYYY-MM-DD.jsonl (UTC days, last 14 kept). Each line has
+"t" (unix time), "kind" and the details. Kinds:
+
+  eval    a watched coin was scored. Logged when its verdict changes (score moves 10+ points,
+          the reject reason changes, or it becomes callable) - not every 30 seconds.
+          Fields: chain, addr, sym, how (how we found it), score, level, rejected, cat,
+          mcap, liq, price, age_h, c5, c1h, c6h, v1h, reasons, warnings.
+  price   a watched coin's price, at most every 30 minutes. With "eval" this answers
+          "what happened to the coins we skipped?" - the main question for improving the rules.
+  swing   one swing chart check: addr, sym, ok, why, mcap.
+  trader  a followed trader bought or sold: wallet, name, side, mint, sym, usd / result_pct.
+  alert   every message the bot sent (or would send in Paper mode): text.
+
+Reading it: `python -m callout_master decisions` prints a summary, including the skipped coins
+that later ran. Logging never stops the bot: any write error is swallowed.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+KEEP_DAYS = 14
+PRICE_EVERY_S = 1800
+
+
+class DecisionLog:
+    def __init__(self, folder: Path):
+        self.folder = Path(folder)
+        self.last_eval: dict[str, tuple] = {}
+        self.last_price: dict[str, float] = {}
+        self._day, self._fh = "", None
+
+    def _file(self, now: float):
+        day = time.strftime("%Y-%m-%d", time.gmtime(now))
+        if day != self._day:
+            if self._fh:
+                self._fh.close()
+            self.folder.mkdir(parents=True, exist_ok=True)
+            self._fh = open(self.folder / f"decisions-{day}.jsonl", "a", encoding="utf-8")
+            self._day = day
+            for old in sorted(self.folder.glob("decisions-*.jsonl"))[:-KEEP_DAYS]:
+                old.unlink(missing_ok=True)
+        return self._fh
+
+    def write(self, kind: str, now: float | None = None, **fields) -> None:
+        try:
+            now = now or time.time()
+            fh = self._file(now)
+            fh.write(json.dumps({"t": round(now, 1), "kind": kind, **fields}, ensure_ascii=False, default=str) + "\n")
+            fh.flush()
+        except Exception:
+            pass
+
+    def scored(self, chain: str, addr: str, sym: str, ev, level: str, snap: dict, how: list[str], now: float) -> None:
+        verdict = (int(ev.score // 10), ev.rejected.split(" ")[0] if ev.rejected else "", bool(level))
+        if self.last_eval.get(addr) != verdict:
+            self.last_eval[addr] = verdict
+            self.write("eval", now, chain=chain, addr=addr, sym=sym, how=how, score=round(ev.score, 1),
+                       level=level, rejected=ev.rejected, cat=ev.category,
+                       **{k: round(snap[k], 4) if isinstance(snap[k], float) else snap[k]
+                          for k in ("mcap", "liq", "price", "age_h", "c5", "c1h", "c6h", "v1h")},
+                       reasons=ev.reasons, warnings=ev.warnings)
+        if now - self.last_price.get(addr, 0) >= PRICE_EVERY_S:
+            self.last_price[addr] = now
+            self.write("price", now, addr=addr, sym=sym, price=snap["price"], mcap=round(snap["mcap"]))
+
+
+def load(folder: Path, days: int = 30) -> list[dict]:
+    rows = []
+    for path in sorted(Path(folder).glob("decisions-*.jsonl"))[-days:]:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    return rows
+
+
+def summary(rows: list[dict], ran_x: float = 3.0) -> str:
+    """What the bot did, and the coins it saw but did not call that later went up ran_x or more."""
+    from collections import Counter
+    kinds = Counter(r["kind"] for r in rows)
+    lines = [f"Decision log: {len(rows)} entries " + ", ".join(f"{k} {n}" for k, n in kinds.most_common())]
+    rejects = Counter(r["rejected"].split(" $")[0].split(":")[0] for r in rows if r["kind"] == "eval" and r.get("rejected"))
+    if rejects:
+        lines += ["", "Why coins were skipped:"] + [f"  {n:5}  {why}" for why, n in rejects.most_common(12)]
+    called = {r["addr"] for r in rows if r["kind"] == "eval" and r.get("level")}
+    called |= {r["addr"] for r in rows if r["kind"] == "swing" and r.get("ok")}
+    first: dict[str, dict] = {}
+    best: dict[str, float] = {}
+    for r in rows:
+        if r["kind"] in ("eval", "price") and r.get("price"):
+            first.setdefault(r["addr"], r)
+            best[r["addr"]] = max(best.get(r["addr"], 0), r["price"])
+    missed = sorted(((best[a] / f["price"], f) for a, f in first.items()
+                     if a not in called and f["price"] > 0 and best[a] / f["price"] >= ran_x), key=lambda x: -x[0])
+    lines += ["", f"Seen but never called, then went up {ran_x:.0f}x+ ({len(missed)}):"]
+    for x, f in missed[:25]:
+        last = next((r for r in reversed(rows) if r["kind"] == "eval" and r["addr"] == f["addr"]), {})
+        lines.append(f"  {f.get('sym', '?')[:14]:14} {x:6.1f}x from MC ${f.get('mcap', 0):,.0f} | "
+                     f"bot said: {last.get('rejected') or 'score %s' % last.get('score', '?')}")
+    return "\n".join(lines)

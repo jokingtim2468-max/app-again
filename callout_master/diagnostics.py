@@ -1,6 +1,7 @@
 """Logs, health, suggestions and the "report for Claude".
 
 - Everything worth knowing is logged to <data dir>/logs/engine.log (rotating: 5 files of 2 MB).
+- Every trading decision is logged to <data dir>/logs/decisions-YYYY-MM-DD.jsonl (decisions.py).
 - The last problems are also kept in memory, grouped, for the Health window.
 - suggest() reads the app's own results and proposes setting changes, each with the numbers
   behind it. Nothing changes until you press Apply.
@@ -240,6 +241,14 @@ def build_report(monitor, now: float | None = None) -> str:
     out += ["## Suggestions the app made from its own results", ""]
     out += [f"- **{t['title']}** — {t['why']} (change: `{t['change']}`)" for t in tips] or ["_none yet: "
             f"each needs at least {MIN_SAMPLE} closed signals in its group_"]
+    try:
+        from . import decisions
+        rows = decisions.load(monitor.data_dir / "logs", days=7)
+        if rows:
+            out += ["", "## Decision log, last 7 days (full detail in logs/decisions-*.jsonl)", "", "```",
+                    decisions.summary(rows), "```"]
+    except Exception:
+        log.exception("decision summary failed")
     out += ["", "## Settings (secrets blanked)", "", "```json"]
     import json
     out += [json.dumps(redact(cfg), indent=1), "```", ""]

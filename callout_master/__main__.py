@@ -17,7 +17,7 @@ UPDATE_LAUNCHED = 10  # exit code telling the app window an installer is taking 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="callout-engine", description="Meme coin momentum callouts")
-    p.add_argument("command", nargs="?", default="serve", choices=["serve", "run", "once", "stats", "update", "backtest"],
+    p.add_argument("command", nargs="?", default="serve", choices=["serve", "run", "once", "stats", "update", "backtest", "decisions"],
                    help="serve = monitor + app page (default), run = console only, once = single scan, "
                         "stats = callout track record, update = install a newer release if there is one")
     p.add_argument("--data-dir", type=Path, default=default_data_dir())
@@ -38,6 +38,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import backtest
         _, _, text = backtest.main(args.data_dir / "backtest", refresh=args.refresh)
         print(text)
+        return 0
+    if args.command == "decisions":
+        from . import decisions
+        print(decisions.summary(decisions.load(args.data_dir / "logs")))
         return 0
     if args.command == "update":
         return UPDATE_LAUNCHED if cfg.auto_update and updater.check_and_update(args.relaunch) else 0

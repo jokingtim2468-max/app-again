@@ -21,6 +21,7 @@ from .journal import Journal
 from .paper import PaperAccount
 from .pnl import MIN_TOKEN_LIQ_USD, WalletBook
 from .telegram import TelegramFeed
+from .decisions import DecisionLog
 from .traders import TraderBook, parse as trader_parse
 from .twitter import XFeed
 
@@ -32,6 +33,7 @@ class Monitor:
         self.tracker = Tracker(data_dir / "callouts.db")
         self.journal = Journal(data_dir / "callouts.db")
         self.traders = TraderBook(self.tracker.db)
+        self.decisions = DecisionLog(data_dir / "logs")
         self.last_trader = 0.0
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
@@ -244,6 +246,8 @@ class Monitor:
                 self.prev[key] = snap
                 level = level_of(ev)
 
+                self.decisions.scored(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), ev, level, snap,
+                                      sorted(self.tags.get(key, ())), now)
                 if ev.score >= 40 and not ev.rejected:  # heating up: keep watching it longer
                     self._watch(chain, addr, 2 * 3600, "hot", now)
                 if addr in self.new_bags:  # you bought this in your own wallet
@@ -372,6 +376,7 @@ class Monitor:
                 continue
             ok, why = swing.entry_signal(cs, len(cs) - 1, fdv / price, swing.SwingRules())
             sym = (pair.get("baseToken") or {}).get("symbol", "?")
+            self.decisions.write("swing", now, addr=addr, sym=sym, ok=ok, why=why, mcap=round(fdv))
             view.append({"symbol": sym, "address": addr, "url": pair.get("url", ""), "ok": ok, "why": why,
                          "mcap": fdv, "chg24": ((pair.get("priceChange") or {}).get("h24")), "at": now})
             if ok and not self.tracker.last_callout("solana", addr):
@@ -516,6 +521,8 @@ class Monitor:
             rec = self.traders.record(wallet)
             proven = TraderBook.proven(rec, cfg.trader_min_trades, cfg.trader_min_win_rate)
             for b in buys:
+                self.decisions.write("trader", now, wallet=wallet, name=name, side="buy", mint=b["mint"],
+                                     sym=b["symbol"], usd=round(b["usd"], 2), proven=proven)
                 self._watch("solana", b["mint"], cfg.watch_hours * 3600, "trader", now)
                 if proven and now >= self.paused_until:
                     p = b["pair"]
@@ -525,6 +532,8 @@ class Monitor:
                         f"MC ${float(p.get('marketCap') or p.get('fdv') or 0):,.0f} | Price ${float(p.get('priceUsd') or 0):.8g}\n"
                         f"CA: {b['mint']}\n{p.get('url', '')}"))
             for row in sells:
+                self.decisions.write("trader", now, wallet=wallet, name=name, side="sell", mint=row["mint"],
+                                     sym=row["symbol"], result_pct=round(row["result_pct"], 1))
                 if proven:
                     sent.append(self._say(f"👤 TRADER SOLD: {name} sold ${row['symbol']} "
                                           f"({row['result_pct']:+.0f}% from when they bought)"))
@@ -671,6 +680,7 @@ class Monitor:
 
     def _say(self, text: str) -> str:
         self.log.appendleft({"time": time.time(), "text": text})
+        self.decisions.write("alert", text=text)
         if self.cfg.mode == "real":  # paper mode: everything stays inside the app
             alerts.send(text, self.cfg)
         return text

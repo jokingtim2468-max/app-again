@@ -1581,6 +1581,24 @@ class BaseBreakTests(unittest.TestCase):
         self.assertLess(t["multiple"], 1)
 
 
+class DecisionLogTests(unittest.TestCase):
+    def test_logs_changes_not_repeats_and_finds_missed_runners(self):
+        from callout_master import decisions
+        from callout_master.signals import Evaluation
+        with TemporaryDirectory() as d:
+            log, T = decisions.DecisionLog(Path(d)), 1_794_400_000
+            snap = {"mcap": 1e5, "liq": 2e4, "price": 1.0, "age_h": 3.0, "c5": 1.0, "c1h": 2.0, "c6h": 3.0, "v1h": 5e3}
+            ev = Evaluation(score=42.0, category="NEW PAIR")
+            log.scored("solana", "RUN", "RUN", ev, "", snap, ["trending"], T)
+            log.scored("solana", "RUN", "RUN", ev, "", snap, ["trending"], T + 30)       # same verdict: no new line
+            log.scored("solana", "RUN", "RUN", ev, "", {**snap, "price": 5.0}, [], T + 3600)  # price only
+            log.write("alert", T + 3700, text="hello")
+            rows = decisions.load(Path(d))
+            self.assertEqual([r["kind"] for r in rows], ["eval", "price", "price", "alert"])
+            text = decisions.summary(rows)
+            self.assertIn("RUN", text.split("then went up")[1])                    # 5x after we passed on it
+
+
 class LinuxUpdateTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "linux only")
     def test_unpack_replaces_a_running_engine(self):
