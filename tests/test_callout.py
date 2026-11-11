@@ -606,7 +606,7 @@ class AddOnTests(unittest.TestCase):
 
     def test_loss_guard_pauses_buys_then_resumes(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
-            m = self.mon(d)
+            m = self.mon(d, mode="real")
             now = time.time()
             m.guard_reset_at = now - 100  # losses happened while the app was running
             for i, addr in enumerate("ABC"):
@@ -621,9 +621,21 @@ class AddOnTests(unittest.TestCase):
             out = m.poll()
             self.assertTrue(any("🟢 BUY" in s for s in out), out)
 
+    def test_loss_guard_off_in_paper_by_default(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.mon(d)                                     # paper mode, default settings
+            now = time.time()
+            m.guard_reset_at, m.paused_until = now - 100, now + 3600   # even an old pause is lifted
+            for i, addr in enumerate("ABC"):
+                m.tracker.record("solana", addr, addr, "", 70, 1.0, now)
+                m.tracker.update("solana", addr, 0.7, m.cfg, now - 10 + i)
+            out = m.poll()
+            self.assertFalse(any("LOSS GUARD" in s for s in out), out)
+            self.assertEqual(m.paused_until, 0.0)
+
     def test_day_loss_limit(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
-            m = self.mon(d, guard_losses_in_row=0)
+            m = self.mon(d, guard_losses_in_row=0, mode="real")
             now = time.time()
             for addr, price in (("A", 0.75), ("B", 1.25), ("C", 0.6)):
                 m.tracker.record("solana", addr, addr, "", 70, 1.0, now)

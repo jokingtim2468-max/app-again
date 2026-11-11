@@ -304,6 +304,8 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
       <label>Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
       <label>Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
       <label>Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
+      <label><input type="checkbox" name="guard_on" style="width:auto"> Loss guard in Real mode (pauses BUY alerts after a losing streak)</label>
+      <label><input type="checkbox" name="guard_in_paper" style="width:auto"> Loss guard in Paper mode too (off = paper tests every signal)</label>
       <label>Daily summary at hour (0–23, -1 = off)<input name="summary_hour" type="number" min="-1" max="23"></label>
       <label>Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
     </div>

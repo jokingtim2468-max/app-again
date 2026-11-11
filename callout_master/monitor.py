@@ -597,6 +597,9 @@ class Monitor:
 
     def _loss_guard(self, now: float) -> list[str]:
         cfg = self.cfg
+        if not (cfg.guard_in_paper if cfg.mode == "paper" else cfg.guard_on):
+            self.paused_until, self.pause_reason = 0.0, ""   # switched off: lift any pause at once
+            return []
         if self.paused_until > now:
             return []
         closed = [r for r in self.tracker.closed_since(max(self.guard_reset_at, now - 86400))

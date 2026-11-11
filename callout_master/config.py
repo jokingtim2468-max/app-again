@@ -102,6 +102,8 @@ class Config:
     max_liq_pct: float = 1
 
     # Loss guard: pause BUY alerts after a losing streak or a bad day
+    guard_on: bool = True            # in Real mode
+    guard_in_paper: bool = False     # Paper mode should test every signal, so off by default
     guard_losses_in_row: int = 3
     guard_day_loss_pct: float = 40   # summed % of signals closed in the last 24h
     guard_pause_hours: float = 2
