@@ -25,7 +25,7 @@ def pair(**over):
         "baseToken": {"address": "TOKEN", "symbol": "MOON", "name": "Moon"},
         "priceUsd": "0.001", "marketCap": 500_000,
         "liquidity": {"usd": 60_000},
-        "volume": {"m5": 40_000, "h1": 150_000, "h6": 300_000},
+        "volume": {"m5": 40_000, "h1": 150_000, "h6": 300_000, "h24": 600_000},
         "txns": {"m5": {"buys": 90, "sells": 30}, "h1": {"buys": 600, "sells": 350}},
         "priceChange": {"m5": 12, "h1": 45, "h6": 80, "h24": 80},
         "pairCreatedAt": (time.time() - 3 * 3600) * 1000,
@@ -64,6 +64,16 @@ class SignalTests(unittest.TestCase):
         }
         for word, p in cases.items():
             self.assertIn(word, signals.evaluate(p, None, None, self.cfg).rejected, word)
+
+    def test_fake_volume_token_rejected(self):
+        # UODF-style: $40M "market cap" on ~$200k a day -> fake
+        fake = pair(marketCap=40_000_000, pairCreatedAt=(time.time() - 5 * 86400) * 1000,
+                    volume={"m5": 2_000, "h1": 10_000, "h6": 60_000, "h24": 200_000})
+        self.assertIn("fake-looking", signals.evaluate(fake, None, None, Config(max_market_cap_usd=1e9)).rejected)
+        # young coin: 2h old, $500k MC, $30k traded so far -> scaled bar (~$833), passes
+        self.assertFalse(signals.fake_volume(30_000, 500_000, 2, 2.0))
+        self.assertTrue(signals.fake_volume(30_000, 50_000_000, 24, 2.0))
+        self.assertFalse(signals.fake_volume(0, 50_000_000, 24, 0))  # 0 = off
 
     def test_liquidity_pull_rejected(self):
         prev = signals.snapshot(pair(liquidity={"usd": 100_000}))
@@ -1353,6 +1363,8 @@ class SwingTests(unittest.TestCase):
                                                          vol=[1000] * 40 + [5000] * 39), 50, 1e6, r)[1] + "MC $250,000")
         flat_vol = chart([1.0] * 32 + [1.02 ** k for k in range(1, 40)])     # rising price, flat volume
         self.assertEqual(entry_signal(flat_vol, 60, 1e6, r)[1], "volume not rising")
+        strict = SwingRules(min_daily_volume_pct_of_mcap=100)  # demand a full market cap of volume a day
+        self.assertIn("fake-looking", entry_signal(c, ok[0], 1e6, strict)[1])
 
     def test_runner_trims_twice_and_rides(self):
         from callout_master import backtest

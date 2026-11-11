@@ -80,6 +80,7 @@ def snapshot(pair: dict) -> dict:
         "liq": _num(pair.get("liquidity"), "usd"),
         "mcap": _num(pair, "marketCap") or _num(pair, "fdv"),
         "v5": _num(vol, "m5"), "v1h": _num(vol, "h1"), "v6h": _num(vol, "h6"),
+        "v24h": max(_num(vol, "h24"), _num(vol, "h6"), _num(vol, "h1")),
         "b5": _num(txns.get("m5"), "buys"), "s5": _num(txns.get("m5"), "sells"),
         "b1h": _num(txns.get("h1"), "buys"), "s1h": _num(txns.get("h1"), "sells"),
         "c5": _num(chg, "m5"), "c1h": _num(chg, "h1"), "c6h": _num(chg, "h6"), "c24h": _num(chg, "h24"),
@@ -87,6 +88,16 @@ def snapshot(pair: dict) -> dict:
         "boosts": _num(pair.get("boosts"), "active"),
         "socials": len(info.get("socials") or []), "websites": len(info.get("websites") or []),
     }
+
+
+def fake_volume(v24h: float, mcap: float, age_h: float, min_pct: float) -> bool:
+    """True when a coin's daily volume is too small for its claimed market cap (fake / dead
+    token). For coins younger than 24h the 24h volume only covers their life so far, so the
+    bar is scaled by age (but never below 1 hour's worth)."""
+    if min_pct <= 0 or mcap <= 0:
+        return False
+    span = min(max(age_h, 1.0), 24.0) / 24.0
+    return v24h < mcap * min_pct / 100 * span
 
 
 def insider_risk(rug: dict) -> tuple[int, float]:
@@ -129,6 +140,9 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
         ev.rejected = f"liquidity ${s['liq']:,.0f} too low"
     elif not cfg.min_market_cap_usd <= s["mcap"] <= cfg.max_market_cap_usd:
         ev.rejected = f"market cap ${s['mcap']:,.0f} out of range"
+    elif fake_volume(s["v24h"], s["mcap"], s["age_h"], cfg.min_daily_volume_pct_of_mcap):
+        ev.rejected = (f"fake-looking: ${s['v24h']:,.0f} daily volume on "
+                       f"${s['mcap']:,.0f} market cap")
     elif s["b5"] + s["s5"] < cfg.min_m5_txns:
         ev.rejected = "not enough trades in last 5m"
     elif s["c24h"] <= cfg.max_h24_drop_pct:
