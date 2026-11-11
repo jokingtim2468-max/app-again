@@ -33,26 +33,22 @@ class DecisionLog:
         self.folder = Path(folder)
         self.last_eval: dict[str, tuple] = {}
         self.last_price: dict[str, float] = {}
-        self._day, self._fh = "", None
-
-    def _file(self, now: float):
-        day = time.strftime("%Y-%m-%d", time.gmtime(now))
-        if day != self._day:
-            if self._fh:
-                self._fh.close()
-            self.folder.mkdir(parents=True, exist_ok=True)
-            self._fh = open(self.folder / f"decisions-{day}.jsonl", "a", encoding="utf-8")
-            self._day = day
-            for old in sorted(self.folder.glob("decisions-*.jsonl"))[:-KEEP_DAYS]:
-                old.unlink(missing_ok=True)
-        return self._fh
+        self._day = ""
 
     def write(self, kind: str, now: float | None = None, **fields) -> None:
+        """Append one line. The file is opened and closed each time, so Windows never finds it
+        locked (open files there cannot be deleted, moved or cleaned up)."""
         try:
             now = now or time.time()
-            fh = self._file(now)
-            fh.write(json.dumps({"t": round(now, 1), "kind": kind, **fields}, ensure_ascii=False, default=str) + "\n")
-            fh.flush()
+            day = time.strftime("%Y-%m-%d", time.gmtime(now))
+            if day != self._day:
+                self._day = day
+                self.folder.mkdir(parents=True, exist_ok=True)
+                for old in sorted(self.folder.glob("decisions-*.jsonl"))[:-KEEP_DAYS]:
+                    old.unlink(missing_ok=True)
+            line = json.dumps({"t": round(now, 1), "kind": kind, **fields}, ensure_ascii=False, default=str)
+            with open(self.folder / f"decisions-{day}.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
         except Exception:
             pass
 
