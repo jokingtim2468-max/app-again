@@ -66,5 +66,8 @@ def _unpack_linux(blob: bytes) -> bool:
                 continue
             m.name = m.name[len(top):]
             if m.name:
+                target = os.path.join(app, m.name)
+                if m.isfile() and os.path.exists(target):
+                    os.unlink(target)  # a running program file cannot be overwritten, only replaced
                 tar.extract(m, app, filter="data")
     return True

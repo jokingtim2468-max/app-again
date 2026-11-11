@@ -22,13 +22,13 @@ def default_data_dir() -> Path:
 # sandwich / arbitrage tags, no serial token launchers, and under 5k followers.
 DEFAULT_TRADERS = [
     "unipcs:5M8ACGKEXG1ojKDTMH3sMqhTihTgHYMSsZc6W8i7QW3Y",       # Bonk Guy, @theunipcs
-    "6kkj (90% win):6kkjU6JUUwP7v3wsZPvXbmEjvTTQvfAiUhWZTCQ8p1Qh",
-    "J6mE (90% win):J6mE1hRVPbouz86YDAMDU1MWRNFdgWccuLBwMTKH2u3j",
-    "866S (84% win):866SrsMfwKsErATZDCLAPbxH3NuqjKn7zQ1xXMqixoz1",
-    "GeUn (83% win):GeUnv1jmtviRbR7Gu1JnXSGkUMUgFVBHuEVQVpTaUX1W",
-    "twam (80% win):twamwHjS9pQcaV2drMjYVyfMFRRhyXeEac2AT7jd9LU",
-    "ENsk (74% win):ENskGQev2bXPjaCYPV9bUcPLv3635Y18BWzLN95x4soC",
-    "8xiS (73% win):8xiSugaCSFAMd1Cfosz82wiUKvHDmzKYPTjE4sAVaftH",
+    "6kkj:6kkjU6JUUwP7v3wsZPvXbmEjvTTQvfAiUhWZTCQ8p1Qh",
+    "J6mE:J6mE1hRVPbouz86YDAMDU1MWRNFdgWccuLBwMTKH2u3j",
+    "866S:866SrsMfwKsErATZDCLAPbxH3NuqjKn7zQ1xXMqixoz1",
+    "GeUn:GeUnv1jmtviRbR7Gu1JnXSGkUMUgFVBHuEVQVpTaUX1W",
+    "twam:twamwHjS9pQcaV2drMjYVyfMFRRhyXeEac2AT7jd9LU",
+    "ENsk:ENskGQev2bXPjaCYPV9bUcPLv3635Y18BWzLN95x4soC",
+    "8xiS:8xiSugaCSFAMd1Cfosz82wiUKvHDmzKYPTjE4sAVaftH",
 ]
 DEFAULT_TG_CHANNELS = ["spydefi", "dexscreener_trending", "crypto_kingcall", "Maestrosdegen", "Memecoin_ChanneI"]
 
@@ -115,7 +115,7 @@ class Config:
     # trader_min_trades closed trades, win rate >= trader_min_win_rate %, and net profit.
     traders: list[str] = field(default_factory=lambda: list(DEFAULT_TRADERS))
     traders_defaults_seen: list[str] = field(default_factory=lambda: list(DEFAULT_TRADERS))  # each default added once
-    trader_seconds: int = 45
+    trader_seconds: int = 90
     trader_min_trades: int = 5
     trader_min_win_rate: float = 55.0
     pnl_seconds: int = 300           # how often to value your wallets for the P&L page
@@ -212,7 +212,9 @@ class Config:
             seen = raw.get("traders_defaults_seen")
             if seen is None:  # 0.15.0 installs already got unipcs via a yes/no flag
                 seen = DEFAULT_TRADERS[:1] if raw.get("traders_defaults_added") else []
-            new = [t for t in DEFAULT_TRADERS if t not in seen]
+            addr = lambda t: t.rpartition(":")[2]  # a default counts as seen by its wallet, whatever its label
+            had = {addr(t) for t in [*seen, *cfg.traders]}
+            new = [t for t in DEFAULT_TRADERS if addr(t) not in had and t not in seen]
             if new or "traders_defaults_seen" not in raw:
                 cfg.traders = list(dict.fromkeys([*cfg.traders, *new]))
                 cfg.traders_defaults_seen = [*seen, *new]

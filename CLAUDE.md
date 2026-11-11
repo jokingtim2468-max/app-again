@@ -33,6 +33,9 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
 - Main work branch: `vibe-coded/busy-einstein-uns7ig` (continued from `vibe-coded/friendly-mayer-erkrk8`).
 - **Release every update without asking**: after any change, bump the version and push so CI
   publishes it (standing permission from the user).
+- **Direction (2026-11-11): swing trading is becoming the main income**: hold for weeks to months,
+  buy lows and sell highs over and over, and catch coins before they run. Fast callouts stay as a
+  side strategy. Prioritise swing features, but test any swing rule change on data first.
 - Callouts cover short- and long-term coins: never rule out a coin just for being new; age-based
   filters belong only where they are needed (e.g. the fake-token filter judges coins 24h+ old).
 - Obsidian notes: don't read/update them often. Update only after changes were made and then

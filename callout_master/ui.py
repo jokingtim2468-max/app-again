@@ -61,6 +61,8 @@ h3{font-size:10px;font-weight:500;color:var(--dim);letter-spacing:.6px;text-tran
 .bar i.hot{background:var(--green)}.bar i.amber{background:var(--amber)}
 .up{color:var(--green);white-space:nowrap}.down{color:var(--red);white-space:nowrap}
 .links{display:flex;gap:12px;margin-top:5px}
+td a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--line)}
+td a:hover{border-bottom-color:var(--blue)}
 .links a,.links button{color:var(--dim);text-decoration:none;background:none;border:0;padding:0;font-size:11px;cursor:pointer}
 .links a:hover,.links button:hover{color:var(--text);background:none}
 .why{margin:6px 0 0;padding:0;list-style:none;color:var(--mute);display:none;font-size:11px}
@@ -295,7 +297,7 @@ const money = n => n >= 1e9 ? "$" + (n/1e9).toFixed(2) + "B" : n >= 1e6 ? "$" + 
 const price = n => "$" + Number(n).toPrecision(4);
 const pct = n => (n >= 0 ? "+" : "") + Number(n).toFixed(1) + "%";
 const ago = t => { const s = Date.now()/1000 - t; return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s/60) + "m ago" : (s/3600).toFixed(1) + "h ago"; };
-const openRows = new Set(); let seenAlerts = null, taken = new Set(), termUrl = "", plan = {take_profit_pct: 20, stop_loss_pct: -20, track_hours: 1};
+const openRows = new Set(); let seenAlerts = null, taken = new Set(), termUrl = "", plan = {take_profit_pct: 20, stop_loss_pct: -20, track_hours: 1}, plans = {};
 
 function pctSpan(n, label) { const s = el("span", n >= 0 ? "up" : "down", pct(n)); if (label) s.textContent = label + " " + s.textContent; return s; }
 function badge(text, kind) { return el("span", "badge b-" + kind, text); }
@@ -340,12 +342,14 @@ function calloutRow(c) {
   top.append(badge({open: "HOLDING", tp: "SOLD · TARGET", trail: "SOLD · TRAILING", sl: "SOLD · STOP", dev: "SOLD · DEV SOLD", expired: "SOLD · TIME UP", you: "YOU SOLD"}[c.status] || c.status, c.status));
   const now = c.status === "open" ? (c.last_price / c.entry_price - 1) * 100 : c.result_pct;
   const score = el("span", "score " + (now >= 0 ? "up" : "down"), pct(now)); top.append(score);
-  const sub = el("div", "sub", (c.category === "MY BAG" ? "You bought " : "Buy ") + ago(c.called_at) + " at " + price(c.entry_price) + (c.category === "MY BAG" ? "" : " · score " + Math.round(c.score)) + (c.size_usd ? " · size " + money(c.size_usd) : "") + " · high " + pct((c.peak_price / c.entry_price - 1) * 100) + (c.callers ? " · via " + c.callers.split(",").join(", ") : ""));
+  const sub = el("div", "sub", (c.category === "MY BAG" ? "You bought " : "Buy ") + ago(c.called_at) + " at " + price(c.entry_price) + (c.score > 0 ? " · score " + Math.round(c.score) : "") + (c.size_usd ? " · size " + money(c.size_usd) : "") + " · high " + pct((c.peak_price / c.entry_price - 1) * 100) + (c.callers ? " · via " + c.callers.split(",").join(", ") : ""));
   row.append(top, sub);
   if (c.trims) row.append(el("div", "sub", "✂️ trimmed " + Math.round((1 - c.remaining) * 100) + "% · banked " + pct(c.realized_pct) + " on that part"));
   if (c.status === "open") {
-    const left = Math.max(0, Math.round((c.called_at + plan.track_hours * 3600 - Date.now()/1000) / 60));
-    row.append(el("div", "sub plan", "Sell at " + price(c.entry_price * (1 + plan.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + plan.stop_loss_pct/100)) + " · " + left + "m left"));
+    const pl = plans[c.category] || plan;
+    const mins = Math.max(0, Math.round((c.called_at + pl.track_hours * 3600 - Date.now()/1000) / 60));
+    const left = mins >= 2880 ? Math.round(mins / 1440) + "d" : mins >= 120 ? Math.round(mins / 60) + "h" : mins + "m";
+    row.append(el("div", "sub plan", (c.trims ? "Trimmed · stop now at break-even " + price(c.entry_price) : "First sell at " + price(c.entry_price * (1 + pl.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + pl.stop_loss_pct/100))) + " · " + left + " left"));
   }
   links(row, c);
   if (c.category !== "MY BAG" && !taken.has(c.id)) {
@@ -385,7 +389,7 @@ function statChip(name, s) {
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .18); } catch (e) {} }
 
 function render(s) {
-  termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; taken = new Set(s.taken || []);
+  termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; plans = s.plans || {}; taken = new Set(s.taken || []);
   if (s.mode) showMode(s.mode);
   if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
   if (s.whale) {
@@ -424,7 +428,9 @@ function render(s) {
     board.append(el("h3", "", "Traders you follow"));
     for (const t of s.traders) {
       const r = el("div", "board");
-      r.append(el("span", "", (t.proven ? "✅ " : "⏳ ") + t.name + " · " + t.closed + " closed · " + t.win_rate_pct + "% win" + (t.open ? " · " + t.open + " open" : "") + (t.proven ? "" : " · learning")), pctSpan(t.avg_result_pct));
+      const rec = t.closed ? t.closed + " closed, " + t.win_rate_pct + "% won" : "no closed trades yet";
+      r.append(el("span", "", (t.proven ? "✅ " : "⏳ ") + t.name + " — " + rec + (t.open ? ", " + t.open + " open" : "")));
+      if (t.closed) r.append(pctSpan(t.avg_result_pct));
       board.append(r);
     }
   }

@@ -1,3 +1,4 @@
+import sys
 import time
 import unittest
 from pathlib import Path
@@ -1536,6 +1537,33 @@ class TraderTests(unittest.TestCase):
             out = m._scan_traders(4)
             self.assertTrue(any("TRADER BUY: Ace bought" in t for t in out), out)
             self.assertTrue(m.trader_view()[0]["proven"])
+
+class LinuxUpdateTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "linux only")
+    def test_unpack_replaces_a_running_engine(self):
+        import io, shutil, subprocess, tarfile
+        from callout_master import updater
+        with TemporaryDirectory() as d:
+            engine = Path(d) / "app" / "engine" / "callout-engine"
+            engine.parent.mkdir(parents=True)
+            shutil.copy(shutil.which("sleep"), engine)
+            proc = subprocess.Popen([str(engine), "30"])            # the engine is running
+            try:
+                buf = io.BytesIO()
+                with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+                    for name, data in (("CalloutMaster/engine/callout-engine", b"NEW"), ("CalloutMaster/callout-master", b"L")):
+                        info = tarfile.TarInfo(name); info.size = len(data); info.mode = 0o755
+                        tar.addfile(info, io.BytesIO(data))
+                real, sys.executable = sys.executable, str(engine)
+                try:
+                    self.assertTrue(updater._unpack_linux(buf.getvalue()))
+                finally:
+                    sys.executable = real
+                self.assertEqual(engine.read_bytes(), b"NEW")
+                self.assertTrue((Path(d) / "app" / "callout-master").exists())
+            finally:
+                proc.kill()
+
 
 if __name__ == "__main__":
     unittest.main()

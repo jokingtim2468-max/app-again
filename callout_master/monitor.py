@@ -287,6 +287,9 @@ class Monitor:
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
+            "plans": {cat: {"take_profit_pct": c.take_profit_pct, "stop_loss_pct": c.stop_loss_pct,
+                            "track_hours": c.track_hours}
+                      for cat, c in (("SWING", self.swing_cfg()), ("CELEB", self.celeb_cfg()))},
             "taken": self.journal.taken_ids(),
             "whale": self.celeb.view(),
             "swing": self.swing_view,
@@ -504,6 +507,8 @@ class Monitor:
             tokens = self.src.wallet_tokens(cfg.solana_rpc, wallet)
             if tokens is None:
                 continue  # RPC hiccup: try again next scan, never treat it as "sold everything"
+            if not tokens and len(self.traders.known.get(wallet, ())) > 3:
+                continue  # an empty answer for a wallet that held many coins is a bad read, not a sell-off
             mints = self.traders.changes(wallet, tokens)
             pairs = self.src.fetch_pairs("solana", sorted(mints)) if mints else {}
             ok = bool(pairs) or not mints or bool(self.src.fetch_pairs("solana", [sources.WSOL]))
