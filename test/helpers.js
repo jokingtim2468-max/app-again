@@ -29,7 +29,7 @@ async function startFakeOllama(handler) {
     req.on('end', () => {
       if (req.url === '/api/tags') {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ models: [{ name: 'qwen3:8b' }] }));
+        res.end(JSON.stringify({ models: [{ name: 'qwen3:4b' }] }));
         return;
       }
       const body = raw ? JSON.parse(raw) : {};

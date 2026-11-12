@@ -50,9 +50,9 @@ test('chat returns stripped text from a fake Ollama and sends think:false', asyn
     const llm = createLlm({ getSettings: () => store.getSettings(), logger: silentLogger });
     assert.equal(await llm.chat('sys', 'hi'), 'Hello there');
     assert.equal(fake.requests[0].think, false);
-    assert.equal(fake.requests[0].model, 'qwen3:8b');
+    assert.equal(fake.requests[0].model, 'qwen3:4b');
     assert.equal(await llm.isAvailable(), true);
-    assert.deepEqual(await llm.listModels(), ['qwen3:8b']);
+    assert.deepEqual(await llm.listModels(), ['qwen3:4b']);
   } finally {
     await fake.close();
   }

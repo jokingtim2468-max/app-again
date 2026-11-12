@@ -10,7 +10,7 @@ Game name is a SETTING (`gameName`, default "Monkee Mystery"), never hard-coded.
 ## Hard rules
 - Human-in-the-loop: the app NEVER auto-DMs anyone on Discord/TikTok/YouTube. It finds leads,
   scores them, drafts a personalized message; the user clicks "Copy & open profile" / "Mark sent".
-- Local AI via Ollama HTTP (`http://127.0.0.1:11434`). Default model `qwen3:8b` (fits 8GB VRAM, RTX 4060).
+- Local AI via Ollama HTTP (`http://127.0.0.1:11434`). Default model `qwen3:4b` (fast on 8GB VRAM; `qwen3:8b` optional for better writing).
   Fallback when Ollama is down: template-based drafts (app must still work).
 - Every module logs through `src/core/logger.js` (rotating file in userData/logs + console).
 - Data: JSON files in Electron `app.getPath('userData')` (core takes a `dataDir` arg so it runs in plain Node tests).

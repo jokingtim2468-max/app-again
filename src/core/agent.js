@@ -428,7 +428,7 @@ function offlineReply(text, settings) {
   const lines = [
     'The local AI (Ollama) is not reachable, so I cannot chat right now.',
     'To start it: open the Ollama app, or run `ollama serve` in a terminal.',
-    `Then make sure the model is installed: \`ollama pull ${settings.ollamaModel || 'qwen3:8b'}\`.`,
+    `Then make sure the model is installed: \`ollama pull ${settings.ollamaModel || 'qwen3:4b'}\`.`,
     `Ollama URL in Settings: ${settings.ollamaUrl || 'http://127.0.0.1:11434'}`
   ];
   if (DM_RE.test(text)) lines.push('I will still draft messages from templates for the leads you name (use @handles).');

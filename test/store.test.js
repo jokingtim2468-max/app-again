@@ -13,7 +13,7 @@ test('settings default when no file exists and match the spec', async () => {
   const s = await store.getSettings();
   assert.equal(s.gameName, 'Monkee Mystery');
   assert.equal(s.ollamaUrl, 'http://127.0.0.1:11434');
-  assert.equal(s.ollamaModel, 'qwen3:8b');
+  assert.equal(s.ollamaModel, 'qwen3:4b');
   assert.equal(s.autoPostAnnouncements, false);
   assert.deepEqual(s.keywords, ['roblox horror', 'mystery game', 'indie game', 'monkey game']);
   assert.deepEqual(Object.keys(s.smtp).sort(), ['from', 'host', 'pass', 'port', 'user']);

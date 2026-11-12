@@ -17,7 +17,7 @@ function defaultSettings() {
     gameName: 'Monkee Mystery',
     gamePitch: '',
     ollamaUrl: 'http://127.0.0.1:11434',
-    ollamaModel: 'qwen3:8b',
+    ollamaModel: 'qwen3:4b',
     youtubeApiKey: '',
     discordWebhookUrl: '',
     telegramBotToken: '',
