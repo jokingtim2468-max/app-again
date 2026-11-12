@@ -322,7 +322,8 @@ class Monitor:
                                             pair.get("url", ""), ev.score, snap["price"], now,
                                             ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"),
                                             sized and sized[0], self.callers(addr, now))
-                        sent.append(self._say(alerts.format_callout(level, pair, ev, snap, cfg)))
+                        sent.append(self._buy(alerts.format_callout(level, pair, ev, snap, cfg),
+                                              (pair.get("baseToken") or {}).get("symbol", "?")))
                         self.paper.on_buy(self.tracker.last_callout(chain, addr), cfg, now)
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))
@@ -352,6 +353,7 @@ class Monitor:
                            for m in self.migrations], "tweets": list(self.tweets), "log": list(self.log),
             "stats": self.tracker.stats(), "twitter": self._twitter_status(),
             "traders": self.trader_view(),
+            "focus": (lambda r: dict(r) if r else None)(self.focus_call()),
             "update": dict(self.updates.state),
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
@@ -607,7 +609,7 @@ class Monitor:
                     why += f"\n⚠️ news coin ({theme}) - these spike and fade fast; past ones mostly lost"
                 text = (f"📈 SWING BUY ${sym}: {why}\n{alerts.exit_plan(scfg, snap['price'])}"
                         + (f"\nSIZE: ${sized[0]:,.2f}" if sized else "") + f"\nCA: {addr}\n{pair.get('url', '')}")
-                sent.append(self._say(text))
+                sent.append(self._buy(text, sym))
                 self.paper.on_buy(self.tracker.last_callout("solana", addr), scfg, now)
         self.swing_view = (view + self.swing_view)[:60]
         return sent
@@ -653,9 +655,9 @@ class Monitor:
             text = format_celeb(m, snap, alerts.exit_plan(ccfg, snap["price"])
                                 + (f"\nSIZE: ${sized[0]:,.2f} (half a normal signal)" if sized else "")
                                 + ("\n⚠️ RugCheck flags danger on this coin" if risky else ""))
-            self.log.appendleft({"time": now, "text": text})
-            if self.cfg.mode == "real" or self.cfg.celeb_alerts_always:
-                alerts.send(text, self.cfg)
+            if self.cfg.celeb_alerts_always and self.cfg.mode != "real":
+                alerts.send(text, self.cfg)        # the user asked for whale alerts even in Paper mode
+            self._buy(text, (pair.get("baseToken") or {}).get("symbol", "?"))
             self.paper.on_buy(self.tracker.last_callout(chain, addr), ccfg, now, mult=self.cfg.celeb_risk_mult)
         self.state = {**self.state, "whale": self.celeb.view(), "log": list(self.log)}
 
@@ -667,14 +669,17 @@ class Monitor:
         if price and price > 0:
             self.decisions.write("pos", now, addr=addr, price=price)   # every open-position price, for exit tuning
         trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold)
+        loud = lambda row: not cfg.one_coin_at_a_time or row["focus"] or row["category"] == "MY BAG"
         for trim in trims:
-            sent.append(self._say(alerts.format_trim(trim)))
+            text = alerts.format_trim(trim)
+            sent.append(self._say(text, speak=("trim", trim["row"]["symbol"])) if loud(trim["row"]) else self._note(text))
             if self._paper_on(trim["row"]):
                 self.paper.on_trim(trim["row"], trim["fraction"], cfg, now)
         for row in closed:
             # the journal's exit is the blended price of all trims plus the final sell
             self.journal.close_for_signal(row["id"], row["entry_price"] * (1 + row["realized_pct"] / 100), now)
-            sent.append(self._say(alerts.format_sell(row)))
+            text = alerts.format_sell(row)
+            sent.append(self._say(text, speak=("sell", row["symbol"])) if loud(row) else self._note(text))
             if self._paper_on(row):
                 self.paper.on_close(row, alerts.SELL_REASONS.get(row["status"], row["status"]), cfg, now)
         return sent
@@ -944,8 +949,35 @@ class Monitor:
             return True
         return score >= last["score"] + self.cfg.recall_score_jump
 
-    def _say(self, text: str) -> str:
-        self.log.appendleft({"time": time.time(), "text": text})
+    def focus_call(self):
+        """The open call you are trading (the one alerts are about), or None."""
+        return self.tracker.db.execute("SELECT * FROM callouts WHERE status='open' AND focus=1 AND category!='MY BAG' "
+                                       "ORDER BY called_at LIMIT 1").fetchone()
+
+    def _buy(self, text: str, speak_symbol: str) -> str:
+        """Announce the call just recorded - unless you are already in another trade, in which case
+        it is tracked and paper-traded silently (focus=0) so you only ever act on one coin."""
+        row = self.tracker.db.execute("SELECT * FROM callouts ORDER BY id DESC LIMIT 1").fetchone()
+        busy = self.cfg.one_coin_at_a_time and self.tracker.db.execute(
+            "SELECT 1 FROM callouts WHERE status='open' AND focus=1 AND category!='MY BAG' AND id!=?",
+            (row["id"],)).fetchone()
+        if busy:
+            self.tracker.db.execute("UPDATE callouts SET focus=0 WHERE id=?", (row["id"],))
+            self.tracker.db.commit()
+            return self._note("🔕 Tracked quietly (you are in another trade): " + text.splitlines()[0])
+        return self._say(text, speak=("buy", speak_symbol))
+
+    def _note(self, text: str) -> str:
+        """In the app's log only: no phone, no sound."""
+        self.log.appendleft({"time": time.time(), "text": text, "quiet": True})
+        self.decisions.write("alert", text=text, quiet=True)
+        return text
+
+    def _say(self, text: str, speak: tuple | None = None) -> str:
+        entry = {"time": time.time(), "text": text}
+        if speak and self.cfg.speak_alerts:
+            entry["speak"] = {"side": speak[0], "symbol": speak[1]}
+        self.log.appendleft(entry)
         self.decisions.write("alert", text=text)
         if self.cfg.mode == "real":  # paper mode: everything stays inside the app
             alerts.send(text, self.cfg)

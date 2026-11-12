@@ -127,6 +127,11 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 #pulse #callouts .coin{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 #pulse #callouts .coin{background:var(--bg)}
 #pulse #callouts .coin:hover{background:#0e1015}
+#pulse #callouts .focuswrap{grid-column:1 / -1;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(82,111,255,.08),transparent 70%)}
+.focushead{padding:12px 14px 0;font-size:12px}.focushead b{font-size:13px;color:var(--text)}
+.focuscard{border-right:0!important;max-width:760px}
+.focuscard .tk{font-size:18px}.focuscard .rt .pnl{font-size:20px}
+.coin.quietcall{opacity:.55}.coin.quietcall:hover{opacity:1}
 #pulse #callouts .empty{background:var(--bg);grid-column:1 / -1}
 #pulse section h2,#scanner section h2{gap:8px;padding:8px 10px 8px 14px}
 #pulse section h2 .ct,#scanner section h2 .ct{font:600 15px Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);letter-spacing:0}
@@ -432,6 +437,8 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
     </div>
     <h2 style="margin-top:16px">Your money</h2>
     <div class="grid2">
+      <label><input type="checkbox" name="one_coin_at_a_time" style="width:auto"> One coin at a time: while you are in a trade, other calls are tracked quietly (no alerts, no sound)</label>
+      <label><input type="checkbox" name="speak_alerts" style="width:auto"> Say "Buy &lt;coin&gt;" / "Sell &lt;coin&gt;" out loud</label>
       <label><input type="checkbox" name="autotune_on" style="width:auto"> Auto-improve: backtest the swing rules every day and keep a better set when it proves itself</label>
       <label>Size per trade in USD — paper buys and the SIZE on alerts (0 = size by bankroll and risk below)<input name="trade_usd" type="number" min="0" step="1"></label>
       <label>Bankroll in USD (only used when size per trade is 0)<input name="bankroll_usd" type="number" min="0"></label>
@@ -583,7 +590,9 @@ function calloutRow(c) {
     const left = mins >= 2880 ? Math.round(mins / 1440) + "d" : mins >= 120 ? Math.round(mins / 60) + "h" : mins + "m";
     plan = (c.trims ? "Trimmed · stop now at break-even " + price(c.entry_price) : "First sell at " + price(c.entry_price * (1 + pl.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + pl.stop_loss_pct/100))) + " · " + left + " left";
   }
+  if (c.status === "open" && c.focus === 0) badges.push(badge("TRACKED QUIETLY", "chain"));
   const card = coinCard({...c, mcap: c.mcap}, {ring: c.status === "open" ? "hold" : now >= 0 ? "call" : "risk", badges, chips, right: [pnl], plan});
+  if (c.status === "open" && c.focus === 0) card.classList.add("quietcall");
   if (c.category !== "MY BAG" && !taken.has(c.id)) {
     const b = el("button", "pill", "I took this"); b.style.background = "#1f222a";
     b.onclick = async ev => { ev.stopPropagation(); try { await post("/api/journal/take", {signal_id: c.id}); taken.add(c.id); say("Logged in your journal - add your notes there."); b.remove(); } catch (e) { say(e.message); } };
@@ -742,6 +751,18 @@ function statChip(name, s) {
   if (s.closed) d.append(pctSpan(s.avg_result_pct));
   return d;
 }
+// Spoken alerts: Windows' own voice says "Buy ROCKSTAR" / "Sell ROCKSTAR" (falls back to a beep).
+function say_out(sp) {
+  const words = {buy: "Buy", sell: "Sell", trim: "Sell part of"}[sp.side] || sp.side;
+  const name = (sp.symbol || "").replace(/[^A-Za-z0-9 ]/g, " ").trim() || "the coin";
+  try {
+    if (!window.speechSynthesis) throw 0;
+    const u = new SpeechSynthesisUtterance(words + " " + name);
+    u.rate = 1.0; u.pitch = sp.side === "buy" ? 1.15 : 0.9; u.volume = 1;
+    const v = speechSynthesis.getVoices().find(v => /en(-|_)/i.test(v.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { beep(); }
+}
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .18); } catch (e) {} }
 
 function render(s) {
@@ -807,13 +828,26 @@ function render(s) {
   fill("pnew", fresh.filter(o => matches("new", o)), radarRow, "No new pair passes the safety filters right now. New pools are scanned every minute.");
   fill("pnear", s.near.filter(o => matches("near", o)), nearRow, "No pump.fun coin is past half of its bonding curve right now.");
   fill("pmig", migrated.filter(x => matches("mig", x.o)), x => x.kind === "radar" ? radarRow(x.o) : migRow(x.o), "No fresh migrations yet.");
-  fill("callouts", s.callouts.filter(o => matches("calls", o)), calloutRow, "No calls yet. Each one shows its sell plan, and you get a SELL alert when it is time to get out.");
+  fill("callouts", s.callouts.filter(o => matches("calls", o) && !(s.focus && o.id === s.focus.id)), calloutRow, "No calls yet. Each one shows its sell plan, and you get a SELL alert when it is time to get out.");
+  const box = $("callouts");
+  if (s.focus) {
+    const head = el("div", "focushead");
+    head.append(el("b", "", "Your coin now"), el("span", "m", " — every BUY / SELL alert and sound is about this coin. Other calls are tracked quietly until it is sold."));
+    const card = calloutRow({...s.focus, ...(s.callouts.find(c => c.id === s.focus.id) || {})}); card.classList.add("focuscard");
+    const wrap = el("div", "focuswrap"); wrap.append(head, card); box.prepend(wrap);
+  }
   seenCoins = seenCoins === null ? nextSeen : new Set([...seenCoins, ...nextSeen]);
   const x = s.twitter; $("xN").textContent = x.enabled ? x.accounts + " followed" : "";
   fill("tweets", s.tweets, tweetRow, x.error || (x.enabled ? "No new posts from your callers yet." : "Add the Telegram caller channels you follow in Settings (free). X accounts work too with an X API token."));
   fill("log", s.log, l => { const r = el("div", "row"); r.append(el("div", "sub", ago(l.time)), el("div", "log", l.text)); return r; }, "Alerts will be listed here.");
   const newest = s.log.length ? s.log[0].time : 0;
-  if (seenAlerts !== null && newest > seenAlerts) { if ($("sound").checked) beep(); document.title = "● New alert — Callout Master"; }
+  if (seenAlerts !== null && newest > seenAlerts) {
+    const fresh = s.log.filter(l => l.time > seenAlerts && !l.quiet).reverse();
+    if (fresh.length) {
+      document.title = "● New alert — Callout Master";
+      if ($("sound").checked) { const spoken = fresh.filter(l => l.speak); spoken.length ? spoken.forEach(l => say_out(l.speak)) : beep(); }
+    }
+  }
   seenAlerts = newest;
 }
 window.onfocus = () => document.title = "Callout Master";

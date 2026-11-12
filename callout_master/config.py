@@ -197,6 +197,10 @@ class Config:
     # Profit lock: once a call has been up lock_after_pct, never let it fall below lock_share of
     # its best gain (a +90% peak keeps at least +45%). Open positions are priced every
     # position_check_seconds between scans so a crash is seen sooner.
+    # One coin at a time: while you are in a trade, other calls are tracked and paper-traded
+    # silently (no phone alert, no sound) so you never sell the wrong coin.
+    one_coin_at_a_time: bool = True
+    speak_alerts: bool = True        # say "Buy <coin>" / "Sell <coin>" out loud (Windows voice)
     lock_after_pct: float = 40
     lock_share: float = 0.5
     position_check_seconds: float = 10

@@ -226,7 +226,7 @@ class MonitorTests(unittest.TestCase):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             cfg, src = Config(trims=[]), FakeSource()
             m = Monitor(cfg, Path(d), src=src)
-            m._say = lambda text: text  # no console noise
+            m._say = lambda text, **kw: text  # no console noise
             first = m.poll()
             self.assertEqual(len(first), 1)
             self.assertIn("MOON", first[0])
@@ -241,7 +241,7 @@ class DevSellTests(unittest.TestCase):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             src = FakeSource()
             m = Monitor(Config(), Path(d), src=src)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             self.assertIn("HIGH RISK", m.poll()[0])
             src.dev, src.pair = 0.0, pair(priceUsd="0.00115")
             m.last_dev_check = 0
@@ -259,7 +259,7 @@ MINT = "DDDfDJGreM6pYbKEiB8NqkZ3RhgG9Q1zKK58SvcHpump"
 class MigrationTests(unittest.TestCase):
     def monitor(self, d, src, **cfg):
         m = Monitor(Config(**cfg), Path(d), src=src)
-        m._say = lambda text: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        m._say = lambda text, **kw: (m.log.appendleft({"time": 0, "text": text}), text)[1]
         return m
 
     def test_pump_progress(self):
@@ -403,7 +403,7 @@ class TwitterTests(unittest.TestCase):
             src.fetch_pairs = lambda chain, addrs: {a: src.pair for a in addrs}
             x, _ = self.feed([{"id": "10", "author_id": "1", "text": MINT}, {"id": "11", "author_id": "2", "text": MINT}])
             m = Monitor(x.cfg, Path(d), src=src, xfeed=x)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()
             row = m.state["radar"][0]
             self.assertEqual((row["symbol"], row["mentions"]), ("TW", 2))
@@ -417,7 +417,7 @@ class ServerTests(unittest.TestCase):
         from callout_master.server import make_server
         self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
         self.m = Monitor(Config(), Path(self.dir.name), src=FakeSource())
-        self.m._say = lambda text: text
+        self.m._say = lambda text, **kw: text
         self.srv = make_server(self.m, 0)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
@@ -555,7 +555,7 @@ class TelegramTests(unittest.TestCase):
             src.discover = lambda chains: {}
             src.fetch_pairs = lambda chain, addrs: {a: src.pair for a in addrs}
             m = Monitor(cfg, Path(d), src=src, tgfeed=tg)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()
             for c in pages:
                 pages[c] = TG_PAGE.replace("calls/41", c + "/90").replace("calls/42", c + "/91")
@@ -580,7 +580,7 @@ class AddOnTests(unittest.TestCase):
 
     def mon(self, d, src=None, **cfg):
         m = Monitor(Config(**cfg), Path(d), src=src or FakeSource())
-        m._say = lambda text: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        m._say = lambda text, **kw: (m.log.appendleft({"time": 0, "text": text}), text)[1]
         return m
 
     def test_holder_concentration_skips_pools(self):
@@ -817,7 +817,7 @@ class JournalWiringTests(unittest.TestCase):
             src.wallet = {}
             src.fetch_pairs = lambda chain, addrs: {a: pair(baseToken={"address": a, "symbol": "BAG", "name": "b"}) for a in addrs}
             m = Monitor(Config(wallets=["W"]), Path(d), src=src)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()
             src.wallet, m.last_wallet = {"NewCoin": 50_000}, 0
             m.poll()
@@ -831,7 +831,7 @@ class JournalWiringTests(unittest.TestCase):
         from callout_master.server import make_server
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             m = Monitor(Config(), Path(d), src=FakeSource())
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()
             srv = make_server(m, 0)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -949,7 +949,7 @@ class WalletPnlTests(unittest.TestCase):
                 return out
             src.fetch_pairs = pairs
             m = Monitor(Config(wallets=["W"]), Path(d), src=src)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()
             now = m.book.report()["now"]
             self.assertEqual((now["sol"], now["sol_price"], now["tokens_usd"], now["total_usd"]), (2.0, 150.0, 50.0, 350.0))
@@ -1076,7 +1076,7 @@ class PaperTests(unittest.TestCase):
     def run_paper(self, d, **cfg):
         src = FakeSource()
         m = Monitor(Config(**cfg), Path(d), src=src)
-        m._say = lambda text: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        m._say = lambda text, **kw: (m.log.appendleft({"time": 0, "text": text}), text)[1]
         return m, src
 
     def test_follows_buy_trims_and_sell_with_delay(self):
@@ -1267,7 +1267,7 @@ class DiagnosticsTests(unittest.TestCase):
         from callout_master.server import make_server
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             m = Monitor(Config(telegram_bot_token="SECRET-TOKEN"), Path(d), src=FakeSource())
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()
             report = diagnostics.build_report(m)
             for part in ("# Callout Master report", "## Problems", "## Signal results", "## Paper account",
@@ -1490,7 +1490,7 @@ class LiveSwingTests(unittest.TestCase):
                                                             priceUsd=str(runner[59][4]), fdv=runner[59][4] * 1e6,
                                                             marketCap=runner[59][4] * 1e6, pairAddress="POOL1") for a in addrs}
             m = Monitor(Config(), Path(d), src=src)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.last_swing = 0                                          # past the start-up delay
             out = m.swing_tick(time.time(), {})
             self.assertTrue(out and out[0].startswith("📈 SWING BUY $SWG"), out)
@@ -1596,7 +1596,7 @@ class TraderTests(unittest.TestCase):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             src = FakeSource()
             m = Monitor(Config(traders=["Ace:WALLETACE"], trader_min_trades=1, trader_seconds=0), Path(d), src=src)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             holdings = iter([{}, {"TOKEN": 1e6}, {}, {"TOKEN": 1e6}])
             src.wallet_tokens = lambda rpc, w: next(holdings)
             self.assertEqual(m._scan_traders(1), [])                     # learn
@@ -1676,7 +1676,7 @@ class CoinOverviewTests(unittest.TestCase):
             src.chart = [[1000 + 900 * i, 1.0, 1.1, 0.9, 1.0, 50.0] for i in range(60)]
             src.pair = pair(pairAddress="POOL")
             m = Monitor(Config(), Path(d), src=src)
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             m.poll()                                              # sees TOKEN, may call it
             m.tracker.record("solana", "TOKEN", "TOK", "", 70, 0.001, time.time())
             o = m.coin_overview("TOKEN")
@@ -1735,7 +1735,7 @@ class AutoImproveTests(unittest.TestCase):
             with TemporaryDirectory(ignore_cleanup_errors=True) as d:
                 m = Monitor(RealConfig(), Path(d), src=FakeSource())
                 said = []
-                m._say = lambda text: (said.append(text), text)[1]
+                m._say = lambda text, **kw: (said.append(text), text)[1]
                 self.assertTrue(m.start_autotune())
                 for _ in range(100):
                     if not m.autotune_running:
@@ -1892,7 +1892,7 @@ class SellOnTimeTests(unittest.TestCase):
             src = FakeSource()
             m = Monitor(RealConfig(), Path(d), src=src)
             said = []
-            m._say = lambda text: (said.append(text), text)[1]
+            m._say = lambda text, **kw: (said.append(text), text)[1]
             m.tracker.record("solana", "TOKEN", "TOK", "", 70, 0.001, time.time())
             src.pair = pair(priceUsd="0.0006")                               # -40% before the next scan
             m.check_positions(time.time())
@@ -1938,7 +1938,7 @@ class LearnTests(unittest.TestCase):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             src = FakeSource()
             m = Monitor(Config(entry_filters={"max_c1h": 10}), Path(d), src=src)    # the fake coin is up 45% in 1h
-            m._say = lambda text: text
+            m._say = lambda text, **kw: text
             out = m.poll()
             self.assertFalse(any("🟢 BUY" in t for t in out), out)
             from callout_master import decisions
@@ -1968,7 +1968,7 @@ class LearnFromMistakesTests(unittest.TestCase):
             src = FakeSource()
             m = Monitor(Config(callout_score=88, strong_score=99), Path(d), src=src)   # the fake coin scores ~81, just under
             said = []
-            m._say = lambda text: (said.append(text), text)[1]
+            m._say = lambda text, **kw: (said.append(text), text)[1]
             m.poll()
             self.assertFalse(any("BUY" in t for t in said))                          # not called
             row = m.shadow.last_callout("solana", "TOKEN")
@@ -1989,6 +1989,27 @@ class LearnFromMistakesTests(unittest.TestCase):
         self.assertFalse(floor["adopted"])
         worse = [dict(r, result_pct=-40.0) for r in near]
         self.assertFalse(learn.run_shadow(real, worse, cfg, now=now)["adopted"])
+
+
+class OneCoinAtATimeTests(unittest.TestCase):
+    def test_second_call_is_quiet_while_in_a_trade_and_sells_speak_only_for_your_coin(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(RealConfig(), Path(d), src=FakeSource())
+            m.tracker.record("solana", "FIRST", "ONE", "", 70, 1.0, time.time())
+            out1 = m._buy("🟢 BUY ONE", "ONE")
+            m.tracker.record("solana", "SECOND", "TWO", "", 70, 1.0, time.time())
+            out2 = m._buy("🟢 BUY TWO", "TWO")
+            self.assertEqual(m.focus_call()["address"], "FIRST")
+            self.assertTrue(out2.startswith("🔕 Tracked quietly"))
+            self.assertEqual(m.log[1]["speak"], {"side": "buy", "symbol": "ONE"})
+            self.assertTrue(m.log[0]["quiet"])
+            m._settle("solana", "SECOND", 0.5, time.time())                  # quiet coin stops out: no voice
+            self.assertTrue(m.log[0]["quiet"])
+            m._settle("solana", "FIRST", 0.5, time.time())                   # your coin stops out: spoken
+            self.assertEqual(m.log[0]["speak"], {"side": "sell", "symbol": "ONE"})
+            self.assertIsNone(m.focus_call())
+            m.tracker.record("solana", "THIRD", "TRI", "", 70, 1.0, time.time())
+            self.assertFalse(m._buy("🟢 BUY TRI", "TRI").startswith("🔕"))   # free again: next call is yours
 
 
 class LinuxUpdateTests(unittest.TestCase):

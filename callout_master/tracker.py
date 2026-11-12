@@ -77,7 +77,8 @@ class Tracker:
         have = {r[1] for r in self.db.execute("PRAGMA table_info(callouts)")}
         for column, kind in (("creator", "TEXT"), ("pair", "TEXT"), ("size_usd", "REAL"),
                              ("callers", "TEXT DEFAULT ''"), ("remaining", "REAL DEFAULT 1"),
-                             ("realized_pct", "REAL DEFAULT 0"), ("trims", "INTEGER DEFAULT 0")):  # databases from older versions
+                             ("realized_pct", "REAL DEFAULT 0"), ("trims", "INTEGER DEFAULT 0"),
+                             ("focus", "INTEGER DEFAULT 1")):  # databases from older versions
             if column not in have:
                 self.db.execute(f"ALTER TABLE callouts ADD COLUMN {column} {kind}")
 
