@@ -328,8 +328,10 @@ class Monitor:
         self.state = {
             "version": __version__, "updated": time.time(), "watching": len(self.watch),
             "radar": radar[:80], "callouts": [{**c, **self.card_meta(self.last_pair[c["address"]][1])} if c["address"] in self.last_pair else c
-                                          for c in self.tracker.recent(100)], "near": self.near[:30],
-            "migrations": list(self.migrations), "tweets": list(self.tweets), "log": list(self.log),
+                                          for c in self.tracker.recent(100)], "near": [{**n, **self.card_meta(self.last_pair[n["address"]][1])} if n.get("address") in self.last_pair else n
+                     for n in self.near[:30]],
+            "migrations": [{**m, **self.card_meta(self.last_pair[m["address"]][1])} if m["address"] in self.last_pair else m
+                           for m in self.migrations], "tweets": list(self.tweets), "log": list(self.log),
             "stats": self.tracker.stats(), "twitter": self._twitter_status(),
             "traders": self.trader_view(),
             "terminal_url": cfg.terminal_url,

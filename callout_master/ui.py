@@ -37,6 +37,9 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 /* ---- coin cards ---- */
 .coin{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .coin:hover{background:var(--hover)}
+.coin.fresh{animation:fresh 2.4s ease-out}
+@keyframes fresh{0%{background:rgba(82,111,255,.16);box-shadow:inset 2px 0 0 #526fff}100%{background:transparent;box-shadow:inset 2px 0 0 transparent}}
+.pill{transition:transform .08s ease,background .12s}.pill:active{transform:scale(.95)}
 .av{grid-row:span 4;display:flex;flex-direction:column;align-items:center;gap:4px}
 .av .pic{width:58px;height:58px;border-radius:6px;border:1px solid #23262e;background:#0b0c10 center/cover no-repeat;
   display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:var(--mute)}
@@ -98,14 +101,14 @@ button.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-w
 header label{color:var(--mute);display:flex;align-items:center;gap:5px}
 #stats{display:flex;flex-wrap:wrap;gap:22px;padding:8px 14px;border-bottom:1px solid var(--line)}
 .stat{color:var(--text);font-family:var(--mono);font-size:11px}
-.stat b{display:block;font:500 10px/1.6 Inter,"Segoe UI",sans-serif;color:var(--dim);letter-spacing:.6px}
+.stat b{display:block;font:500 11px/1.6 Inter,"Segoe UI",sans-serif;color:var(--mute)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--line);gap:1px}
 @media(max-width:1100px){main{grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto}section{min-height:420px}}
 section{background:var(--bg);display:flex;flex-direction:column;min-height:0}
 section h2{font-size:11px;font-weight:600;letter-spacing:.3px;margin:0;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
 section h2 span{color:var(--dim);font-weight:400;font-family:var(--mono)}
 .list{overflow:auto;flex:1;min-height:0}
-h3{font-size:10px;font-weight:500;color:var(--dim);letter-spacing:.6px;text-transform:uppercase;margin:0;padding:10px 12px 4px}
+h3{font-size:11px;font-weight:600;color:var(--mute);margin:0;padding:10px 12px 4px}
 .row{padding:9px 12px;border-bottom:1px solid var(--line);cursor:default}
 .row:hover{background:var(--hover)}
 .top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -141,7 +144,7 @@ td a:hover{border-bottom-color:var(--blue)}
 .empty{color:var(--dim);padding:16px 12px}
 .log{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);font-family:var(--mono);font-size:11px}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;width:560px;max-width:92vw;padding:18px}
-dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog::backdrop{background:rgba(4,5,8,.62);backdrop-filter:blur(6px)}
 dialog h2{margin:0 0 6px;font-size:13px;font-weight:600}
 dialog label{display:block;color:var(--mute);margin-top:10px;font-size:11px}
 dialog input,dialog select{width:100%;margin-top:4px;background:var(--bg)}
@@ -168,7 +171,7 @@ main.off{display:none}
 .jbar h2{font-size:13px;margin:0 auto 0 0;font-weight:600}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:0 0 12px 1px}
 .card{background:var(--bg);padding:10px 12px;border:1px solid var(--line);margin:-1px 0 0 -1px}
-.card b{display:block;font:500 10px/1.6 Inter,"Segoe UI",sans-serif;color:var(--dim);letter-spacing:.6px;text-transform:uppercase}
+.card b{display:block;font:500 11px/1.6 Inter,"Segoe UI",sans-serif;color:var(--mute)}
 .card span{font-family:var(--mono);font-size:15px;font-weight:600}
 .card small{display:block;color:var(--dim);font-size:10px;margin-top:2px}
 #curve{width:100%;height:160px;display:block;border:1px solid var(--line);margin-bottom:12px}
@@ -190,7 +193,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 .pnl{margin-bottom:22px}
 .periods{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin:0 0 12px 1px}
 .period{border:1px solid var(--line);margin:-1px 0 0 -1px;padding:12px 14px}
-.period b{display:block;font:500 10px/1.6 Inter,"Segoe UI",sans-serif;color:var(--dim);letter-spacing:.6px;text-transform:uppercase}
+.period b{display:block;font:500 11px/1.6 Inter,"Segoe UI",sans-serif;color:var(--mute)}
 .period .big{font-family:var(--mono);font-size:22px;font-weight:600;display:block;margin:2px 0}
 .period small{color:var(--dim);font-size:11px;font-family:var(--mono)}
 .charts{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:10px}
@@ -224,7 +227,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <div class="winbtns"><button data-win="minimize" title="Minimise">&#x2014;</button><button data-win="maximize" title="Maximise">&#x25A2;</button><button data-win="close" class="x" title="Close">&#x2715;</button></div>
 </header>
 <div id="banner"></div>
-<div id="stats"></div>
+<div id="stats" style="display:none"></div>
 <main>
   <section><h2>Radar <span id="radarN"></span></h2><div class="list" id="radar"></div></section>
   <section><h2>Buy / sell signals <span id="calloutN"></span></h2><div class="list" id="callouts"></div></section>
@@ -414,6 +417,7 @@ function ageText(h) { if (h == null) return ""; if (h < 1/60) return Math.max(0,
 function shortCA(a) { return a.length > 10 ? a.slice(0, 4) + "…" + a.slice(-4) : a; }
 function chip(text, cls, title) { const c = el("span", "ck " + (cls || ""), text); if (title) c.title = title; return c; }
 function tradeUrl(o) { return o.chain === "solana" && termUrl && (o.pair || o.address) ? termUrl.replace("{pair}", o.pair || o.address).replace("{address}", o.address) : (o.url || ""); }
+let seenCoins = null, nextSeen = new Set();
 function coinCard(o, extra) {
   const card = el("div", "coin");
   const av = el("div", "av"), pic = el("div", "pic " + (extra.ring || ""));
@@ -441,6 +445,8 @@ function coinCard(o, extra) {
   if (extra.plan) card.append(el("div", "planline", extra.plan));
   card.append(act);
   card.onclick = () => openCoin(o.address);
+  if (seenCoins !== null && !seenCoins.has(o.address)) card.classList.add("fresh");   // just appeared
+  nextSeen.add(o.address);
   return card;
 }
 function pctChip(v, label) { return chip((label ? label + " " : "") + (v >= 0 ? "+" : "") + v.toFixed(0) + "%", v > 0 ? "g" : v < 0 ? "r" : ""); }
@@ -609,17 +615,16 @@ function drawCoinChart(cvs, o, trades, k) {
   for (const r of document.querySelectorAll(".cv-cols .ev")) r.classList.toggle("lit", +r.dataset.t <= tNow && +r.dataset.t > tNow - 3600);
 }
 function nearRow(p) {
-  const row = el("div", "row"), top = el("div", "top");
-  top.append(el("span", "sym", "$" + p.symbol), badge("pump.fun", "BONDING"), el("span", "score", "~" + p.progress.toFixed(0) + "%"));
-  const sub = el("div", "sub", "MC " + money(p.mcap) + " · 1h vol " + money(p.v1h) + " · " + p.buys1h + " buys / " + p.sells1h + " sells");
-  const bar = el("div", "bar"), f = el("i", p.progress >= 85 ? "hot" : "amber"); f.style.width = p.progress + "%"; bar.append(f);
-  row.append(top, sub, bar); links(row, {url: p.url, address: p.address, pair: p.pool, chain: "solana"}); return row;
+  const o = {...p, address: p.address, pair: p.pool, chain: "solana", age_h: null};
+  const chips = [chip("curve ~" + p.progress.toFixed(0) + "%", p.progress >= 85 ? "g" : "a", "estimated bonding-curve progress"),
+                 chip("1h vol " + money(p.v1h)), chip("▲" + p.buys1h + " ▼" + p.sells1h, p.buys1h >= p.sells1h ? "g" : "r")];
+  return coinCard(o, {ring: p.progress >= 85 ? "call" : "", badges: [badge("pump.fun", "BONDING")], chips, right: mvLines(o)});
 }
 function migRow(m) {
-  const row = el("div", "row"), top = el("div", "top");
-  top.append(el("span", "sym", "$" + m.symbol), badge(m.chain, "chain"), badge(m.dex, "MIGRATED"), el("span", "score", ago(m.time)));
-  row.append(top, el("div", "sub", "Migrated " + m.age_min + "m before we saw it · MC " + money(m.mcap) + " · Liq " + money(m.liq) + " · " + m.note));
-  links(row, m); return row;
+  const o = {...m, age_h: m.age_min != null ? m.age_min / 60 : null};
+  const chips = [chip("seen " + ago(m.time)), chip("liq " + money(m.liq), m.mcap && m.liq / m.mcap < 0.05 ? "r" : "")];
+  if (m.note) chips.push(chip(m.note, m.note.startsWith("score") ? "a" : "r"));
+  return coinCard(o, {badges: [badge(m.dex, "MIGRATED")], chips, right: mvLines(o)});
 }
 function tweetRow(t) {
   const row = el("div", "row"), top = el("div", "top");
@@ -639,6 +644,7 @@ function statChip(name, s) {
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .18); } catch (e) {} }
 
 function render(s) {
+  nextSeen = new Set();
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; plans = s.plans || {}; taken = new Set(s.taken || []);
   if (s.mode) showMode(s.mode);
   if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
@@ -693,6 +699,7 @@ function render(s) {
   migs.append(el("h3", "", "Just migrated"));
   if (!s.migrations.length) migs.append(el("div", "empty", "No fresh migrations seen yet."));
   s.migrations.forEach(m => migs.append(migRow(m))); migs.scrollTop = top;
+  seenCoins = seenCoins === null ? nextSeen : new Set([...seenCoins, ...nextSeen]);
   const x = s.twitter; $("xN").textContent = x.enabled ? x.accounts + " followed" : "";
   fill("tweets", s.tweets, tweetRow, x.error || (x.enabled ? "No new posts from your callers yet." : "Add the Telegram caller channels you follow in Settings (free). X accounts work too with an X API token."));
   fill("log", s.log, l => { const r = el("div", "row"); r.append(el("div", "sub", ago(l.time)), el("div", "log", l.text)); return r; }, "Alerts will be listed here.");
@@ -737,7 +744,7 @@ function showView(v) {
   if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
   document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
-  $("stats").style.display = v === "dash" ? "" : "none";
+  $("stats").style.display = "none";   // main screen = Paper/Real + callouts; results live in Paper and P&L
   if (v === "journal") loadJournal();
   if (v === "journal") loadPnl();
 }
