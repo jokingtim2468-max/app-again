@@ -580,7 +580,10 @@ class Monitor:
         from . import modeltrain
         try:
             charts = modeltrain.load_charts(self.data_dir, now)
-            res = modeltrain.run(charts, self.data_dir, now, self.data_dir / "models" / "coinmodel.json")
+            from . import simday                      # simulated normal days: training only, never judged on
+            extra = simday.simulate_days(5, seed=int(now // 86400)) if len(charts) >= 20 else None   # only worth it with real charts to judge on
+            res = modeltrain.run(charts, self.data_dir, now, self.data_dir / "models" / "coinmodel.json",
+                                 extra_train=extra)
             self.decisions.write("coinmodel", now, adopted=res["adopted"], threshold=res.get("threshold"),
                                  coins=res.get("coins"))
             return res

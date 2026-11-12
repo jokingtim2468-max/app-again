@@ -2265,6 +2265,7 @@ class SimDayTests(unittest.TestCase):
                 self.assertLessEqual(l, min(o, cl))
 
     def test_coinmodel_features_on_candles(self):
+        import math
         from callout_master import coinmodel
         for c in self.sample[:20]:
             vecs = [coinmodel.features(c["candles"], i, c["supply"]) for i in range(len(c["candles"]))]
