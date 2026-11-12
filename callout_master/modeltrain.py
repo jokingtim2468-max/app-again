@@ -324,22 +324,29 @@ def restore_prev(folder: Path) -> None:
 
 
 def run(coin_charts: list[dict], folder: Path, now: float | None = None,
-        current_model_path: Path | None = None) -> dict:
-    """One training run. Returns {adopted, report, threshold, model, buy_every_chance, current,
-    basebreak, auc_test, ...}; writes the report, and the model only if it is adopted."""
+        current_model_path: Path | None = None, extra_train: list[dict] | None = None) -> dict:
+    """One training run. Returns {adopted, kept, report, threshold, model, buy_every_chance, current,
+    basebreak, auc_test, ...}; writes the report, and the model only if it is adopted.
+
+    extra_train (e.g. simulated markets) adds TRAINING examples only: it never reaches the threshold,
+    the test window or the adoption check, which use the real held-out charts alone. The new model is
+    always compared with the current one on the same test days; the current one stays unless the new
+    one beats it by MIN_EDGE_PTS."""
     now = now or time.time()
     day = lambda t: time.strftime("%b %d", time.gmtime(t))
     coins = [c for c in coin_charts if len(c["candles"]) >= MIN_CANDLES]
     if len(coins) < MIN_COINS:
-        return {"adopted": False, "threshold": None, "coins": len(coins),
+        return {"adopted": False, "kept": "none", "threshold": None, "coins": len(coins),
                 "report": f"Only {len(coins)} coins have 4-hour history (need {MIN_COINS}). No model trained."}
     end = max(c["candles"][-1][0] for c in coins)
     cutoff = end - TEST_DAYS * 86400
-    train, test = build_examples(coins, cutoff)
+    train, test = build_examples(coins, cutoff)            # real charts only: train and judged
+    extra = build_all_examples([c for c in (extra_train or []) if len(c["candles"]) >= MIN_CANDLES])
     if len(train) < MIN_TRAIN_EXAMPLES or len(test) < 100:
-        return {"adopted": False, "threshold": None, "coins": len(coins),
+        return {"adopted": False, "kept": "none", "threshold": None, "coins": len(coins),
                 "report": f"Not enough finished examples ({len(train)} to train on, {len(test)} to test on)."}
-    fit_rows = random.Random(7).sample(train, MAX_ROWS) if len(train) > MAX_ROWS else train
+    fit_pool = train + extra                               # extra examples enter the fit only
+    fit_rows = random.Random(7).sample(fit_pool, MAX_ROWS) if len(fit_pool) > MAX_ROWS else fit_pool
     spec, gains = fit([r[2] for r in fit_rows], [r[3] for r in fit_rows])
     model = coinmodel.Model(spec)
     tr_scores = {(k, i): model.predict(x) for k, i, x, _ in train}
@@ -384,6 +391,11 @@ def run(coin_charts: list[dict], folder: Path, now: float | None = None,
         won = "-" if st["won_pct"] is None else f"{st['won_pct']:.0f}%"
         lines.append(f"| {name} | {st['trades']} | {st['avg_pct']:+.1f}% | {won} | ${st['net_usd']:+,.0f} |")
     lines += [""]
+    if current is not None:
+        lines.append(f"Same test days: new model {m_st['avg_pct']:+.1f}% a trade ({m_st['trades']} trades) vs current model "
+                     f"{cur_st['avg_pct']:+.1f}% ({cur_st['trades']} trades). The "
+                     + ("NEW model is kept." if adopted else "CURRENT model stays."))
+        lines.append("")
     if adopted:
         lines.append(f"ADOPTED: the model beat buying every chance by {m_st['avg_pct'] - base_st['avg_pct']:+.1f} points and the "
                      f"current model by {m_st['avg_pct'] - cur_st['avg_pct']:+.1f} points per trade on the test window. "
@@ -411,6 +423,8 @@ def run(coin_charts: list[dict], folder: Path, now: float | None = None,
         (Path(folder) / "reports" / f"model-{time.strftime('%Y-%m-%d', time.localtime(now))}.md").write_text(text, encoding="utf-8")
     except OSError:
         pass
-    return {"adopted": adopted, "report": text, "threshold": thr, "coins": len(coins), "at": now,
+    kept = "new" if adopted else ("current" if current is not None else "none")
+    return {"adopted": adopted, "kept": kept, "report": text, "threshold": thr, "coins": len(coins), "at": now,
+            "extra_examples": len(extra),
             "model": m_st, "buy_every_chance": base_st, "current": cur_st, "basebreak": bb_st,
             "auc_test": auc_te}

@@ -2087,5 +2087,123 @@ class LinuxUpdateTests(unittest.TestCase):
                 proc.kill()
 
 
+def _walk_coins(n, seed, drift, candles=600):
+    """Synthetic 4h charts: random walks (drift 0 = no signal at all). Same shape as real chart coins."""
+    import math
+    import random
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        p = 10 ** rng.uniform(-6, -3)
+        prev, t0, cs = p, 1_700_000_000 + rng.randint(0, 10 ** 6), []
+        for k in range(candles):
+            c = prev * math.exp(rng.gauss(drift, 0.06))
+            o = prev
+            cs.append([t0 + k * 14400, o, max(o, c) * (1 + abs(rng.gauss(0, 0.02))),
+                       min(o, c) * (1 - abs(rng.gauss(0, 0.02))), c, rng.lognormvariate(9, 1)])
+            prev = c
+        out.append({"symbol": f"C{len(out)}", "candles": cs, "supply": 10 ** rng.uniform(7, 9), "price": p,
+                    "liq": 10 ** rng.uniform(4, 6)})
+    return out
+
+
+class CoinModelTests(unittest.TestCase):
+    def test_trainer_learns_a_pattern_and_the_app_loads_its_json(self):
+        import random
+        from callout_master import coinmodel, modeltrain
+        rng = random.Random(3)
+        X = [[rng.random() for _ in coinmodel.FEATURES] for _ in range(1600)]
+        y = [1 if (x[4] > 0.5 and x[7] > 0.5) else 0 for x in X]     # the pattern to learn
+        spec, gains = modeltrain.fit(X[:1200], y[:1200], trees=40)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            path = Path(d) / "m.json"
+            path.write_text(json.dumps({**spec, "threshold": 0.5}))
+            model = coinmodel.Model.load(path)
+        self.assertIsNotNone(model)
+        held = list(zip(X[1200:], y[1200:]))
+        acc = sum((model.predict(x) >= 0.5) == bool(t) for x, t in held) / len(held)
+        self.assertGreater(acc, 0.95)
+        signal = gains[4] + gains[7]
+        self.assertGreater(signal, 5 * (sum(gains) - signal) / (len(gains) - 2))   # the trees found the two features
+
+    def test_adoption_needs_enough_trades_and_an_edge_over_both_rivals(self):
+        from callout_master import modeltrain as mt
+        st = lambda n, avg: {"trades": n, "avg_pct": avg, "won_pct": 50, "net_usd": 0}
+        self.assertTrue(mt.adopt_ok(st(10, 13.0), st(50, 10.0), st(20, 5.0)))
+        self.assertFalse(mt.adopt_ok(st(10, 12.9), st(50, 10.0), st(20, 5.0)))   # short of +3 points
+        self.assertFalse(mt.adopt_ok(st(9, 40.0), st(50, 10.0), st(20, 5.0)))    # too few trades
+        self.assertFalse(mt.adopt_ok(st(30, 20.0), st(50, 10.0), st(20, 18.0)))  # beats buying all, not the current
+
+    def test_model_with_no_signal_is_not_adopted(self):
+        from callout_master import modeltrain
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            res = modeltrain.run(_walk_coins(45, seed=5, drift=0.0), Path(d), now=1_794_400_000)
+            self.assertFalse(res["adopted"], res["report"])
+            self.assertFalse((Path(d) / "models" / "coinmodel.json").exists())
+            self.assertIn("NOT ADOPTED", res["report"])
+            self.assertTrue(list((Path(d) / "reports").glob("model-*.md")))
+
+    def test_extra_training_data_never_reaches_the_test_set(self):
+        import re
+        from callout_master import modeltrain
+        real = _walk_coins(45, seed=5, drift=0.004)
+        extra = _walk_coins(20, seed=9, drift=0.02)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d1, TemporaryDirectory(ignore_cleanup_errors=True) as d2:
+            a = modeltrain.run(real, Path(d1), now=1_794_400_000)
+            b = modeltrain.run(real, Path(d2), now=1_794_400_000, extra_train=extra)
+        self.assertGreater(b["extra_examples"], 0)
+        self.assertEqual(a["buy_every_chance"], b["buy_every_chance"])
+        self.assertEqual(a["basebreak"], b["basebreak"])
+        tested = lambda r: re.search(r"tested on (\d+) examples", r["report"]).group(1)
+        self.assertEqual(tested(a), tested(b))
+
+    def test_new_model_is_compared_with_the_current_one_and_the_better_one_stays(self):
+        from callout_master import coinmodel, modeltrain
+        real = _walk_coins(45, seed=5, drift=0.0)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            cur = Path(d) / "models" / "coinmodel.json"
+            cur.parent.mkdir()
+            spec = {"features": coinmodel.FEATURES, "init": -5.0, "learning_rate": 0.1, "trees": [], "threshold": 0.5}
+            cur.write_text(json.dumps(spec))
+            res = modeltrain.run(real, Path(d), now=1_794_400_000, current_model_path=cur)
+            self.assertIn("Same test days", res["report"])
+            self.assertIn(res["kept"], ("new", "current"))
+            if res["adopted"]:
+                self.assertEqual(res["kept"], "new")
+            else:
+                self.assertEqual(res["kept"], "current")
+                self.assertEqual(json.loads(cur.read_text()), spec)     # the current model is untouched
+
+
+class CoinModelLiveTests(unittest.TestCase):
+    def test_swing_buy_below_the_model_threshold_is_skipped(self):
+        from callout_master import decisions as dl
+        for init, expect_buy in ((-5.0, False), (5.0, True)):   # model chance ~0.7% vs ~99%, bar 50%
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                from callout_master import coinmodel
+                runner = SwingTests().runner()
+                src = FakeSource()
+                src.discover = lambda chains: {}
+                src.trending = [{"pool": "POOL1", "token": "SWINGTOKEN"}]
+                src.chart = runner[:60]
+                src.fetch_pairs = lambda chain, addrs: {a: pair(baseToken={"address": a, "symbol": "SWG", "name": "s"},
+                                                                priceUsd=str(runner[59][4]), fdv=runner[59][4] * 1e6,
+                                                                marketCap=runner[59][4] * 1e6, pairAddress="POOL1") for a in addrs}
+                now = time.time()
+                c4 = [[now - 20000 - 14400 * (199 - k), 1.0, 1.05, 0.95, 1.0 + 0.001 * k, 1000.0] for k in range(200)]
+                src.candles_4h = lambda pool, fetch=None: c4
+                (Path(d) / "models").mkdir()
+                (Path(d) / "models" / "coinmodel.json").write_text(json.dumps(
+                    {"features": coinmodel.FEATURES, "init": init, "learning_rate": 0.1, "trees": [], "threshold": 0.5}))
+                m = Monitor(RealConfig(coinmodel_threshold=0.5), Path(d), src=src)
+                m._say = lambda text, **kw: text
+                m.last_swing = 0
+                out = m.swing_tick(now, {})
+                self.assertEqual(bool(out), expect_buy, out)
+                filtered = [r for r in dl.load(Path(d) / "logs", days=1) if r.get("kind") == "filtered"]
+                self.assertEqual(len(filtered), 0 if expect_buy else 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
