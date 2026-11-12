@@ -58,3 +58,17 @@ XAUUSD M1, 2026-07-29 to 2026-11-12, spread 0.20.
 
 It loses even with zero costs, and the spread cuts the profit factor further. A 1-second hold would be worse: gold's typical 1-second move ($0.05–0.20) is about the same as the spread ($0.17), so every trade starts nearly a full average move behind.
 Conclusion: don't build this. The swing edge only shows up when a trade is held for the whole swing (GoldSwingTrend).
+
+## Round 5: US forex broker check (run 2026-11-12)
+US retail accounts (CFTC/NFA rules) can't trade spot gold CFDs; US gold is futures only. So I tested the turtle swing on US forex majors at US-typical spreads (1.5 pips; 1.5 pips on JPY too).
+
+| Pair | TF | Period | Trades | PF after spread |
+|---|---|---|---|---|
+| EURUSD | H4 | 2023-08 to 2026-11 | 129 | 0.79 |
+| GBPUSD | H4 | 2023-08 to 2026-11 | 121 | 0.78 |
+| AUDUSD | H4 | 2023-08 to 2026-11 | 120 | 0.79 |
+| USDJPY | H4 | 2023-08 to 2026-11 | 118 | 0.86 |
+| USDJPY | H1 | 2024-12 to 2026-11 | 300 | 0.89 |
+
+No forex major has an edge with this method. The gold edge doesn't carry over to forex.
+US constraints: 50:1 leverage on majors, FIFO, no hedging. MT5 brokers for US clients: tastyfx, FOREX.com ($100 minimum), OANDA.
