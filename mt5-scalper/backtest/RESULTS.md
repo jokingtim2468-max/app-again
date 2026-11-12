@@ -46,3 +46,15 @@ Using "the smallest trade's % at $100" for every balance would mean about 36% ri
 The EA uses a fixed % (default 1%) at every balance and **skips** a trade when the minimum lot would risk more than 3%.
 - Standard account: needs about $1,200 (at the 3% cap) to $3,600 (at 1%) to trade.
 - **Cent account** (USC; 0.01 lot = 0.01 oz): $100 can trade at 1% risk with the same EA unchanged.
+
+## Experiment round 4: micro-scalping with the H1 swing (run 2026-11-12)
+The request was 1-second trades in the H1 swing direction at 1% risk. MT5 exports nothing shorter than M1, so I tested the closest version possible:
+H1 turtle bias (20-bar break plus EMA200), entering on an M1 pullback candle and exiting after **one M1 bar**, with a 1×ATR stop and 1% risk.
+XAUUSD M1, 2026-07-29 to 2026-11-12, spread 0.20.
+
+| Trades | Win % | PF zero-cost | PF with spread | Return @1% risk | Max DD |
+|---|---|---|---|---|---|
+| 2,674 | 40.0 | 0.76 | **0.52** | **-98%** | 98% |
+
+It loses even with zero costs, and the spread cuts the profit factor further. A 1-second hold would be worse: gold's typical 1-second move ($0.05–0.20) is about the same as the spread ($0.17), so every trade starts nearly a full average move behind.
+Conclusion: don't build this. The swing edge only shows up when a trade is held for the whole swing (GoldSwingTrend).
