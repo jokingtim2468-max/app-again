@@ -8,26 +8,25 @@
   // Core method names, dotted paths resolved by main.js. Change here only.
   const M = {
     getSettings: 'store.getSettings',
-    saveSettings: 'store.saveSettings',
-    listLeads: 'store.listLeads',
-    listDrafts: 'store.listDrafts',
-    listAnnouncements: 'store.listAnnouncements',
+    saveSettings: 'store.updateSettings',
+    listLeads: 'leads.listAll',
+    listDrafts: 'drafts.list',
+    listAnnouncements: 'announce.triggers.list',
     llmAvailable: 'llm.isAvailable',
+    testOllama: 'llm.listModels',
     ytSearch: 'leads.youtube.search',
     ttImport: 'leads.tiktok.importFromText',
     ttSearchUrls: 'leads.tiktok.searchUrls',
     dcImport: 'leads.discord.importFromText',
-    addCompose: 'announce.compose',
-    updateAnnouncement: 'announce.update',
-    publishAnnouncement: 'announce.publish',
+    addCompose: 'announce.triggers.submit',
+    updateAnnouncement: 'announce.triggers.updateText',
+    publishAnnouncement: 'announce.triggers.publish',
     triggersStart: 'announce.triggers.start',
     triggersStop: 'announce.triggers.stop',
     triggersStatus: 'announce.triggers.status',
     generateDraft: 'drafts.generate',
     updateDraft: 'drafts.update',
-    approveDraft: 'drafts.approve',
-    markDraftSent: 'drafts.markSent',
-    markDraftReplied: 'drafts.markReplied',
+    setDraftStatus: 'drafts.setStatus',
     recentLogs: 'logger.getRecent',
     convList: 'conversations.list',
     convGet: 'conversations.get',
@@ -39,7 +38,6 @@
     skillGet: 'skills.get',
     skillSave: 'skills.save',
     skillRemove: 'skills.remove',
-    testOllama: 'llm.test',
     testDiscord: 'announce.discordWebhook.test',
     testTelegram: 'announce.telegram.test',
   };
@@ -59,12 +57,13 @@
   const SETTINGS_SCHEMA = [
     { group: 'General', fields: [
       { key: 'gameName', label: 'Game name', type: 'text' },
+      { key: 'gamePitch', label: 'Game pitch (one or two sentences)', type: 'text' },
       { key: 'keywords', label: 'Search keywords (comma separated)', type: 'list' },
-      { key: 'autoPostAnnouncements', label: 'Auto-post announcements without approval', type: 'bool' },
+      { key: 'autoPostAnnouncements', label: 'Post announcements without approval', type: 'bool' },
     ] },
     { group: 'Local AI (Ollama)', fields: [
       { key: 'ollamaUrl', label: 'Ollama URL', type: 'text', placeholder: 'http://127.0.0.1:11434' },
-      { key: 'ollamaModel', label: 'Model', type: 'text', placeholder: 'qwen3:8b' },
+      { key: 'ollamaModel', label: 'Model', type: 'text', placeholder: 'qwen3:4b' },
     ] },
     { group: 'YouTube (optional)', fields: [
       { key: 'youtubeApiKey', label: 'YouTube Data API key', type: 'secret' },
@@ -78,15 +77,16 @@
       { key: 'telegramChannelId', label: 'Channel ID for posts', type: 'text' },
     ] },
     { group: 'Email', fields: [
-      { key: 'emailSmtpHost', label: 'SMTP host', type: 'text' },
-      { key: 'emailSmtpPort', label: 'SMTP port', type: 'number' },
-      { key: 'emailSmtpUser', label: 'SMTP user', type: 'text' },
-      { key: 'emailSmtpPass', label: 'SMTP password', type: 'secret' },
-      { key: 'emailImapHost', label: 'IMAP host', type: 'text' },
-      { key: 'emailImapPort', label: 'IMAP port', type: 'number' },
-      { key: 'emailImapUser', label: 'IMAP user', type: 'text' },
-      { key: 'emailImapPass', label: 'IMAP password', type: 'secret' },
-      { key: 'emailAllowedSender', label: 'Allowed sender address (only this one can send commands)', type: 'text' },
+      { key: 'smtp.host', label: 'SMTP host', type: 'text' },
+      { key: 'smtp.port', label: 'SMTP port', type: 'number' },
+      { key: 'smtp.user', label: 'SMTP user', type: 'text' },
+      { key: 'smtp.pass', label: 'SMTP password', type: 'secret' },
+      { key: 'smtp.from', label: 'From address', type: 'text' },
+      { key: 'imap.host', label: 'IMAP host', type: 'text' },
+      { key: 'imap.port', label: 'IMAP port', type: 'number' },
+      { key: 'imap.user', label: 'IMAP user', type: 'text' },
+      { key: 'imap.pass', label: 'IMAP password', type: 'secret' },
+      { key: 'allowedEmailSender', label: 'Allowed sender address (only this one can send commands)', type: 'text' },
     ] },
   ];
 
@@ -195,6 +195,26 @@
       ta.remove();
       return ok;
     }
+  }
+
+  function countOf(v) {
+    if (typeof v === 'number') return v;
+    if (Array.isArray(v)) return v.length;
+    return null;
+  }
+
+  function getPath(obj, path) {
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  }
+
+  function setPath(obj, path, value) {
+    const keys = path.split('.');
+    let o = obj;
+    keys.slice(0, -1).forEach((k) => {
+      if (!o[k] || typeof o[k] !== 'object') o[k] = {};
+      o = o[k];
+    });
+    o[keys[keys.length - 1]] = value;
   }
 
   // Dotted helpers for settings keywords (accepts array or comma string).
@@ -324,7 +344,7 @@
         await withBusy(e.currentTarget, async () => {
           try {
             const res = await api.browser.capture();
-            const added = res && res.result && typeof res.result.added === 'number' ? res.result.added : null;
+            const added = countOf(res && res.result && res.result.added);
             const found = res ? res.found : 0;
             toast(added === null
               ? `Captured ${found} profile${found === 1 ? '' : 's'} from this page`
@@ -439,12 +459,12 @@
         const submit = $('button[type=submit]', f);
         await withBusy(submit, async () => {
           const opts = {
-            keywords: f.keywords.value.trim(),
-            minSubs: Number(f.minSubs.value) || 0,
-            maxSubs: Number(f.maxSubs.value) || 0,
+            keywords: f.keywords.value.split(',').map((k) => k.trim()).filter(Boolean),
+            minSubscribers: Number(f.minSubs.value) || 0,
+            maxSubscribers: Number(f.maxSubs.value) || 0,
           };
           const res = await call(M.ytSearch, opts);
-          const n = Array.isArray(res) ? res.length : (res && res.length) || 0;
+          const n = countOf(res && res.added !== undefined ? res.added : res) || 0;
           toast(`YouTube search found ${n} channel${n === 1 ? '' : 's'}`, 'success');
           this.refresh();
         }).catch(() => {});
@@ -467,7 +487,7 @@
       }
       await withBusy(button, async () => {
         const res = await call(method, text);
-        const added = res && typeof res.added === 'number' ? res.added : null;
+        const added = countOf(res && res.added);
         toast(added === null ? 'Import finished' : `Imported ${added} ${platform} lead${added === 1 ? '' : 's'}`, 'success');
         field.value = '';
         this.refresh();
@@ -544,8 +564,8 @@
 
     card(d) {
       const lead = this.leads.get(d.leadId) || {};
-      const textarea = el('textarea', { class: 'textarea draft-text', rows: 5, 'data-field': 'text', value: d.text || '' });
-      textarea.value = d.text || '';
+      const textarea = el('textarea', { class: 'textarea draft-text', rows: 5, 'data-field': 'text', value: d.body || '' });
+      textarea.value = d.body || '';
       return el('article', { class: 'panel draft', dataset: { id: d.id } }, [
         el('div', { class: 'panel-head' }, [
           el('div', null, [
@@ -578,11 +598,11 @@
 
       await withBusy(btn, async () => {
         if (action === 'save') {
-          await call(M.updateDraft, id, { text });
+          await call(M.updateDraft, id, { body: text });
           toast('Draft saved', 'success');
         } else if (action === 'approve') {
-          await call(M.updateDraft, id, { text });
-          await call(M.approveDraft, id);
+          await call(M.updateDraft, id, { body: text });
+          await call(M.setDraftStatus, id, 'approved');
           toast('Approved. You can copy it now.', 'success');
         } else if (action === 'copy-open') {
           const ok = await copyText(text);
@@ -590,10 +610,10 @@
           if (url) await api.openExternal(url);
           toast(ok ? 'Copied. Paste it in the profile yourself, then mark it sent.' : 'Could not copy. Select the text and copy it.', ok ? 'success' : 'error');
         } else if (action === 'sent') {
-          await call(M.markDraftSent, id);
+          await call(M.setDraftStatus, id, 'sent');
           toast('Marked as sent', 'success');
         } else if (action === 'replied') {
-          await call(M.markDraftReplied, id);
+          await call(M.setDraftStatus, id, 'replied');
           toast('Marked as replied', 'success');
         }
       }).catch(() => {});
@@ -621,7 +641,7 @@
         const text = f.text.value.trim();
         if (!text) return;
         await withBusy($('button[type=submit]', f), async () => {
-          await call(M.addCompose, text);
+          await call(M.addCompose, text, 'manual');
           f.text.value = '';
           toast('Added to pending', 'success');
           this.refresh();
@@ -646,11 +666,9 @@
       badge.dataset.state = running ? 'running' : 'stopped';
       $('.badge-text', badge).textContent = running ? 'Running' : 'Stopped';
       const rows = [
-        ['Telegram', status.telegram ? 'on' : 'off'],
-        ['Email', status.email ? 'on' : 'off'],
-        ['Auto-post', status.autoPost ? 'on' : 'off'],
+        ['Telegram', status.telegramConfigured ? 'configured' : 'not set'],
+        ['Email', status.emailConfigured ? 'configured' : 'not set'],
       ];
-      if (status.lastMessageAt) rows.push(['Last message', fmtTime(status.lastMessageAt)]);
       $('#listener-status').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
     },
 
@@ -693,10 +711,10 @@
       const text = $('.announce-text', card).value;
       await withBusy(btn, async () => {
         if (btn.dataset.action === 'save') {
-          await call(M.updateAnnouncement, id, { text });
+          await call(M.updateAnnouncement, id, text);
           toast('Saved', 'success');
         } else {
-          await call(M.updateAnnouncement, id, { text });
+          await call(M.updateAnnouncement, id, text);
           await call(M.publishAnnouncement, id);
           toast('Published', 'success');
         }
@@ -720,12 +738,12 @@
       const form = $('#settings-form');
       form.replaceChildren(...SETTINGS_SCHEMA.map((group) => el('article', { class: 'panel' }, [
         el('h2', { class: 'panel-title', text: group.group }),
-        ...group.fields.map((f) => this.field(f, settings[f.key])),
+        ...group.fields.map((f) => this.field(f, getPath(settings, f.key))),
       ])));
     },
 
     field(f, value) {
-      const id = 'set-' + f.key;
+      const id = 'set-' + f.key.replace(/\./g, '-');
       if (f.type === 'bool') {
         return el('label', { class: 'toggle', for: id }, [
           el('input', { id, name: f.key, type: 'checkbox', checked: Boolean(value), 'data-type': 'bool' }),
@@ -743,16 +761,18 @@
     },
 
     collect() {
-      const out = { ...settingsCache };
+      const patch = {};
       for (const input of $$('#settings-form [name]')) {
         const key = input.name;
         const type = input.dataset.type;
-        if (type === 'bool') out[key] = input.checked;
-        else if (type === 'number') out[key] = input.value === '' ? null : Number(input.value);
-        else if (type === 'list') out[key] = input.value.split(',').map((s) => s.trim()).filter(Boolean);
-        else out[key] = input.value.trim();
+        let value;
+        if (type === 'bool') value = input.checked;
+        else if (type === 'number') value = input.value === '' ? null : Number(input.value);
+        else if (type === 'list') value = input.value.split(',').map((s) => s.trim()).filter(Boolean);
+        else value = input.value.trim();
+        setPath(patch, key, value);
       }
-      return out;
+      return patch;
     },
 
     async refresh() {
@@ -762,9 +782,9 @@
 
     async save(button) {
       await withBusy(button, async () => {
-        const next = this.collect();
-        await call(M.saveSettings, next);
-        settingsCache = next;
+        const patch = this.collect();
+        await call(M.saveSettings, patch);
+        settingsCache = await quiet(M.getSettings, settingsCache);
         toast('Settings saved', 'success');
         checkOllama();
       }).catch(() => {});
@@ -876,7 +896,7 @@
       const list = Array.isArray(links) ? links.slice(0, 12) : [];
       $('#tt-hashtags').replaceChildren(...list.map((link) => {
         const url = typeof link === 'string' ? link : link.url;
-        const label = typeof link === 'string' ? link : (link.tag || link.label || url);
+        const label = typeof link === 'string' ? link : (link.keyword || link.tag || link.label || url);
         return el('button', {
           class: 'chip', type: 'button', text: label, title: url,
           on: { click: () => api.openExternal(url).catch((err) => toast(err.message, 'error')) },

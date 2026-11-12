@@ -20,11 +20,11 @@ function mockApi() {
   ];
   const drafts = [
     { id: 'd1', name: 'Sunny Arcade', handle: '@sunnyarcade', url: 'https://www.tiktok.com/@sunnyarcade', status: 'draft',
-      text: 'Hi Sunny! Monkee Mystery is a small detective game with a night-market map. Your puzzle streams fit it well. Want an early build key?' },
+      body: 'Hi Sunny! Monkee Mystery is a small detective game with a night-market map. Your puzzle streams fit it well. Want an early build key?' },
     { id: 'd2', name: 'Pixel Lantern', handle: '@pixellantern', url: 'https://www.tiktok.com/@pixellantern', status: 'draft',
-      text: 'Hey Pixel, love the lantern-lit level design in your last video. We are launching a mystery game next month and think your audience would enjoy it.' },
+      body: 'Hey Pixel, love the lantern-lit level design in your last video. We are launching a mystery game next month and think your audience would enjoy it.' },
     { id: 'd3', name: 'Retro Kestrel', handle: '@retrokestrel', url: 'https://www.tiktok.com/@retrokestrel', status: 'sent',
-      text: 'Hi! Retro Kestrel, your retro horror playthroughs are great. Monkee Mystery is a pre-release game with a similar tone. Happy to share a demo.' },
+      body: 'Hi! Retro Kestrel, your retro horror playthroughs are great. Monkee Mystery is a pre-release game with a similar tone. Happy to share a demo.' },
   ];
   const convDetail = {
     id: 'c1',
@@ -43,9 +43,9 @@ function mockApi() {
     ],
   };
   const skills = [
-    { name: 'Outreach DM', description: 'Short, specific creator messages', source: 'builtin' },
-    { name: 'Emoji Announcements', description: 'Launch posts with emoji', source: 'builtin' },
-    { name: 'Partner Recap', description: 'Weekly partner summary', source: 'user' },
+    { id: 'outreach-dm', name: 'Outreach DM', description: 'Short, specific creator messages', source: 'builtin' },
+    { id: 'emoji-announcements', name: 'Emoji Announcements', description: 'Launch posts with emoji', source: 'builtin' },
+    { id: 'partner-recap', name: 'Partner Recap', description: 'Weekly partner summary', source: 'user' },
   ];
   const logs = [
     { ts: new Date(now - 60000).toISOString(), level: 'info', module: 'llm', message: 'Ollama available: true' },
@@ -60,10 +60,11 @@ function mockApi() {
     'conversations.get': () => convDetail,
     'skills.list': () => skills,
     'logger.getRecent': () => logs,
-    'store.listLeads': () => [],
-    'store.listDrafts': () => drafts,
-    'store.listAnnouncements': () => [],
+    'leads.listAll': () => [],
+    'drafts.list': () => drafts,
+    'announce.triggers.list': () => [],
     'leads.tiktok.searchUrls': () => [],
+    'leads.listAll': () => [],
   };
   window.api = {
     call: (p, ...args) => Promise.resolve(handlers[p] ? handlers[p](...args) : []),

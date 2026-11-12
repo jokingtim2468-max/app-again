@@ -1,4 +1,5 @@
-/* Skills view: list markdown skills, edit user skills, create a new one.
+/* Skills view: list markdown skills, edit user skills, create one.
+ * Core keys skills by id. Saving sends full markdown with frontmatter (id must match).
  * Built-in skills are read-only; "Duplicate as my skill" makes an editable copy. */
 (function () {
   'use strict';
@@ -6,27 +7,51 @@
   const MM = window.MM;
   const { M, el, $, call, quiet, toast, withBusy } = MM;
   const md = window.Markdown;
+  const ID_OK = /^[a-z0-9][a-z0-9-]{0,60}$/;
 
-  const S = { skills: [], selected: null, dirty: false };
+  const S = { skills: [], current: null, dirty: false };
 
   const form = () => $('#skill-form');
 
-  function normalize(s) {
-    return {
-      name: String(s.name || '').trim(),
-      description: s.description || '',
-      body: s.body || s.content || '',
-      source: s.source || (s.builtin ? 'builtin' : 'user'),
-    };
+  function slug(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'my-skill';
+  }
+
+  function uniqueId(base) {
+    let id = base;
+    let n = 2;
+    while (S.skills.some((s) => s.id === id)) id = `${base.replace(/-\d+$/, '')}-${n++}`;
+    return id;
+  }
+
+  // Frontmatter in the same shape core's toMarkdown writes.
+  function toMarkdown(skill) {
+    const esc = (v) => String(v || '').replace(/\r?\n/g, ' ').replace(/"/g, "'");
+    return [
+      '---',
+      `id: ${skill.id}`,
+      `name: "${esc(skill.name)}"`,
+      `description: "${esc(skill.description)}"`,
+      'default: false',
+      '---',
+      '',
+      String(skill.body || '').trim(),
+      '',
+    ].join('\n');
   }
 
   async function refresh() {
     const rows = await quiet(M.skillList, []);
-    S.skills = (Array.isArray(rows) ? rows : []).map((s) => normalize(typeof s === 'string' ? { name: s } : s));
+    S.skills = (Array.isArray(rows) ? rows : []).map((s) => ({
+      id: s.id || s.name,
+      name: s.name || s.id,
+      description: s.description || '',
+      source: s.source || 'user',
+    }));
     renderList();
-    if (S.selected) {
-      const again = S.skills.find((s) => s.name === S.selected.name);
-      if (again) select(again.name, false);
+    if (S.current && !S.dirty) {
+      const again = S.skills.find((s) => s.id === S.current.id);
+      if (again) await select(again.id);
       else showEmpty();
     }
     if (MM.chat && MM.chat.refreshSkills) MM.chat.refreshSkills();
@@ -38,47 +63,53 @@
       list.replaceChildren(el('div', { class: 'empty', text: 'No skills yet.' }));
       return;
     }
-    list.replaceChildren(...S.skills.map((s) => el('button', {
-      class: 'skill-item' + (S.selected && S.selected.name === s.name ? ' is-active' : ''),
-      type: 'button',
-      role: 'option',
-      'aria-selected': S.selected && S.selected.name === s.name ? 'true' : 'false',
-      'data-name': s.name,
-    }, [
-      el('span', { class: 'skill-name', text: s.name }),
-      el('span', { class: 'skill-meta', text: (s.source === 'builtin' ? 'Built-in' : 'Mine') + (s.description ? ' - ' + s.description : '') }),
-    ])));
+    list.replaceChildren(...S.skills.map((s) => {
+      const active = S.current && S.current.id === s.id;
+      return el('button', {
+        class: 'skill-item' + (active ? ' is-active' : ''),
+        type: 'button',
+        role: 'option',
+        'aria-selected': active ? 'true' : 'false',
+        'data-id': s.id,
+      }, [
+        el('span', { class: 'skill-name', text: s.name }),
+        el('span', { class: 'skill-meta', text: (s.source === 'builtin' ? 'Built-in' : 'Mine') + (s.description ? ' - ' + s.description : '') }),
+      ]);
+    }));
   }
 
   function showEmpty() {
-    S.selected = null;
+    S.current = null;
+    S.dirty = false;
     $('#skill-empty').hidden = false;
     form().hidden = true;
     renderList();
   }
 
-  function select(name, announce) {
-    const skill = S.skills.find((s) => s.name === name);
-    if (!skill) return showEmpty();
-    if (S.dirty && announce !== false && !window.confirm('Discard unsaved changes?')) return undefined;
-    S.selected = skill;
-    S.dirty = false;
+  function fill(skill, { builtin, isNew }) {
     const f = form();
     f.name.value = skill.name;
     f.description.value = skill.description;
-    f.body.value = skill.body;
-    const builtin = skill.source === 'builtin';
-    f.name.readOnly = builtin;
-    f.description.readOnly = builtin;
-    f.body.readOnly = builtin;
+    f.body.value = skill.body || '';
+    [f.name, f.description, f.body].forEach((node) => { node.readOnly = builtin; });
     $('#skill-save').hidden = builtin;
-    $('#skill-delete').hidden = builtin;
+    $('#skill-delete').hidden = builtin || isNew;
     $('#skill-duplicate').hidden = !builtin;
     $('#skill-empty').hidden = true;
     f.hidden = false;
     updatePreview();
+  }
+
+  async function select(id) {
+    if (S.dirty && !window.confirm('Discard unsaved changes?')) return;
+    const summary = S.skills.find((s) => s.id === id);
+    if (!summary) return showEmpty();
+    const full = await quiet(M.skillGet, null, id);
+    const body = full && (full.body || full.content) || '';
+    S.current = { ...summary, body, isNew: false };
+    S.dirty = false;
+    fill(S.current, { builtin: summary.source === 'builtin', isNew: false });
     renderList();
-    return undefined;
   }
 
   function updatePreview() {
@@ -86,48 +117,46 @@
   }
 
   function newSkill() {
-    const base = 'my-skill';
-    let name = base;
-    let n = 2;
-    while (S.skills.some((s) => s.name === name)) name = `${base}-${n++}`;
-    S.selected = { name, description: '', body: '# ' + name + '\n\nWrite the instructions the assistant should follow.', source: 'user', isNew: true };
-    const f = form();
-    f.name.value = name;
-    f.description.value = '';
-    f.body.value = S.selected.body;
-    f.name.readOnly = false;
-    f.description.readOnly = false;
-    f.body.readOnly = false;
-    $('#skill-save').hidden = false;
-    $('#skill-delete').hidden = true;
-    $('#skill-duplicate').hidden = true;
-    $('#skill-empty').hidden = true;
-    f.hidden = false;
+    const id = uniqueId('my-skill');
+    S.current = { id, name: id, description: '', body: '# My skill\n\nWrite the instructions the assistant should follow.', source: 'user', isNew: true };
+    fill(S.current, { builtin: false, isNew: true });
     S.dirty = true;
-    updatePreview();
     renderList();
-    f.name.focus();
+    form().name.focus();
+  }
+
+  function duplicate() {
+    if (!S.current) return;
+    const f = form();
+    const id = uniqueId(slug(S.current.id + '-mine'));
+    S.current = { id, name: S.current.name + ' (mine)', description: S.current.description, body: f.body.value, source: 'user', isNew: true };
+    fill(S.current, { builtin: false, isNew: true });
+    S.dirty = true;
+    renderList();
+    form().name.focus();
   }
 
   async function save(button) {
     const f = form();
-    const name = f.name.value.trim();
-    if (!/^[a-z0-9][a-z0-9-]{0,60}$/i.test(name)) {
-      toast('Name: letters, numbers and dashes only', 'error');
+    if (!S.current) return;
+    const id = S.current.isNew ? slug(f.name.value) : S.current.id;
+    if (!ID_OK.test(id)) {
+      toast('Use letters, numbers and dashes for the name', 'error');
       return;
     }
-    const skill = { name, description: f.description.value.trim(), body: f.body.value, source: 'user' };
+    const markdownText = toMarkdown({ id, name: f.name.value.trim() || id, description: f.description.value.trim(), body: f.body.value });
     await withBusy(button, async () => {
-      await call(M.skillSave, skill);
+      await call(M.skillSave, id, markdownText);
       toast('Skill saved', 'success');
     }).catch(() => {});
     S.dirty = false;
+    S.current = null;
     await refresh();
-    select(name, false);
+    await select(id);
   }
 
   async function remove(button) {
-    if (!S.selected || S.selected.source === 'builtin') return;
+    if (!S.current || S.current.isNew) return;
     if (!button.dataset.armed) {
       button.dataset.armed = '1';
       button.textContent = 'Confirm delete';
@@ -138,43 +167,20 @@
       }, 3000);
       return;
     }
-    const name = S.selected.name;
+    const id = S.current.id;
     await withBusy(button, async () => {
-      if (!S.selected.isNew) await call(M.skillRemove, name);
+      await call(M.skillRemove, id);
       toast('Skill deleted', 'success');
     }).catch(() => {});
-    S.selected = null;
     S.dirty = false;
-    await refresh();
     showEmpty();
-  }
-
-  function duplicate() {
-    if (!S.selected) return;
-    const copy = S.selected.name + '-mine';
-    let name = copy;
-    let n = 2;
-    while (S.skills.some((s) => s.name === name)) name = `${copy}-${n++}`;
-    S.selected = { name, description: S.selected.description, body: S.selected.body, source: 'user', isNew: true };
-    const f = form();
-    f.name.value = name;
-    f.description.value = S.selected.description;
-    f.body.value = S.selected.body;
-    f.name.readOnly = false;
-    f.description.readOnly = false;
-    f.body.readOnly = false;
-    $('#skill-save').hidden = false;
-    $('#skill-delete').hidden = true;
-    $('#skill-duplicate').hidden = true;
-    S.dirty = true;
-    updatePreview();
-    f.name.focus();
+    refresh();
   }
 
   function setup() {
     $('#skill-list').addEventListener('click', (e) => {
       const item = e.target.closest('.skill-item');
-      if (item) select(item.dataset.name);
+      if (item) select(item.dataset.id);
     });
     $('#skill-new').addEventListener('click', () => {
       if (S.dirty && !window.confirm('Discard unsaved changes?')) return;
@@ -182,7 +188,7 @@
     });
     const f = form();
     f.addEventListener('input', () => {
-      S.dirty = true;
+      if (!f.body.readOnly) S.dirty = true;
       updatePreview();
     });
     f.addEventListener('submit', (e) => {

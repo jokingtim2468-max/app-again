@@ -304,3 +304,6 @@
   .starters { grid-template-columns: 1fr; }
   .skill-body-grid { grid-template-columns: 1fr; }
 }
+
+.status-posted { color: var(--emerald-hi); }
+.btn.danger { color: var(--red); }

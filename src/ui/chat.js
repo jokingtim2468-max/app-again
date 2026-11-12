@@ -235,6 +235,12 @@
     };
   }
 
+  function resultTitle(evt) {
+    const drafts = extractDrafts(evt.result);
+    if (drafts.length) return `Drafted ${drafts.length} message${drafts.length === 1 ? '' : 's'}`;
+    return evt.summary || evt.name ? String(evt.summary || evt.name).replace(/_/g, ' ') : 'Tool result';
+  }
+
   function stateLabel(status) {
     return status === 'running' ? 'Working' : status === 'error' ? 'Failed' : 'Done';
   }
@@ -282,7 +288,7 @@
     return [];
   }
 
-  function fillToolBody(card) {
+  async function fillToolBody(card) {
     const p = card._parts;
     if (p.body.dataset.filled) return;
     p.body.dataset.filled = '1';
@@ -293,24 +299,27 @@
     }
     const drafts = extractDrafts(t.result);
     if (drafts.length) {
-      p.body.replaceChildren(...drafts.map(draftItem));
+      const leads = await quiet(M.listLeads, []);
+      const byId = new Map(leads.map((l) => [l.id, l]));
+      p.body.replaceChildren(...drafts.map((d) => draftItem(d, byId.get(d.leadId))));
       return;
     }
     const text = typeof t.result === 'string' ? t.result : JSON.stringify(t.result ?? {}, null, 2);
     p.body.appendChild(el('pre', { class: 'tool-raw', text }));
   }
 
-  function draftItem(d) {
-    const url = d.url || d.profileUrl || '';
+  function draftItem(d, lead) {
+    const url = d.url || d.profileUrl || (lead && lead.url) || '';
     const status = d.status || 'draft';
     const sent = el('button', {
       class: 'btn ghost small', type: 'button',
       text: status === 'sent' || status === 'replied' ? 'Sent' : 'Mark sent',
       disabled: !d.id || status === 'sent' || status === 'replied',
     });
-    const copy = el('button', { class: 'btn primary small', type: 'button', text: 'Copy & open profile', disabled: !d.text });
+    const text = d.body || d.text || '';
+    const copy = el('button', { class: 'btn primary small', type: 'button', text: 'Copy & open profile', disabled: !text });
     copy.addEventListener('click', async () => {
-      const ok = await copyText(d.text || '');
+      const ok = await copyText(text);
       if (url) {
         try {
           await api.openExternal(url);
@@ -321,17 +330,17 @@
       toast(ok ? 'Copied. Paste it yourself, then mark it sent.' : 'Could not copy. Select the text and copy it.', ok ? 'success' : 'error');
     });
     sent.addEventListener('click', () => withBusy(sent, async () => {
-      await call(M.markDraftSent, d.id);
+      await call(M.setDraftStatus, d.id, 'sent');
       sent.textContent = 'Sent';
       sent.disabled = true;
       toast('Marked as sent', 'success');
     }).catch(() => {}));
     return el('div', { class: 'draft-item' }, [
       el('div', { class: 'draft-head' }, [
-        el('span', { class: 'lead-name', text: d.name || d.handle || d.leadName || 'Lead' }),
+        el('span', { class: 'lead-name', text: d.name || d.handle || (lead && lead.name) || (lead && lead.handle) || 'Lead' }),
         el('span', { class: 'status status-' + status, text: status }),
       ]),
-      el('pre', { class: 'draft-text', text: d.text || '' }),
+      el('pre', { class: 'draft-text', text }),
       el('div', { class: 'row-gap wrap' }, [copy, sent]),
     ]);
   }
@@ -410,7 +419,7 @@
       }
       case 'tool_call': {
         clearTyping(run);
-        const tool = normalizeTool({ id: evt.id, name: evt.name, title: evt.title || evt.label || evt.name, status: 'running' });
+        const tool = normalizeTool({ id: evt.id, name: evt.name, title: (evt.name || 'Working').replace(/_/g, ' '), status: 'running' });
         const card = toolCard(tool);
         run.node.appendChild(card);
         run.cards.push(card);
@@ -420,25 +429,29 @@
       }
       case 'tool_result': {
         const card = [...run.cards].reverse().find((c) => (evt.id ? c._parts.tool.id === evt.id : c._parts.tool.status === 'running'));
-        if (!card) break;
-        updateToolCard(card, {
-          title: evt.summary || evt.title || card._parts.tool.title,
-          status: evt.error ? 'error' : 'done',
-          result: evt.result,
-        });
+        const patch = { title: resultTitle(evt), status: evt.error ? 'error' : 'done', result: evt.result };
+        if (card) {
+          updateToolCard(card, patch);
+        } else {
+          // No matching call (e.g. offline drafting): show the result on its own.
+          const made = toolCard(normalizeTool({ id: evt.id, name: evt.name, title: resultTitle(evt), status: patch.status, result: evt.result }));
+          run.node.insertBefore(made, run.seg);
+          run.cards.push(made);
+        }
         break;
       }
       case 'done': {
-        if (evt.text && !run.text) {
-          run.segText = evt.text;
-          run.text = evt.text;
+        const finalText = evt.message && evt.message.content;
+        if (finalText && !run.text) {
+          run.segText = finalText;
+          run.text = finalText;
         }
         finish(run, evt.aborted ? 'Stopped' : null);
         break;
       }
       case 'error': {
         clearTyping(run);
-        run.node.appendChild(el('div', { class: 'msg-error', text: evt.message || 'Something went wrong' }));
+        run.node.appendChild(el('div', { class: 'msg-error', text: evt.message || evt.error || 'Something went wrong' }));
         finish(run, null);
         break;
       }
@@ -531,7 +544,8 @@
     const rows = await quiet(M.skillList, []);
     S.skills = (Array.isArray(rows) ? rows : [])
       .map((s) => (typeof s === 'string' ? { name: s } : s))
-      .filter((s) => s && s.name);
+      .map((s) => ({ ...s, id: s.id || s.name, name: s.name || s.id }))
+      .filter((s) => s && s.id);
     renderSkillRow();
   }
 
@@ -542,17 +556,17 @@
       return;
     }
     const chips = S.skills.map((s) => {
-      const on = S.selected.has(s.name);
+      const on = S.selected.has(s.id);
       return el('button', {
         class: 'chip skill-chip' + (on ? ' is-on' : ''),
         type: 'button',
         'aria-pressed': on ? 'true' : 'false',
         title: s.description || s.name,
-        text: s.name,
+        text: s.name || s.id,
         on: {
           click: () => {
-            if (S.selected.has(s.name)) S.selected.delete(s.name);
-            else S.selected.add(s.name);
+            if (S.selected.has(s.id)) S.selected.delete(s.id);
+            else S.selected.add(s.id);
             saveSelected();
             setHeader(null === S.activeId ? null : $('#chat-title').textContent);
             renderSkillRow();
