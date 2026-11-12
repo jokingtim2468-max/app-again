@@ -1734,8 +1734,9 @@ class AutoImproveTests(unittest.TestCase):
                 self.assertEqual(before, after)                       # nothing changes unless it wins
 
     def test_monitor_adopts_announces_and_undoes(self):
-        from callout_master import autotune
-        real = autotune.run
+        from callout_master import autotune, modeltrain
+        real, real_charts = autotune.run, modeltrain.load_charts
+        modeltrain.load_charts = lambda folder, now=None: []      # the coin model downloads nothing in tests
         def fake(cfg, folder, coins=None, now=None):
             prev = autotune.apply_rules(cfg, dataclasses.replace(autotune.rules_from_cfg(cfg), stop_pct=-40))
             return {"adopted": True, "prev": prev, "report": "ok", "best": "x",
@@ -1759,6 +1760,7 @@ class AutoImproveTests(unittest.TestCase):
                 self.assertFalse(m.undo_autotune())                                # nothing left to undo
         finally:
             autotune.run = real
+            modeltrain.load_charts = real_charts
 
 
 class BackgroundUpdateTests(unittest.TestCase):
@@ -2024,6 +2026,7 @@ class BacktestAfterTrainingTests(unittest.TestCase):
             m._say = lambda text, **kw: (said.append(text), text)[1]
             no = {"adopted": False}
             with mock.patch("callout_master.autotune.run", return_value=no), \
+                 mock.patch("callout_master.modeltrain.load_charts", return_value=[]), \
                  mock.patch.object(learn, "run", return_value={"adopted": True, "filters": {}, "best_test": {"kept": 9, "avg": 1},
                                                                "all_test": {"avg": 0}, "describe": "x"}), \
                  mock.patch.object(learn, "run_exits", return_value=no), mock.patch.object(learn, "run_shadow", return_value=no), \
