@@ -4,7 +4,7 @@
 //| tier; lot size is always risk-based and clamped to broker limits.|
 //+------------------------------------------------------------------+
 #property copyright "app-again"
-#property version   "1.00"
+#property version   "1.10"
 #property strict
 
 #include <Trade/Trade.mqh>
@@ -15,12 +15,14 @@ input long   InpMagic          = 240100;  // Magic number
 input ENUM_TIMEFRAMES InpTF    = PERIOD_M1; // Signal timeframe
 input int    InpFastEMA        = 9;
 input int    InpSlowEMA        = 21;
-input int    InpTrendEMA       = 200;      // M5 trend filter
+input int    InpTrendEMA       = 1000;     // M1 trend filter (~200 on M5)
 input int    InpRSIPeriod      = 7;
 input int    InpATRPeriod      = 14;
 input double InpMaxSpreadPts   = 20;       // Skip if spread above (points)
-input int    InpStartHour      = 7;        // Server-time session start
-input int    InpEndHour        = 20;       // Server-time session end
+input int    InpUTCOffset      = 2;        // Broker server time minus UTC (MetaQuotes-Demo = 2)
+input int    InpStartHourUTC   = 7;        // Session start (UTC) - backtested 07-16
+input int    InpEndHourUTC     = 16;       // Session end (UTC)
+input bool   InpUseTrailing    = false;    // Off = matches backtest
 input double InpDailyLossPct   = 5.0;      // Stop trading for day after -X% equity
 input double InpMaxDrawdownPct = 30.0;     // Hard stop from peak equity
 input bool   InpEnableLog      = true;
@@ -37,11 +39,12 @@ struct Tier
   };
 Tier tiers[] =
   {
-   {   0.0, 1.0, 1, 1.5, 1.2, 1.0},   // < $250   : survival mode, 1 trade
-   { 250.0, 1.0, 2, 1.5, 1.3, 1.0},   // $250-1k
-   {1000.0, 0.8, 3, 1.4, 1.5, 0.9},   // $1k-5k
-   {5000.0, 0.6, 4, 1.3, 1.6, 0.8},   // $5k-25k
-   {25000.0,0.5, 5, 1.2, 1.8, 0.8}    // $25k+
+   // SL/TP fixed at the backtested 2.5 ATR / 2R; only risk and position count scale
+   {   0.0, 1.0, 1, 2.5, 2.0, 1.5},   // < $250   : survival mode, 1 trade
+   { 250.0, 1.0, 2, 2.5, 2.0, 1.5},   // $250-1k
+   {1000.0, 0.8, 3, 2.5, 2.0, 1.5},   // $1k-5k
+   {5000.0, 0.6, 4, 2.5, 2.0, 1.5},   // $5k-25k
+   {25000.0,0.5, 5, 2.5, 2.0, 1.5}    // $25k+
   };
 
 int hFast, hSlow, hTrend, hRSI, hATR;
@@ -140,7 +143,7 @@ int OnInit()
    trade.SetDeviationInPoints(10);
    hFast  = iMA(_Symbol, InpTF, InpFastEMA, 0, MODE_EMA, PRICE_CLOSE);
    hSlow  = iMA(_Symbol, InpTF, InpSlowEMA, 0, MODE_EMA, PRICE_CLOSE);
-   hTrend = iMA(_Symbol, PERIOD_M5, InpTrendEMA, 0, MODE_EMA, PRICE_CLOSE);
+   hTrend = iMA(_Symbol, PERIOD_M1, InpTrendEMA, 0, MODE_EMA, PRICE_CLOSE);
    hRSI   = iRSI(_Symbol, InpTF, InpRSIPeriod, PRICE_CLOSE);
    hATR   = iATR(_Symbol, InpTF, InpATRPeriod);
    if(hFast==INVALID_HANDLE||hSlow==INVALID_HANDLE||hTrend==INVALID_HANDLE||hRSI==INVALID_HANDLE||hATR==INVALID_HANDLE)
@@ -174,7 +177,7 @@ void OnTick()
 
    double atr = Buf(hATR, 1);
    if(atr == EMPTY_VALUE) return;
-   Trail(atr, tr.trailATR);
+   if(InpUseTrailing) Trail(atr, tr.trailATR);
 
    // new-bar entries only
    datetime bt = iTime(_Symbol, InpTF, 0);
@@ -184,7 +187,9 @@ void OnTick()
    // guards
    if((peakEquity - eq) / peakEquity * 100.0 >= InpMaxDrawdownPct) { Log("Max drawdown hit: no new trades"); return; }
    if((dayStartEquity - eq) / dayStartEquity * 100.0 >= InpDailyLossPct) return;
-   if(t.hour < InpStartHour || t.hour >= InpEndHour) return;
+   int utcHour = (t.hour - InpUTCOffset + 24) % 24;
+   if(t.day_of_week == 0 || t.day_of_week == 6) return;
+   if(utcHour < InpStartHourUTC || utcHour >= InpEndHourUTC) return;
    if(SymbolInfoInteger(_Symbol, SYMBOL_SPREAD) > InpMaxSpreadPts) return;
    if(MyPositions() >= tr.maxPositions) return;
 
@@ -196,7 +201,7 @@ void OnTick()
    bool sellSig = f2 >= s2 && f1 < s1 && close1 < trend && rsi < 50 && rsi > 25;
    if(!buySig && !sellSig) return;
 
-   double slDist = atr * tr.slATR, tpDist = slDist * tr.tpRR;
+   double slDist = MathMax(atr * tr.slATR, 5 * 10 * _Point), tpDist = slDist * tr.tpRR; // min 5 pips
    ENUM_ORDER_TYPE type = buySig ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
    double lot = CalcLot(slDist, tr.riskPct, type);
    if(lot <= 0) return;

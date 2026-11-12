@@ -8,11 +8,13 @@ M1 EMA-cross scalper with an M5 200-EMA trend filter and RSI confirmation. Built
 ## Equity tiers
 | Equity | Risk/trade | Max open | SL (×ATR) | TP (×SL) | Trail (×ATR) |
 |---|---|---|---|---|---|
-| < $250 | 1.0% | 1 | 1.5 | 1.2 | 1.0 |
-| $250–1k | 1.0% | 2 | 1.5 | 1.3 | 1.0 |
-| $1k–5k | 0.8% | 3 | 1.4 | 1.5 | 0.9 |
-| $5k–25k | 0.6% | 4 | 1.3 | 1.6 | 0.8 |
-| $25k+ | 0.5% | 5 | 1.2 | 1.8 | 0.8 |
+| < $250 | 1.0% | 1 | 2.5 | 2.0 | off |
+| $250–1k | 1.0% | 2 | 2.5 | 2.0 | off |
+| $1k–5k | 0.8% | 3 | 2.5 | 2.0 | off |
+| $5k–25k | 0.6% | 4 | 2.5 | 2.0 | off |
+| $25k+ | 0.5% | 5 | 2.5 | 2.0 | off |
+
+v1.1: stop/target fixed at the backtested values; trades 07:00–16:00 UTC only (set `InpUTCOffset` to your broker's server offset). See [[backtest/RESULTS]].
 
 Lot size = (equity × risk%) ÷ (loss per lot at SL), rounded down to the broker's lot step. If that comes out below the minimum lot (common at $100), the minimum lot is used only when its real risk is at most 2× the target; otherwise the trade is skipped.
 
