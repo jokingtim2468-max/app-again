@@ -36,8 +36,14 @@ class Monitor:
         self.decisions = DecisionLog(data_dir / "logs")
         started = time.time()
         self.last_trader = started - cfg.trader_seconds + 30   # first trader scan 30s after start
+        self.autotune_running, self.autotune_last = False, {}
+        self.last_autotune = started - cfg.autotune_hours * 3600 + 600   # first run 10 minutes after start
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
+        if cfg.paper_reset_to > 0:   # an upgrade asked for a fresh paper balance
+            self.paper.reset(cfg.paper_reset_to)
+            cfg.paper_reset_to = 0
+            cfg.save(data_dir)
         self.last_paper_snap = 0.0
         self.log_dir = data_dir / "logs"
         self.health = {"started": time.time(), "polls": 0, "poll_failures": 0, "last_poll_s": 0.0}
@@ -307,6 +313,8 @@ class Monitor:
 
         sent += self._loss_guard(now)
         sent += self._daily_summary(now)
+        if self.autotune_due(now):
+            self.start_autotune(now)
         try:
             sent += self.swing_tick(now, pairs_seen)
         except Exception:
@@ -433,6 +441,54 @@ class Monitor:
             return self.swing_cfg()
         return self.cfg
 
+    # ---------------- auto-improve ----------------
+    def autotune_due(self, now: float) -> bool:
+        return (self.cfg.autotune_on and self.cfg.swing_enabled and not self.autotune_running
+                and now - self.last_autotune >= self.cfg.autotune_hours * 3600)
+
+    def start_autotune(self, now: float | None = None) -> bool:
+        """Run auto-improve in the background (it downloads charts for a few minutes)."""
+        if self.autotune_running:
+            return False
+        self.autotune_running, self.last_autotune = True, now or time.time()
+
+        def work():
+            from . import autotune
+            try:
+                cfg = dataclasses.replace(self.cfg)          # tune a copy; adopt below if it wins
+                res = autotune.run(cfg, self.data_dir)
+                self.autotune_last = {k: v for k, v in res.items() if k != "prev"}
+                self.decisions.write("autotune", adopted=res["adopted"], best=res.get("best"),
+                                     current_test=res.get("current_test"), best_test=res.get("best_test"))
+                if res["adopted"]:
+                    self.cfg.autotune_prev = res["prev"]
+                    for key in ("swing_entry", "swing_trims", "swing_stop_loss_pct", "swing_trail_drop_pct"):
+                        setattr(self.cfg, key, getattr(cfg, key))
+                    self.cfg.save(self.data_dir)
+                    b, c = res["best_test"], res["current_test"]
+                    self._say(f"🔧 AUTO-IMPROVE: swing rules updated after a backtest - {res['best']}. On charts it "
+                              f"was not chosen on: {b['return_pct']:+.1f}% vs {c['return_pct']:+.1f}% for the old rules "
+                              f"({b['trades']} trades). Undo in Health.")
+            except Exception:
+                diagnostics.log.exception("auto-improve run failed")
+                self.autotune_last = {"report": "The last auto-improve run failed - see Problems.", "at": time.time()}
+            finally:
+                self.autotune_running = False
+
+        threading.Thread(target=work, daemon=True, name="autotune").start()
+        return True
+
+    def undo_autotune(self) -> bool:
+        prev = self.cfg.autotune_prev
+        if not prev:
+            return False
+        for key, value in prev.items():
+            setattr(self.cfg, key, value)
+        self.cfg.autotune_prev = {}
+        self.cfg.save(self.data_dir)
+        self._say("↩️ Auto-improve change undone: swing rules are back to what they were.")
+        return True
+
     def swing_cfg(self):
         c = self.cfg
         return dataclasses.replace(c, trims=c.swing_trims, stop_loss_pct=c.swing_stop_loss_pct,
@@ -446,9 +502,11 @@ class Monitor:
         if not cfg.swing_enabled or now - self.last_swing < cfg.swing_scan_minutes * 60:
             return sent
         self.last_swing = now
+        from .autotune import rules_from_cfg
+        rules = rules_from_cfg(cfg)                 # the same rules the backtests run
         cands = {t["token"]: t["pool"] for t in self.src.gecko_trending()}
         for (chain, addr), p in pairs_by_token.items():  # on the radar with a swing-sized market cap
-            if chain == "solana" and swing.SwingRules().min_mcap <= (p.get("marketCap") or p.get("fdv") or 0):
+            if chain == "solana" and rules.min_mcap <= (p.get("marketCap") or p.get("fdv") or 0):
                 cands.setdefault(addr, p.get("pairAddress"))
         def heat(a):  # hottest first among coins not checked in the last 30 min, then least recently checked
             p = pairs_by_token.get(("solana", a)) or {}
@@ -466,7 +524,7 @@ class Monitor:
             cs = self.src.candles_15m(pool)
             if price <= 0 or fdv <= 0 or len(cs) < 30:
                 continue
-            ok, why = swing.entry_signal(cs, len(cs) - 1, fdv / price, swing.SwingRules())
+            ok, why = swing.entry_signal(cs, len(cs) - 1, fdv / price, rules)
             sym = (pair.get("baseToken") or {}).get("symbol", "?")
             self.decisions.write("swing", now, addr=addr, sym=sym, ok=ok, why=why, mcap=round(fdv))
             view.append({"symbol": sym, "address": addr, "url": pair.get("url", ""), "ok": ok, "why": why,

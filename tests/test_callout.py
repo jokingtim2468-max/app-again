@@ -1,3 +1,4 @@
+import dataclasses
 import sys
 import time
 import unittest
@@ -23,6 +24,8 @@ class Config(RealConfig):
     trail_drop_pct: float = 10
     track_hours: float = 1
     trims: list = field(default_factory=lambda: ["20:50", "50:25"])
+    trade_usd: float = 0             # sizing tests use bankroll + risk
+    paper_start_usd: float = 1000
 
 
 from callout_master.monitor import Monitor
@@ -1532,6 +1535,21 @@ class TraderTests(unittest.TestCase):
             self.assertEqual(cfg.track_hours, 6)                      # the user's own choice: kept
             self.assertEqual(RealConfig.load(Path(d)).exits_version, 2)
 
+    def test_25_dollars_a_trade_from_100(self):
+        from callout_master import alerts
+        c = RealConfig()
+        self.assertEqual((c.trade_usd, c.paper_start_usd), (25, 100))
+        self.assertEqual(alerts.position_size(c, 1e6), (25, "fixed size per trade"))
+        self.assertEqual(alerts.position_size(c, 1000)[0], 10)               # thin pool: 1% of liquidity
+        import json
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            (Path(d) / "config.json").write_text(json.dumps({"paper_start_usd": 1000}))   # an older install
+            cfg = RealConfig.load(Path(d))
+            self.assertEqual((cfg.trade_usd, cfg.paper_start_usd, cfg.paper_reset_to), (25, 100, 100))
+            m = Monitor(cfg, Path(d), src=FakeSource())
+            self.assertAlmostEqual(m.paper.equity(), 100.0)
+            self.assertEqual(RealConfig.load(Path(d)).paper_reset_to, 0)       # reset happens once
+
     def test_new_exit_defaults_let_winners_run(self):
         from callout_master.tracker import trim_ladder
         c = RealConfig()
@@ -1662,6 +1680,69 @@ class CoinOverviewTests(unittest.TestCase):
             for k in ("image", "socials", "dex_paid", "v24h", "mcap", "symbol"):
                 self.assertIn(k, o)
             self.assertIsInstance(o["fills"], list)
+
+
+class AutoImproveTests(unittest.TestCase):
+    def test_live_and_backtest_read_the_same_rules(self):
+        from callout_master import autotune, swing
+        cfg = RealConfig()
+        r = autotune.rules_from_cfg(cfg)
+        self.assertEqual((r.stop_pct, r.trail_drop_pct, r.trims), (-30, 30, [(100.0, 0.5), (300.0, 0.25)]))
+        new = dataclasses.replace(r, vol_ratio=2.0, breakout_within_pct=5, trims=[(150.0, 0.5), (300.0, 0.25)], stop_pct=-40)
+        prev = autotune.apply_rules(cfg, new)
+        back = autotune.rules_from_cfg(cfg)
+        self.assertEqual((back.vol_ratio, back.breakout_within_pct, back.stop_pct, back.trims[0]), (2.0, 5, -40, (150.0, 0.5)))
+        self.assertEqual(prev["swing_stop_loss_pct"], -30)
+
+    def test_run_writes_a_report_and_only_adopts_a_held_out_winner(self):
+        from callout_master import autotune
+        runner = SwingTests().runner()
+        coins = []
+        for k in range(8):   # the same shape at different times, plus flat coins
+            shift = k * 30 * 900
+            cs = [[c[0] + shift, *c[1:]] for c in runner]
+            coins.append({"symbol": f"R{k}", "candles": cs, "supply": 1e6, "price": cs[-1][4], "liq": 3e6, "gem": False})
+            flat = [[c[0], 1.0, 1.01, 0.99, 1.0, 1000.0] for c in cs]
+            coins.append({"symbol": f"F{k}", "candles": flat, "supply": 1e6, "price": 1.0, "liq": 3e6, "gem": False})
+        with TemporaryDirectory() as d:
+            cfg = RealConfig()
+            before = (dict(cfg.swing_entry), list(cfg.swing_trims), cfg.swing_stop_loss_pct)
+            res = autotune.run(cfg, Path(d), coins=coins, now=1_794_400_000)
+            self.assertIn("Current rules", res["report"])
+            self.assertTrue(list((Path(d) / "reports").glob("autotune-*.md")))
+            after = (dict(cfg.swing_entry), list(cfg.swing_trims), cfg.swing_stop_loss_pct)
+            if res["adopted"]:
+                self.assertGreaterEqual(res["best_test"]["return_pct"], res["current_test"]["return_pct"] + autotune.MIN_EDGE_PCT)
+                self.assertNotEqual(before, after)
+            else:
+                self.assertEqual(before, after)                       # nothing changes unless it wins
+
+    def test_monitor_adopts_announces_and_undoes(self):
+        from callout_master import autotune
+        real = autotune.run
+        def fake(cfg, folder, coins=None, now=None):
+            prev = autotune.apply_rules(cfg, dataclasses.replace(autotune.rules_from_cfg(cfg), stop_pct=-40))
+            return {"adopted": True, "prev": prev, "report": "ok", "best": "x",
+                    "best_test": {"return_pct": 9.0, "trades": 7, "dd": 5}, "current_test": {"return_pct": 1.0, "trades": 6, "dd": 5}}
+        autotune.run = fake
+        try:
+            with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                m = Monitor(RealConfig(), Path(d), src=FakeSource())
+                said = []
+                m._say = lambda text: (said.append(text), text)[1]
+                self.assertTrue(m.start_autotune())
+                for _ in range(100):
+                    if not m.autotune_running:
+                        break
+                    time.sleep(0.02)
+                self.assertEqual(m.cfg.swing_stop_loss_pct, -40)
+                self.assertTrue(any("AUTO-IMPROVE" in t for t in said))
+                self.assertEqual(RealConfig.load(Path(d)).swing_stop_loss_pct, -40)   # saved
+                self.assertTrue(m.undo_autotune())
+                self.assertEqual(m.cfg.swing_stop_loss_pct, -30)
+                self.assertFalse(m.undo_autotune())                                # nothing left to undo
+        finally:
+            autotune.run = real
 
 
 class LinuxUpdateTests(unittest.TestCase):

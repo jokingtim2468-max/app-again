@@ -108,9 +108,12 @@ class Account:
     max_position_pct: float = 25.0
     max_liq_pct: float = 1.0
     max_open: int = 6
+    fixed_usd: float = 0.0         # > 0: every buy is this size (still capped by pool depth and cash)
     fills: list = field(default_factory=list)
 
     def size(self, equity: float, stop_pct: float, liq: float) -> float:
+        if self.fixed_usd > 0:
+            return max(0.0, min(self.fixed_usd, liq * self.max_liq_pct / 100, self.cash))
         return max(0.0, min(equity * self.risk_pct / 100 / (abs(stop_pct) / 100), equity * self.max_position_pct / 100,
                             liq * self.max_liq_pct / 100, self.cash))
 

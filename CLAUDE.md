@@ -22,7 +22,10 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
 - Never ask for or store private keys or seed phrases; wallets are public addresses only.
 - Backtests: one set of rules for live and test, no peeking at future candles, fees and price
   impact included, no tuning on coins whose ending is known. Report bad results plainly.
-- Self-improvement = suggestions the user applies, never silent self-tuning.
+- Self-improvement: suggestions the user applies, PLUS (since 2026-11-12, at the user's request) the
+  daily auto-improve of the swing rules (autotune.py). It may only adopt rules that beat the current
+  ones on held-out charts they were not chosen on, must announce every change with its numbers, and
+  must keep one-click Undo. Never let anything else tune itself.
 
 ## Working on the code
 - Engine: `callout_master/` (Python, standard library only). Window: `shell/` (Rust). Extension:

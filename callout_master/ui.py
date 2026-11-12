@@ -295,7 +295,10 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 </dialog>
 <dialog id="hdlg" style="width:760px"><h2>Health &amp; improvements</h2>
   <div class="m" id="hsum" style="font-size:12px;margin-bottom:10px"></div>
-  <h3 style="padding:6px 0">Suggested changes <span class="m">(from the app's own results — nothing changes until you press Apply)</span></h3>
+  <h3 style="padding:6px 0">Auto-improve <span class="m">(daily backtest of the swing rules; a change is kept only if it wins on charts it was not chosen on)</span></h3>
+  <pre id="hauto" class="m" style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;margin:0"></pre>
+  <div class="actions" style="justify-content:flex-start;margin-top:6px"><button id="hautoRun" type="button">Run a backtest now</button><button id="hautoUndo" type="button">Undo the last change</button></div>
+  <h3 style="padding:12px 0 6px">Suggested changes <span class="m">(from the app's own results — nothing changes until you press Apply)</span></h3>
   <div id="htips"></div>
   <h3 style="padding:12px 0 6px">Problems</h3>
   <div id="hprobs" style="max-height:220px;overflow:auto"></div>
@@ -351,7 +354,9 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
     </div>
     <h2 style="margin-top:16px">Your money</h2>
     <div class="grid2">
-      <label>Bankroll in USD (0 = no size suggestions)<input name="bankroll_usd" type="number" min="0"></label>
+      <label><input type="checkbox" name="autotune_on" style="width:auto"> Auto-improve: backtest the swing rules every day and keep a better set when it proves itself</label>
+      <label>Size per trade in USD — paper buys and the SIZE on alerts (0 = size by bankroll and risk below)<input name="trade_usd" type="number" min="0" step="1"></label>
+      <label>Bankroll in USD (only used when size per trade is 0)<input name="bankroll_usd" type="number" min="0"></label>
       <label>Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
       <label>Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
       <label>Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
@@ -957,6 +962,9 @@ async function loadHealth() {
   report = d.report;
   const h = d.health, up = (Date.now() / 1000 - h.started) / 3600;
   $("hsum").textContent = "Engine up " + up.toFixed(1) + " h · " + h.polls + " scans · last scan " + h.last_poll_s.toFixed(1) + " s · " + h.poll_failures + " failed scans · logs: " + d.log_dir;
+  const at = d.autotune || {};
+  $("hauto").textContent = at.running ? "Running now: downloading charts and testing variations (a few minutes)…" : (at.report || "First run starts 10 minutes after the app opens, then every day.");
+  $("hautoRun").disabled = !!at.running; $("hautoUndo").disabled = !at.can_undo;
   const tips = $("htips"); tips.replaceChildren();
   if (!d.suggestions.length) tips.append(el("div", "m", "Nothing to suggest yet. Each suggestion needs at least 10–15 closed signals of its kind, so they start appearing after a few days."));
   for (const t of d.suggestions) {
@@ -978,6 +986,8 @@ async function loadHealth() {
 async function tipAction(id, action) {
   try { await post("/api/suggestion", {id, action}); say(action === "apply" ? "Applied." : "Dismissed."); loadHealth(); } catch (e) { say(e.message); }
 }
+$("hautoRun").onclick = async () => { try { await post("/api/autotune/run", {}); say("Backtest started - results here in a few minutes."); loadHealth(); } catch (e) { say(e.message); } };
+$("hautoUndo").onclick = async () => { try { await post("/api/autotune/undo", {}); say("Undone."); loadHealth(); } catch (e) { say(e.message); } };
 $("healthBtn").onclick = () => { if ($("dlg").open) $("dlg").close(); $("hpath").textContent = ""; loadHealth(); $("hdlg").showModal(); };
 $("hclose").onclick = () => $("hdlg").close();
 $("hcopy").onclick = async () => {

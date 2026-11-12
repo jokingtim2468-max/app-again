@@ -97,6 +97,7 @@ class Config:
     # Position sizing shown on every BUY (0 = off). Size so a stop-loss costs risk_per_trade_pct of
     # the bankroll, never more than max_position_pct of it, nor more than max_liq_pct of the pool.
     bankroll_usd: float = 0
+    trade_usd: float = 25            # fixed size per buy, paper and alerts (0 = size by risk instead)
     risk_per_trade_pct: float = 2
     max_position_pct: float = 25
     max_liq_pct: float = 1
@@ -124,7 +125,8 @@ class Config:
 
     # Paper trading: a pretend account that buys every BUY signal and sells/trims on every exit,
     # with a human reaction delay, the price after the delay, pool price impact and fees.
-    paper_start_usd: float = 1000
+    paper_start_usd: float = 100
+    paper_reset_to: float = 0        # set once by an upgrade: the engine resets paper to this, then clears it
     paper_buy_delay_s: float = 20     # seeing the alert, opening Axiom, clicking buy
     paper_sell_delay_s: float = 10
     paper_fee_pct: float = 1.0        # trading-platform fee per side
@@ -162,6 +164,12 @@ class Config:
     swing_trail_arm_pct: float = 40
     swing_trail_drop_pct: float = 30
     swing_track_hours: float = 168
+    swing_entry: dict = field(default_factory=dict)   # entry values adopted by auto-improve
+    # Auto-improve (autotune.py): backtest the swing rules daily and adopt a better set only if it
+    # wins on data it was not chosen on. autotune_prev holds the values before the last change.
+    autotune_on: bool = True
+    autotune_hours: float = 24
+    autotune_prev: dict = field(default_factory=dict)
 
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
@@ -212,6 +220,10 @@ class Config:
             if not raw.get("tg_defaults_added"):
                 cfg.tg_channels = list(dict.fromkeys([*cfg.tg_channels, *DEFAULT_TG_CHANNELS]))
                 cfg.tg_defaults_added = changed = True
+            if "trade_usd" not in raw:
+                # 0.25.0: $25 a trade from a $100 paper balance (the user's choice, 2026-11-12).
+                cfg.trade_usd, cfg.paper_start_usd, cfg.paper_reset_to = 25.0, 100.0, 100.0
+                changed = True
             if raw.get("exits_version", 1) < 2:
                 # The first fast-trade exits sold half at +20% and gave up after an hour, cutting
                 # winners on their first pump. Move installs still on those defaults to the new ones;
@@ -248,7 +260,10 @@ class Config:
             if not hasattr(defaults, key):
                 continue
             kind = type(getattr(defaults, key))
-            if kind is list:
+            if kind is dict:
+                if not isinstance(value, dict):
+                    continue                     # only the engine writes these
+            elif kind is list:
                 value = [v.strip().lstrip("@") for v in (value.split(",") if isinstance(value, str) else value)]
                 value = [v for v in value if v]
             elif key == "mode" and value not in ("paper", "real"):

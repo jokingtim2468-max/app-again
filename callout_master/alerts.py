@@ -17,6 +17,10 @@ SELL_REASONS = {"tp": "TAKE PROFIT hit", "trail": "TRAILING STOP - dropped off i
 
 def position_size(cfg: Config, liq_usd: float) -> tuple[float, str] | None:
     """(USD to put in, what limited it) or None when sizing is off."""
+    liq_cap = (liq_usd * cfg.max_liq_pct / 100, f"{cfg.max_liq_pct:g}% of pool liquidity, so you can get out")
+    if getattr(cfg, "trade_usd", 0) > 0:
+        size, why = min([(cfg.trade_usd, "fixed size per trade"), liq_cap], key=lambda c: c[0])
+        return round(size, 2), why
     if cfg.bankroll_usd <= 0:
         return None
     by_risk = cfg.bankroll_usd * cfg.risk_per_trade_pct / 100 / (abs(cfg.stop_loss_pct) / 100)

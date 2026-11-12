@@ -53,6 +53,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 rows = monitor.tracker.db.execute("SELECT * FROM callouts").fetchall()
                 return self._send(200, {
                     "health": monitor.health, "log_dir": str(monitor.log_dir),
+                    "autotune": {**monitor.autotune_last, "running": monitor.autotune_running,
+                                 "can_undo": bool(monitor.cfg.autotune_prev), "on": monitor.cfg.autotune_on},
                     "problems": diagnostics.RECORDER.recent(),
                     "suggestions": diagnostics.suggest(monitor.cfg, rows, monitor.paper.report()),
                     "report": diagnostics.build_report(monitor)})
@@ -102,6 +104,10 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     monitor.apply_settings({"dismissed_suggestions": [*monitor.cfg.dismissed_suggestions, tip["id"]]})
                 elif self.path == "/api/report/save":
                     return self._send(200, {"path": str(diagnostics.save_report(monitor))})
+                elif self.path == "/api/autotune/run":
+                    return self._send(200, {"started": monitor.start_autotune()})
+                elif self.path == "/api/autotune/undo":
+                    return self._send(200, {"undone": monitor.undo_autotune()})
                 elif self.path == "/api/paper/reset":
                     monitor.paper.reset(float(body.get("start_usd") or monitor.cfg.paper_start_usd))
                 elif self.path == "/api/pnl/flow":
