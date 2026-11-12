@@ -425,6 +425,7 @@ function registerAgentIpc() {
     let finished = false;
     const send = (evt) => {
       if (!evt || typeof evt !== 'object') return;
+      if (evt.type === 'error') evt = { ...evt, message: evt.message || evt.error || 'Something went wrong' };
       if (evt.type === 'done' || evt.type === 'error') finished = true;
       if (!sender.isDestroyed()) sender.send('agent:event:' + reqId, evt);
     };
@@ -438,11 +439,11 @@ function registerAgentIpc() {
     agentRuns.set(reqId, controller);
     (async () => {
       try {
+        // Core signature: sendStream(convId, text, opts, onEvent).
         const out = core.agent.sendStream(String(convId), String(text || ''), {
           skills: Array.isArray(skills) ? skills.map(String) : [],
           signal: controller.signal,
-          onEvent: send,
-        });
+        }, send);
         // Support both styles: events via onEvent, or an async iterable.
         if (out && typeof out[Symbol.asyncIterator] === 'function') {
           for await (const evt of out) {
