@@ -326,7 +326,8 @@ def verify(calls: list[dict], decision_rows: list[dict], old_cfg, new_cfg, folde
     old_r, new_r = _bot_results(newest, path_by_t, old_cfg), _bot_results(newest, path_by_t, new_cfg)
     all_r = _bot_results(rows, path_by_t, new_cfg)
     changed = sorted(k for k in set(vars(old_cfg)) if getattr(old_cfg, k) != getattr(new_cfg, k)
-                     and k != "autotune_prev" and not k.startswith("swing_"))   # swing rules have their own chart backtest
+                     and k != "autotune_prev" and not k.startswith("swing_")
+                     and not k.startswith("coinmodel_"))   # swing rules and the coin model have their own chart backtests
     total = lambda xs: round(sum(xs), 1)
     ok = True
     if changed and len(newest) >= VERIFY_MIN:

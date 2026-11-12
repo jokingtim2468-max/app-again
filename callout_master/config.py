@@ -173,6 +173,7 @@ class Config:
     learn_hours: float = 6            # train on the bot's own calls, then backtest the whole bot
     autotune_prev: dict = field(default_factory=dict)
     entry_filters: dict = field(default_factory=dict)   # buy filters learned from closed calls (learn.py)
+    coinmodel_threshold: float | None = None   # coin model (modeltrain.py): swing buys need at least this chance; None = off
 
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 

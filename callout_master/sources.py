@@ -210,6 +210,17 @@ def candles_15m(pool: str, fetch=get_json, minutes: int = 15) -> list[list[float
     return sorted(([float(x) for x in r] for r in rows), key=lambda r: r[0])
 
 
+def candles_4h(pool: str, fetch=get_json) -> list[list[float]]:
+    """Up to 1000 4-hour candles [t, open, high, low, close, volume_usd], oldest first: the coin model's
+    chart, the same URL basebreak.candles_4h trains on. Fetched fresh (never from the chart cache)."""
+    try:
+        data = fetch(f"{GECKO}/networks/solana/pools/{pool}/ohlcv/hour?aggregate=4&limit=1000&currency=usd")
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return []
+    rows = (((data or {}).get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []
+    return sorted(([float(x) for x in r] for r in rows), key=lambda r: r[0])
+
+
 def creator_info(address: str, fetch=get_json) -> tuple[str | None, float | None]:
     """(deployer wallet, tokens it still holds) for a Solana token. Nones when unknown."""
     try:

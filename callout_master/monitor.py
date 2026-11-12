@@ -502,6 +502,18 @@ class Monitor:
                     self._say(f"🔧 AUTO-IMPROVE: swing rules updated after a backtest - {res['best']}. On charts it "
                               f"was not chosen on: {b['return_pct']:+.1f}% vs {c['return_pct']:+.1f}% for the old rules "
                               f"({b['trades']} trades). Undo in Health.")
+                # Coin model (daily, with the swing backtest): adopted only if it wins on newer charts.
+                if do_swing:
+                    mres = self._coinmodel_step(now)
+                    if mres and mres["adopted"]:
+                        prev_all["coinmodel_threshold"] = self.cfg.coinmodel_threshold
+                        self.cfg.coinmodel_threshold = mres["threshold"]
+                        self.cfg.save(self.data_dir)
+                        m, b, c = mres["model"], mres["buy_every_chance"], mres["current"]
+                        self._say(f"🤖 MODEL: swing buys now need a {mres['threshold']:.0%} chance of doubling before -40% "
+                                  f"(coin model). On {m['trades']} newer test trades it made {m['avg_pct']:+.1f}% a trade vs "
+                                  f"{b['avg_pct']:+.1f}% buying every chance and {c['avg_pct']:+.1f}% for the previous model. "
+                                  "Undo in Health.")
                 # Then learn from the bot's own closed calls which ones to skip.
                 from . import decisions as decision_log, learn
                 calls = [dict(r) for r in self.tracker.db.execute("SELECT * FROM callouts")]
@@ -563,6 +575,19 @@ class Monitor:
         threading.Thread(target=work, daemon=True, name="autotune").start()
         return True
 
+    def _coinmodel_step(self, now: float) -> dict | None:
+        """Train the coin model on cached 4h charts (downloads only what is missing or stale)."""
+        from . import modeltrain
+        try:
+            charts = modeltrain.load_charts(self.data_dir, now)
+            res = modeltrain.run(charts, self.data_dir, now, self.data_dir / "models" / "coinmodel.json")
+            self.decisions.write("coinmodel", now, adopted=res["adopted"], threshold=res.get("threshold"),
+                                 coins=res.get("coins"))
+            return res
+        except Exception:
+            diagnostics.log.exception("coin model run failed")
+            return None
+
     def check_updates(self, now: float | None = None) -> None:
         """Ask GitHub for a newer release in the background (downloads it if there is one)."""
         now = now or time.time()
@@ -575,6 +600,9 @@ class Monitor:
             return False
         for key, value in prev.items():
             setattr(self.cfg, key, value)
+        if "coinmodel_threshold" in prev:
+            from . import modeltrain
+            modeltrain.restore_prev(self.data_dir)      # the model that was replaced comes back too
         self.cfg.autotune_prev = {}
         self.cfg.save(self.data_dir)
         self._say("↩️ Auto-improve change undone: swing rules are back to what they were.")
@@ -617,6 +645,15 @@ class Monitor:
                 continue
             ok, why = swing.entry_signal(cs, len(cs) - 1, fdv / price, rules)
             sym = (pair.get("baseToken") or {}).get("symbol", "?")
+            if ok and cfg.coinmodel_threshold is not None:   # the coin model can only remove a call
+                from . import modeltrain
+                p = modeltrain.score_now(self.data_dir, self.src.candles_4h(pool), fdv / price, now)
+                if p is not None and p < cfg.coinmodel_threshold:
+                    self.decisions.write("filtered", now, addr=addr, sym=sym, model=round(p, 3),
+                                         threshold=cfg.coinmodel_threshold, why="coin model")
+                    ok = False
+                    why = (f"coin model: {p:.0%} chance of doubling before -40%, under the "
+                           f"{cfg.coinmodel_threshold:.0%} bar")
             self.decisions.write("swing", now, addr=addr, sym=sym, ok=ok, why=why, mcap=round(fdv))
             view.append({"symbol": sym, "address": addr, "url": pair.get("url", ""), "ok": ok, "why": why,
                          "mcap": fdv, "chg24": ((pair.get("priceChange") or {}).get("h24")), "at": now})

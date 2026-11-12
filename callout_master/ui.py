@@ -225,7 +225,7 @@ main.off{display:none}
 .planline{grid-column:2 / span 2;font:11px var(--mono);color:var(--trim);padding-top:2px}
 .coin.quietcall{opacity:.6}.coin.quietcall:hover{opacity:1}
 /* "Your coin now": the one card that matters, so it gets the strongest surface */
-#pulse #callouts .focuswrap{grid-column:1 / -1;border:1px solid rgba(34,211,238,.35);border-radius:12px;padding:0 0 6px;overflow:hidden;
+#pulse #callouts .focuswrap{grid-column:1 / -1;border:1px solid rgba(34,211,238,.35);border-radius:12px;padding:0 0 6px;
   background:linear-gradient(180deg,rgba(34,211,238,.11),rgba(34,211,238,.02) 65%),var(--surface);
   box-shadow:0 0 0 1px rgba(34,211,238,.06),0 14px 36px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
 .focushead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:14px 18px 0;font-size:12px;color:var(--muted)}
@@ -313,6 +313,7 @@ td a:hover{border-bottom-color:var(--info);color:var(--info)}
 .card:hover{border-color:var(--border-strong)}
 .card b{display:block;font:600 11px/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .card span{display:block;font:600 20px/1.2 var(--mono);color:var(--text);letter-spacing:-.02em}
+.card span.up{color:var(--buy)}.card span.down{color:var(--sell)}
 .card small{display:block;color:var(--dim);font-size:11px;margin-top:6px;line-height:1.4}
 .charts{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px}
 @media(max-width:1000px){.charts{grid-template-columns:1fr}}
@@ -1353,9 +1354,9 @@ function drawScores(scores) {
   const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
   const pct = v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
   mk("line", {x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: "#5b6577", "stroke-dasharray": "6 6"});
-  mk("text", {x: L - 8, y: Y(0) + 4, "text-anchor": "end", fill: "#8b98a8", "font-size": 13}, "0%");
-  mk("text", {x: L - 8, y: Y(hi) + 4, "text-anchor": "end", fill: "#5b6577", "font-size": 13}, pct(hi));
-  mk("text", {x: L - 8, y: Y(lo) + 4, "text-anchor": "end", fill: "#5b6577", "font-size": 13}, pct(lo));
+  mk("text", {x: L - 8, y: Y(0) + 4, "text-anchor": "end", fill: "#8b98a8", "font-size": 11}, "0%");
+  mk("text", {x: L - 8, y: Y(hi) + 4, "text-anchor": "end", fill: "#5b6577", "font-size": 11}, pct(hi));
+  mk("text", {x: L - 8, y: Y(lo) + 4, "text-anchor": "end", fill: "#5b6577", "font-size": 11}, pct(lo));
   mk("path", {d: pts.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p.avg).toFixed(1)).join(" "), fill: "none", stroke: "#22d3ee", "stroke-width": 2, "stroke-linejoin": "round"});
   for (const p of pts) {
     if (p.ok === false) {
@@ -1363,8 +1364,8 @@ function drawScores(scores) {
       const ti = document.createElementNS(NS, "title"); ti.textContent = "Rolled back · " + pct(p.avg) + (Array.isArray(p.changed) && p.changed.length ? " · " + p.changed.join(", ") : ""); c.append(ti);
     } else mk("circle", {cx: X(p.t).toFixed(1), cy: Y(p.avg).toFixed(1), r: 3.5, fill: "#22d3ee"});
   }
-  mk("text", {x: L, y: H - 8, fill: "#5b6577", "font-size": 13}, new Date(t0 * 1000).toLocaleDateString());
-  mk("text", {x: W - R, y: H - 8, "text-anchor": "end", fill: "#5b6577", "font-size": 13}, new Date(t1 * 1000).toLocaleDateString());
+  mk("text", {x: L, y: H - 8, fill: "#5b6577", "font-size": 11}, new Date(t0 * 1000).toLocaleDateString());
+  mk("text", {x: W - R, y: H - 8, "text-anchor": "end", fill: "#5b6577", "font-size": 11}, new Date(t1 * 1000).toLocaleDateString());
 }
 async function loadBacktests() {
   // the training chart first, so it still shows when the report list fails
