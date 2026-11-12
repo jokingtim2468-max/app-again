@@ -29,3 +29,9 @@ Fallback for the Obsidian vault, which wasn't connected this session. See [[SPEC
 - Discord sends need a preview + the owner's "yes", and the "yes" only approves the exact previewed text. Max 1 per request.
 - Announcements post right away when the owner explicitly asks ("make an announcement ..."), and the bot replies "Sent to announcements ✅".
 - Tests: 92 pass, 1 skipped (the real Whisper download is blocked in the cloud sandbox).
+
+## 2026-11-12: Starter monkeys APPROVED (for now)
+- The user approved the agent-made starter models "for a start": video/assets/characters/monkey_brown.glb (1240 tris, #6B4423 / face #D9B38C) and monkey_mystery.glb (1284 tris, #2B2F3A / emerald #10B981).
+- Previews: video/assets/previews/contact_sheet.png. Known weaknesses: they read a bit robotic (long neck, small helmet-like head, faint ears), and the brown renders too light.
+- They're used automatically until the user sets their own models/map. The friend's Unity export (MonkeeMystery_Export.zip) will replace them.
+- Rig: Unity import as Generic (Humanoid needs legs).

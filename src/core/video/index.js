@@ -183,14 +183,30 @@ function createVideo({
     };
   }
 
+  // Starter assets bundled with the app, used until the owner picks their own.
+  function starterModels() {
+    const dir = path.join(videoRoot, 'assets', 'characters');
+    return [['monkey_brown', 'monkey_brown.glb'], ['monkey_mystery', 'monkey_mystery.glb']]
+      .map(([id, f]) => ({ id, path: path.join(dir, f) }))
+      .filter((m) => fs.existsSync(m.path));
+  }
+  function starterMap() {
+    const p = path.join(videoRoot, 'assets', 'maps', 'test_map.glb');
+    return fs.existsSync(p) ? p : '';
+  }
+  function effective(s) {
+    const own = Array.isArray(s.characterModels) ? s.characterModels : [];
+    return { models: own.length ? own : starterModels(), mapPath: s.mapPath || starterMap() };
+  }
+
   // Plans a video from an idea. Saves the plan and returns its summary. Renders nothing.
   async function plan({ prompt, format } = {}) {
     await ready;
     const s = await getSettings();
     const fmt = FORMATS.includes(format) ? format : (FORMATS.includes(s.defaultVideoFormat) ? s.defaultVideoFormat : '9:16');
-    const models = Array.isArray(s.characterModels) ? s.characterModels : [];
+    const { models, mapPath } = effective(s);
     if (!models.length) throw new Error('Add at least one character model in the Video tab first.');
-    const mapInfo = await readMapInfo(s.mapPath);
+    const mapInfo = await readMapInfo(mapPath);
     const p = await planVideo({
       prompt,
       format: fmt,
@@ -200,7 +216,7 @@ function createVideo({
       logger
     });
     p.id = uuid();
-    p.mapPath = s.mapPath || '';
+    p.mapPath = effective(s).mapPath;
     p.status = 'planned';
     p.createdAt = now();
     await fs.promises.mkdir(plansDir, { recursive: true });
@@ -217,12 +233,13 @@ function createVideo({
     const p = await readJson(planFile);
     if (!p) throw new Error('plan not found; ask for a new shot list');
     const s = await getSettings();
-    if (!s.mapPath) throw new Error('Set the map exported from Unity in the Video tab first.');
-    if (s.mapPath !== p.mapPath) throw new Error('The map changed since this shot list was planned. Plan the video again.');
+    const mapPath = effective(s).mapPath;
+    if (!mapPath) throw new Error('Set the map exported from Unity in the Video tab first.');
+    if (mapPath !== p.mapPath) throw new Error('The map changed since this shot list was planned. Plan the video again.');
     if ([...records.values()].some((r) => r.planId === planId && ACTIVE.includes(r.status))) {
       throw new Error('This shot list is already rendering.');
     }
-    const built = buildJobs(p, { mapPath: s.mapPath, videosDir: root });
+    const built = buildJobs(p, { mapPath, videosDir: root });
     for (const b of built) {
       const problems = validateJob(b.job, p.bounds);
       if (problems.length) throw new Error(`The ${b.format} job is not valid: ${problems[0]}`);
