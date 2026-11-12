@@ -456,6 +456,43 @@ button:active,.pill:active{transform:scale(.95);transition-duration:60ms}
 @keyframes arrive{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
 #pulse #callouts .focuswrap{animation:arrive 420ms cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion: reduce){#pulse #callouts .focuswrap{animation:none}button,.pill{transition:none}}
+
+/* ================= monochrome theme =================
+   Black and white everywhere. The only colour left is profit (green) and loss (red) on numbers,
+   because a trader must read up/down at a glance; both are desaturated to sit in the greyscale. */
+:root{
+  --bg:#000;--surface:#0b0b0b;--surface2:#121212;--raised:#1a1a1a;
+  --border:#222;--border-strong:#333;
+  --text:#f2f2f2;--muted:#8f8f8f;--dim:#5c5c5c;
+  --info:#fff;--trim:#cfcfcf;--violet:#bdbdbd;
+  --buy:#5fd39a;--sell:#ef6b7b;
+  --buy-bg:rgba(255,255,255,.07);--sell-bg:rgba(239,107,123,.10);--trim-bg:rgba(255,255,255,.06);--info-bg:rgba(255,255,255,.06);
+  --focus:0 0 0 3px rgba(255,255,255,.22);
+  --glass:rgba(10,10,10,.72);--glass-edge:rgba(255,255,255,.08);
+}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(255,255,255,.045),transparent 60%),#000}
+::selection{background:rgba(255,255,255,.2)}
+/* actions: white on black, inverted on hover */
+button.primary,.pill,.upd{background:#f2f2f2!important;border-color:#f2f2f2!important;color:#000!important}
+button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow:0 4px 16px rgba(255,255,255,.12)!important}
+.pill.ghost{background:transparent!important;color:var(--text)!important;border-color:var(--border-strong)!important}
+.pill.ghost:hover{background:var(--raised)!important}
+/* badges and chips: outlined greyscale; only loss/risk keep a red edge */
+.badge,.ck{background:transparent!important;border:1px solid var(--border-strong)!important;color:var(--muted)!important}
+.b-risk,.b-sl,.b-dev{border-color:rgba(239,107,123,.5)!important;color:var(--sell)!important}
+.b-call,.b-tp,.b-trail{border-color:rgba(255,255,255,.35)!important;color:var(--text)!important}
+.ck.g{color:var(--buy)!important}.ck.r{color:var(--sell)!important}
+/* chrome accents */
+#side .nav.on::before{background:#fff!important}
+#side .nav.on,#side .nav.on svg{color:#fff!important}
+#status::before{background:#fff;box-shadow:0 0 8px rgba(255,255,255,.5)}
+#status.stale::before{background:var(--sell);box-shadow:none}
+#pulse #callouts .focuswrap{border-color:rgba(255,255,255,.22)!important;background:linear-gradient(180deg,rgba(255,255,255,.05),transparent 40%),var(--surface)}
+.focushead b::before{background:#fff!important;box-shadow:0 0 8px rgba(255,255,255,.5)!important}
+.av .pic,.av .pic.call,.av .pic.hold{border-color:var(--border-strong)!important;color:var(--text)!important}
+.av .pic.risk{border-color:rgba(239,107,123,.6)!important}
+.av .dex{background:#fff!important;color:#000!important}
+.l2 .age,.planline,#msg{color:var(--muted)!important}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="18" height="18" viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0b0c10" stroke="#23262e" stroke-width="3"/><path d="M18 58 L32 46 L41 52 L56 32" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 L60 28 L58 39" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="58" r="5" fill="#526fff"/></svg>Callout Master<small id="ver"></small></h1>
