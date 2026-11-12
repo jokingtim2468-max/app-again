@@ -11,6 +11,12 @@ function unwrap(res) {
   throw new Error(message);
 }
 
+function subscribe(channel, callback) {
+  const listener = (_event, payload) => callback(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
 const api = {
   // Calls a core method by dotted path, e.g. api.call('leads.youtube.search', opts).
   call(path, ...args) {
@@ -22,9 +28,7 @@ const api = {
     if (!ALLOWED_EVENTS.has(channel)) {
       throw new Error(`Event channel not allowed: ${channel}`);
     }
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on(channel, listener);
-    return () => ipcRenderer.removeListener(channel, listener);
+    return subscribe(channel, callback);
   },
 
   win: {
@@ -42,6 +46,13 @@ const api = {
     return ipcRenderer.invoke('app:info');
   },
 
+  // Chat agent streaming. Each request has its own event channel.
+  agent: {
+    stream: (req) => ipcRenderer.send('agent:stream', req),
+    abort: (reqId) => ipcRenderer.send('agent:abort', reqId),
+    onEvent: (reqId, callback) => subscribe('agent:event:' + String(reqId), callback),
+  },
+
   // Built-in browser (Scout). Pages in it get no preload and no api.
   browser: {
     show: (rect) => ipcRenderer.invoke('browser:show', rect),
@@ -54,6 +65,7 @@ const api = {
     capture: () => ipcRenderer.invoke('browser:capture').then(unwrap),
     autoScroll: (on) => ipcRenderer.invoke('browser:autoscroll', Boolean(on)),
     state: () => ipcRenderer.invoke('browser:state'),
+    captured: () => ipcRenderer.invoke('browser:captured'),
   },
 };
 

@@ -79,7 +79,7 @@
           "arch": ["universal"]
         }
       ],
-      "icon": "build/icon.icns",
+      "icon": "build/icon.png",
       "category": "public.app-category.productivity"
     },
     "linux": {

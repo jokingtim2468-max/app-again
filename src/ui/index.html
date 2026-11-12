@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="chat.css">
 </head>
 <body>
   <div class="app" id="app">
@@ -34,23 +35,74 @@
     <div class="shell">
       <nav class="rail" aria-label="Main">
         <div class="rail-tabs">
-          <button class="tab is-active" type="button" data-tab="dashboard"><span class="tab-glyph">01</span>Dashboard</button>
-          <button class="tab" type="button" data-tab="leads"><span class="tab-glyph">02</span>Leads</button>
-          <button class="tab" type="button" data-tab="browser"><span class="tab-glyph">03</span>Browser</button>
-          <button class="tab" type="button" data-tab="drafts"><span class="tab-glyph">04</span>Drafts</button>
-          <button class="tab" type="button" data-tab="announcements"><span class="tab-glyph">05</span>Announcements</button>
-          <button class="tab" type="button" data-tab="settings"><span class="tab-glyph">06</span>Settings</button>
-          <button class="tab" type="button" data-tab="logs"><span class="tab-glyph">07</span>Logs</button>
+          <button class="tab is-active" type="button" data-tab="chat" title="Chat" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4v-4H4z"/></svg><span class="tab-label">Chat</span></button>
+          <button class="tab" type="button" data-tab="dashboard" title="Overview" aria-label="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span class="tab-label">Overview</span></button>
+          <button class="tab" type="button" data-tab="browser" title="Browser" aria-label="Browser"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg><span class="tab-label">Browser</span></button>
+          <button class="tab" type="button" data-tab="leads" title="Leads" aria-label="Leads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8"/></svg><span class="tab-label">Leads</span></button>
+          <button class="tab" type="button" data-tab="drafts" title="Drafts" aria-label="Drafts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="tab-label">Drafts</span></button>
+          <button class="tab" type="button" data-tab="announcements" title="Announcements" aria-label="Announcements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 4V6L7 10zM18 9a4 4 0 0 1 0 6"/></svg><span class="tab-label">Announcements</span></button>
+          <button class="tab" type="button" data-tab="skills" title="Skills" aria-label="Skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 16a2 2 0 0 1 2-2h11"/></svg><span class="tab-label">Skills</span></button>
+          <button class="tab" type="button" data-tab="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><span class="tab-label">Settings</span></button>
+          <button class="tab" type="button" data-tab="logs" title="Logs" aria-label="Logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span class="tab-label">Logs</span></button>
         </div>
         <div class="rail-foot">
-          <div class="badge" id="ollama-badge" data-state="unknown">
+          <div class="badge" id="ollama-badge" data-state="unknown" title="Local AI status">
             <span class="dot"></span><span class="badge-text">Ollama: checking</span>
           </div>
           <div class="update-line" id="update-line">Updates: idle</div>
         </div>
       </nav>
 
-      <main class="content">
+      <main class="content is-chat">
+        <!-- Chat (primary) -->
+        <section class="view view-chat is-active" data-view="chat" id="view-chat">
+          <aside class="convs" aria-label="Conversations">
+            <button class="btn new-chat" type="button" id="new-chat">
+              <span class="new-chat-plus" aria-hidden="true">+</span> New chat
+            </button>
+            <input id="conv-search" class="input search" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
+            <div class="conv-list" id="conv-list" aria-label="Chat history"></div>
+          </aside>
+
+          <div class="chat-main">
+            <header class="chat-head">
+              <h2 class="chat-title" id="chat-title">New chat</h2>
+              <span class="hint" id="chat-meta"></span>
+            </header>
+
+            <div class="chat-scroll" id="chat-scroll">
+              <div class="chat-col" id="chat-col">
+                <div class="empty-chat" id="empty-chat">
+                  <img class="empty-logo" src="../../assets/logo.png" alt="">
+                  <h2>What should we promote today?</h2>
+                  <p class="hint">Find creators, draft messages you send yourself, and write announcements. Nothing is sent without you.</p>
+                  <div class="starters" id="starters">
+                    <button class="starter" type="button" data-prompt="Here are some creators, draft a DM for each">Here are some creators, draft a DM for each</button>
+                    <button class="starter" type="button" data-prompt="Write a partner announcement for ">Write a partner announcement for ...</button>
+                    <button class="starter" type="button" data-prompt="Find TikTok creators for my game">Find TikTok creators for my game</button>
+                    <button class="starter" type="button" data-prompt="Plan this week's TikToks">Plan this week's TikToks</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-wrap">
+              <div class="composer">
+                <div class="skill-row" id="skill-row" aria-label="Skills"></div>
+                <textarea id="composer-input" class="composer-input" rows="1" placeholder="Message Marketing Master" aria-label="Message"></textarea>
+                <div class="composer-foot">
+                  <span class="hint">Enter sends, Shift+Enter adds a line. You send all outreach yourself.</span>
+                  <button class="send-btn" type="button" id="send-btn" aria-label="Send">
+                    <svg viewBox="0 0 24 24" class="icon-send" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+                    <svg viewBox="0 0 24 24" class="icon-stop" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                    <span class="send-label">Send</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Dashboard -->
         <section class="view is-active" data-view="dashboard" id="view-dashboard">
           <header class="view-head">
@@ -87,6 +139,7 @@
               <button class="btn ghost" type="submit">Go</button>
             </form>
             <button class="btn primary" type="button" id="br-capture">Capture leads on this page</button>
+            <button class="btn ghost" type="button" id="br-send-chat" title="Open a chat with the handles captured this session">Send captured leads to chat</button>
             <label class="toggle"><input id="br-auto" type="checkbox"><span>Auto-scroll &amp; capture</span></label>
           </div>
           <div class="quick" id="br-quick" aria-label="Quick searches"></div>
@@ -257,6 +310,40 @@
           </article>
         </section>
 
+        <!-- Skills -->
+        <section class="view" data-view="skills" id="view-skills">
+          <header class="view-head">
+            <h1>Skills</h1>
+            <div class="view-tools">
+              <button class="btn ghost" type="button" id="skill-new">New skill</button>
+            </div>
+          </header>
+          <p class="hint">Skills are markdown instructions the assistant follows when you select them in chat. Built-in skills can be duplicated and then edited.</p>
+          <div class="skills-layout">
+            <aside class="panel skill-list-panel">
+              <div class="skill-list" id="skill-list" role="listbox" aria-label="Skills"></div>
+            </aside>
+            <article class="panel skill-editor" id="skill-editor">
+              <div class="empty" id="skill-empty">Select a skill to view or edit it.</div>
+              <form id="skill-form" class="form" hidden>
+                <div class="field-row">
+                  <label class="field"><span>Name</span><input name="name" type="text" required></label>
+                  <label class="field"><span>Description</span><input name="description" type="text"></label>
+                </div>
+                <div class="skill-body-grid">
+                  <label class="field"><span>Instructions (markdown)</span><textarea class="textarea skill-body" name="body" rows="14"></textarea></label>
+                  <div class="field"><span>Preview</span><div class="md-preview" id="skill-preview"></div></div>
+                </div>
+                <div class="row-end gap">
+                  <button class="btn ghost" type="button" id="skill-duplicate" hidden>Duplicate as my skill</button>
+                  <button class="btn ghost danger" type="button" id="skill-delete" hidden>Delete</button>
+                  <button class="btn primary" type="submit" id="skill-save">Save skill</button>
+                </div>
+              </form>
+            </article>
+          </div>
+        </section>
+
         <!-- Logs -->
         <section class="view" data-view="logs" id="view-logs">
           <header class="view-head">
@@ -281,6 +368,9 @@
   </div>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="markdown.js"></script>
   <script src="app.js"></script>
+  <script src="chat.js"></script>
+  <script src="skills.js"></script>
 </body>
 </html>

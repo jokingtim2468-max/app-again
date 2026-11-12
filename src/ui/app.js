@@ -29,6 +29,16 @@
     markDraftSent: 'drafts.markSent',
     markDraftReplied: 'drafts.markReplied',
     recentLogs: 'logger.getRecent',
+    convList: 'conversations.list',
+    convGet: 'conversations.get',
+    convCreate: 'conversations.create',
+    convRename: 'conversations.rename',
+    convRemove: 'conversations.remove',
+    convSearch: 'conversations.search',
+    skillList: 'skills.list',
+    skillGet: 'skills.get',
+    skillSave: 'skills.save',
+    skillRemove: 'skills.remove',
     testOllama: 'llm.test',
     testDiscord: 'announce.discordWebhook.test',
     testTelegram: 'announce.telegram.test',
@@ -197,22 +207,22 @@
   // ---------------------------------------------------------------------------
   // Shell: tabs, window controls, status badges
   // ---------------------------------------------------------------------------
-  let currentTab = 'dashboard';
-  const loaded = {};
+  let currentTab = 'chat';
 
+  // Each view refreshes every time it becomes active.
   function showTab(name) {
     const prev = currentTab;
-    if (prev === 'browser' && name !== 'browser') {
-      Scout.leave();
-    }
+    if (prev === 'browser' && name !== 'browser') Scout.leave();
     currentTab = name;
-    $$('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.tab === name));
+    $$('.tab').forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle('is-active', on);
+      if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
     $$('.view').forEach((v) => v.classList.toggle('is-active', v.dataset.view === name));
+    $('.content').classList.toggle('is-chat', name === 'chat');
     if (name === 'browser') Scout.enter();
-    if (!loaded[name] || name === 'dashboard' || name === 'drafts' || name === 'announcements' || name === 'leads') {
-      loaded[name] = true;
-      refreshView(name);
-    }
+    refreshView(name);
   }
 
   function refreshView(name) {
@@ -821,11 +831,13 @@
   // Dashboard view registration
   // ---------------------------------------------------------------------------
   const VIEWS = {
+    chat: { refresh: () => MM.chat && MM.chat.refresh() },
     dashboard: { refresh: () => Dashboard.refresh() },
     leads: { refresh: () => Leads.refresh() },
     browser: { refresh: () => {} },
     drafts: { refresh: () => Drafts.refresh() },
     announcements: { refresh: () => Announcements.refresh() },
+    skills: { refresh: () => MM.skills && MM.skills.refresh() },
     settings: { refresh: () => Settings.refresh() },
     logs: { refresh: () => Logs.refresh() },
   };
@@ -873,11 +885,25 @@
       if (!list.length) $('#tt-hashtags').appendChild(el('span', { class: 'hint', text: 'Hashtag links appear once keywords are set.' }));
     });
 
-    showTab('dashboard');
+    // chat.js and skills.js register their setup here (they load after this file).
+    MM.onBoot.forEach((fn) => fn());
+
+    showTab('chat');
     checkOllama();
     Logs.schedule();
     setInterval(checkOllama, 60000);
   }
 
-  boot();
+  // Shared helpers for chat.js and skills.js.
+  const MM = window.MM = {
+    api, M, el, $, $$, call, quiet, toast, withBusy, copyText, keywordList,
+    fmtTime, showTab, refreshView, setBrowserStatus,
+    onBoot: [],
+    views: VIEWS,
+    chat: null,
+    skills: null,
+    get tab() { return currentTab; },
+  };
+
+  document.addEventListener('DOMContentLoaded', boot);
 })();

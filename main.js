@@ -165,6 +165,7 @@ let browserView = null;
 let browserAttached = false;
 let autoScroll = null; // { stop, scrolls, running }
 let lastCapture = null; // { found, added, at } or { error }
+let capturedHandles = []; // handles captured this session, for "send to chat"
 
 function chromeUserAgent() {
   const platform = process.platform === 'win32'
@@ -313,6 +314,11 @@ async function captureCurrentPage() {
   if (!Array.isArray(items)) throw new Error('Extractor returned no list');
   const batch = items.slice(0, 500);
   const result = await core.leads.importCaptured(batch);
+  for (const item of batch) {
+    const h = item && (item.handle || item.url);
+    if (h && !capturedHandles.includes(String(h))) capturedHandles.push(String(h));
+  }
+  capturedHandles = capturedHandles.slice(-200);
   lastCapture = { found: batch.length, result, at: new Date().toISOString() };
   pushBrowserState();
   return lastCapture;
@@ -403,6 +409,65 @@ function registerBrowserIpc() {
     return browserState();
   });
   ipcMain.handle('browser:state', () => browserState());
+  ipcMain.handle('browser:captured', () => capturedHandles.slice(-100));
+}
+
+// ---------------------------------------------------------------------------
+// Agent (chat) streaming. Events are pushed on 'agent:event:<reqId>'.
+// ---------------------------------------------------------------------------
+const agentRuns = new Map(); // reqId -> AbortController
+
+function registerAgentIpc() {
+  ipcMain.on('agent:stream', (event, req) => {
+    const { convId, text, skills, reqId } = req || {};
+    if (typeof reqId !== 'string' || !reqId || agentRuns.has(reqId)) return;
+    const sender = event.sender;
+    let finished = false;
+    const send = (evt) => {
+      if (!evt || typeof evt !== 'object') return;
+      if (evt.type === 'done' || evt.type === 'error') finished = true;
+      if (!sender.isDestroyed()) sender.send('agent:event:' + reqId, evt);
+    };
+
+    if (!core || !core.agent || typeof core.agent.sendStream !== 'function') {
+      send({ type: 'error', message: 'The assistant is not available in this build' });
+      return;
+    }
+
+    const controller = new AbortController();
+    agentRuns.set(reqId, controller);
+    (async () => {
+      try {
+        const out = core.agent.sendStream(String(convId), String(text || ''), {
+          skills: Array.isArray(skills) ? skills.map(String) : [],
+          signal: controller.signal,
+          onEvent: send,
+        });
+        // Support both styles: events via onEvent, or an async iterable.
+        if (out && typeof out[Symbol.asyncIterator] === 'function') {
+          for await (const evt of out) {
+            if (controller.signal.aborted) break;
+            send(evt);
+          }
+        } else {
+          await out;
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          coreLog('error', `Agent stream failed: ${errMessage(err)}`);
+          send({ type: 'error', message: errMessage(err) });
+        }
+      } finally {
+        agentRuns.delete(reqId);
+        if (!finished) send({ type: 'done', aborted: controller.signal.aborted });
+      }
+    })();
+  });
+
+  ipcMain.on('agent:abort', (event, reqId) => {
+    const controller = agentRuns.get(reqId);
+    if (controller) controller.abort();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -557,6 +622,7 @@ function registerIpc() {
 
   ipcMain.handle('open-external', async (event, url) => openExternalSafe(url));
   registerBrowserIpc();
+  registerAgentIpc();
 
   ipcMain.handle('app:info', () => ({
     name: pkg.productName,
