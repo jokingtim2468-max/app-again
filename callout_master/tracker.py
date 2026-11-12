@@ -145,6 +145,8 @@ class Tracker:
                 status, pct = "tp", cfg.take_profit_pct
             elif pct <= stop:
                 status = "sl"  # keep the real pct: gaps through the stop are real losses
+            elif peak_pct >= getattr(cfg, "lock_after_pct", 1e9) and pct <= peak_pct * getattr(cfg, "lock_share", 0):
+                status = "trail"  # profit lock: a big winner never gives back more than half its gain
             elif peak_pct >= cfg.trail_arm_pct and last <= peak * (1 - cfg.trail_drop_pct / 100):
                 status = "trail"
             elif dev_sold:

@@ -37,6 +37,7 @@ class Monitor:
         started = time.time()
         self.last_trader = started - cfg.trader_seconds + 30   # first trader scan 30s after start
         self.autotune_running, self.autotune_last = False, {}
+        self.last_position_check = started
         from .updater import Background
         self.updates = Background()
         self.last_update_check = started - cfg.update_check_minutes * 60 + 45   # first check 45s after start
@@ -240,20 +241,7 @@ class Monitor:
                     self.last_pair[addr] = (chain, pair, now)
 
                 if key in open_tokens:
-                    if addr in dev_sold:
-                        sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
-                    trims, closed = self.tracker.step(chain, addr, snap and snap["price"], self._cfg_for(addr), now,
-                                                      addr in dev_sold)
-                    for trim in trims:
-                        sent.append(self._say(alerts.format_trim(trim)))
-                        if self._paper_on(trim["row"]):
-                            self.paper.on_trim(trim["row"], trim["fraction"], cfg, now)
-                    for row in closed:
-                        # the journal's exit is the blended price of all trims plus the final sell
-                        self.journal.close_for_signal(row["id"], row["entry_price"] * (1 + row["realized_pct"] / 100), now)
-                        sent.append(self._say(alerts.format_sell(row)))
-                        if self._paper_on(row):
-                            self.paper.on_close(row, alerts.SELL_REASONS.get(row["status"], row["status"]), cfg, now)
+                    sent += self._settle(chain, addr, snap and snap["price"], now, addr in dev_sold)
                 if not pair or key not in self.watch:
                     continue
 
@@ -290,6 +278,14 @@ class Monitor:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
                 self.prev[key] = snap
                 level = level_of(ev)
+                if level and cfg.entry_filters:
+                    from .learn import passes
+                    seen = {"category": ev.category, "score": ev.score, "c1h": snap["c1h"], "liq": snap["liq"],
+                            "dex_paid": snap["dex_paid"]}
+                    if not passes(cfg.entry_filters, seen):
+                        self.decisions.write("filtered", now, addr=addr, sym=(pair.get("baseToken") or {}).get("symbol", "?"),
+                                             score=round(ev.score, 1), filters=cfg.entry_filters)
+                        level = ""   # a learned filter says calls like this one have been losing
 
                 self.decisions.scored(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), ev, level, snap,
                                       sorted(self.tags.get(key, ())), now)
@@ -469,8 +465,9 @@ class Monitor:
                 self.autotune_last = {k: v for k, v in res.items() if k != "prev"}
                 self.decisions.write("autotune", adopted=res["adopted"], best=res.get("best"),
                                      current_test=res.get("current_test"), best_test=res.get("best_test"))
+                prev_all = {}
                 if res["adopted"]:
-                    self.cfg.autotune_prev = res["prev"]
+                    prev_all.update(res["prev"])
                     for key in ("swing_entry", "swing_trims", "swing_stop_loss_pct", "swing_trail_drop_pct"):
                         setattr(self.cfg, key, getattr(cfg, key))
                     self.cfg.save(self.data_dir)
@@ -478,6 +475,22 @@ class Monitor:
                     self._say(f"🔧 AUTO-IMPROVE: swing rules updated after a backtest - {res['best']}. On charts it "
                               f"was not chosen on: {b['return_pct']:+.1f}% vs {c['return_pct']:+.1f}% for the old rules "
                               f"({b['trades']} trades). Undo in Health.")
+                # Then learn from the bot's own closed calls which ones to skip.
+                from . import decisions as decision_log, learn
+                calls = [dict(r) for r in self.tracker.db.execute("SELECT * FROM callouts")]
+                lr = learn.run(calls, decision_log.load(self.data_dir / "logs", days=14), self.cfg.entry_filters,
+                               self.data_dir)
+                self.decisions.write("learn", adopted=lr["adopted"], filters=lr.get("filters"), samples=lr.get("samples"))
+                if lr["adopted"]:
+                    prev_all["entry_filters"] = dict(self.cfg.entry_filters)
+                    self.cfg.entry_filters = lr["filters"]
+                    self.cfg.save(self.data_dir)
+                    bt, at = lr["best_test"], lr["all_test"]
+                    self._say(f"🧠 LEARNED: calls now skip coins that fail this - {lr['describe']}. On {bt['kept']} newer "
+                              f"calls it kept: {bt['avg']:+.1f}% avg vs {at['avg']:+.1f}% for all of them. Undo in Health.")
+                if prev_all:
+                    self.cfg.autotune_prev = prev_all
+                    self.cfg.save(self.data_dir)
             except Exception:
                 diagnostics.log.exception("auto-improve run failed")
                 self.autotune_last = {"report": "The last auto-improve run failed - see Problems.", "at": time.time()}
@@ -607,6 +620,46 @@ class Monitor:
                 alerts.send(text, self.cfg)
             self.paper.on_buy(self.tracker.last_callout(chain, addr), ccfg, now, mult=self.cfg.celeb_risk_mult)
         self.state = {**self.state, "whale": self.celeb.view(), "log": list(self.log)}
+
+    def _settle(self, chain: str, addr: str, price: float | None, now: float, dev_sold: bool = False) -> list[str]:
+        """Feed a new price to the open calls on this coin: trims, sells, paper orders, journal."""
+        cfg, sent = self.cfg, []
+        if dev_sold:
+            sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
+        if price and price > 0:
+            self.decisions.write("pos", now, addr=addr, price=price)   # every open-position price, for exit tuning
+        trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold)
+        for trim in trims:
+            sent.append(self._say(alerts.format_trim(trim)))
+            if self._paper_on(trim["row"]):
+                self.paper.on_trim(trim["row"], trim["fraction"], cfg, now)
+        for row in closed:
+            # the journal's exit is the blended price of all trims plus the final sell
+            self.journal.close_for_signal(row["id"], row["entry_price"] * (1 + row["realized_pct"] / 100), now)
+            sent.append(self._say(alerts.format_sell(row)))
+            if self._paper_on(row):
+                self.paper.on_close(row, alerts.SELL_REASONS.get(row["status"], row["status"]), cfg, now)
+        return sent
+
+    def check_positions(self, now: float) -> list[str]:
+        """Between scans: price only the coins with open calls and act on them at once."""
+        self.last_position_check = now
+        by_chain: dict[str, list[str]] = {}
+        for chain, addr in self.tracker.open_tokens():
+            by_chain.setdefault(chain, []).append(addr)
+        sent, quotes = [], {}
+        for chain, addrs in by_chain.items():
+            pairs = self.src.fetch_pairs(chain, addrs)
+            for addr in addrs:
+                pair = pairs.get(addr)
+                snap = signals.snapshot(pair) if pair else None
+                if not snap or snap["price"] <= 0:
+                    continue
+                quotes[addr] = (snap["price"], self._liq(snap))
+                sent += self._settle(chain, addr, snap["price"], now)
+        if quotes:
+            self.paper.mark(quotes)
+        return sent
 
     def _paper_size(self, equity: float, liq: float) -> float:
         sized = alerts.position_size(dataclasses.replace(self.cfg, bankroll_usd=equity), liq)
@@ -887,9 +940,16 @@ class Monitor:
             while not self.stop.is_set() and time.time() < next_scan:
                 due = self.paper.next_due()
                 wake = min(next_scan, max(due, time.time() + 1)) if due else next_scan
+                if self.tracker.open_tokens():
+                    wake = min(wake, self.last_position_check + self.cfg.position_check_seconds)
                 if self.celeb.enabled:
                     wake = min(wake, self.last_celeb + 5)
                 self.stop.wait(max(0.5, wake - time.time()))
+                if time.time() - self.last_position_check >= self.cfg.position_check_seconds and self.tracker.open_tokens():
+                    try:
+                        self.check_positions(time.time())
+                    except Exception:
+                        diagnostics.log.exception("position check failed")
                 if self.celeb.enabled and time.time() - self.last_celeb >= 5:
                     try:
                         self.celeb_tick(time.time())

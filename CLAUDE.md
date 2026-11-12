@@ -25,7 +25,10 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
 - Self-improvement: suggestions the user applies, PLUS (since 2026-11-12, at the user's request) the
   daily auto-improve of the swing rules (autotune.py). It may only adopt rules that beat the current
   ones on held-out charts they were not chosen on, must announce every change with its numbers, and
-  must keep one-click Undo. Never let anything else tune itself.
+  must keep one-click Undo. Since 2026-11-12 the same daily run also LEARNS buy filters from the
+  bot's own closed calls (learn.py) under the same guard (picked on older calls, adopted only if it
+  wins on newer ones, announce, Undo); filters may only remove calls, never loosen. Never let
+  anything else tune itself.
 
 ## Working on the code
 - Engine: `callout_master/` (Python, standard library only). Window: `shell/` (Rust). Extension:
@@ -39,6 +42,8 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
 - **Direction (2026-11-11): swing trading is becoming the main income**: hold for weeks to months,
   buy lows and sell highs over and over, and catch coins before they run. Fast callouts stay as a
   side strategy. Prioritise swing features, but test any swing rule change on data first.
+- Goal (2026-11-12): the bot should only call the best coins and buy/sell on time; the app will
+  end up with just the Bot Calls page and the Journal. Keep improving selection and exits with data.
 - Callouts cover short- and long-term coins: never rule out a coin just for being new; age-based
   filters belong only where they are needed (e.g. the fake-token filter judges coins 24h+ old).
 - Obsidian notes: don't read/update them often. Update only after changes were made and then

@@ -1873,6 +1873,77 @@ class WindowsRunFixTests(unittest.TestCase):
             self.assertEqual(m.state["mode"], "paper")
 
 
+class SellOnTimeTests(unittest.TestCase):
+    def test_a_90_percent_winner_is_not_ridden_back_to_a_loss(self):
+        cfg = RealConfig()          # current exits: trims at 2x/5x, trail 35% once +60%, profit lock at +40%
+        t = Tracker(":memory:")
+        t.record("solana", "W", "W", "", 70, 1.0, now=1000)
+        for p in (1.3, 1.6, 1.9, 1.7, 1.5):                                # up to +90%, then fading
+            t.step("solana", "W", p, cfg, now=1100)
+        row = t.db.execute("SELECT * FROM callouts").fetchone()
+        self.assertEqual(row["status"], "open")                             # +50% is above half of +90%
+        _, closed = t.step("solana", "W", 1.44, cfg, now=1200)             # +44%: below half the best gain
+        self.assertEqual(closed[0]["status"], "trail")
+        self.assertGreater(closed[0]["result_pct"], 35)                     # banked about +41% after costs, not -8%
+
+    def test_fast_check_sells_a_crash_between_scans(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            m = Monitor(RealConfig(), Path(d), src=src)
+            said = []
+            m._say = lambda text: (said.append(text), text)[1]
+            m.tracker.record("solana", "TOKEN", "TOK", "", 70, 0.001, time.time())
+            src.pair = pair(priceUsd="0.0006")                               # -40% before the next scan
+            m.check_positions(time.time())
+            self.assertEqual(m.tracker.db.execute("SELECT status FROM callouts").fetchone()[0], "sl")
+            self.assertTrue(any("SELL" in t for t in said))
+            from callout_master import decisions
+            self.assertTrue(any(r["kind"] == "pos" for r in decisions.load(Path(d) / "logs")))
+
+
+class LearnTests(unittest.TestCase):
+    @staticmethod
+    def make(n, late_loses=True, shift=0):
+        """n closed migration calls; those made after a big 1h run lose (if late_loses)."""
+        calls, reads = [], []
+        for i in range(n):
+            t = 1_794_000_000 + i * 3600
+            hot = i % 2 == 0
+            result = (-30.0 if hot else 25.0) if late_loses else (25.0 if (i + shift) % 3 else -30.0)
+            calls.append({"id": i, "address": f"A{i}", "symbol": f"S{i}", "status": "trail", "category": "MIGRATED",
+                          "score": 50, "called_at": t, "result_pct": result})
+            reads.append({"kind": "eval", "t": t + 5, "addr": f"A{i}", "level": "MIGRATION", "score": 50,
+                          "c1h": 400 if hot else 40, "liq": 25_000, "reasons": []})
+        return calls, reads
+
+    def test_learns_to_skip_late_entries_and_proves_it_on_newer_calls(self):
+        from callout_master import learn
+        calls, reads = self.make(30)
+        res = learn.run(calls, reads, {})
+        self.assertTrue(res["adopted"], res["report"])
+        self.assertIn("max_c1h", res["filters"])
+        self.assertGreater(res["best_test"]["avg"], res["all_test"]["avg"] + learn.MIN_EDGE)
+        self.assertFalse(learn.passes(res["filters"], {"category": "MIGRATED", "score": 50, "c1h": 400, "liq": 25_000}))
+
+    def test_no_change_when_nothing_holds_up_or_too_little_data(self):
+        from callout_master import learn
+        calls, reads = self.make(10)
+        self.assertFalse(learn.run(calls, reads, {})["adopted"])                    # below MIN_SAMPLES
+        calls, reads = self.make(30, late_loses=False)                              # results unrelated to conditions
+        res = learn.run(calls, reads, {})
+        self.assertFalse(res["adopted"], res["report"])
+
+    def test_learned_filter_stops_a_live_call(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            m = Monitor(Config(entry_filters={"max_c1h": 10}), Path(d), src=src)    # the fake coin is up 45% in 1h
+            m._say = lambda text: text
+            out = m.poll()
+            self.assertFalse(any("🟢 BUY" in t for t in out), out)
+            from callout_master import decisions
+            self.assertTrue(any(r["kind"] == "filtered" for r in decisions.load(Path(d) / "logs")))
+
+
 class LinuxUpdateTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "linux only")
     def test_unpack_replaces_a_running_engine(self):

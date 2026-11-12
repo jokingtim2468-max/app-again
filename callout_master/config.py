@@ -171,6 +171,7 @@ class Config:
     autotune_on: bool = True
     autotune_hours: float = 24
     autotune_prev: dict = field(default_factory=dict)
+    entry_filters: dict = field(default_factory=dict)   # buy filters learned from closed calls (learn.py)
 
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
@@ -193,6 +194,12 @@ class Config:
     # Trimming: "gain%:sell%" steps, sell% of the ORIGINAL position. Empty = sell everything at
     # take_profit_pct instead. After the first trim the stop moves up to break-even.
     trims: list[str] = field(default_factory=lambda: ["100:33", "400:33"])
+    # Profit lock: once a call has been up lock_after_pct, never let it fall below lock_share of
+    # its best gain (a +90% peak keeps at least +45%). Open positions are priced every
+    # position_check_seconds between scans so a crash is seen sooner.
+    lock_after_pct: float = 40
+    lock_share: float = 0.5
+    position_check_seconds: float = 10
     exits_version: int = 2
     risk_version: int = 2    # 2 = no RugCheck-danger calls, no news-channel whale coins (2026-11-12 report)   # 2 = let winners run (2026-11-12); older installs are moved up once
     breakeven_after_trim: bool = True
