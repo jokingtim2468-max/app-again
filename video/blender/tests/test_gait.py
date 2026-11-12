@@ -136,6 +136,24 @@ class ActionInvariants(unittest.TestCase):
             self.assertLessEqual(worst, dims.reach * 1.05, name)
             state = s.last_state(dims)
 
+    def test_climb_accepts_target_and_height(self):
+        motion.validate_action("climb", {"target": [0.0, 3.9, 2.8], "height": 2.0})
+        dims = motion.Dims(reach=0.7, lateral=0.2)
+        state = motion.CharState.at_start((0.0, 3.4, 0.0), 0.0, dims)
+        s, info = motion.run_action("climb", state, dims, 30,
+                                    {"target": [0.0, 3.9, 2.8], "height": 2.0})
+        self.assertGreaterEqual(info["grabs"], 4)
+        worst = max(math.dist(s.root[i], s.hands[h][i]) for i in range(s.n) for h in "LR" if s.locked[h][i])
+        self.assertLessEqual(worst, dims.reach * 1.02)
+
+    def test_climb_needs_exactly_one_form(self):
+        with self.assertRaises(ValueError):
+            motion.validate_action("climb", {})
+        with self.assertRaises(ValueError):
+            motion.validate_action("climb", {"points": [[0, 0, 1]], "target": [0, 0, 2], "height": 1})
+        with self.assertRaises(ValueError):
+            motion.validate_action("climb", {"target": [0, 0, 2]})   # height missing
+
     def test_validate_action_rejects_unknown_and_bad_params(self):
         with self.assertRaises(ValueError):
             motion.validate_action("moonwalk", {})

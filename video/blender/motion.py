@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover - exercised in plain Python
 ACTIONS = {
     "idle": {"required": [], "optional": ["duration"]},
     "arm_swing_locomotion": {"required": ["to"], "optional": ["duration", "speed", "max_swing_deg", "lift"]},
-    "climb": {"required": ["points"], "optional": ["frames_per_grab", "standoff"]},
+    "climb": {"required": [], "optional": ["points", "target", "height", "frames_per_grab", "standoff"]},
     "jump_fling": {"required": ["to"], "optional": ["duration", "height"]},
     "look_around": {"required": [], "optional": ["duration", "yaws_deg"]},
     "wave": {"required": [], "optional": ["duration", "hand", "count"]},
@@ -57,9 +57,18 @@ def validate_action(name, params):
     for key in ("to",):
         if key in params and len(params[key]) != 3:
             raise ValueError(f"action '{name}' params.{key} must be [x, y, z]")
-    if "points" in params:
-        if not params["points"] or any(len(p) != 3 for p in params["points"]):
-            raise ValueError("climb params.points must be a non-empty list of [x, y, z]")
+    if name == "climb":
+        has_points, has_target = "points" in params, "target" in params
+        if has_points == has_target:
+            raise ValueError("climb needs exactly one of params.points or params.target (+ params.height)")
+        if has_points:
+            if not params["points"] or any(len(p) != 3 for p in params["points"]):
+                raise ValueError("climb params.points must be a non-empty list of [x, y, z]")
+        else:
+            if len(params["target"]) != 3:
+                raise ValueError("climb params.target must be [x, y, z]")
+            if "height" not in params or float(params["height"]) <= 0:
+                raise ValueError("climb with params.target needs a positive params.height (metres)")
     if "hand" in params and params["hand"] not in ("L", "R"):
         raise ValueError("wave params.hand must be 'L' or 'R'")
     return True
@@ -250,9 +259,36 @@ def arm_swing_locomotion(state, dims, fps, params, ground_fn=None):
     return s, clip.info
 
 
+def climb_points_from_target(target, height, reach):
+    """Grab points (Z up) for a climb that ends at target and starts `height` metres below it.
+
+    The wall sits at the target's x and y. Hands alternate, spread +/- 0.22 m sideways,
+    and each grab is 0.55 x reach above the previous one, so neighbouring grabs stay in reach.
+    """
+    tx, ty, tz = (float(c) for c in target)
+    height = float(height)
+    if height <= 0:
+        raise ValueError("climb height must be > 0")
+    step = 0.55 * reach
+    n = max(2, int(math.ceil(height / step)) + 1)
+    z0 = tz - height
+    pts = []
+    for k in range(n):
+        z = z0 + (tz - z0) * k / float(n - 1)
+        side = 0.22 if k % 2 == 0 else -0.22
+        pts.append((tx + side, ty, z))
+    return pts
+
+
 def climb(state, dims, fps, params, ground_fn=None):
-    """Grab successive points on a surface, alternating hands. Returns (Samples, info)."""
-    points = [tuple(float(c) for c in p) for p in params["points"]]
+    """Grab successive points on a surface, alternating hands. Returns (Samples, info).
+
+    Give either params.points (a list of [x, y, z] grabs) or params.target + params.height.
+    """
+    if "points" in params:
+        points = [tuple(float(c) for c in p) for p in params["points"]]
+    else:
+        points = climb_points_from_target(params["target"], params["height"], dims.reach)
     gp = GaitParams(arm_reach=dims.reach, hand_clearance=dims.clearance,
                     standoff=float(params.get("standoff", 0.2))).validate()
     fpg = params.get("frames_per_grab")
