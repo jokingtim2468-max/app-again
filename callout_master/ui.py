@@ -120,9 +120,16 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 .viewtabs,.morelbl.views,#backBtn{display:none!important}
 .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 /* ---- pulse columns ---- */
-#pulse section h2{gap:8px;padding:8px 10px 8px 14px}
-#pulse section h2 .ct{font:600 15px Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);letter-spacing:0}
-#pulse section h2 span:not(.ct){margin-right:auto}
+#pulse{grid-template-columns:1fr}
+#scanner{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--line);gap:1px}
+#scanner.off{display:none}
+#pulse #callouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));align-content:start;gap:1px;background:var(--line)}
+#pulse #callouts .coin{background:var(--bg);border-bottom:0}
+#pulse #callouts .coin:hover{background:#0e1015}
+#pulse #callouts .empty{background:var(--bg);grid-column:1 / -1}
+#pulse section h2,#scanner section h2{gap:8px;padding:8px 10px 8px 14px}
+#pulse section h2 .ct,#scanner section h2 .ct{font:600 15px Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);letter-spacing:0}
+#pulse section h2 span:not(.ct),#scanner section h2 span:not(.ct){margin-right:auto}
 .colq{width:168px;height:28px;border-radius:14px;padding:0 12px;font-size:11px;background:var(--bg)}
 .btrun{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;background:var(--panel)}
 .btrun pre{white-space:pre-wrap;margin:6px 0 0;font:11px/1.6 var(--mono);color:var(--mute)}
@@ -274,17 +281,19 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 <div id="shell">
 <nav id="side">
   <button id="sideToggle" class="stog" title="Show / hide the menu"><span class="burger"><i></i><i></i><i></i></span><span class="slbl">Menu</span></button>
-  <button class="nav on" data-view="dash" title="Pulse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Pulse</span></button><button class="nav" data-view="journal" title="P&L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>P&amp;L / Journal</span></button><button class="nav" data-view="paper" title="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Paper</span></button><button class="nav" data-view="backtest" title="Backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M17 3h4v4"/></svg><span>Backtests</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="whale" title="Whale watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c3 5 13 5 17-1-2 0-3-1-3-3 2-1 3-3 3-5-3 2-6 2-8 4-4-1-8 0-9 5z"/></svg><span>Whale watch</span></button><button class="nav" data-view="callers" title="Callers & alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Callers &amp; alerts</span></button>
+  <button class="nav on" data-view="dash" title="Bot Calls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Bot Calls</span></button><button class="nav" data-view="scanner" title="Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg><span>Scanner</span></button><button class="nav" data-view="journal" title="P&L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>P&amp;L / Journal</span></button><button class="nav" data-view="paper" title="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Paper</span></button><button class="nav" data-view="backtest" title="Backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M17 3h4v4"/></svg><span>Backtests</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="whale" title="Whale watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c3 5 13 5 17-1-2 0-3-1-3-3 2-1 3-3 3-5-3 2-6 2-8 4-4-1-8 0-9 5z"/></svg><span>Whale watch</span></button><button class="nav" data-view="callers" title="Callers & alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Callers &amp; alerts</span></button>
   <div class="sgrow"></div>
   <button class="nav" id="navHealth" title="Health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span>Health</span></button>
   <button class="nav" id="navSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 </nav>
 <div id="content">
 <main id="pulse">
+  <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="list" id="callouts"></div></section>
+</main>
+<main id="scanner" class="off">
   <section><h2><span class="ct">New Pairs</span><span id="radarN"></span><input class="colq" data-col="new" placeholder="Search by ticker or name"></h2><div class="list" id="pnew"></div></section>
   <section><h2><span class="ct">Final Stretch</span><span id="nearN"></span><input class="colq" data-col="near" placeholder="Search by ticker or name"></h2><div class="list" id="pnear"></div></section>
   <section><h2><span class="ct">Migrated</span><span id="migN"></span><input class="colq" data-col="mig" placeholder="Search by ticker or name"></h2><div class="list" id="pmig"></div></section>
-  <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="list" id="callouts"></div></section>
 </main>
 <div id="callersView" class="pview">
   <div class="jbar"><h2>Callers &amp; alerts</h2><span class="m" id="xN"></span></div>
@@ -842,7 +851,7 @@ function showView(v) {
   if (v === "swing") renderSwing();
   if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
-  document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
+  $("pulse").className = v === "dash" ? "" : "off"; $("scanner").className = v === "scanner" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
   $("callersView").className = "pview" + (v === "callers" ? " on" : "");
   $("backtestView").className = "pview" + (v === "backtest" ? " on" : "");
   if (v === "backtest") loadBacktests();
