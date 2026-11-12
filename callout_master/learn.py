@@ -134,7 +134,8 @@ def _save(folder: Path | None, now: float, text: str, kind: str = "learn") -> No
         return
     try:
         (folder / "reports").mkdir(parents=True, exist_ok=True)
-        (folder / "reports" / f"{kind}-{time.strftime('%Y-%m-%d', time.localtime(now))}.md").write_text(text, encoding="utf-8")
+        stamp = '%Y-%m-%d %H%M' if kind == "check" else '%Y-%m-%d'
+        (folder / "reports" / f"{kind}-{time.strftime(stamp, time.localtime(now))}.md").write_text(text, encoding="utf-8")
     except OSError:
         pass
 
@@ -294,3 +295,70 @@ def run_shadow(real: list[dict], shadow: list[dict], cfg, folder: Path | None = 
     text = "\n".join(lines)
     _save(folder, now, text, "misses")
     return {"adopted": bool(changes), "changes": changes, "prev": prev, "report": text}
+
+
+# ---------------- backtest after every training ----------------
+VERIFY_SHARE = 0.4        # the newest share of closed calls the whole bot is re-tested on
+VERIFY_MIN = 8            # newest calls needed before a check can overrule the learners
+
+
+def _bot_results(rows: list[dict], path_by_t: dict, cfg) -> list[float]:
+    """Result of each call the bot would make with cfg: its buy filters decide which calls are made,
+    its sell rules are replayed on the real price path (the recorded result if there is no path)."""
+    out = []
+    for r in rows:
+        if not passes(cfg.entry_filters or {}, r):
+            continue
+        tr = path_by_t.get(r["t"])
+        out.append(replay([tr], cfg)[0] if tr else r["result"])
+    return out
+
+
+def verify(calls: list[dict], decision_rows: list[dict], old_cfg, new_cfg, folder: Path | None = None,
+           now: float | None = None) -> dict:
+    """Backtest the whole bot after a training run: the settings before vs after, on the newest closed
+    calls, with the same filter and selling code as live and costs included. ok=False means the
+    combination of changes did worse together and should be rolled back."""
+    now = now or time.time()
+    rows = dataset(calls, decision_rows)
+    path_by_t = {p["t"]: p for p in paths(calls, decision_rows)}
+    newest = rows[int(len(rows) * (1 - VERIFY_SHARE)):] if rows else []
+    old_r, new_r = _bot_results(newest, path_by_t, old_cfg), _bot_results(newest, path_by_t, new_cfg)
+    all_r = _bot_results(rows, path_by_t, new_cfg)
+    changed = sorted(k for k in set(vars(old_cfg)) if getattr(old_cfg, k) != getattr(new_cfg, k)
+                     and k != "autotune_prev" and not k.startswith("swing_"))   # swing rules have their own chart backtest
+    total = lambda xs: round(sum(xs), 1)
+    ok = True
+    if changed and len(newest) >= VERIFY_MIN:
+        ok = total(new_r) >= total(old_r) and (not new_r or _avg(new_r) >= _avg(old_r) - 1.0)
+    lines = [f"# Backtest after training {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}", "",
+             f"Whole bot re-tested on the newest {len(newest)} of {len(rows)} closed calls "
+             f"({sum(1 for r in newest if r['t'] in path_by_t)} with a recorded price path). "
+             "Same buy filters and selling code as live, costs included.", "",
+             "Changed this run: " + (", ".join(changed) if changed else "nothing"), "",
+             f"Before training: {len(old_r)} calls, {_avg(old_r):+.1f}% avg, {total(old_r):+.1f} pts total",
+             f"After training:  {len(new_r)} calls, {_avg(new_r):+.1f}% avg, {total(new_r):+.1f} pts total",
+             f"Current settings on all {len(rows)} calls: {len(all_r)} made, {_avg(all_r):+.1f}% avg", ""]
+    if not changed:
+        lines.append("Nothing to check: no learner changed a setting.")
+    elif len(newest) < VERIFY_MIN:
+        lines.append(f"Too few newest calls ({len(newest)}) to overrule the learners; their own held-out tests stand.")
+    elif ok:
+        lines.append("PASSED: the new settings together did at least as well as the old ones. Kept.")
+    else:
+        lines.append("FAILED: the new settings together did worse on the newest calls. ROLLED BACK to the old ones.")
+    text = "\n".join(lines)
+    _save(folder, now, text, "check")
+    score = {"t": now, "calls": len(all_r), "avg": round(_avg(all_r), 2), "newest_avg": round(_avg(new_r), 2),
+             "changed": changed, "ok": ok}
+    if folder:
+        try:
+            import json
+            (folder / "reports").mkdir(parents=True, exist_ok=True)
+            with open(folder / "reports" / "scores.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(score) + "\n")
+        except OSError:
+            pass
+    return {"ok": ok, "changed": changed, "report": text, "before": round(_avg(old_r), 2),
+            "after": round(_avg(new_r), 2), "before_total": total(old_r), "after_total": total(new_r),
+            "samples": len(newest)}

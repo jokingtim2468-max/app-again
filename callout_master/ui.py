@@ -309,7 +309,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 <div id="backtestView" class="pview">
   <div class="jbar"><h2>Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
     <button id="btRun" type="button">Run a backtest now</button><button id="btUndo" type="button">Undo the last change</button></div>
-  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Each change is announced and can be undone here.</div>
+  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Every 6 hours the bot also trains on its own closed calls (which calls to skip, when to sell, missed coins) and then backtests the whole bot - old settings vs new together, on the newest calls. If the new settings do worse together they are rolled back automatically. Each change is announced and can be undone here.</div>
   <div id="btRuns"></div>
 </div>
 <div id="whaleView" class="pview">
@@ -1117,7 +1117,7 @@ async function loadHealth() {
   const h = d.health, up = (Date.now() / 1000 - h.started) / 3600;
   $("hsum").textContent = "Engine up " + up.toFixed(1) + " h · " + h.polls + " scans · last scan " + h.last_poll_s.toFixed(1) + " s · " + h.poll_failures + " failed scans · logs: " + d.log_dir;
   const at = d.autotune || {};
-  $("hauto").textContent = at.running ? "Running now: downloading charts and testing variations (a few minutes)…" : (at.report || "First run starts 10 minutes after the app opens, then every day.");
+  $("hauto").textContent = at.running ? "Running now: downloading charts and testing variations (a few minutes)…" : (at.report || "First training starts 10 minutes after the app opens, then every 6 hours (swing charts once a day), each followed by a backtest.");
   $("hautoRun").disabled = !!at.running; $("hautoUndo").disabled = !at.can_undo;
   const tips = $("htips"); tips.replaceChildren();
   if (!d.suggestions.length) tips.append(el("div", "m", "Nothing to suggest yet. Each suggestion needs at least 10–15 closed signals of its kind, so they start appearing after a few days."));
@@ -1215,7 +1215,7 @@ if (window.__CALLOUT_SHELL__ && window.ipc) {
 async function loadBacktests() {
   let d; try { d = await (await fetch("/api/backtests", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { $("btRuns").replaceChildren(el("div", "empty", "Engine not responding.")); return; }
   const at = d.autotune || {};
-  $("btNote").textContent = at.running ? "running now…" : at.on ? "runs every day" : "auto-improve is off (Settings)";
+  $("btNote").textContent = at.running ? "running now…" : at.on ? "trains every 6h, backtests after each" : "auto-improve is off (Settings)";
   $("btRun").disabled = !!at.running; $("btUndo").disabled = !at.can_undo;
   const box = $("btRuns"); box.replaceChildren();
   if (at.running) box.append(el("div", "btrun", "A backtest is running now: downloading charts and testing variations. This takes a few minutes; results appear here."));

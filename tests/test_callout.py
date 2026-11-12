@@ -1991,6 +1991,44 @@ class LearnFromMistakesTests(unittest.TestCase):
         self.assertFalse(learn.run_shadow(real, worse, cfg, now=now)["adopted"])
 
 
+class BacktestAfterTrainingTests(unittest.TestCase):
+    def test_good_change_passes_bad_change_fails(self):
+        from callout_master import learn
+        calls, reads = LearnTests.make(30)                       # hot coins lose, calm ones win
+        old = RealConfig(entry_filters={})
+        good = dataclasses.replace(old, entry_filters={"max_c1h": 150})
+        res = learn.verify(calls, reads, old, good)
+        self.assertTrue(res["ok"], res["report"])
+        self.assertEqual(res["changed"], ["entry_filters"])
+        self.assertGreater(res["after"], res["before"])
+        self.assertFalse(learn.verify(calls, reads, good, old)["ok"])        # dropping the good filter backtests worse
+        self.assertTrue(learn.verify(calls, reads, old, old)["ok"])            # nothing changed: nothing to fail
+        self.assertTrue(learn.verify(calls[:5], reads, good, old)["ok"])       # too little data: learners stand
+
+    def test_training_run_rolls_back_a_combination_that_backtests_worse(self):
+        from unittest import mock
+        from callout_master import learn
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(entry_filters={"max_c1h": 150}), Path(d), src=FakeSource())
+            said = []
+            m._say = lambda text, **kw: (said.append(text), text)[1]
+            no = {"adopted": False}
+            with mock.patch("callout_master.autotune.run", return_value=no), \
+                 mock.patch.object(learn, "run", return_value={"adopted": True, "filters": {}, "best_test": {"kept": 9, "avg": 1},
+                                                               "all_test": {"avg": 0}, "describe": "x"}), \
+                 mock.patch.object(learn, "run_exits", return_value=no), mock.patch.object(learn, "run_shadow", return_value=no), \
+                 mock.patch.object(learn, "verify", return_value={"ok": False, "changed": ["entry_filters"], "samples": 12,
+                                                                  "before": 5.0, "after": -3.0, "report": "r"}):
+                m.start_autotune()
+                for _ in range(200):
+                    if not m.autotune_running:
+                        break
+                    time.sleep(0.02)
+            self.assertEqual(m.cfg.entry_filters, {"max_c1h": 150})          # rolled back
+            self.assertNotIn("entry_filters", m.cfg.autotune_prev)
+            self.assertTrue(any("rolled back" in t for t in said), said)
+
+
 class OneCoinAtATimeTests(unittest.TestCase):
     def test_second_call_is_quiet_while_in_a_trade_and_sells_speak_only_for_your_coin(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:

@@ -32,8 +32,11 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
   learns the fast-trade SELL settings by replaying closed calls along their recorded 10s price paths
   with the live Tracker code (picked on older trades, adopted only if better on newer), and keeps a
   SHADOW book of near-miss / filtered coins traded silently; only forward shadow results that beat
-  the real calls may loosen a threshold, one step at a time, never below its floor. Never let
-  anything else tune itself.
+  the real calls may loosen a threshold, one step at a time, never below its floor. Since v0.35 (user asked
+  for auto training + auto backtest after every training) the call learners run every 6h (swing chart
+  tune stays daily) and EVERY training run ends with learn.verify(): the whole bot, old vs new
+  settings together, on the newest closed calls; if worse, the changes are rolled back automatically
+  (reports/check-*.md, scores.jsonl). Never let anything else tune itself.
 
 ## Working on the code
 - Engine: `callout_master/` (Python, standard library only). Window: `shell/` (Rust). Extension:

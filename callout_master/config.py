@@ -169,7 +169,8 @@ class Config:
     # wins on data it was not chosen on. autotune_prev holds the values before the last change.
     update_check_minutes: float = 30   # look for a new release this often while the app is open
     autotune_on: bool = True
-    autotune_hours: float = 24
+    autotune_hours: float = 24        # swing-rule chart backtest (downloads charts)
+    learn_hours: float = 6            # train on the bot's own calls, then backtest the whole bot
     autotune_prev: dict = field(default_factory=dict)
     entry_filters: dict = field(default_factory=dict)   # buy filters learned from closed calls (learn.py)
 

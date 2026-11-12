@@ -41,7 +41,8 @@ class Monitor:
         from .updater import Background
         self.updates = Background()
         self.last_update_check = started - cfg.update_check_minutes * 60 + 45   # first check 45s after start
-        self.last_autotune = started - cfg.autotune_hours * 3600 + 600   # first run 10 minutes after start
+        self.last_autotune = started - cfg.learn_hours * 3600 + 600      # first training 10 minutes after start
+        self.last_swing_tune = 0.0
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
         self.shadow = Tracker(data_dir / "shadow.db")   # calls the bot did not make, traded silently
@@ -467,22 +468,30 @@ class Monitor:
     # ---------------- auto-improve ----------------
     def autotune_due(self, now: float) -> bool:
         return (self.cfg.autotune_on and self.cfg.swing_enabled and not self.autotune_running
-                and now - self.last_autotune >= self.cfg.autotune_hours * 3600)
+                and now - self.last_autotune >= self.cfg.learn_hours * 3600)
 
     def start_autotune(self, now: float | None = None) -> bool:
         """Run auto-improve in the background (it downloads charts for a few minutes)."""
         if self.autotune_running:
             return False
-        self.autotune_running, self.last_autotune = True, now or time.time()
+        now = now or time.time()
+        manual = now - self.last_autotune < self.cfg.learn_hours * 3600
+        do_swing = manual or now - self.last_swing_tune >= self.cfg.autotune_hours * 3600
+        self.autotune_running, self.last_autotune = True, now
 
         def work():
+            import copy
             from . import autotune
+            before = copy.deepcopy(self.cfg)                 # settings before this training run
             try:
                 cfg = dataclasses.replace(self.cfg)          # tune a copy; adopt below if it wins
-                res = autotune.run(cfg, self.data_dir)
-                self.autotune_last = {k: v for k, v in res.items() if k != "prev"}
-                self.decisions.write("autotune", adopted=res["adopted"], best=res.get("best"),
-                                     current_test=res.get("current_test"), best_test=res.get("best_test"))
+                res = {"adopted": False}
+                if do_swing:
+                    self.last_swing_tune = now
+                    res = autotune.run(cfg, self.data_dir)
+                    self.autotune_last = {k: v for k, v in res.items() if k != "prev"}
+                    self.decisions.write("autotune", adopted=res["adopted"], best=res.get("best"),
+                                         current_test=res.get("current_test"), best_test=res.get("best_test"))
                 prev_all = {}
                 if res["adopted"]:
                     prev_all.update(res["prev"])
@@ -528,6 +537,20 @@ class Monitor:
                     self.cfg.save(self.data_dir)
                     self._say("🧠 LEARNED (misses): coins it was skipping kept doing better than its calls - "
                               + ", ".join(f"{k} now {v}" for k, v in sr["changes"].items()) + ". Undo in Health.")
+                # Backtest the whole bot after every training: old vs new settings together.
+                v = learn.verify(calls, rows14, before, self.cfg, self.data_dir)
+                self.decisions.write("check", ok=v["ok"], changed=v["changed"], before=v["before"], after=v["after"])
+                self.autotune_last = {**self.autotune_last, "check": v["report"], "check_ok": v["ok"], "at": time.time()}
+                if not v["ok"]:
+                    for key in v["changed"]:
+                        setattr(self.cfg, key, copy.deepcopy(getattr(before, key)))
+                        prev_all.pop(key, None)
+                    self.cfg.save(self.data_dir)
+                    self._say(f"🔁 BACKTEST AFTER TRAINING: the new settings together did worse on the newest "
+                              f"{v['samples']} calls ({v['after']:+.1f}% vs {v['before']:+.1f}% avg) - rolled back.")
+                elif v["changed"]:
+                    self._say(f"✅ BACKTEST AFTER TRAINING: passed on the newest {v['samples']} calls "
+                              f"({v['after']:+.1f}% vs {v['before']:+.1f}% avg before). Kept.")
                 if prev_all:
                     self.cfg.autotune_prev = prev_all
                     self.cfg.save(self.data_dir)
