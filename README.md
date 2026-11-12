@@ -71,17 +71,72 @@ Commands:
 
 - `partner: NAME` writes a partner announcement for NAME.
 - `update: TEXT` writes an update from TEXT.
-- Any other text is treated as a free-form announcement request.
+- Any other text (or a voice note) goes to the agent, the same as the chat tab. See
+  [Remote agent](#remote-agent-telegram-discord-and-voice-notes).
 
 The app drafts the announcement with the local model. It appears in Announcements as
 pending for your approval. If you turn on **Post announcements without approval** in
 Settings, it posts to the Discord webhook and the Telegram channel automatically.
 Start the listeners from the Announcements tab.
 
+## Remote agent (Telegram, Discord, and voice notes)
+
+You can talk to the agent from your phone, by text or voice note, through your Telegram bot
+or a Discord bot. Each channel gets its own conversation, and it also appears in the chat
+sidebar as "Remote: Telegram" or "Remote: Discord".
+
+Turn it on in **Settings > Remote agent**, then press **Start**. Turn on "Start the remote
+agent when the app opens" to keep it running. Only your Telegram owner chat and your Discord
+user ID can send commands. Everyone else is ignored.
+
+Voice notes are transcribed on your computer by a local Whisper model (no cloud). The first
+use downloads the model, and the Settings panel shows its progress. Replies and voice notes
+are both kept in the conversation.
+
+### Create the Discord bot
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and click
+   **New Application**.
+2. Open **Bot** in the left menu. Click **Reset Token** and copy the token. Paste it into
+   Settings as **Discord bot token**. Keep it private.
+3. On the same page, under **Privileged Gateway Intents**, turn on **Message Content Intent**
+   and **Server Members Intent**. Save.
+4. Open **OAuth2 > URL Generator**. Tick the **bot** scope. Under bot permissions, tick
+   **Send Messages**. Open the generated URL and add the bot to your server.
+   (The URL has this form: `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot&permissions=2048`,
+   where `APPLICATION_ID` is shown on the General Information page.)
+5. Turn on **Developer Mode** in Discord (User Settings > Advanced). Then get the IDs you need
+   by right-clicking:
+   - Your user: **Copy User ID**. Paste it into **Your Discord user ID**.
+   - Your server: **Copy Server ID**. Paste it into **Discord server ID**.
+   - The announcement channel: **Copy Channel ID**. Paste it into **Discord announcement channel ID**.
+6. Save the settings and press **Start**. The status line should say the bot is online.
+
+For the bot to read your mentions and search members, it must be in the server, and the
+announcement channel must let the bot send messages.
+
+### Example commands
+
+Send these as text or as a voice note:
+
+- "Message Shrine from our bot's account." The agent looks up the member. If more than one
+  matches, it asks which one. It then shows the message and asks "Send it?". Reply "yes" to
+  send it. Only one message is sent per request.
+- "Make a new announcement about the new partner Shrine, their link is discord.gg/shrine."
+  The agent posts it to the announcement channel and the Telegram channel, then replies
+  "Sent to announcements ✅" with the text.
+- "Make a new announcement about the new partner we got." If the agent is missing details,
+  it asks one question first, such as which partner it is.
+
+Announcements are posted right away only when you ask to post, announce or make an
+announcement. Otherwise they are saved as pending in the Announcements tab.
+
 ## The no-auto-DM rule
 
-The app never sends direct messages, comments, or posts to Discord, TikTok, or YouTube,
-and it never automates those sites. For each lead:
+The app never sends direct messages, comments, or posts on its own, and it never automates
+TikTok or YouTube. The one exception is the Discord bot: you can ask the agent to send a
+direct message or a channel message. It always shows a preview and sends only after you
+reply "yes" to that preview, one message per request. For each lead:
 
 1. Generate a draft (Leads or chat).
 2. Review and edit it in Drafts, then approve it.

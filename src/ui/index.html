@@ -299,6 +299,15 @@
             </div>
           </header>
           <form id="settings-form" class="settings-grid" autocomplete="off"></form>
+          <article class="panel remote-panel">
+            <h2 class="panel-title">Remote agent</h2>
+            <p class="hint">Talk to the agent from Telegram or Discord, by text or voice note. Only the owner IDs above can use it.</p>
+            <div class="row-gap wrap">
+              <button class="btn primary small" type="button" id="remote-start">Start</button>
+              <button class="btn ghost small" type="button" id="remote-stop">Stop</button>
+            </div>
+            <dl class="kv remote-status" id="remote-status" role="status" aria-live="polite"><dt>Status</dt><dd>Checking...</dd></dl>
+          </article>
           <article class="panel">
             <h2 class="panel-title">Connection tests</h2>
             <div class="row-gap wrap">

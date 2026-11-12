@@ -40,6 +40,9 @@
     skillRemove: 'skills.remove',
     testDiscord: 'announce.discordWebhook.test',
     testTelegram: 'announce.telegram.test',
+    remoteStart: 'remote.start',
+    remoteStop: 'remote.stop',
+    remoteStatus: 'remote.status',
   };
 
   const PLATFORMS = ['youtube', 'tiktok', 'discord'];
@@ -75,6 +78,15 @@
       { key: 'telegramBotToken', label: 'Bot token', type: 'secret' },
       { key: 'telegramOwnerChatId', label: 'Owner chat ID (only this chat can send commands)', type: 'text' },
       { key: 'telegramChannelId', label: 'Channel ID for posts', type: 'text' },
+    ] },
+    { group: 'Remote agent', fields: [
+      { key: 'remoteAgentEnabled', label: 'Start the remote agent when the app opens', type: 'bool' },
+      { key: 'discordBotToken', label: 'Discord bot token', type: 'secret' },
+      { key: 'discordOwnerUserId', label: 'Your Discord user ID (only this user can send commands)', type: 'text' },
+      { key: 'discordGuildId', label: 'Discord server ID (for mentions and member search)', type: 'text' },
+      { key: 'discordAnnounceChannelId', label: 'Discord announcement channel ID', type: 'text' },
+      { key: 'whisperModel', label: 'Voice model (Whisper)', type: 'text', placeholder: 'onnx-community/whisper-base' },
+      { key: 'whisperLanguage', label: 'Voice language (auto, or a code such as en)', type: 'text', placeholder: 'auto' },
     ] },
     { group: 'Email', fields: [
       { key: 'smtp.host', label: 'SMTP host', type: 'text' },
@@ -726,12 +738,35 @@
   // ---------------------------------------------------------------------------
   // Settings
   // ---------------------------------------------------------------------------
+  // Short text for the voice model state (core.voice.status() shape: {ready, model, downloading, progress, error}).
+  function voiceLine(v, model) {
+    if (!v || v.available === false) return `Not available${v && v.reason ? ' (' + v.reason + ')' : ''}`;
+    if (v.error) return `Error: ${v.error}`;
+    if (v.downloading) return `Downloading ${model || v.model || 'model'} ${Math.round(Number(v.progress) || 0)}%`;
+    if (v.ready) return `Ready (${v.model || model || 'model'})`;
+    return `Not loaded yet (${v.model || model || 'model'})`;
+  }
+
   let settingsCache = {};
   const Settings = {
     setup() {
       $('#settings-save').addEventListener('click', (e) => this.save(e.currentTarget));
       $('#settings-reload').addEventListener('click', () => this.refresh());
       $$('[data-test]').forEach((b) => b.addEventListener('click', () => this.test(b)));
+      $('#remote-start').addEventListener('click', (e) => this.remote(e.currentTarget, M.remoteStart));
+      $('#remote-stop').addEventListener('click', (e) => this.remote(e.currentTarget, M.remoteStop));
+    },
+
+    async remote(button, method) {
+      await withBusy(button, async () => {
+        await call(method);
+        toast(method === M.remoteStart ? 'Remote agent started' : 'Remote agent stopped', 'success');
+      }).catch(() => {});
+      await quiet(M.getSettings, {}).then((s) => { settingsCache = s; });
+      // Keep the checkbox in step with the saved flag, without discarding other unsaved edits.
+      const box = $('#settings-form [name=remoteAgentEnabled]');
+      if (box) box.checked = Boolean(settingsCache.remoteAgentEnabled);
+      this.refreshRemote();
     },
 
     build(settings) {
@@ -778,6 +813,27 @@
     async refresh() {
       settingsCache = await quiet(M.getSettings, {});
       this.build(settingsCache);
+      this.refreshRemote();
+    },
+
+    // Shows listener state from core.remote.status(). Voice fields come from core.voice.status().
+    async refreshRemote() {
+      const st = await quiet(M.remoteStatus, null);
+      const rows = [];
+      if (!st) {
+        rows.push(['Status', 'Not available']);
+      } else {
+        const tg = st.telegram || {};
+        const dc = st.discord || {};
+        const v = st.voice || {};
+        rows.push(['Remote agent', st.listening ? 'Listening' : 'Stopped']);
+        rows.push(['Telegram', tg.configured ? (tg.polling ? 'Polling' : 'Configured, not polling') : 'Not set']);
+        rows.push(['Discord', dc.configured
+          ? (dc.online ? `Online${dc.username ? ' as ' + dc.username : ''}` : `Offline${dc.lastError ? ' (' + dc.lastError + ')' : ''}`)
+          : 'Not set']);
+        rows.push(['Voice', voiceLine(v, st.whisperModel)]);
+      }
+      $('#remote-status').replaceChildren(...rows.flatMap(([k, val]) => [el('dt', { text: k }), el('dd', { text: val })]));
     },
 
     async save(button) {

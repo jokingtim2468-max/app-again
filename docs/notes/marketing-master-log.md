@@ -22,3 +22,10 @@ Fallback for the Obsidian vault, which wasn't connected this session. See [[SPEC
 - Core: 66/66 tests pass (`npm test`).
 - Linux `electron-builder --linux dir` builds, and the headless smoke test ran with no errors.
 - Not verified: Windows/macOS installers, a live Ollama chat, live site capture, auto-update.
+
+## 2026-11-12: Voice + remote agent
+- CPU Whisper (transformers.js 4.3.2, `onnx-community/whisper-base`, q8) + ffmpeg-static decode to 16 kHz mono. See [[VOICE]].
+- Remote agent: Telegram + Discord bot (discord.js 14.27.0) owner-only, voice notes -> transcript -> chat agent.
+- Discord sends need a preview + the owner's "yes", and the "yes" only approves the exact previewed text. Max 1 per request.
+- Announcements post right away when the owner explicitly asks ("make an announcement ..."), and the bot replies "Sent to announcements ✅".
+- Tests: 92 pass, 1 skipped (the real Whisper download is blocked in the cloud sandbox).

@@ -16,17 +16,19 @@ const core = createCore({ dataDir, logger? });
 - `dataDir` (required): data lives in `data/*.json`, `conversations/*.json`, `skills/*.md` and `logs/app-YYYY-MM-DD.log`.
 - `logger` (optional): any object with `debug/info/warn/error`. Defaults to the file logger.
 - Every service method is `async` and returns JSON-serializable data, so it can cross the Electron IPC bridge.
-- Triggers do not start by themselves. Call `core.announce.triggers.start()`.
-- `core.dispose()` stops the triggers.
+- Triggers do not start by themselves. Call `core.remote.resume()` (starts the listeners only if `remoteAgentEnabled`) or `core.announce.triggers.start()`.
+- `core.dispose()` stops the listeners. It does not change `remoteAgentEnabled`.
+- `createCore` options for tests: `voice` (a fake transcriber), `discordClientFactory` (a fake discord.js client), `fetchImpl`.
 
-Top-level keys: `logger`, `store`, `llm`, `leads`, `scoring`, `drafts`, `announce`, `conversations`, `skills`, `agent`, `extractors`, `dispose`.
+Top-level keys: `logger`, `store`, `llm`, `leads`, `scoring`, `drafts`, `announce`, `conversations`, `skills`, `agent`, `remote`, `voice`, `extractors`, `dispose`.
 
 ## Safety rules (apply to every service)
-- The app never auto-DMs anyone. The user sends every message. Nothing in core posts to TikTok, YouTube or Discord DMs.
-- Automatic posting only goes to the owner's own Discord webhook and Telegram channel, and only when `autoPostAnnouncements` is on.
-- Chat never publishes. `publish_announcement` is refused unless the user's latest message explicitly asks to publish.
-- Secrets never reach logs. Telegram tokens, webhook URLs, `key=` params and any setting whose name matches pass/token/secret/apiKey/webhook are redacted.
-- Telegram accepts commands only from `telegramOwnerChatId`. Email accepts commands only from `allowedEmailSender` (empty means no email commands).
+- The app never auto-DMs anyone. Nothing sends on its own: a message goes out only when the owner asks for it.
+- The one exception is the Discord bot. `send_discord_dm` and `send_discord_channel_message` send only when the owner's latest message is a yes (`yes`, `send`, `go`, `do it`, ...) after a preview. They are refused unless that check passes, and at most one direct send is allowed per user turn. No bulk sending, no loops. Nothing touches TikTok or YouTube.
+- Automatic posting only goes to the owner's own Discord announcement channel (through the bot, or the webhook as a fallback) and Telegram channel, and only when `autoPostAnnouncements` is on, or when `post_announcement` is called on a request to post.
+- Chat never publishes unless asked. `publish_announcement` is refused unless the user's latest message explicitly asks to publish. `post_announcement` posts without a second step only when the latest message asks to post, announce or make an announcement.
+- Secrets never reach logs. Telegram tokens, Discord bot tokens, webhook URLs, `key=` params and any setting whose name matches pass/token/secret/apiKey/webhook are redacted.
+- Telegram accepts commands only from `telegramOwnerChatId`. Discord accepts commands only from `discordOwnerUserId` (DMs, or mentions in `discordGuildId`). Email accepts commands only from `allowedEmailSender` (empty means no email commands). Other senders are ignored and logged, and get no reply.
 
 ## logger
 - `getRecent(n)` returns the last `n` entries (max 2000), oldest first. Each entry is `{ts, level, msg, scope?, meta?}`.
@@ -82,9 +84,10 @@ Shared methods on every platform object: `list({status?, minScore?})`, `get(id)`
 - `triggers`:
   - `start()` / `stop()` / `status()`. Telegram long-poll and an IMAP poll every 2 minutes.
   - `submit(text, source?)`: parses the command, creates a pending announcement, and auto-posts only if `autoPostAnnouncements` is on. Returns `{ok, reply, announcement?}`.
-  - Commands: `partner: NAME [- link]`, `update: TEXT`, anything else is free text.
+  - Commands: `partner: NAME [- link]` and `update: TEXT` save a pending announcement. Any other Telegram text, and any voice note, goes to the remote gateway (see below). Email free text still goes to `submit`.
   - `list({status?})`, `get(id)`, `publish(id)`, `reject(id)`, `updateText(id, text)`.
-  - `publish` posts to Discord and to the Telegram channel, whichever are set. Status becomes `posted` or `failed`, with per-destination `results`.
+  - `createAnnouncementText({source, kind, input, text})`: saves a pending announcement whose text is already final (no LLM rewrite). Used by `post_announcement`.
+  - `publish` posts to Discord and to the Telegram channel, whichever are set. Discord goes through the bot's announcement channel when the bot is online, otherwise through the webhook. Status becomes `posted` or `failed`, with per-destination `results`.
 
 ## conversations
 Saved as `conversations/<id>.json`: `{id, title, createdAt, updatedAt, skills: [ids], messages: [{role, content, toolCalls?, ts}]}`.
@@ -105,11 +108,39 @@ Markdown files with YAML frontmatter: `id`, `name`, `description`, `default: tru
 ## agent (chat)
 - `send(conversationId, text, {skills?})` runs the loop and returns `{conversationId, messages, offline}`.
 - `sendStream(conversationId, text, opts, onEvent)` emits `{type: 'token'|'tool_call'|'tool_result'|'done'|'error', ...}`. Use this from the UI.
+- `opts.channel` (`'telegram'` or `'discord'`) is set by the remote gateway. Only then does the system prompt get the remote rules: ask one follow-up question when info is missing, reply "Sent to announcements ✅" plus the text after posting, and the Discord send rules.
 - Up to 6 tool rounds. After that the model must answer without tools.
-- Tools: `list_leads`, `add_leads_from_text`, `draft_dms`, `update_draft`, `create_announcement`, `publish_announcement`, `get_settings` (secrets redacted), and `youtube_search` (only when the key is set).
-- The system prompt includes the game name and pitch, today's date, and the active skill text (capped at 6000 characters). It carries the hard rule: never claim a DM was sent.
+- Tools: `list_leads`, `add_leads_from_text`, `draft_dms`, `update_draft`, `create_announcement`, `publish_announcement`, `post_announcement`, `get_settings` (secrets redacted), and `youtube_search` (only when the key is set). The Discord tools `find_discord_member`, `send_discord_dm` and `send_discord_channel_message` are offered only when `discordBotToken` and `discordOwnerUserId` are set.
+- `find_discord_member {query}` returns candidates `{id, username, displayName}`. When several match, the model must ask which one.
+- `send_discord_dm {userId, text, confirmed}` and `send_discord_channel_message {channelId, text, confirmed}`:
+  - `confirmed` false (or missing) returns `{needsConfirmation: true, preview}`. Nothing is sent.
+  - `confirmed: true` sends only if the owner's latest message matches a yes (`yes`, `yep`, `send`, `send it`, `go`, `do it`, `ok`, ... as the whole message). Otherwise it returns an error and sends nothing.
+  - Arrays are refused, and at most one direct send per user turn (the second one returns an error).
+- `post_announcement {text}` posts right away when the latest message asks to post, announce or make an announcement (`make an announcement about X`, `announce X`, `post it`, `publish`). Otherwise it saves a pending announcement and does not post.
+- The system prompt includes the game name and pitch, today's date, and the active skill text (capped at 6000 characters). It carries the hard rule: never claim a message was sent unless a send tool returned `ok: true`.
 - Ollama down: returns a message on how to start Ollama. DM requests still produce template drafts for `@handles` named in the message.
 - Titles are generated after the first reply (LLM, falling back to the first 6 words).
+
+## remote (Telegram, Discord and voice notes)
+- `remote.start()`: saves `remoteAgentEnabled: true` and starts the listeners (Telegram long-poll through triggers, Discord bot). `remote.stop()` saves false and stops them. `remote.resume()` starts the listeners only if the flag is on, and is what the app calls at launch.
+- `remote.status()`: `{listening, enabled, telegram: {configured, polling}, discord: {configured, online, username, lastError}, voice, whisperModel, whisperLanguage}`. `voice` is the `core.voice.status()` result.
+- `remote.handleMessage({channel, ownerId, text?, audio?, reply})`: the gateway. `channel` is `'telegram'` or `'discord'`. `audio` is `{buffer, mime, filename}`. `reply` is an async function. It is in-process only, because the bots call it.
+  - One conversation per channel and owner, titled "Remote: Telegram" or "Remote: Discord". Its id is kept in `dataDir/remote/conversations.json`.
+  - Voice: `voice.transcribe` runs first, then the reply `🎙️ heard: <transcript>`. A failed transcription replies with the error and does not call the agent.
+  - Messages for one conversation run in order (a per-conversation lock).
+  - The reply is the agent's final text. Errors reply "Something went wrong: ...".
+- Telegram bot (`remote/telegramBot.js`): `handleOwnerMessage(msg)` handles text, `voice` and `audio` (`getFile` through `telegram.downloadFile`, 20 MB limit). Triggers checks the owner chat first.
+- Discord bot (`remote/discordBot.js`): discord.js 14.27.0, with intents Guilds, GuildMembers, GuildMessages, DirectMessages, MessageContent and partial Channel. It accepts only `discordOwnerUserId`, in DMs or with a mention in `discordGuildId`. Voice messages are `audio/ogg` attachments with the IS_VOICE_MESSAGE flag.
+  - Outbound: `sendDM(userId, text)`, `sendChannel(channelId, text)`, `postAnnouncement(text)` (never throws), `findMembers(query)` (guild search). `status()`, `isOnline()`, `start()`, `stop()`.
+  - Settings: `discordBotToken` (secret), `discordOwnerUserId`, `discordGuildId`, `discordAnnounceChannelId`.
+
+## voice (optional)
+`src/core/index.js` loads `./voice` (see [[VOICE]]) inside a try/catch. If the module is missing or fails to create, the core still works: `core.voice.status()` returns `{available: false, reason}`, and voice notes get a reply saying they are not available.
+- `core.voice.transcribe(buffer, {mime, filename})`, `core.voice.status()`, `core.voice.warmup()`.
+- Settings: `whisperModel` (default `onnx-community/whisper-base`), `whisperLanguage` (default `auto`).
+
+## Settings added for the remote agent
+`discordBotToken`, `discordOwnerUserId`, `discordAnnounceChannelId`, `discordGuildId`, `remoteAgentEnabled` (default false), `whisperModel`, `whisperLanguage`. `discordBotToken` is redacted in logs and in `get_settings`.
 
 ## Tests
 Run with a glob, because Node 22 does not accept a bare directory:
@@ -118,4 +149,4 @@ Run with a glob, because Node 22 does not accept a bare directory:
 node --test test/*.test.js
 ```
 
-`test/helpers.js` holds a fake Ollama server and temp-dir helpers.
+`test/helpers.js` holds a fake Ollama server and temp-dir helpers. `test/remote.test.js` and `test/agent-remote.test.js` cover the gateway (text, voice, lock), the owner checks for Telegram and Discord, the DM confirmation rules, `post_announcement` and the follow-up question. They use fake Discord clients and fake transcribers, so they need no network.

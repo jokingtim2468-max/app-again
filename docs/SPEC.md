@@ -8,7 +8,7 @@ Desktop app (Electron, plain JS, no TypeScript) that promotes a pre-release game
 Game name is a SETTING (`gameName`, default "Monkee Mystery"), never hard-coded.
 
 ## Hard rules
-- Human-in-the-loop: the app NEVER auto-DMs anyone on Discord/TikTok/YouTube. It finds leads,
+- Human-in-the-loop: the app NEVER auto-DMs anyone. Only exception: the owner asks the Discord bot to send ONE message, sees the exact preview and says yes. It finds leads,
   scores them, drafts a personalized message; the user clicks "Copy & open profile" / "Mark sent".
 - Local AI via Ollama HTTP (`http://127.0.0.1:11434`). Default model `qwen3:4b` (fast on 8GB VRAM; `qwen3:8b` optional for better writing).
   Fallback when Ollama is down: template-based drafts (app must still work).

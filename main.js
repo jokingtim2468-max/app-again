@@ -496,6 +496,20 @@ async function loadCore() {
   stepDone(1);
 }
 
+// Non-fatal: the remote agent (Telegram / Discord / voice) never blocks startup.
+async function startRemoteAgent() {
+  try {
+    if (core && core.voice && typeof core.voice.warmup === 'function') {
+      Promise.resolve(core.voice.warmup()).catch((err) => coreLog('warn', `Voice warmup failed: ${errMessage(err)}`));
+    }
+    if (core && core.remote && typeof core.remote.resume === 'function') {
+      await core.remote.resume();
+    }
+  } catch (err) {
+    coreLog('warn', `Remote agent did not start: ${errMessage(err)}`);
+  }
+}
+
 async function checkOllama() {
   step(2);
   try {
@@ -682,6 +696,7 @@ async function startup() {
     return;
   }
 
+  startRemoteAgent();
   await checkOllama();
   await checkUpdates();
 

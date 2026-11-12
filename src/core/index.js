@@ -14,12 +14,17 @@ const { createConversations } = require('./conversations');
 const { createSkills } = require('./skills');
 const { createAgent } = require('./agent');
 const { extractorScript } = require('./leads/extractors');
+const { createGateway } = require('./remote/gateway');
+const { createTelegramBot } = require('./remote/telegramBot');
+const { createDiscordBot } = require('./remote/discordBot');
+const { createRemote } = require('./remote');
 
 const childOf = (logger, scope) => (logger && typeof logger.child === 'function' ? logger.child(scope) : logger);
 
 // Creates every core service. All service methods are async and return JSON-serializable data.
-// Triggers are not started here: call core.announce.triggers.start() from the shell.
-function createCore({ dataDir, logger: externalLogger, fetchImpl } = {}) {
+// Triggers are not started here: call core.remote.resume() or core.announce.triggers.start() from the shell.
+// Options for tests: voice (a transcriber), discordClientFactory (a fake discord.js client), fetchImpl.
+function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOverride, discordClientFactory } = {}) {
   if (!dataDir || typeof dataDir !== 'string') throw new Error('createCore: dataDir is required');
   fs.mkdirSync(dataDir, { recursive: true });
 
@@ -32,20 +37,82 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl } = {}) {
   const leads = createLeads({ store, getSettings, logger: childOf(baseLogger, 'leads'), fetchImpl });
   const drafts = createDrafts({ store, llm, getSettings, logger: childOf(baseLogger, 'drafts') });
 
+  // Optional voice module (src/core/voice, built separately). The core works without it.
+  let voice = null;
+  let voiceLoadError = '';
+  if (voiceOverride) {
+    voice = voiceOverride;
+  } else {
+    try {
+      const { createTranscriber } = require('./voice');
+      voice = createTranscriber({ dataDir, logger: childOf(baseLogger, 'voice'), getSettings });
+    } catch (err) {
+      voice = null;
+      voiceLoadError = err && err.message ? err.message : String(err);
+      baseLogger.warn('voice module unavailable', { error: voiceLoadError });
+    }
+  }
+
   const discordWebhook = createDiscordWebhook({ getSettings, logger: childOf(baseLogger, 'discord'), fetchImpl });
   const telegram = createTelegram({ getSettings, logger: childOf(baseLogger, 'telegram'), fetchImpl });
   const email = createEmail({ getSettings, logger: childOf(baseLogger, 'email') });
+
+  // Remote bots hand owner messages to the gateway. The gateway is created below, so these
+  // handlers look it up at call time.
+  let gateway = null;
+  const discordBot = createDiscordBot({
+    getSettings,
+    logger: childOf(baseLogger, 'discord-bot'),
+    fetchImpl,
+    clientFactory: discordClientFactory,
+    handler: (args) => gateway.handleMessage(args)
+  });
+  const telegramBot = createTelegramBot({
+    telegram,
+    logger: childOf(baseLogger, 'telegram-bot'),
+    handler: (args) => gateway.handleMessage(args)
+  });
+
   const triggers = createTriggers({
     store, llm, getSettings,
-    announce: { discordWebhook, telegram, email },
-    logger: childOf(baseLogger, 'triggers')
+    announce: { discordWebhook, telegram, email, discordBot },
+    logger: childOf(baseLogger, 'triggers'),
+    onTelegramOwnerMessage: (msg) => telegramBot.handleOwnerMessage(msg)
   });
 
   const conversations = createConversations({ dataDir, logger: childOf(baseLogger, 'conversations') });
   const skills = createSkills({ dataDir, logger: childOf(baseLogger, 'skills') });
   const agent = createAgent({
     store, llm, getSettings, conversations, skills, leads, drafts, triggers,
+    remote: { discord: discordBot },
     logger: childOf(baseLogger, 'agent')
+  });
+
+  gateway = createGateway({
+    dataDir, conversations, skills, agent,
+    getVoice: () => voice,
+    logger: childOf(baseLogger, 'remote')
+  });
+
+  const voiceApi = {
+    status: async () => {
+      if (!voice) return { available: false, reason: voiceLoadError || 'voice module not installed' };
+      return typeof voice.status === 'function' ? voice.status() : { available: true };
+    },
+    warmup: async () => {
+      if (!voice || typeof voice.warmup !== 'function') return { ok: false, reason: 'voice module not installed' };
+      return voice.warmup();
+    },
+    transcribe: async (buffer, opts) => {
+      if (!voice) throw new Error('voice module not installed');
+      return voice.transcribe(buffer, opts);
+    }
+  };
+
+  const remote = createRemote({
+    store, triggers, discordBot, getSettings,
+    getVoiceStatus: () => voiceApi.status(),
+    logger: childOf(baseLogger, 'remote')
   });
 
   // The logger handed to the UI: every method is async, as the IPC bridge expects.
@@ -135,12 +202,23 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl } = {}) {
       // Accepts a function as the 4th argument, so it is for the main process bridge only.
       sendStream: (conversationId, text, opts, onEvent) => agent.sendStream(conversationId, text, opts, onEvent)
     },
+    // Remote agent: Telegram and Discord listeners. handleMessage takes a reply function, so it is
+    // in-process only (the bots call it); the UI uses start, stop, resume and status.
+    remote: {
+      start: async () => remote.start(),
+      stop: async () => remote.stop(),
+      resume: async () => remote.resume(),
+      status: async () => remote.status(),
+      handleMessage: async (args) => gateway.handleMessage(args)
+    },
+    // Optional speech-to-text (src/core/voice). status() reports available:false when it is missing.
+    voice: voiceApi,
     // Page-side extractor script for the built-in browser (see leads/extractors.js).
     extractors: {
       script: async (hostname) => extractorScript(hostname)
     },
     dispose: async () => {
-      await triggers.stop();
+      await remote.stopListeners();
     }
   };
 }
