@@ -67,6 +67,7 @@ def load_job(job):
     job.setdefault("engine", "eevee")
     job.setdefault("keep_frames", False)
     job.setdefault("preview_scale", 1.0)
+    job.setdefault("samples", 48)
     return job
 
 
@@ -209,7 +210,8 @@ def render_job(job, progress=emit):
     frames_dir = base + "_frames"
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = scene.setup_render(job["format"], job["engine"], float(job.get("preview_scale", 1.0)))
+    sc = scene.setup_render(job["format"], job["engine"], float(job.get("preview_scale", 1.0)),
+                            samples=int(job.get("samples", 48)))
     progress(5, "rendering setup done")
 
     map_meshes = scene.import_model(resolve(job["map"]))

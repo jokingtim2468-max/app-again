@@ -4,3 +4,4 @@ release/
 build/.*.log
 __pycache__/
 *.pyc
+video/assets/previews/test_clip_frames/

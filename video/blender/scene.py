@@ -27,7 +27,7 @@ def _engine_id(name):
     raise RuntimeError(f"no EEVEE engine in this Blender build (engines: {list(enum)})")
 
 
-def setup_render(fmt, engine="eevee", scale=1.0):
+def setup_render(fmt, engine="eevee", scale=1.0, samples=48):
     if fmt not in PRESETS:
         raise ValueError(f"format must be one of {list(PRESETS)}")
     sc = bpy.context.scene
@@ -41,11 +41,17 @@ def setup_render(fmt, engine="eevee", scale=1.0):
     sc.render.image_settings.color_mode = "RGB"
     sc.render.film_transparent = False
     sc.render.engine = _engine_id(engine)
+    # Standard keeps the authored colours; AgX washes fur and bark out to beige
+    try:
+        sc.view_settings.view_transform = "Standard"
+        sc.view_settings.look = "None"
+    except (AttributeError, TypeError):
+        pass
     if engine == "cycles":
-        sc.cycles.samples = 48
+        sc.cycles.samples = samples
         sc.cycles.device = "CPU"
     else:
-        for attr, val in (("taa_render_samples", 48), ("use_gtao", True)):
+        for attr, val in (("taa_render_samples", samples), ("use_gtao", True)):
             try:
                 setattr(sc.eevee, attr, val)
             except (AttributeError, TypeError):
@@ -116,9 +122,9 @@ def add_three_point_lighting(centre):
     """Key, fill and rim area lights plus a soft sun, placed around the centre."""
     cx, cy, cz = centre
     specs = [
-        ("key", (cx - 3.0, cy - 4.5, cz + 4.0), 1400.0, 4.0),
-        ("fill", (cx + 4.5, cy - 3.0, cz + 2.5), 450.0, 6.0),
-        ("rim", (cx + 1.0, cy + 5.0, cz + 4.5), 900.0, 3.0),
+        ("key", (cx - 3.0, cy - 4.5, cz + 4.0), 500.0, 4.0),
+        ("fill", (cx + 4.5, cy - 3.0, cz + 2.5), 160.0, 6.0),
+        ("rim", (cx + 1.0, cy + 5.0, cz + 4.5), 380.0, 3.0),
     ]
     objs = []
     for name, loc, energy, size in specs:
@@ -131,7 +137,7 @@ def add_three_point_lighting(centre):
         bpy.context.collection.objects.link(ob)
         objs.append(ob)
     sun_data = bpy.data.lights.new(name="sun", type="SUN")
-    sun_data.energy = 2.2
+    sun_data.energy = 1.0
     sun_data.angle = math.radians(6.0)
     sun = bpy.data.objects.new("sun", sun_data)
     sun.rotation_euler = Euler((math.radians(-55), 0.0, math.radians(35)), "XYZ")

@@ -46,7 +46,7 @@ def monkey_parts(variant="brown"):
     parts.append(("neck", oct_ring(0, 0, 0.32, 0.08, 0.07) + oct_ring(0, 0, 0.44, 0.08, 0.07), MAT_FUR))
     parts.append(("head", oct_ring(0, 0.0, 0.44, 0.15, 0.14) + oct_ring(0, 0.0, 0.56, 0.20, 0.18)
                   + oct_ring(0, 0.0, 0.68, 0.14, 0.13), MAT_FUR))
-    parts.append(("brow", chamfered_box((0.0, -0.20, 0.61), (0.30, 0.06, 0.05), 0.4), MAT_FUR))
+    parts.append(("brow", chamfered_box((0.0, -0.21, 0.575), (0.26, 0.07, 0.05), 0.4), MAT_FUR))
     parts.append(("forehead_face", chamfered_box((0.0, -0.17, 0.52), (0.22, 0.05, 0.18), 0.35), MAT_FACE))
     parts.append(("muzzle", chamfered_box((0.0, -0.23, 0.46), (0.16, 0.14, 0.12), 0.3), MAT_FACE))
     parts.append(("nose", chamfered_box((0.0, -0.31, 0.49), (0.06, 0.03, 0.04), 0.4), MAT_ACCENT))

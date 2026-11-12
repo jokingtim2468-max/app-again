@@ -72,5 +72,6 @@
   ],
   "output": "video/assets/previews/test_clip.mp4",
   "preview_scale": 0.5,
-  "keep_frames": false
+  "keep_frames": false,
+  "samples": 8
 }

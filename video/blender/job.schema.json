@@ -4,21 +4,35 @@
   "title": "Monkee Mystery promo render job",
   "description": "One render job for run.py. Positions are Blender world units in metres, Z up. start is the ground point under the character's root (hips). Validated with a subset of JSON Schema (see schema_check.py and test/video-blender.test.js).",
   "type": "object",
-  "required": ["format", "map", "characters", "shots", "output"],
+  "required": [
+    "format",
+    "map",
+    "characters",
+    "shots",
+    "output"
+  ],
   "additionalProperties": false,
   "properties": {
     "format": {
       "description": "Output preset: 9:16 = 1080x1920, 16:9 = 1920x1080.",
-      "enum": ["9:16", "16:9"]
+      "enum": [
+        "9:16",
+        "16:9"
+      ]
     },
     "fps": {
       "description": "Frame rate. Only 30 is supported by the presets.",
-      "enum": [30],
+      "enum": [
+        30
+      ],
       "default": 30
     },
     "engine": {
       "description": "Render engine. eevee is the default. cycles is the CPU fallback for hosts where EEVEE has no GPU context.",
-      "enum": ["eevee", "cycles"],
+      "enum": [
+        "eevee",
+        "cycles"
+      ],
       "default": "eevee"
     },
     "map": {
@@ -32,7 +46,11 @@
       "maxItems": 8,
       "items": {
         "type": "object",
-        "required": ["id", "model", "start"],
+        "required": [
+          "id",
+          "model",
+          "start"
+        ],
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -50,7 +68,9 @@
             "type": "array",
             "minItems": 3,
             "maxItems": 3,
-            "items": { "type": "number" }
+            "items": {
+              "type": "number"
+            }
           },
           "facing": {
             "description": "Start heading in degrees about +Z. 0 means the chest faces -Y.",
@@ -68,7 +88,11 @@
       "maxItems": 200,
       "items": {
         "type": "object",
-        "required": ["duration", "camera", "actions"],
+        "required": [
+          "duration",
+          "camera",
+          "actions"
+        ],
         "additionalProperties": false,
         "properties": {
           "duration": {
@@ -79,17 +103,35 @@
           },
           "camera": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+              "type"
+            ],
             "additionalProperties": false,
             "properties": {
               "type": {
-                "enum": ["wide", "follow", "orbit", "closeup", "pov"]
+                "enum": [
+                  "wide",
+                  "follow",
+                  "orbit",
+                  "closeup",
+                  "pov"
+                ]
               },
               "target": {
                 "description": "A character id, or a [x, y, z] point. Defaults to the first character.",
                 "anyOf": [
-                  { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
-                  { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } }
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
                 ]
               },
               "distance": {
@@ -129,7 +171,10 @@
             "maxItems": 64,
             "items": {
               "type": "object",
-              "required": ["character", "action"],
+              "required": [
+                "character",
+                "action"
+              ],
               "additionalProperties": false,
               "properties": {
                 "character": {
@@ -178,6 +223,13 @@
       "minimum": 0.25,
       "maximum": 1,
       "default": 1
+    },
+    "samples": {
+      "description": "Render samples (EEVEE TAA or Cycles). Lower values render faster for previews.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 256,
+      "default": 48
     }
   }
 }

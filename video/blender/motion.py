@@ -295,7 +295,11 @@ def climb(state, dims, fps, params, ground_fn=None):
     clip = plan_climb(state.root, points, state.hands, fps, gp,
                       frames_per_grab=int(fpg) if fpg else None)
     s = _from_clip(clip)
-    s.yaw = [state.yaw] * s.n
+    # the chest turns to face the wall (the centre of the grabs), from the current heading
+    gx = sum(p[0] for p in points) / len(points) - state.root[0]
+    gy = sum(p[1] for p in points) / len(points) - state.root[1]
+    face = yaw_towards(gx, gy) if math.hypot(gx, gy) > 1e-6 else state.yaw
+    s.yaw = _turn_yaw(state.yaw, face, s.n, fps)
     s.lean, s.head = _breath_samples(s.n, fps)
     return s, clip.info
 
