@@ -15,6 +15,23 @@ from .monitor import Monitor
 UPDATE_LAUNCHED = 10  # exit code telling the app window an installer is taking over
 
 
+def _exit_with(pid: int) -> None:
+    """Wait for process `pid` to end, then stop this one. Never signals the other process."""
+    import time
+    if sys.platform == "win32":
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        handle = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE only
+        if handle:
+            k32.WaitForSingleObject(handle, 0xFFFFFFFF)
+            os._exit(0)
+        os._exit(0)  # it is already gone
+    while True:
+        if not os.path.exists(f"/proc/{pid}"):
+            os._exit(0)
+        time.sleep(2)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="callout-engine", description="Meme coin momentum callouts")
     p.add_argument("command", nargs="?", default="serve", choices=["serve", "run", "once", "stats", "update", "backtest", "decisions"],
@@ -24,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, help="serve: port for the app page")
     p.add_argument("--open", action="store_true", help="serve: open the page in your browser")
     p.add_argument("--exit-with-parent", action="store_true", help="serve: stop when stdin closes")
+    p.add_argument("--parent-pid", type=int, help="serve: stop when this process (the app window) ends")
     p.add_argument("--relaunch", action="store_true", help="update: start the app again afterwards")
     p.add_argument("--refresh", action="store_true", help="backtest: download fresh charts")
     p.add_argument("--version", action="version", version=__version__)
@@ -61,7 +79,9 @@ def main(argv: list[str] | None = None) -> int:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_address[1]}/"
         print(f"Callout Master {__version__} - open {url}", flush=True)
-        if args.exit_with_parent:  # the app window holds our stdin; when it goes away, so do we
+        if args.parent_pid:  # the app window: when it goes away, so do we
+            threading.Thread(target=_exit_with, args=(args.parent_pid,), daemon=True).start()
+        elif args.exit_with_parent and sys.stdin is not None:
             threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
         if args.open:
             webbrowser.open(url)

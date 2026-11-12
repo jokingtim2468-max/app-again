@@ -64,7 +64,8 @@ fn free_port() -> u16 {
 /// Start the engine and wait until its page answers. None if it never comes up.
 /// `progress` gets 0.0-1.0 of the way to the 30-second limit while it waits.
 fn start_engine(port: u16, progress: &dyn Fn(f64)) -> Option<Child> {
-    let mut child = engine(&["serve", "--port", &port.to_string(), "--exit-with-parent"])
+    let me = std::process::id().to_string();
+    let mut child = engine(&["serve", "--port", &port.to_string(), "--exit-with-parent", "--parent-pid", &me])
         .stdin(Stdio::piped()) // the engine stops when this pipe closes, even if we crash
         .spawn()
         .map_err(|e| log_line(&format!("could not start the engine: {e}")))
@@ -121,8 +122,32 @@ function setProgress(p, text){document.getElementById('fill').style.width=Math.m
 function showError(text){document.body.className='err';setProgress(1,text);}
 </script></body></html>"##;
 
+/// Port that only the running copy of the app holds. A second copy finds it taken, asks the
+/// first one to come to the front, and exits.
+const INSTANCE_PORT: u16 = 47_855;
+
 fn main() -> wry::Result<()> {
+    let instance = match TcpListener::bind(("127.0.0.1", INSTANCE_PORT)) {
+        Ok(l) => l,
+        Err(_) => {
+            if let Ok(mut s) = TcpStream::connect(("127.0.0.1", INSTANCE_PORT)) {
+                let _ = s.write_all(b"show\n");
+            }
+            log_line("already open: brought the open window to the front and exited");
+            return Ok(());
+        }
+    };
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
+    {
+        let proxy = event_loop.create_proxy();
+        std::thread::spawn(move || {
+            for conn in instance.incoming() {
+                if conn.is_ok() {
+                    let _ = proxy.send_event("focus".to_string());
+                }
+            }
+        });
+    }
     let builder = WindowBuilder::new()
         .with_title("Callout Master")
         .with_window_icon(Icon::from_rgba(include_bytes!("../icons/app64.rgba").to_vec(), 64, 64).ok())
@@ -157,19 +182,23 @@ fn main() -> wry::Result<()> {
             let say = |p: f64, text: &str| {
                 let _ = proxy.send_event(format!("progress:{p:.3}:{text}"));
             };
-            say(0.08, "Checking for updates");
-            // Update on open: if a newer release exists the installer takes over and relaunches us.
-            if let Ok(status) = engine(&["update", "--relaunch"]).status() {
-                if status.code() == Some(UPDATE_LAUNCHED) {
-                    log_line("update found on open: installer started");
-                    let _ = proxy.send_event("updating".to_string());
-                    return;
-                }
+            // Update check on open runs alongside the engine start: if a newer release exists the
+            // installer takes over (and relaunches us) whenever it answers.
+            {
+                let proxy = proxy.clone();
+                std::thread::spawn(move || {
+                    if let Ok(status) = engine(&["update", "--relaunch"]).status() {
+                        if status.code() == Some(UPDATE_LAUNCHED) {
+                            log_line("update found on open: installer started");
+                            let _ = proxy.send_event("updating".to_string());
+                        }
+                    }
+                });
             }
-            say(0.30, "Starting the engine");
+            say(0.15, "Starting the engine");
             let port = free_port();
             log_line(&format!("app opened, engine on port {port}"));
-            let started = start_engine(port, &|f| say(0.30 + 0.60 * f.min(1.0), "Starting the engine"));
+            let started = start_engine(port, &|f| say(0.15 + 0.75 * f.min(1.0), "Starting the engine"));
             let ok = started.is_some();
             *child.lock().unwrap() = started;
             if ok {
@@ -205,6 +234,11 @@ fn main() -> wry::Result<()> {
                     true
                 } else {
                     match cmd.as_str() {
+                        "focus" => {
+                            window.set_visible(true);
+                            window.set_minimized(false);
+                            window.set_focus();
+                        }
                         "drag" => {
                             let _ = window.drag_window();
                         }

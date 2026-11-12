@@ -34,7 +34,8 @@ class Monitor:
         self.journal = Journal(data_dir / "callouts.db")
         self.traders = TraderBook(self.tracker.db)
         self.decisions = DecisionLog(data_dir / "logs")
-        self.last_trader = 0.0
+        started = time.time()
+        self.last_trader = started - cfg.trader_seconds + 30   # first trader scan 30s after start
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
         self.last_paper_snap = 0.0
@@ -42,7 +43,7 @@ class Monitor:
         self.health = {"started": time.time(), "polls": 0, "poll_failures": 0, "last_poll_s": 0.0}
         self.last_report_day = ""
         self.celeb = CelebWatch(cfg)
-        self.last_swing = 0.0
+        self.last_swing = time.time() - cfg.swing_scan_minutes * 60 + 60   # first swing scan a minute after start
         self.swing_seen: dict[str, float] = {}      # token -> last time its chart was checked
         self.swing_view: list[dict] = []            # latest scan, for the app
         self.last_celeb = 0.0
@@ -81,6 +82,21 @@ class Monitor:
         self.watch[key] = max(self.watch.get(key, 0), now + seconds)
         self.tags.setdefault(key, set()).add(tag)
 
+    @staticmethod
+    def _parallel(jobs: dict) -> dict:
+        """Run independent web lookups at the same time. A lookup that fails gives None."""
+        from concurrent.futures import ThreadPoolExecutor
+        out = {}
+        with ThreadPoolExecutor(max_workers=max(1, min(8, len(jobs)))) as pool:
+            futures = {k: pool.submit(f) for k, f in jobs.items()}
+            for k, fut in futures.items():
+                try:
+                    out[k] = fut.result()
+                except Exception:
+                    diagnostics.log.exception("lookup %s failed", k)
+                    out[k] = None
+        return out
+
     def _discover(self, now: float) -> list[str]:
         cfg, sent = self.cfg, []
         while True:
@@ -97,31 +113,46 @@ class Monitor:
                 cfg.apply(payload)
                 cfg.save(self.data_dir)
 
-        for chain, addr in self.src.discover(cfg.chains):
+        # Every source is a separate web request: ask them all at once, then use the answers.
+        gecko_due = now - self.last_gecko >= cfg.gecko_seconds
+        x_due = self.x.enabled and now - self.last_x >= cfg.x_poll_seconds
+        tg_due = self.tg.enabled and now - self.last_tg >= cfg.tg_poll_seconds
+        jobs = {"boost": lambda: self.src.discover(cfg.chains)}
+        if gecko_due:
+            for chain in cfg.chains:
+                jobs["new:" + chain] = (lambda c=chain: self.src.new_pools(c))
+            jobs["movers"] = lambda: self.src.movers(self.mover_turn, cfg.chains)
+        if x_due:
+            jobs["x"] = lambda: self.x.poll(now)
+        if tg_due:
+            jobs["tg"] = lambda: self.tg.poll(now)
+        got = self._parallel(jobs)
+
+        for chain, addr in got.get("boost") or {}:
             self._watch(chain, addr, cfg.watch_hours * 3600, "boost", now)
 
-        if now - self.last_gecko >= cfg.gecko_seconds:
+        if gecko_due:
             self.last_gecko = now
             for chain in cfg.chains:
-                for pool in self.src.new_pools(chain):
+                for pool in got.get("new:" + chain) or []:
                     if pool["bonding"]:
                         self.was_bonding.add((chain, pool["address"]))  # watched via the curve list instead
                     else:
                         self._watch(chain, pool["address"], cfg.new_pool_watch_minutes * 60, "new", now)
             # coins already running that nobody boosted: trending + top-volume pools, one list a tick
-            chain, found = self.src.movers(self.mover_turn, cfg.chains)
+            chain, found = got.get("movers") or ("", [])
             self.mover_turn += 1
             for addr in found:
                 self._watch(chain, addr, cfg.watch_hours * 3600, "trending", now)
             if "solana" in cfg.chains:
                 sent += self._near_migration(now)
 
-        if self.x.enabled and now - self.last_x >= cfg.x_poll_seconds:
+        if x_due:
             self.last_x = now
-            self.tweets.extendleft(reversed(self.x.poll(now)))
-        if self.tg.enabled and now - self.last_tg >= cfg.tg_poll_seconds:
+            self.tweets.extendleft(reversed(got.get("x") or []))
+        if tg_due:
             self.last_tg = now
-            self.tweets.extendleft(reversed(self.tg.poll(now)))
+            self.tweets.extendleft(reversed(got.get("tg") or []))
         if self.x.enabled or self.tg.enabled:
             for addr in {a for f in (self.x, self.tg) for a in f.mentions}:
                 if self.mentions(addr, now) < cfg.x_min_mentions:
@@ -187,8 +218,9 @@ class Monitor:
         for chain, addr in set(self.watch) | open_tokens:
             by_chain.setdefault(chain, []).append(addr)
 
+        prices = self._parallel({c: (lambda c=c, a=a: self.src.fetch_pairs(c, a)) for c, a in by_chain.items()})
         for chain, addrs in by_chain.items():
-            pairs = self.src.fetch_pairs(chain, addrs)
+            pairs = prices.get(chain) or {}
             for addr in addrs:
                 key, pair = (chain, addr), pairs.get(addr)
                 snap = signals.snapshot(pair) if pair else None

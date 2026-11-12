@@ -176,14 +176,15 @@ class Config:
     recall_score_jump: float = 15  # re-alert inside cooldown if score rose this much
 
     # Exit plan sent with every BUY, and the SELL alerts that follow it (also the paper trade)
-    take_profit_pct: float = 20
-    stop_loss_pct: float = -20
-    trail_arm_pct: float = 15     # once up this much, a trailing stop is armed...
-    trail_drop_pct: float = 10    # ...and fires when price falls this far from its high
-    track_hours: float = 1        # max hold
+    take_profit_pct: float = 100
+    stop_loss_pct: float = -30
+    trail_arm_pct: float = 60     # once up this much, a trailing stop is armed...
+    trail_drop_pct: float = 35    # ...and fires when price falls this far from its high
+    track_hours: float = 24       # max hold
     # Trimming: "gain%:sell%" steps, sell% of the ORIGINAL position. Empty = sell everything at
     # take_profit_pct instead. After the first trim the stop moves up to break-even.
-    trims: list[str] = field(default_factory=lambda: ["20:50", "50:25"])
+    trims: list[str] = field(default_factory=lambda: ["100:33", "400:33"])
+    exits_version: int = 2   # 2 = let winners run (2026-11-12); older installs are moved up once
     breakeven_after_trim: bool = True
     pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
     round_trip_cost_pct: float = 3.0  # fees + slippage assumed per trade
@@ -211,6 +212,18 @@ class Config:
             if not raw.get("tg_defaults_added"):
                 cfg.tg_channels = list(dict.fromkeys([*cfg.tg_channels, *DEFAULT_TG_CHANNELS]))
                 cfg.tg_defaults_added = changed = True
+            if raw.get("exits_version", 1) < 2:
+                # The first fast-trade exits sold half at +20% and gave up after an hour, cutting
+                # winners on their first pump. Move installs still on those defaults to the new ones;
+                # a value the user changed themselves is left alone.
+                old = {"take_profit_pct": 20, "stop_loss_pct": -20, "trail_arm_pct": 15, "trail_drop_pct": 10,
+                       "track_hours": 1, "trims": ["20:50", "50:25"]}
+                fresh = cls()
+                for key, value in old.items():
+                    if raw.get(key, value) == value:
+                        setattr(cfg, key, getattr(fresh, key))
+                cfg.exits_version = 2
+                changed = True
             seen = raw.get("traders_defaults_seen")
             if seen is None:  # 0.15.0 installs already got unipcs via a yes/no flag
                 seen = DEFAULT_TRADERS[:1] if raw.get("traders_defaults_added") else []

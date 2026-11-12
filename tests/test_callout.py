@@ -9,7 +9,22 @@ import callout_master.config as _config
 
 _PRELOADED = list(_config.DEFAULT_TG_CHANNELS)
 _config.DEFAULT_TG_CHANNELS[:] = []  # tests never touch real Telegram
-from callout_master.config import Config
+from dataclasses import dataclass, field
+from callout_master.config import Config as RealConfig
+
+
+@dataclass
+class Config(RealConfig):
+    """The exit numbers most mechanics tests were written with (the defaults before 0.24.0).
+    The current defaults are checked against RealConfig in test_new_exit_defaults_let_winners_run."""
+    take_profit_pct: float = 20
+    stop_loss_pct: float = -20
+    trail_arm_pct: float = 15
+    trail_drop_pct: float = 10
+    track_hours: float = 1
+    trims: list = field(default_factory=lambda: ["20:50", "50:25"])
+
+
 from callout_master.monitor import Monitor
 from callout_master.tracker import Tracker
 from callout_master.twitter import XFeed, extract_addresses
@@ -1467,6 +1482,7 @@ class LiveSwingTests(unittest.TestCase):
                                                             marketCap=runner[59][4] * 1e6, pairAddress="POOL1") for a in addrs}
             m = Monitor(Config(), Path(d), src=src)
             m._say = lambda text: text
+            m.last_swing = 0                                          # past the start-up delay
             out = m.swing_tick(time.time(), {})
             self.assertTrue(out and out[0].startswith("📈 SWING BUY $SWG"), out)
             self.assertIn("TRIM 50% at", out[0])
@@ -1503,6 +1519,24 @@ class TraderTests(unittest.TestCase):
             # a 0.15.0 install (unipcs added, then removed) gets only the newer defaults
             (Path(d) / "config.json").write_text(json.dumps({"traders": [], "traders_defaults_added": True}))
             self.assertEqual(Config.load(Path(d)).traders, _config.DEFAULT_TRADERS[1:])
+
+    def test_old_exit_defaults_move_up_but_user_choices_stay(self):
+        import json
+        with TemporaryDirectory() as d:
+            (Path(d) / "config.json").write_text(json.dumps({"take_profit_pct": 20, "trims": ["20:50", "50:25"],
+                                                             "track_hours": 6, "trail_drop_pct": 10}))
+            cfg = RealConfig.load(Path(d))
+            self.assertEqual(cfg.trims, ["100:33", "400:33"])        # was the old default: moved up
+            self.assertEqual(cfg.take_profit_pct, 100)
+            self.assertEqual(cfg.trail_drop_pct, 35)
+            self.assertEqual(cfg.track_hours, 6)                      # the user's own choice: kept
+            self.assertEqual(RealConfig.load(Path(d)).exits_version, 2)
+
+    def test_new_exit_defaults_let_winners_run(self):
+        from callout_master.tracker import trim_ladder
+        c = RealConfig()
+        self.assertEqual(trim_ladder(c), [(100.0, 0.33), (400.0, 0.33)])   # a third at 2x, a third at 5x
+        self.assertEqual((c.stop_loss_pct, c.trail_arm_pct, c.trail_drop_pct, c.track_hours), (-30, 60, 35, 24))
 
     def test_parse_names(self):
         from callout_master.traders import parse

@@ -56,8 +56,10 @@ jobs:
       - name: Build engine
         run: |
           pip install pyinstaller
-          pyinstaller --noconfirm --onedir --console --name callout-engine run_callout.py
-          dist\callout-engine\callout-engine.exe --version
+          pyinstaller --noconfirm --onedir --windowed --name callout-engine run_callout.py
+          # windowless program: start it and wait for its exit code instead of reading output
+          $p = Start-Process dist\callout-engine\callout-engine.exe -ArgumentList "--version" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "engine --version failed: $($p.ExitCode)" }
       - name: Build app window
         run: cargo build --release --locked --manifest-path shell/Cargo.toml
       - name: Build installer
@@ -76,8 +78,9 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\CalloutMaster"
           if (-not (Test-Path "$app\CalloutMaster.exe")) { throw "window exe not installed" }
           if (-not (Test-Path "$app\extension\manifest.json")) { throw "extension not installed" }
-          & "$app\engine\callout-engine.exe" once --data-dir "$env:TEMP\cm-smoke"
-          if ($LASTEXITCODE -ne 0) { throw "engine scan failed" }
+          $p = Start-Process "$app\engine\callout-engine.exe" -ArgumentList "once","--data-dir","$env:TEMP\cm-smoke" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "engine scan failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$env:TEMP\cm-smoke\callouts.db")) { throw "engine scan wrote no database" }
       - uses: actions/upload-artifact@v4
         with:
           name: CalloutMasterSetup
