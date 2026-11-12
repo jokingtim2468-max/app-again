@@ -37,6 +37,9 @@ class Monitor:
         started = time.time()
         self.last_trader = started - cfg.trader_seconds + 30   # first trader scan 30s after start
         self.autotune_running, self.autotune_last = False, {}
+        from .updater import Background
+        self.updates = Background()
+        self.last_update_check = started - cfg.update_check_minutes * 60 + 45   # first check 45s after start
         self.last_autotune = started - cfg.autotune_hours * 3600 + 600   # first run 10 minutes after start
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
@@ -315,6 +318,8 @@ class Monitor:
         sent += self._daily_summary(now)
         if self.autotune_due(now):
             self.start_autotune(now)
+        if now - self.last_update_check >= self.cfg.update_check_minutes * 60:
+            self.check_updates(now)
         try:
             sent += self.swing_tick(now, pairs_seen)
         except Exception:
@@ -334,6 +339,7 @@ class Monitor:
                            for m in self.migrations], "tweets": list(self.tweets), "log": list(self.log),
             "stats": self.tracker.stats(), "twitter": self._twitter_status(),
             "traders": self.trader_view(),
+            "update": dict(self.updates.state),
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
@@ -479,6 +485,12 @@ class Monitor:
 
         threading.Thread(target=work, daemon=True, name="autotune").start()
         return True
+
+    def check_updates(self, now: float | None = None) -> None:
+        """Ask GitHub for a newer release in the background (downloads it if there is one)."""
+        now = now or time.time()
+        self.last_update_check = now
+        threading.Thread(target=self.updates.check, args=(now,), daemon=True, name="update-check").start()
 
     def undo_autotune(self) -> bool:
         prev = self.cfg.autotune_prev

@@ -110,6 +110,11 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     monitor.apply_settings({"dismissed_suggestions": [*monitor.cfg.dismissed_suggestions, tip["id"]]})
                 elif self.path == "/api/report/save":
                     return self._send(200, {"path": str(diagnostics.save_report(monitor))})
+                elif self.path == "/api/update/check":
+                    monitor.check_updates()
+                    return self._send(200, {"started": True})
+                elif self.path == "/api/update/install":
+                    return self._send(200, {"installing": monitor.updates.install()})
                 elif self.path == "/api/autotune/run":
                     return self._send(200, {"started": monitor.start_autotune()})
                 elif self.path == "/api/autotune/undo":

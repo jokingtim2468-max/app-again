@@ -167,6 +167,7 @@ class Config:
     swing_entry: dict = field(default_factory=dict)   # entry values adopted by auto-improve
     # Auto-improve (autotune.py): backtest the swing rules daily and adopt a better set only if it
     # wins on data it was not chosen on. autotune_prev holds the values before the last change.
+    update_check_minutes: float = 30   # look for a new release this often while the app is open
     autotune_on: bool = True
     autotune_hours: float = 24
     autotune_prev: dict = field(default_factory=dict)

@@ -71,3 +71,70 @@ def _unpack_linux(blob: bytes) -> bool:
                     os.unlink(target)  # a running program file cannot be overwritten, only replaced
                 tar.extract(m, app, filter="data")
     return True
+
+
+# ---------------- background updater (while the app is open) ----------------
+class Background:
+    """Checks GitHub for a newer release every so often while the app runs, downloads and
+    verifies it ahead of time, and installs it when asked (one click in the app).
+
+    state: {"current", "latest", "ready", "checked_at", "error", "installable"}"""
+
+    def __init__(self, fetch=get_json, opener=None):
+        self.fetch, self.opener = fetch, opener
+        self.state = {"current": __version__, "latest": "", "ready": False, "checked_at": 0.0, "error": "",
+                      "installable": getattr(sys, "frozen", False) and sys.platform in ("win32", "linux")}
+        self.path = ""
+        self.busy = False
+
+    def _download(self, url: str, timeout: float) -> bytes:
+        import urllib.request
+        return (self.opener or urllib.request.urlopen)(url, timeout=timeout).read()
+
+    def check(self, now: float) -> dict:
+        """Look for a newer release; if the app is installed, download and verify it now."""
+        if self.busy:
+            return self.state
+        self.busy = True
+        try:
+            rel = self.fetch(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest")
+            tag = rel.get("tag_name", "")
+            self.state.update(checked_at=now, latest=tag, error="")
+            if not tag or _ver(tag) <= _ver(__version__):
+                self.state["ready"] = False
+                return self.state
+            if not self.state["installable"] or self.state["ready"]:
+                return self.state
+            assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
+            name = INSTALLER if sys.platform == "win32" else LINUX_TARBALL
+            if name not in assets or name + ".sha256" not in assets:
+                self.state["error"] = f"{tag} has no {name} yet (still building?)"
+                return self.state
+            want = self._download(assets[name + ".sha256"], 30).decode().split()[0].lower()
+            blob = self._download(assets[name], 300)
+            if hashlib.sha256(blob).hexdigest() != want:
+                self.state["error"] = f"{tag} download failed its checksum - not installed"
+                logging.getLogger("callout.update").error(self.state["error"])
+                return self.state
+            path = os.path.join(tempfile.gettempdir(), f"callout-update-{tag}-{name}")
+            with open(path, "wb") as fh:
+                fh.write(blob)
+            self.path, self.state["ready"] = path, True
+            logging.getLogger("callout.update").info("update %s downloaded and verified, ready to install", tag)
+        except Exception as exc:
+            self.state["error"] = f"update check failed: {exc}"
+            logging.getLogger("callout.update").warning(self.state["error"])
+        finally:
+            self.busy = False
+        return self.state
+
+    def install(self) -> bool:
+        """Install the downloaded update. Windows: the silent installer closes the app, updates
+        it and opens it again. Linux: unpacks in place; the app restarts on its next launch."""
+        if not self.state["ready"] or not self.path:
+            return False
+        if sys.platform == "win32":
+            subprocess.Popen([self.path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1"])
+            return True
+        with open(self.path, "rb") as fh:
+            return _unpack_linux(fh.read())

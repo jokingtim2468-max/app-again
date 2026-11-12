@@ -1745,6 +1745,39 @@ class AutoImproveTests(unittest.TestCase):
             autotune.run = real
 
 
+class BackgroundUpdateTests(unittest.TestCase):
+    def make(self, tag, blob=b"INSTALLER", good=True):
+        import hashlib, io
+        from callout_master import updater
+        rel = {"tag_name": tag, "assets": [{"name": n, "browser_download_url": "https://x/" + n}
+                                            for n in (updater.INSTALLER, updater.INSTALLER + ".sha256",
+                                                      updater.LINUX_TARBALL, updater.LINUX_TARBALL + ".sha256")]}
+        digest = hashlib.sha256(blob if good else b"other").hexdigest()
+        files = lambda url, timeout=0: io.BytesIO((digest + "  f").encode() if url.endswith(".sha256") else blob)
+        bg = updater.Background(fetch=lambda url: rel, opener=files)
+        bg.state["installable"] = True
+        return bg
+
+    def test_newer_release_is_downloaded_and_verified(self):
+        bg = self.make("v99.0.0")
+        st = bg.check(1.0)
+        self.assertTrue(st["ready"], st)
+        self.assertEqual(st["latest"], "v99.0.0")
+        with open(bg.path, "rb") as fh:
+            self.assertEqual(fh.read(), b"INSTALLER")
+
+    def test_bad_checksum_is_refused(self):
+        st = self.make("v99.0.0", good=False).check(1.0)
+        self.assertFalse(st["ready"])
+        self.assertIn("checksum", st["error"])
+
+    def test_same_or_older_version_is_ignored(self):
+        from callout_master import __version__
+        st = self.make("v" + __version__).check(1.0)
+        self.assertFalse(st["ready"])
+        self.assertEqual(st["error"], "")
+
+
 class LinuxUpdateTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "linux only")
     def test_unpack_replaces_a_running_engine(self):

@@ -28,6 +28,7 @@ body.shell .winbtns{display:flex}
 .edge.nw{top:0;left:0;cursor:nwse-resize}.edge.se{bottom:0;right:0;cursor:nwse-resize}
 .edge.ne{top:0;right:0;cursor:nesw-resize}.edge.sw{bottom:0;left:0;cursor:nesw-resize}
 h1 .mark{vertical-align:-4px;margin-right:8px}
+.upd{background:#16c784;color:#06070a}.upd:hover{background:#2ddc98;color:#06070a}
 .back{display:none}.back.on{display:inline-block}
 .more{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
 .morelbl{color:var(--mute);font-size:11px;margin:8px 0 4px}
@@ -262,6 +263,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
+  <button id="updBtn" class="pill upd" type="button" style="display:none"></button>
   <span class="spacer"></span>
   <span id="msg"></span>
   <button id="settingsBtn">Settings</button>
@@ -378,6 +380,8 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <div class="more">
     <div class="morelbl views">Views</div>
   <div class="tabs viewtabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
+    <div class="morelbl">Updates</div>
+    <div class="moretools"><span class="m" id="updState" style="flex:1"></span><button id="updCheck" type="button">Check for updates now</button></div>
     <div class="morelbl">Tools</div>
     <div class="moretools">
       <input id="add" placeholder="Paste a contract address to watch">
@@ -778,6 +782,11 @@ function render(s) {
     }
   }
   lastState = s;
+  const u = s.update || {}, ub = $("updBtn");
+  if (u.ready && u.installable) { ub.style.display = ""; ub.textContent = "⬆ Update to " + u.latest + " — restart"; ub.title = "Downloaded and checked. Click to install; the app reopens by itself."; }
+  else ub.style.display = "none";
+  const us = $("updState");
+  if (us) us.textContent = "You have v" + (u.current || "?") + ". " + (u.ready ? "Update " + u.latest + " is downloaded and ready." : u.latest && u.latest.replace(/^v/, "") !== u.current ? "Newest release: " + u.latest + (u.installable ? " (downloading…)" : "") : u.checked_at ? "Up to date (checked " + ago(u.checked_at) + ")." : "Checking soon…") + (u.error ? " " + u.error : "");
   const fresh = s.radar.filter(r => r.category !== "MIGRATED").sort((a, b) => a.age_h - b.age_h);
   const migRadar = s.radar.filter(r => r.category === "MIGRATED");
   const inRadar = new Set(migRadar.map(r => r.address));
@@ -1173,6 +1182,8 @@ async function loadBacktests() {
     box.append(card);
   }
 }
+$("updBtn").onclick = async () => { try { const r = await post("/api/update/install", {}); say(r.installing ? "Installing the update - the app will close and reopen by itself." : "Nothing to install yet."); } catch (e) { say(e.message); } };
+$("updCheck").onclick = async () => { try { await post("/api/update/check", {}); say("Checking for updates…"); } catch (e) { say(e.message); } };
 $("btRun").onclick = async () => { try { await post("/api/autotune/run", {}); say("Backtest started - results here in a few minutes."); loadBacktests(); } catch (e) { say(e.message); } };
 $("btUndo").onclick = async () => { try { await post("/api/autotune/undo", {}); say("Undone."); loadBacktests(); } catch (e) { say(e.message); } };
 
