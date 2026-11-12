@@ -2207,6 +2207,74 @@ class CoinModelLiveTests(unittest.TestCase):
                 self.assertEqual(len(filtered), 0 if expect_buy else 1)
 
 
+class SimDayTests(unittest.TestCase):
+    """callout_master/simday.py: seeded training-only launch days."""
+
+    @classmethod
+    def setUpClass(cls):
+        from callout_master import simday
+        cls.simday = simday
+        cls.sample = simday.simulate_days(5, seed=11, n_launches=60)
+
+    def test_same_seed_same_day(self):
+        a = self.simday.simulate_day(7, n_launches=12)
+        self.assertEqual(a, self.simday.simulate_day(7, n_launches=12))
+        self.assertNotEqual(a, self.simday.simulate_day(8, n_launches=12))
+
+    def test_kind_shares_within_five_points_of_mix(self):
+        n = len(self.sample)
+        self.assertEqual(n, 300)
+        for kind, want in self.simday.DEFAULT_MIX.items():
+            got = sum(1 for c in self.sample if c["kind"] == kind) / n
+            self.assertLessEqual(abs(got - want), 0.05, (kind, got, want))
+
+    def test_instant_rugs_lose_90_percent_in_30s_through_a_gap(self):
+        rugs = [c for c in self.sample if c["kind"] == "instant_rug"]
+        self.assertGreater(len(rugs), 0)
+        gapped = 0
+        for c in rugs:
+            prices = [p for _, p in c["path"]]
+            peak, k = prices[0], None
+            for i, p in enumerate(prices):
+                if p <= 0.5 * peak:
+                    k = i
+                    break
+                peak = max(peak, p)
+            self.assertIsNotNone(k, c["address"])
+            pre = max(prices[:k])
+            self.assertLessEqual(min(prices[k: k + 4]), 0.10 * pre, c["address"])
+            steps = [prices[i] / prices[i - 1] - 1.0 for i in range(1, len(prices))]
+            if not any(-0.85 <= r <= -0.25 for r in steps):
+                gapped += 1
+        self.assertGreaterEqual(gapped, 0.9 * len(rugs))
+
+    def test_runner_median_up_and_rug_median_down(self):
+        s = self.simday.summary(self.sample)
+        self.assertGreater(s["runner"]["median_7d_return"], 0)
+        self.assertLess(s["rug"]["median_7d_return"], 0)
+
+    def test_prices_positive_and_candles_well_formed(self):
+        for c in self.sample:
+            self.assertEqual(len(c["candles"]), 84)
+            self.assertEqual(len(c["path"]), 2161)
+            self.assertTrue(all(p > 0 for _, p in c["path"]), c["address"])
+            for t, o, h, l, cl, v in c["candles"]:
+                self.assertTrue(min(o, h, l, cl) > 0, c["address"])
+                self.assertGreaterEqual(v, 0.0)
+                self.assertGreaterEqual(h, max(o, cl))
+                self.assertLessEqual(l, min(o, cl))
+
+    def test_coinmodel_features_on_candles(self):
+        from callout_master import coinmodel
+        for c in self.sample[:20]:
+            vecs = [coinmodel.features(c["candles"], i, c["supply"]) for i in range(len(c["candles"]))]
+            self.assertIsNone(vecs[0])
+            self.assertIsNotNone(vecs[-1])
+            for v in vecs:
+                if v is not None:
+                    self.assertEqual(len(v), len(coinmodel.FEATURES))
+                    self.assertTrue(all(math.isfinite(x) for x in v))
+
 
 if __name__ == "__main__":
     unittest.main()
