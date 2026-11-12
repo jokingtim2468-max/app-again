@@ -96,7 +96,7 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 #coinDlg .cv-replay input[type=range]{flex:1;padding:0;border:0;background:none;accent-color:#526fff}
 .ev{display:grid;grid-template-columns:118px 1fr;gap:8px;padding:3px 0;font-size:11px;border-bottom:1px solid #101217}
 .ev time{font-family:var(--mono);color:var(--dim)}.ev.lit{background:#11151f}
-.ev .buy{color:var(--green)}.ev .sell{color:var(--red)}.ev .why{color:var(--mute)}
+.ev .buy{color:var(--green)}.ev .sell{color:var(--red)}.ev .rd{color:var(--mute)}
 /* ---- sidebar ---- */
 #shell{flex:1;min-height:0;display:flex}
 #content{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -123,8 +123,9 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 #pulse{grid-template-columns:1fr}
 #scanner{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--line);gap:1px}
 #scanner.off{display:none}
-#pulse #callouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));align-content:start;gap:1px;background:var(--line)}
-#pulse #callouts .coin{background:var(--bg);border-bottom:0}
+#pulse #callouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));align-content:start;gap:0;background:var(--bg)}
+#pulse #callouts .coin{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+#pulse #callouts .coin{background:var(--bg)}
 #pulse #callouts .coin:hover{background:#0e1015}
 #pulse #callouts .empty{background:var(--bg);grid-column:1 / -1}
 #pulse section h2,#scanner section h2{gap:8px;padding:8px 10px 8px 14px}
@@ -637,14 +638,14 @@ function renderCoin() {
   left.append(el("h3", "", "What the bot did with this coin"));
   right.append(el("h3", "", "Why — the bot's reads over time"));
   const trades = tradeEvents(o);
-  if (!trades.length) left.append(el("div", "why", "The bot never bought this coin." + (o.signals.length ? "" : " It only watched it.")));
+  if (!trades.length) left.append(el("div", "rd", "The bot never bought this coin." + (o.signals.length ? "" : " It only watched it.")));
   for (const e of trades) { const r = el("div", "ev"); r.dataset.t = e.t; r.append(el("time", "", new Date(e.t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"})), el("span", e.side, e.text)); left.append(r); }
   const reads = (o.decisions || []).filter(d => d.kind === "eval" || d.kind === "swing").slice(-60).reverse();
-  if (!reads.length) right.append(el("div", "why", "No reads logged yet (the decision log started with version 0.18)."));
+  if (!reads.length) right.append(el("div", "rd", "No reads logged yet (the decision log started with version 0.18)."));
   for (const d of reads) {
     const r = el("div", "ev"); r.dataset.t = d.t;
     const text = d.kind === "swing" ? (d.ok ? "📈 swing BUY: " : "swing skip: ") + d.why : (d.level ? "CALLED " + d.level + " · score " + d.score : d.rejected ? "skipped: " + d.rejected : "score " + d.score + (d.reasons && d.reasons.length ? " · " + d.reasons[0] : ""));
-    r.append(el("time", "", new Date(d.t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"})), el("span", d.level || (d.kind === "swing" && d.ok) ? "buy" : "why", text)); right.append(r);
+    r.append(el("time", "", new Date(d.t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"})), el("span", d.level || (d.kind === "swing" && d.ok) ? "buy" : "rd", text)); right.append(r);
   }
   cols.append(left, right); body.append(cols);
   const draw = k => { drawCoinChart(cvs, o, trades, k); pos.textContent = positionAt(o, trades, k); };
@@ -683,7 +684,7 @@ function drawCoinChart(cvs, o, trades, k) {
   const dpr = window.devicePixelRatio || 1, W = cvs.clientWidth, H = cvs.clientHeight;
   cvs.width = W * dpr; cvs.height = H * dpr; const g = cvs.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
   const all = o.candles || [];
-  if (!all.length) { g.fillStyle = "#6b7180"; g.font = "12px sans-serif"; g.fillText("No chart available for this coin's pool.", 16, 24); return; }
+  if (!all.length) { g.fillStyle = "#6b7180"; g.font = "12px sans-serif"; g.fillText("No chart right now: GeckoTerminal is busy or has no chart for this pool. Close and reopen to try again.", 16, 24); return; }
   const cs = all.slice(0, k + 1), view = all;      // keep the axis fixed while replaying
   const n = Math.min(view.length, 220), start = Math.max(0, view.length - n), win = view.slice(start);
   let lo = Math.min(...win.map(c => c[3])), hi = Math.max(...win.map(c => c[2]));

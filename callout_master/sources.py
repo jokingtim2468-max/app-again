@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import logging
 import urllib.error
 import urllib.request
@@ -22,14 +24,58 @@ def _where(url: str) -> str:
     return url.split("?", 1)[0].split("//", 1)[-1][:120]
 
 
+# Free APIs share one rate limit for this PC. Calls to these hosts are spaced out across every
+# thread, and after a "too many requests" answer the host is left alone for a cool-down instead of
+# being hammered (a 2026-11-12 Windows run logged a 429 from GeckoTerminal several times a minute).
+HOST_GAP_S = {"api.geckoterminal.com": 2.1, "api.mainnet-beta.solana.com": 0.5}
+COOLDOWN_S = {"api.geckoterminal.com": 30.0, "api.mainnet-beta.solana.com": 20.0}
+_host_lock = threading.Lock()
+_host_next: dict[str, float] = {}    # host -> earliest time the next call may start
+_host_quiet: dict[str, float] = {}   # host -> cooling down until
+
+
+class RateLimited(urllib.error.URLError):
+    """The host is cooling down after a 429: the call was not sent."""
+
+
+def throttle(host: str) -> None:
+    """Wait for this host's turn; raise RateLimited while it is cooling down."""
+    gap = HOST_GAP_S.get(host)
+    if gap is None:
+        return
+    with _host_lock:
+        now = time.time()
+        if _host_quiet.get(host, 0) > now:
+            raise RateLimited(f"{host} cooling down after a rate limit")
+        start = max(now, _host_next.get(host, 0))
+        _host_next[host] = start + gap
+    if start > now:
+        time.sleep(start - now)
+
+
+def rate_limited(host: str) -> None:
+    """Record a 429 from host: pause calls to it for its cool-down."""
+    if host in COOLDOWN_S:
+        with _host_lock:
+            first = _host_quiet.get(host, 0) <= time.time()
+            _host_quiet[host] = time.time() + COOLDOWN_S[host]
+        if first:
+            log.warning("%s is rate-limiting this PC: pausing calls to it for %.0fs", host, COOLDOWN_S[host])
+
+
 def get_json(url: str, timeout: float = 15, headers: dict | None = None):
+    host = _where(url).split("/")[0]
+    throttle(host)
     req = urllib.request.Request(
         url, headers={"User-Agent": "callout-master", "Accept": "application/json", **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        log.warning("%s answered HTTP %s", _where(url).split("/")[0], exc.code)
+        if exc.code == 429:
+            rate_limited(host)
+        else:
+            log.warning("%s answered HTTP %s", host, exc.code)
         raise
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         log.warning("%s failed: %s", _where(url).split("/")[0], getattr(exc, "reason", exc))
@@ -119,13 +165,21 @@ def sol_balance(rpc: str, wallet: str, post=None) -> float | None:
 
 
 def _rpc_post(url: str, method: str, params: list):
+    host = _where(url).split("/")[0]
+    throttle(host)
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "User-Agent": "callout-master"})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.loads(resp.read().decode())
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            rate_limited(host)
+        else:
+            log.warning("Solana RPC %s (%s) failed: HTTP %s", host, method, exc.code)
+        raise
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        log.warning("Solana RPC %s (%s) failed: %s", _where(url).split("/")[0], method, getattr(exc, "reason", exc))
+        log.warning("Solana RPC %s (%s) failed: %s", host, method, getattr(exc, "reason", exc))
         raise
     if "error" in data:
         log.warning("Solana RPC %s refused %s: %s", _where(url).split("/")[0], method, data["error"].get("message"))

@@ -59,8 +59,9 @@ class DecisionLog:
             self.last_eval[addr] = verdict
             self.write("eval", now, chain=chain, addr=addr, sym=sym, how=how, score=round(ev.score, 1),
                        level=level, rejected=ev.rejected, cat=ev.category,
+                       price=snap["price"],   # meme prices like 0.00004 must not be rounded to 0
                        **{k: round(snap[k], 4) if isinstance(snap[k], float) else snap[k]
-                          for k in ("mcap", "liq", "price", "age_h", "c5", "c1h", "c6h", "v1h")},
+                          for k in ("mcap", "liq", "age_h", "c5", "c1h", "c6h", "v1h")},
                        reasons=ev.reasons, warnings=ev.warnings)
         if now - self.last_price.get(addr, 0) >= PRICE_EVERY_S:
             self.last_price[addr] = now

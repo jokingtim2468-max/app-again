@@ -81,7 +81,8 @@ class Monitor:
         self.last_summary_day = time.strftime("%Y-%m-%d") if time.localtime().tm_hour >= cfg.summary_hour >= 0 else ""
         self.commands: queue.Queue = queue.Queue()
         self.stop = threading.Event()
-        self.state: dict = {"version": __version__, "updated": 0, "radar": [], "callouts": [], "near": [],
+        self.state: dict = {"version": __version__, "updated": 0, "radar": [], "near": [], "mode": cfg.mode,
+                            "callouts": self.tracker.recent(100),   # show saved calls before the first scan ends
                             "migrations": [], "tweets": [], "log": [], "stats": self.tracker.stats(),
                             "watching": 0, "twitter": self._twitter_status()}
 
@@ -673,7 +674,13 @@ class Monitor:
     def _scan_traders(self, now: float) -> list[str]:
         """Followed traders: log what they buy and sell; alert on buys by proven winners."""
         cfg, sent = self.cfg, []
-        for wallet, name in trader_parse(cfg.traders).items():
+        everyone = list(trader_parse(cfg.traders).items())
+        # Two wallets per scan, in turn: the free Solana RPC refuses bursts (seen on Windows,
+        # 2026-11-12). Eight followed traders are each checked about every 6 minutes.
+        turn = getattr(self, "trader_turn", 0)
+        batch = [everyone[(turn + k) % len(everyone)] for k in range(min(2, len(everyone)))] if everyone else []
+        self.trader_turn = turn + len(batch)
+        for wallet, name in batch:
             tokens = self.src.wallet_tokens(cfg.solana_rpc, wallet)
             if tokens is None:
                 continue  # RPC hiccup: try again next scan, never treat it as "sold everything"

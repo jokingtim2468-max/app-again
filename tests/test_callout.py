@@ -1823,6 +1823,56 @@ class ReportFixTests(unittest.TestCase):
         self.assertIn("2  already dumped", text)                              # one line, not one per percentage
 
 
+class WindowsRunFixTests(unittest.TestCase):
+    """Problems seen on the first real Windows run (2026-11-12)."""
+
+    def test_rate_limiter_spaces_calls_and_cools_down_after_429(self):
+        from callout_master import sources
+        host = "api.geckoterminal.com"
+        sources._host_next.pop(host, None); sources._host_quiet.pop(host, None)
+        old = sources.HOST_GAP_S[host]
+        sources.HOST_GAP_S[host] = 0.05
+        try:
+            t0 = time.time()
+            for _ in range(3):
+                sources.throttle(host)
+            self.assertGreaterEqual(time.time() - t0, 0.09)               # spaced out, not a burst
+            sources.rate_limited(host)
+            with self.assertRaises(sources.RateLimited):                   # cooling down: not even sent
+                sources.throttle(host)
+        finally:
+            sources.HOST_GAP_S[host] = old
+            sources._host_quiet.pop(host, None); sources._host_next.pop(host, None)
+        sources.throttle("api.dexscreener.com")                           # other hosts are not throttled
+
+    def test_decision_log_keeps_tiny_prices(self):
+        from callout_master import decisions
+        from callout_master.signals import Evaluation
+        with TemporaryDirectory() as d:
+            log = decisions.DecisionLog(Path(d))
+            snap = {"mcap": 5e4, "liq": 2e4, "price": 0.0000374, "age_h": 1.0, "c5": 0, "c1h": 0, "c6h": 0, "v1h": 1.0}
+            log.scored("solana", "A", "A", Evaluation(score=40.0), "", snap, [], 1_794_400_000)
+            row = [r for r in decisions.load(Path(d)) if r["kind"] == "eval"][0]
+            self.assertEqual(row["price"], 0.0000374)
+
+    def test_traders_are_checked_two_at_a_time_in_turn(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            asked = []
+            src.wallet_tokens = lambda rpc, w: (asked.append(w), {})[1]
+            m = Monitor(Config(traders=[f"t{i}:W{i}" for i in range(5)]), Path(d), src=src)
+            m._scan_traders(1); m._scan_traders(2); m._scan_traders(3)
+            self.assertEqual(asked, ["W0", "W1", "W2", "W3", "W4", "W0"])
+
+    def test_saved_calls_show_before_the_first_scan(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            t = Tracker(Path(d) / "callouts.db")
+            t.record("solana", "OLD", "OLD", "", 70, 1.0, time.time())
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            self.assertEqual([c["address"] for c in m.state["callouts"]], ["OLD"])
+            self.assertEqual(m.state["mode"], "paper")
+
+
 class LinuxUpdateTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "linux only")
     def test_unpack_replaces_a_running_engine(self):
