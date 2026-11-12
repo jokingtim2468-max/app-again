@@ -435,7 +435,7 @@ textarea.log{font:11px/1.5 var(--mono)}
   <div class="jbar"><h2>Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
     <button id="btRun" type="button">Run a backtest now</button><button id="btUndo" type="button">Undo the last change</button></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Every 6 hours the bot also trains on its own closed calls (which calls to skip, when to sell, missed coins) and then backtests the whole bot - old settings vs new together, on the newest calls. If the new settings do worse together they are rolled back automatically. Each change is announced and can be undone here.</div>
-  <div class="scorecard" id="scoreBox"><h3>Is the bot getting better?</h3><svg id="scoreChart" viewBox="0 0 900 240" role="img" aria-label="Average result of the bot calls after each training run"></svg><div class="m" id="scoreNote"></div></div>
+  <div class="scorecard" id="scoreBox"><h3>Is the bot getting better?</h3><svg id="scoreChart" style="display:none" viewBox="0 0 900 240" role="img" aria-label="Average result of the bot calls after each training run"></svg><div class="m" id="scoreNote"></div></div>
   <div id="btRuns"></div>
 </div>
 <div id="whaleView" class="pview">
@@ -1367,6 +1367,9 @@ function drawScores(scores) {
   mk("text", {x: W - R, y: H - 8, "text-anchor": "end", fill: "#5b6577", "font-size": 13}, new Date(t1 * 1000).toLocaleDateString());
 }
 async function loadBacktests() {
+  // the training chart first, so it still shows when the report list fails
+  try { drawScores((await (await fetch("/api/scores", {headers: {"X-Token": TOKEN}})).json()).scores); }
+  catch (e) { try { drawScores([]); } catch (e2) {} }
   let d; try { d = await (await fetch("/api/backtests", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { $("btRuns").replaceChildren(el("div", "empty", "Engine not responding.")); return; }
   const at = d.autotune || {};
   $("btNote").textContent = at.running ? "running now…" : at.on ? "trains every 6h, backtests after each" : "auto-improve is off (Settings)";
@@ -1379,8 +1382,6 @@ async function loadBacktests() {
     card.append(el("b", adopted ? "adopted" : "kept", r.date + (adopted ? " — rules updated" : " — rules kept")), el("pre", "", r.text.split("\n").slice(2).join("\n")));
     box.append(card);
   }
-  try { drawScores((await (await fetch("/api/scores", {headers: {"X-Token": TOKEN}})).json()).scores); }
-  catch (e) { try { drawScores([]); } catch (e2) {} }
 }
 $("updBtn").onclick = async () => { try { const r = await post("/api/update/install", {}); say(r.installing ? "Installing the update - the app will close and reopen by itself." : "Nothing to install yet."); } catch (e) { say(e.message); } };
 $("updCheck").onclick = async () => { try { await post("/api/update/check", {}); say("Checking for updates…"); } catch (e) { say(e.message); } };
