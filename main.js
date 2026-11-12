@@ -1,0 +1,406 @@
+'use strict';
+
+const path = require('path');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  shell,
+} = require('electron');
+
+const pkg = require('./package.json');
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+let splash = null;
+let mainWin = null;
+let core = null;
+let updaterStarted = false;
+
+const SPLASH_STEPS = [
+  'Starting logs',
+  'Loading data',
+  'Checking local AI (Ollama)',
+  'Checking for updates',
+];
+
+// Core method/property names that must never be reachable over IPC.
+const SEGMENT_RE = /^[A-Za-z][A-Za-z0-9]*$/;
+const BLOCKED_SEGMENTS = new Set(['constructor', 'prototype', '__proto__']);
+
+// ---------------------------------------------------------------------------
+// Logging helpers (route through core.logger once it exists)
+// ---------------------------------------------------------------------------
+function coreLog(level, message, meta) {
+  try {
+    const logger = core && core.logger;
+    const fn = logger && logger[level];
+    if (typeof fn === 'function') {
+      fn.call(logger, message, meta);
+      return;
+    }
+  } catch (_) {
+    // fall through to console
+  }
+  // eslint-disable-next-line no-console
+  (level === 'error' ? console.error : console.log)(`[${level}] ${message}`, meta || '');
+}
+
+function errMessage(err) {
+  return err && err.message ? err.message : String(err);
+}
+
+function logDirectory() {
+  return path.join(app.getPath('userData'), 'logs');
+}
+
+// ---------------------------------------------------------------------------
+// Windows
+// ---------------------------------------------------------------------------
+function createSplash() {
+  splash = new BrowserWindow({
+    width: 420,
+    height: 300,
+    frame: false,
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: false,
+    show: false,
+    center: true,
+    backgroundColor: '#0B0F14',
+    icon: path.join(__dirname, 'assets', 'logo.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  splash.once('ready-to-show', () => splash && splash.show());
+  splash.loadFile(path.join(__dirname, 'src', 'ui', 'splash.html'));
+  splash.on('closed', () => {
+    splash = null;
+  });
+}
+
+function sendSplash(index, text, ok = true) {
+  if (!splash || splash.isDestroyed()) return;
+  splash.webContents.send('splash:progress', {
+    step: index,
+    total: SPLASH_STEPS.length,
+    pct: Math.round(((index + (ok ? 1 : 0)) / SPLASH_STEPS.length) * 100),
+    text,
+    ok,
+  });
+}
+
+function step(index) {
+  sendSplash(index, SPLASH_STEPS[index], false);
+}
+
+function stepDone(index) {
+  sendSplash(index, SPLASH_STEPS[index], true);
+}
+
+function closeSplash() {
+  if (splash && !splash.isDestroyed()) splash.close();
+  splash = null;
+}
+
+function createMainWindow() {
+  mainWin = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 980,
+    minHeight: 640,
+    frame: false,
+    show: false,
+    backgroundColor: '#0B0F14',
+    title: pkg.productName,
+    icon: path.join(__dirname, 'assets', 'logo.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  mainWin.loadFile(path.join(__dirname, 'src', 'ui', 'index.html'));
+
+  // Never open arbitrary windows; external https links go to the OS browser.
+  mainWin.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafe(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  mainWin.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file://')) {
+      event.preventDefault();
+      openExternalSafe(url).catch(() => {});
+    }
+  });
+
+  mainWin.on('closed', () => {
+    mainWin = null;
+  });
+  return mainWin;
+}
+
+// ---------------------------------------------------------------------------
+// Core loading
+// ---------------------------------------------------------------------------
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function loadCore() {
+  step(0);
+  const { createCore } = require('./src/core');
+  stepDone(0);
+
+  step(1);
+  core = createCore({ dataDir: app.getPath('userData') });
+  // Touch the store once so a corrupt data file fails here, not in the UI.
+  if (core && core.store && typeof core.store.getSettings === 'function') {
+    await core.store.getSettings();
+  }
+  stepDone(1);
+}
+
+async function checkOllama() {
+  step(2);
+  try {
+    const ok = core && core.llm && typeof core.llm.isAvailable === 'function'
+      ? await withTimeout(Promise.resolve(core.llm.isAvailable()), 4000, 'Ollama check')
+      : false;
+    coreLog('info', `Ollama available: ${Boolean(ok)}`);
+  } catch (err) {
+    // Non-fatal: the app falls back to template drafts.
+    coreLog('warn', `Ollama check failed: ${errMessage(err)}`);
+  }
+  stepDone(2);
+}
+
+function sendUpdate(payload) {
+  const targets = [splash, mainWin].filter((w) => w && !w.isDestroyed());
+  for (const w of targets) {
+    w.webContents.send('update:status', payload);
+  }
+}
+
+function setupUpdater() {
+  if (updaterStarted) return null;
+  updaterStarted = true;
+  const { autoUpdater } = require('electron-updater');
+
+  autoUpdater.channel = pkg.updateChannel || 'latest';
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.logger = {
+    info: (m) => coreLog('info', `[updater] ${m}`),
+    warn: (m) => coreLog('warn', `[updater] ${m}`),
+    error: (m) => coreLog('error', `[updater] ${m}`),
+    debug: () => {},
+  };
+
+  autoUpdater.on('checking-for-update', () => sendUpdate({ state: 'checking' }));
+  autoUpdater.on('update-available', (info) =>
+    sendUpdate({ state: 'available', version: info && info.version }));
+  autoUpdater.on('update-not-available', () => sendUpdate({ state: 'none' }));
+  autoUpdater.on('download-progress', (p) =>
+    sendUpdate({ state: 'downloading', percent: Math.round(p.percent || 0) }));
+  autoUpdater.on('update-downloaded', (info) =>
+    sendUpdate({ state: 'downloaded', version: info && info.version }));
+  autoUpdater.on('error', (err) => {
+    coreLog('error', `Auto-update error: ${errMessage(err)}`);
+    sendUpdate({ state: 'error', message: errMessage(err) });
+  });
+  return autoUpdater;
+}
+
+async function checkUpdates() {
+  step(3);
+  if (!app.isPackaged) {
+    coreLog('info', 'Skipping update check (not packaged)');
+    stepDone(3);
+    return;
+  }
+  try {
+    const updater = setupUpdater();
+    // Never block startup for more than 5 seconds; the check keeps running.
+    await withTimeout(updater.checkForUpdatesAndNotify(), 5000, 'Update check');
+  } catch (err) {
+    coreLog('warn', `Update check did not finish: ${errMessage(err)}`);
+  }
+  stepDone(3);
+}
+
+function showCoreError(err) {
+  const logPath = logDirectory();
+  dialog.showMessageBoxSync({
+    type: 'error',
+    title: 'Marketing Master could not start',
+    message: 'The core services failed to load.',
+    detail: `${errMessage(err)}\n\nLogs: ${logPath}`,
+    buttons: ['Quit'],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// IPC
+// ---------------------------------------------------------------------------
+function resolveCoreMethod(dotted) {
+  if (typeof dotted !== 'string' || dotted.length === 0 || dotted.length > 200) {
+    throw new Error('Invalid core path');
+  }
+  const segments = dotted.split('.');
+  let parent = null;
+  let target = core;
+  for (const seg of segments) {
+    if (!SEGMENT_RE.test(seg) || BLOCKED_SEGMENTS.has(seg)) {
+      throw new Error(`Blocked core path segment: ${seg}`);
+    }
+    if (target === null || (typeof target !== 'object' && typeof target !== 'function')) {
+      throw new Error(`Unknown core path: ${dotted}`);
+    }
+    // Services are class instances, so methods live on the prototype: use `in`.
+    if (!(seg in target) || seg in Object.prototype) {
+      throw new Error(`Unknown core path: ${dotted}`);
+    }
+    parent = target;
+    target = target[seg];
+  }
+  if (typeof target !== 'function') {
+    throw new Error(`Not a function: ${dotted}`);
+  }
+  return { fn: target, thisArg: parent };
+}
+
+function registerIpc() {
+  ipcMain.handle('core', async (event, dotted, args) => {
+    const callArgs = Array.isArray(args) ? args : [];
+    try {
+      if (!core) throw new Error('Core is not loaded');
+      const { fn, thisArg } = resolveCoreMethod(dotted);
+      const value = await fn.apply(thisArg, callArgs);
+      return { ok: true, value };
+    } catch (err) {
+      coreLog('error', `IPC core.${dotted} failed: ${errMessage(err)}`, {
+        stack: err && err.stack,
+      });
+      return { ok: false, error: { message: errMessage(err) } };
+    }
+  });
+
+  ipcMain.handle('open-external', async (event, url) => openExternalSafe(url));
+
+  ipcMain.handle('app:info', () => ({
+    name: pkg.productName,
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    logDir: logDirectory(),
+    updateChannel: pkg.updateChannel || 'latest',
+  }));
+
+  ipcMain.on('win:control', (event, action) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return;
+    switch (action) {
+      case 'minimize':
+        win.minimize();
+        break;
+      case 'maximize':
+        if (win.isMaximized()) win.unmaximize();
+        else win.maximize();
+        break;
+      case 'close':
+        win.close();
+        break;
+      default:
+        break;
+    }
+  });
+}
+
+async function openExternalSafe(url) {
+  let parsed;
+  try {
+    parsed = new URL(String(url));
+  } catch (_) {
+    throw new Error('Invalid URL');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Only https links can be opened');
+  }
+  await shell.openExternal(parsed.toString());
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Startup
+// ---------------------------------------------------------------------------
+async function startup() {
+  createSplash();
+  try {
+    await loadCore();
+  } catch (err) {
+    console.error('Core failed to load:', err);
+    closeSplash();
+    showCoreError(err);
+    app.quit();
+    return;
+  }
+
+  await checkOllama();
+  await checkUpdates();
+
+  const win = createMainWindow();
+  win.once('ready-to-show', () => {
+    win.show();
+    closeSplash();
+  });
+  // If the window never signals ready (should not happen), still reveal it.
+  setTimeout(() => {
+    if (win && !win.isDestroyed() && !win.isVisible()) {
+      win.show();
+      closeSplash();
+    }
+  }, 10000);
+}
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const w = mainWin || splash;
+    if (w && !w.isDestroyed()) {
+      if (w.isMinimized()) w.restore();
+      w.focus();
+    }
+  });
+
+  app.whenReady().then(() => {
+    registerIpc();
+    return startup();
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0 && core) {
+      createMainWindow();
+    }
+  });
+}

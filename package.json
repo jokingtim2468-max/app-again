@@ -1,0 +1,94 @@
+{
+  "name": "marketing-master",
+  "productName": "Marketing Master",
+  "version": "0.1.0",
+  "description": "Local-first marketing assistant: finds leads, drafts outreach, announces updates. Never auto-DMs.",
+  "main": "main.js",
+  "author": "Monkee",
+  "license": "UNLICENSED",
+  "private": true,
+  "updateChannel": "latest",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "nodemailer": "^6.10.1",
+    "imapflow": "^1.0.191"
+  },
+  "devDependencies": {
+    "electron": "^45.3.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.monkee.marketingmaster",
+    "productName": "Marketing Master",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "!**/node_modules/*/{test,tests,__tests__,docs,examples}/**",
+      "!docs/**",
+      "!test/**"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "jokingtim2468-max",
+      "repo": "app-again",
+      "releaseType": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "Marketing Master",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["universal"]
+        },
+        {
+          "target": "zip",
+          "arch": ["universal"]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "dir"
+      ],
+      "icon": "build/icons",
+      "category": "Office"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- background -->
+  <rect x="0" y="0" width="512" height="512" fill="#0B0F14"/>
+  <!-- ears (angular) -->
+  <polygon points="102,150 40,196 84,266" fill="#0E9F6E"/>
+  <polygon points="410,150 472,196 428,266" fill="#0E9F6E"/>
+  <polygon points="98,180 66,200 88,236" fill="#065F46"/>
+  <polygon points="414,180 446,200 424,236" fill="#065F46"/>
+  <!-- head: upper facets -->
+  <polygon points="256,64 102,134 190,190" fill="#34D399"/>
+  <polygon points="256,64 190,190 322,190" fill="#10B981"/>
+  <polygon points="256,64 322,190 410,134" fill="#0E9F6E"/>
+  <polygon points="102,134 72,290 190,190" fill="#0E9F6E"/>
+  <polygon points="410,134 322,190 440,290" fill="#10B981"/>
+  <!-- head: lower facets -->
+  <polygon points="72,290 190,190 256,300 140,428" fill="#065F46"/>
+  <polygon points="440,290 322,190 256,300 372,428" fill="#0A7A57"/>
+  <polygon points="140,428 256,300 256,462" fill="#054D3A"/>
+  <polygon points="372,428 256,300 256,462" fill="#0E9F6E"/>
+  <!-- fill the centre between brow facets -->
+  <polygon points="190,190 322,190 256,300" fill="#0E9F6E"/>
+  <!-- muzzle -->
+  <polygon points="190,300 256,286 322,300 300,392 256,418 212,392" fill="#34D399"/>
+  <polygon points="256,286 322,300 300,392 256,418" fill="#10B981"/>
+  <!-- eyes (amber diamonds) -->
+  <polygon points="150,262 184,248 218,262 184,282" fill="#F59E0B"/>
+  <polygon points="294,262 328,248 362,262 328,282" fill="#F59E0B"/>
+  <!-- nose -->
+  <polygon points="236,312 276,312 256,336" fill="#0B0F14"/>
+  <!-- mouth -->
+  <polyline points="226,372 256,388 286,372" fill="none" stroke="#0B0F14" stroke-width="9" stroke-linejoin="miter"/>
+  <!-- question mark (angular, amber) -->
+  <polyline points="206,162 206,130 230,104 282,104 306,130 306,150 282,176 256,176 256,200" fill="none" stroke="#F59E0B" stroke-width="26" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <rect x="244" y="218" width="24" height="24" fill="#F59E0B"/>
+</svg>
