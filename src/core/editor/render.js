@@ -185,13 +185,25 @@ function assEscape(s) {
 function wrapWords(text, maxChars) {
   const out = [];
   let cur = '';
-  for (const w of String(text).split(/\s+/).filter(Boolean)) {
+  // Break words longer than a line (e.g. "a/b" or long names) so nothing runs off screen.
+  const words = [];
+  for (const raw of String(text).split(/\s+/).filter(Boolean)) {
+    let w = raw;
+    while (w.length > maxChars) {
+      const cut = Math.max(w.lastIndexOf('/', maxChars), w.lastIndexOf('-', maxChars));
+      const at = cut > 2 ? cut + 1 : maxChars;
+      words.push(w.slice(0, at));
+      w = w.slice(at);
+    }
+    if (w) words.push(w);
+  }
+  for (const w of words) {
     if (!cur) cur = w;
     else if ((cur + ' ' + w).length <= maxChars) cur += ' ' + w;
     else { out.push(cur); cur = w; }
   }
   if (cur) out.push(cur);
-  return out.join('\\N');
+  return out.join('\n');
 }
 
 function buildAss({ edl, style, timeline, W, H, total, fontFamily, captionsOn }) {
@@ -204,8 +216,8 @@ function buildAss({ edl, style, timeline, W, H, total, fontFamily, captionsOn })
   const mlr = Math.round(W * 0.07);
   const alignFor = { lower: 2, center: 5, upper: 8 }[cap.position] || 2;
   const marginFor = { lower: Math.round(H * (vertical ? 0.28 : 0.1)), center: 0, upper: Math.round(H * 0.12) }[cap.position] || 0;
-  const maxChars = Math.max(8, Math.floor((W - 2 * mlr) / (capSize * 0.55)));
-  const hookMax = Math.max(8, Math.floor((W - 2 * mlr) / (hookSize * 0.55)));
+  const maxChars = Math.max(8, Math.floor((W - 2 * mlr) / (capSize * 0.68)));
+  const hookMax = Math.max(8, Math.floor((W - 2 * mlr) / (hookSize * 0.68)));
   const style_ = (name, size, colour, outline, outlineW, align, mv) =>
     `Style: ${name},${fontFamily},${size},${assColour(colour)},&H000000FF,${assColour(outline)},&H80000000,-1,0,0,0,100,100,0,0,1,${outlineW},0,${align},${mlr},${mlr},${mv},1`;
   const header = [
