@@ -34,34 +34,45 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 .moretools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.moretools #add{flex:1;min-width:240px}
 .viewtabs{flex-wrap:wrap}
 .moretools label{display:flex;flex-direction:row;gap:6px;align-items:center;margin:0}
-/* ---- coin cards ---- */
-.coin{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
-.coin:hover{background:var(--hover)}
+/* ---- coin cards (Pulse layout) ---- */
+.coin{display:grid;grid-template-columns:78px minmax(0,1fr) auto;grid-template-rows:auto auto auto;column-gap:12px;row-gap:5px;
+  padding:12px 12px 12px 10px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+.coin:hover{background:#0e1015}
 .coin.fresh{animation:fresh 2.4s ease-out}
 @keyframes fresh{0%{background:rgba(82,111,255,.16);box-shadow:inset 2px 0 0 #526fff}100%{background:transparent;box-shadow:inset 2px 0 0 transparent}}
-.pill{transition:transform .08s ease,background .12s}.pill:active{transform:scale(.95)}
-.av{grid-row:span 4;display:flex;flex-direction:column;align-items:center;gap:4px}
-.av .pic{width:58px;height:58px;border-radius:6px;border:1px solid #23262e;background:#0b0c10 center/cover no-repeat;
-  display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:var(--mute)}
-.av .pic.call{border-color:var(--green)}.av .pic.risk{border-color:var(--red)}.av .pic.hold{border-color:var(--blue)}
-.av .ca{font-family:var(--mono);font-size:9px;color:var(--dim);cursor:copy;white-space:nowrap}
+.av{grid-row:1 / span 3;display:flex;flex-direction:column;align-items:center;gap:5px}
+.av .pic{position:relative;width:74px;height:74px;border-radius:5px;border:1.5px solid #2a2e38;background:#0b0c10 center/cover no-repeat;
+  display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:500;color:#8a90a0}
+.av .pic.call{border-color:var(--green)}.av .pic.risk{border-color:var(--red)}.av .pic.hold{border-color:#526fff}
+.av .dex{position:absolute;right:-5px;bottom:-5px;width:17px;height:17px;border-radius:50%;background:#0b0c10;border:1.5px solid #16c784;
+  font:700 8px/14px var(--mono);color:#16c784;text-align:center}
+.av .ca{font-family:var(--mono);font-size:10px;color:var(--dim);cursor:copy;white-space:nowrap}
 .av .ca:hover{color:var(--text)}
-.l1{display:flex;align-items:baseline;gap:6px;min-width:0}
-.l1 .tk{font-weight:700;font-size:14px;color:var(--text);white-space:nowrap}
-.l1 .nm{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.l2{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11px;color:var(--mute);min-width:0;flex-wrap:wrap}
-.l2 .age{color:var(--green);font-weight:600}.l2 .age.old{color:#3fb6a8}
-.ico{display:inline-flex;width:14px;height:14px;color:var(--mute)}.ico:hover{color:var(--text)}
-.ico svg{width:14px;height:14px}
-.l3{display:flex;gap:10px;font-family:var(--mono);font-size:11px;flex-wrap:wrap;margin-top:2px}
-.ck{display:inline-flex;gap:3px;align-items:center;color:var(--mute)}
-.ck.g{color:var(--green)}.ck.r{color:var(--red)}.ck.a{color:var(--amber)}.ck.b{color:var(--blue)}
-.rt{grid-row:span 2;text-align:right;font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap}
-.rt b{font-size:14px;font-weight:600;color:#56b6ff}.rt b.big{color:var(--amber)}.rt .v{color:var(--text)}
-.rt .pnl{font-size:14px;font-weight:700}
-.act{grid-column:2 / span 2;display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:2px}
-.pill{border:0;border-radius:14px;padding:4px 12px;font-size:11px;font-weight:600;background:#526fff;color:#fff;text-decoration:none}
-.pill:hover{background:#6b84ff;color:#fff}
+.l1{grid-column:2;display:flex;align-items:baseline;gap:6px;min-width:0}
+.l1 .tk{font-weight:600;font-size:15px;color:var(--text);white-space:nowrap}
+.l1 .nm{color:#7d8394;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l1 .cp{width:13px;height:13px;color:var(--dim);flex:none;align-self:center;cursor:copy}.l1 .cp:hover{color:var(--text)}
+.l2{grid-column:2;display:flex;align-items:center;gap:10px;font-size:12px;color:#8a90a0;min-width:0;flex-wrap:wrap}
+.l2 .age{color:var(--green);font:600 13px var(--mono)}.l2 .age.old{color:#3fb6a8}
+.ico{display:inline-flex;width:15px;height:15px;color:#8a90a0}.ico:hover{color:var(--text)}
+.ico svg{width:15px;height:15px}
+.l3{grid-column:2 / span 2;display:flex;gap:6px 12px;font-size:12px;flex-wrap:wrap;align-items:center}
+.ck{display:inline-flex;gap:4px;align-items:center;color:#8a90a0;font-family:var(--mono);font-size:12px;white-space:nowrap}
+.ck svg{width:13px;height:13px}
+.ck.g{color:var(--green)}.ck.r{color:var(--red)}.ck.a{color:var(--amber)}.ck.b{color:#56b6ff}
+.rt{grid-column:3;grid-row:1 / span 2;text-align:right;font-size:12px;color:#7d8394;white-space:nowrap;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.rt .mv{display:flex;gap:10px;align-items:baseline}
+.rt .mv b{font:600 15px var(--mono);color:var(--text)}
+.rt .mv b.m1{color:#52c5ff}.rt .mv b.m2{color:var(--amber)}.rt .mv b.m3{color:var(--green)}
+.rt .tx{display:flex;gap:6px;align-items:center;font-family:var(--mono);font-size:11px}
+.rt .tx .v{color:var(--text)}
+.ratio{display:inline-flex;width:34px;height:3px;border-radius:2px;overflow:hidden;background:var(--red)}.ratio i{background:var(--green)}
+.rt .pnl{font:700 15px var(--mono)}
+.act{margin-left:auto;display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:14px;padding:5px 12px;font-size:12px;font-weight:600;
+  background:#526fff;color:#fff;text-decoration:none;transition:transform .08s ease,background .12s}
+.pill:hover{background:#6b84ff;color:#fff}.pill:active{transform:scale(.95)}
+.pill.ghost{background:#1a1d26;color:var(--text)}
 .planline{grid-column:2 / span 2;font-family:var(--mono);font-size:11px;color:var(--amber)}
 /* ---- coin overview ---- */
 #coinDlg{width:min(1080px,96vw);max-height:92vh;overflow:auto;padding:0}
@@ -85,6 +96,36 @@ h1 .mark{vertical-align:-4px;margin-right:8px}
 .ev{display:grid;grid-template-columns:118px 1fr;gap:8px;padding:3px 0;font-size:11px;border-bottom:1px solid #101217}
 .ev time{font-family:var(--mono);color:var(--dim)}.ev.lit{background:#11151f}
 .ev .buy{color:var(--green)}.ev .sell{color:var(--red)}.ev .why{color:var(--mute)}
+/* ---- sidebar ---- */
+#shell{flex:1;min-height:0;display:flex}
+#content{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+#side{width:52px;flex:none;display:flex;flex-direction:column;gap:2px;padding:8px 6px;background:var(--panel);border-right:1px solid var(--line);
+  transition:width .24s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+#side.open{width:196px}
+#side button{display:flex;align-items:center;gap:12px;width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;background:none;
+  color:var(--mute);font-size:12px;text-align:left;white-space:nowrap}
+#side button svg{width:18px;height:18px;flex:none}
+#side button span{opacity:0;transform:translateX(-6px);transition:opacity .18s,transform .18s}
+#side.open button span{opacity:1;transform:none;transition-delay:.06s}
+#side button:hover{background:var(--hover);color:var(--text)}
+#side .nav.on{background:#141824;color:var(--text);box-shadow:inset 2px 0 0 #526fff}
+#side .sgrow{flex:1}
+.burger{position:relative;width:18px;height:14px;flex:none;opacity:1!important;transform:none!important}
+.burger i{position:absolute;left:0;width:18px;height:2px;border-radius:1px;background:currentColor;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .18s,top .24s}
+.burger i:nth-child(1){top:0}.burger i:nth-child(2){top:6px}.burger i:nth-child(3){top:12px}
+#side.open .burger i:nth-child(1){top:6px;transform:rotate(45deg)}
+#side.open .burger i:nth-child(2){opacity:0;transform:scaleX(.2)}
+#side.open .burger i:nth-child(3){top:6px;transform:rotate(-45deg)}
+.viewtabs,.morelbl.views,#backBtn{display:none!important}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* ---- pulse columns ---- */
+#pulse section h2{gap:8px;padding:8px 10px 8px 14px}
+#pulse section h2 .ct{font:600 15px Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);letter-spacing:0}
+#pulse section h2 span:not(.ct){margin-right:auto}
+.colq{width:168px;height:28px;border-radius:14px;padding:0 12px;font-size:11px;background:var(--bg)}
+.btrun{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;background:var(--panel)}
+.btrun pre{white-space:pre-wrap;margin:6px 0 0;font:11px/1.6 var(--mono);color:var(--mute)}
+.btrun .adopted{color:var(--green)}.btrun .kept{color:var(--mute)}
 header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;min-height:44px;padding:6px 14px;position:relative;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 h1{font-size:13px;font-weight:600;margin:0;letter-spacing:.2px}
 h1 small{color:var(--dim);font-weight:400;margin-left:6px;font-family:var(--mono);font-size:11px}
@@ -228,13 +269,32 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 </header>
 <div id="banner"></div>
 <div id="stats" style="display:none"></div>
-<main>
-  <section><h2>Radar <span id="radarN"></span></h2><div class="list" id="radar"></div></section>
-  <section><h2>Buy / sell signals <span id="calloutN"></span></h2><div class="list" id="callouts"></div></section>
-  <section><h2>Migrations</h2><div class="list" id="migs"></div></section>
-  <section><h2>Callers <span id="xN"></span></h2><div id="board"></div><div class="list" id="tweets"></div>
-    <h2>Alert log</h2><div class="list" id="log"></div></section>
+<div id="shell">
+<nav id="side">
+  <button id="sideToggle" class="stog" title="Show / hide the menu"><span class="burger"><i></i><i></i><i></i></span><span class="slbl">Menu</span></button>
+  <button class="nav on" data-view="dash" title="Pulse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Pulse</span></button><button class="nav" data-view="journal" title="P&L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>P&amp;L / Journal</span></button><button class="nav" data-view="paper" title="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Paper</span></button><button class="nav" data-view="backtest" title="Backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M17 3h4v4"/></svg><span>Backtests</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="whale" title="Whale watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c3 5 13 5 17-1-2 0-3-1-3-3 2-1 3-3 3-5-3 2-6 2-8 4-4-1-8 0-9 5z"/></svg><span>Whale watch</span></button><button class="nav" data-view="callers" title="Callers & alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Callers &amp; alerts</span></button>
+  <div class="sgrow"></div>
+  <button class="nav" id="navHealth" title="Health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span>Health</span></button>
+  <button class="nav" id="navSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+</nav>
+<div id="content">
+<main id="pulse">
+  <section><h2><span class="ct">New Pairs</span><span id="radarN"></span><input class="colq" data-col="new" placeholder="Search by ticker or name"></h2><div class="list" id="pnew"></div></section>
+  <section><h2><span class="ct">Final Stretch</span><span id="nearN"></span><input class="colq" data-col="near" placeholder="Search by ticker or name"></h2><div class="list" id="pnear"></div></section>
+  <section><h2><span class="ct">Migrated</span><span id="migN"></span><input class="colq" data-col="mig" placeholder="Search by ticker or name"></h2><div class="list" id="pmig"></div></section>
+  <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="list" id="callouts"></div></section>
 </main>
+<div id="callersView" class="pview">
+  <div class="jbar"><h2>Callers &amp; alerts</h2><span class="m" id="xN"></span></div>
+  <div class="cgrid"><div><h3>Leaderboards</h3><div id="board"></div><h3>Caller posts</h3><div class="list" id="tweets"></div></div>
+  <div><h3>Every alert the bot sent</h3><div class="list" id="log"></div></div></div>
+</div>
+<div id="backtestView" class="pview">
+  <div class="jbar"><h2>Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
+    <button id="btRun" type="button">Run a backtest now</button><button id="btUndo" type="button">Undo the last change</button></div>
+  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Each change is announced and can be undone here.</div>
+  <div id="btRuns"></div>
+</div>
 <div id="whaleView" class="pview">
   <div class="jbar"><h2>Whale watch: celebrity posts → new coins</h2><span class="m" id="whaleNote"></span></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every new post from the accounts below is read for words a coin could be named after. For 30 minutes the app hunts DexScreener for coins with those names created after the post, and alerts the first one with real trading — with the post attached, to your phone even in Paper mode. The paper account buys it at half size with its own exit plan: sell 50% at +100%, 25% at +300%, the rest rides a 25% trailing stop; stop −35%; max 3 hours. Bots buy these within seconds and most of these coins die within the hour — the Paper tab shows whether the runners pay for the rest.</div>
@@ -276,6 +336,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
   <div class="breaks" id="breaks"></div>
   <table class="trades"><thead><tr><th>Opened</th><th>Coin</th><th>Setup</th><th>Size</th><th>Entry → exit</th><th>P&amp;L</th><th>Plan</th><th>Mistakes</th><th>Feeling</th><th>Notes</th></tr></thead><tbody id="tradeRows"></tbody></table>
 </div>
+</div></div>
 <dialog id="tdlg"><h2 id="tTitle">Trade</h2>
   <form id="tform" method="dialog">
     <input type="hidden" name="id">
@@ -315,7 +376,7 @@ textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid va
 <dialog id="coinDlg" onclose="stopReplay()"><div id="cvBody"></div></dialog>
 <dialog id="dlg"><h2>Settings</h2>
   <div class="more">
-    <div class="morelbl">Views</div>
+    <div class="morelbl views">Views</div>
   <div class="tabs viewtabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
     <div class="morelbl">Tools</div>
     <div class="moretools">
@@ -417,33 +478,48 @@ function ageText(h) { if (h == null) return ""; if (h < 1/60) return Math.max(0,
 function shortCA(a) { return a.length > 10 ? a.slice(0, 4) + "…" + a.slice(-4) : a; }
 function chip(text, cls, title) { const c = el("span", "ck " + (cls || ""), text); if (title) c.title = title; return c; }
 function tradeUrl(o) { return o.chain === "solana" && termUrl && (o.pair || o.address) ? termUrl.replace("{pair}", o.pair || o.address).replace("{address}", o.address) : (o.url || ""); }
-let seenCoins = null, nextSeen = new Set();
+let seenCoins = null, nextSeen = new Set(), lastState = null;
+const SVG = {
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  crown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v14l-3-3M17 20V6l3 3"/></svg>'};
+function chip(text, cls, title, icon) { const c = el("span", "ck " + (cls || "")); if (icon) c.insertAdjacentHTML("beforeend", SVG[icon]); c.append(text); if (title) c.title = title; return c; }
+function dexLetter(o) { const d = (o.dex || o.category || "").toLowerCase(); return d.includes("pump") || d.includes("bond") ? "P" : d.includes("raydium") ? "R" : d.includes("meteora") ? "M" : d.includes("orca") ? "O" : d ? d[0].toUpperCase() : ""; }
 function coinCard(o, extra) {
   const card = el("div", "coin");
   const av = el("div", "av"), pic = el("div", "pic " + (extra.ring || ""));
   pic.textContent = (o.symbol || "?").slice(0, 1).toUpperCase();
-  if (o.image && o.image.startsWith("https://")) { const im = new Image(); im.onload = () => { pic.textContent = ""; pic.style.backgroundImage = "url('" + o.image.replace(/'/g, "%27") + "')"; }; im.src = o.image; }
+  if (o.image && o.image.startsWith("https://")) { const im = new Image(); im.onload = () => { pic.firstChild && pic.firstChild.nodeType === 3 && pic.firstChild.remove(); pic.style.backgroundImage = "url('" + o.image.replace(/'/g, "%27") + "')"; }; im.src = o.image; }
+  const dl = dexLetter(o); if (dl) pic.append(el("span", "dex", dl));
   const ca = el("span", "ca", shortCA(o.address)); ca.title = "Copy contract address";
-  ca.onclick = ev => { ev.stopPropagation(); navigator.clipboard.writeText(o.address); ca.textContent = "copied"; setTimeout(() => ca.textContent = shortCA(o.address), 1000); };
+  const copyCA = ev => { ev.stopPropagation(); navigator.clipboard.writeText(o.address); ca.textContent = "copied"; setTimeout(() => ca.textContent = shortCA(o.address), 1000); };
+  ca.onclick = copyCA;
   av.append(pic, ca);
   const l1 = el("div", "l1"); l1.append(el("span", "tk", o.symbol || "?"), el("span", "nm", o.name || ""));
+  const cp = el("span", "cp"); cp.innerHTML = SVG.copy; cp.title = "Copy contract address"; cp.onclick = copyCA; l1.append(cp);
   const l2 = el("div", "l2");
   const age = o.age_h != null ? o.age_h : (o.called_at ? (Date.now() / 1000 - o.called_at) / 3600 : null);
   if (age != null) l2.append(el("span", "age" + (age >= 24 ? " old" : ""), ageText(age)));
   for (const sc of o.socials || []) { const a = el("a", "ico"); a.href = sc.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = sc.type; a.innerHTML = ICONS[sc.type] || ICONS.link; a.onclick = ev => ev.stopPropagation(); l2.append(a); }
-  if (o.b1h != null) l2.append(chip("▲" + o.b1h + " ▼" + o.s1h, o.b1h >= o.s1h ? "g" : "r", "buys / sells, last hour"));
-  if (o.dex_paid) l2.append(chip("Dex paid", "b", "DexScreener profile paid by the team"));
+  if (o.b24h != null && (o.b24h || o.s24h)) l2.append(chip(String(o.b24h + o.s24h), "", "trades in 24h", "people"));
   for (const b of extra.badges || []) l2.append(b);
   const l3 = el("div", "l3");
   for (const c of extra.chips || []) l3.append(c);
+  if (o.dex_paid) l3.append(chip("Paid", "g", "DexScreener profile paid by the team", "check"));
   const rt = el("div", "rt");
   for (const line of extra.right || []) rt.append(line);
   const act = el("div", "act");
   const url = tradeUrl(o);
-  if (url) { const t = el("a", "pill", termUrl ? "Trade" : "Chart"); t.href = url; t.target = "_blank"; t.rel = "noopener noreferrer"; t.onclick = ev => ev.stopPropagation(); act.append(t); }
+  if (url) { const t = el("a", "pill"); t.insertAdjacentHTML("beforeend", SVG.bolt); t.append(termUrl ? "Buy" : "Chart"); t.href = url; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = termUrl ? "Open in your trading terminal" : "Open the chart"; t.onclick = ev => ev.stopPropagation(); act.append(t); }
+  l3.append(act);
   card.append(av, l1, rt, l2, l3);
   if (extra.plan) card.append(el("div", "planline", extra.plan));
-  card.append(act);
   card.onclick = () => openCoin(o.address);
   if (seenCoins !== null && !seenCoins.has(o.address)) card.classList.add("fresh");   // just appeared
   nextSeen.add(o.address);
@@ -451,18 +527,29 @@ function coinCard(o, extra) {
 }
 function pctChip(v, label) { return chip((label ? label + " " : "") + (v >= 0 ? "+" : "") + v.toFixed(0) + "%", v > 0 ? "g" : v < 0 ? "r" : ""); }
 function mvLines(o) {
-  const v = el("div"); v.append("V ", el("span", "v", money(o.v24h || o.v1h || 0)));
-  const m = el("div"); m.append("MC ", el("b", o.mcap >= 1e6 ? "big" : "", money(o.mcap || 0)));
-  return [v, m];
+  const mv = el("div", "mv"), mc = o.mcap || 0;
+  const v = el("span"); v.append("V ", el("b", "", money(o.v24h || o.v1h || 0)));
+  const m = el("span"); m.append("MC ", el("b", mc >= 1e6 ? "m3" : mc >= 3e4 ? "m2" : "m1", money(mc)));
+  mv.append(v, m);
+  const out = [mv];
+  const buys = o.b24h != null ? o.b24h : o.buys1h, sells = o.s24h != null ? o.s24h : o.sells1h;
+  if (buys != null && buys + sells > 0) {
+    const tx = el("div", "tx"); tx.append("TX ", el("span", "v", String(buys + sells)));
+    const bar = el("span", "ratio"), g = el("i"); g.style.width = Math.round(100 * buys / (buys + sells)) + "%"; bar.append(g); tx.append(bar);
+    tx.title = buys + " buys / " + sells + " sells"; out.push(tx);
+  }
+  return out;
 }
 function radarRow(r) {
   const badges = [catBadge(r.category)];
   if (r.risky) badges.push(badge("HIGH RISK", "risk"));
   if (r.level) badges.push(badge(r.level.replace("HIGH RISK ", ""), "call"));
-  const chips = [pctChip(r.c5, "5m"), pctChip(r.c1h, "1h"), chip("liq " + money(r.liq), r.mcap && r.liq / r.mcap < 0.05 ? "r" : "")];
-  if (r.top10_pct != null) chips.push(chip("top10 " + Math.round(r.top10_pct) + "%", r.top10_pct >= 30 ? "r" : "", "share held by the 10 biggest wallets"));
-  if (r.mentions) chips.push(chip("callers ×" + r.mentions, "a"));
-  chips.push(chip("score " + Math.round(r.score), r.score >= 65 ? "g" : r.score >= 45 ? "a" : ""));
+  const chips = [chip((r.c5 >= 0 ? "+" : "") + r.c5.toFixed(0) + "%", r.c5 > 0 ? "g" : r.c5 < 0 ? "r" : "", "price change, 5 minutes", "clock"),
+                 chip((r.c1h >= 0 ? "+" : "") + r.c1h.toFixed(0) + "%", r.c1h > 0 ? "g" : r.c1h < 0 ? "r" : "", "price change, 1 hour", "swap"),
+                 chip(money(r.liq), r.mcap && r.liq / r.mcap < 0.05 ? "r" : "", "pool liquidity", "drop")];
+  if (r.top10_pct != null) chips.push(chip(Math.round(r.top10_pct) + "%", r.top10_pct >= 30 ? "r" : "g", "share held by the 10 biggest wallets", "crown"));
+  if (r.mentions) chips.push(chip("×" + r.mentions, "a", "callers who posted it", "people"));
+  chips.push(chip(String(Math.round(r.score)), r.score >= 65 ? "g" : r.score >= 45 ? "a" : "", "bot score (calls at 65)", "target"));
   return coinCard(r, {ring: r.level ? "call" : r.risky ? "risk" : "", badges, chips, right: mvLines(r)});
 }
 function calloutRow(c) {
@@ -690,15 +777,18 @@ function render(s) {
       board.append(r);
     }
   }
-  $("radarN").textContent = s.radar.length + " passing safety filters"; $("calloutN").textContent = s.callouts.length ? s.callouts.length + " total" : "";
-  fill("radar", s.radar, radarRow, "No coin passes the safety filters right now. New pools are scanned every minute.");
-  fill("callouts", s.callouts, calloutRow, "No buy signals yet. Each one shows its sell target, stop and time left, and you get a SELL alert when it is time to get out.");
-  const migs = $("migs"), top = migs.scrollTop; migs.replaceChildren(el("h3", "", "About to migrate (pump.fun, estimated)"));
-  if (!s.near.length) migs.append(el("div", "empty", "No active coin is past 50% of its curve."));
-  s.near.forEach(p => migs.append(nearRow(p)));
-  migs.append(el("h3", "", "Just migrated"));
-  if (!s.migrations.length) migs.append(el("div", "empty", "No fresh migrations seen yet."));
-  s.migrations.forEach(m => migs.append(migRow(m))); migs.scrollTop = top;
+  lastState = s;
+  const fresh = s.radar.filter(r => r.category !== "MIGRATED").sort((a, b) => a.age_h - b.age_h);
+  const migRadar = s.radar.filter(r => r.category === "MIGRATED");
+  const inRadar = new Set(migRadar.map(r => r.address));
+  const migrated = [...migRadar.map(r => ({kind: "radar", o: r})), ...s.migrations.filter(m => !inRadar.has(m.address)).map(m => ({kind: "mig", o: m}))]
+    .sort((a, b) => (a.o.age_h ?? (a.o.age_min || 0) / 60) - (b.o.age_h ?? (b.o.age_min || 0) / 60));
+  $("radarN").textContent = fresh.length; $("nearN").textContent = s.near.length; $("migN").textContent = migrated.length;
+  $("calloutN").textContent = s.callouts.length;
+  fill("pnew", fresh.filter(o => matches("new", o)), radarRow, "No new pair passes the safety filters right now. New pools are scanned every minute.");
+  fill("pnear", s.near.filter(o => matches("near", o)), nearRow, "No pump.fun coin is past half of its bonding curve right now.");
+  fill("pmig", migrated.filter(x => matches("mig", x.o)), x => x.kind === "radar" ? radarRow(x.o) : migRow(x.o), "No fresh migrations yet.");
+  fill("callouts", s.callouts.filter(o => matches("calls", o)), calloutRow, "No calls yet. Each one shows its sell plan, and you get a SELL alert when it is time to get out.");
   seenCoins = seenCoins === null ? nextSeen : new Set([...seenCoins, ...nextSeen]);
   const x = s.twitter; $("xN").textContent = x.enabled ? x.accounts + " followed" : "";
   fill("tweets", s.tweets, tweetRow, x.error || (x.enabled ? "No new posts from your callers yet." : "Add the Telegram caller channels you follow in Settings (free). X accounts work too with an X API token."));
@@ -744,6 +834,10 @@ function showView(v) {
   if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
   document.querySelector("main").className = v === "dash" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
+  $("callersView").className = "pview" + (v === "callers" ? " on" : "");
+  $("backtestView").className = "pview" + (v === "backtest" ? " on" : "");
+  if (v === "backtest") loadBacktests();
+  for (const b of document.querySelectorAll("#side .nav[data-view]")) b.classList.toggle("on", b.dataset.view === v);
   $("stats").style.display = "none";   // main screen = Paper/Real + callouts; results live in Paper and P&L
   if (v === "journal") loadJournal();
   if (v === "journal") loadPnl();
@@ -1053,6 +1147,39 @@ if (window.__CALLOUT_SHELL__ && window.ipc) {
     document.body.append(edge);
   }
 }
+// ---------------- sidebar ----------------
+(function () {
+  const side = $("side");
+  let open = false; try { open = localStorage.getItem("cm.side") === "1"; } catch (e) {}
+  side.classList.toggle("open", open);
+  $("sideToggle").onclick = () => { open = !open; side.classList.toggle("open", open); try { localStorage.setItem("cm.side", open ? "1" : "0"); } catch (e) {} };
+  for (const b of document.querySelectorAll("#side .nav[data-view]")) b.onclick = () => showView(b.dataset.view);
+  $("navHealth").onclick = () => $("healthBtn").click();
+  $("navSettings").onclick = () => $("settingsBtn").click();
+})();
+
+// ---------------- backtests view ----------------
+async function loadBacktests() {
+  let d; try { d = await (await fetch("/api/backtests", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { $("btRuns").replaceChildren(el("div", "empty", "Engine not responding.")); return; }
+  const at = d.autotune || {};
+  $("btNote").textContent = at.running ? "running now…" : at.on ? "runs every day" : "auto-improve is off (Settings)";
+  $("btRun").disabled = !!at.running; $("btUndo").disabled = !at.can_undo;
+  const box = $("btRuns"); box.replaceChildren();
+  if (at.running) box.append(el("div", "btrun", "A backtest is running now: downloading charts and testing variations. This takes a few minutes; results appear here."));
+  if (!d.runs.length && !at.running) box.append(el("div", "empty", "No backtest has run yet. The first one starts 10 minutes after the app opens, or press Run a backtest now."));
+  for (const r of d.runs) {
+    const card = el("div", "btrun"), adopted = r.text.includes("ADOPTED");
+    card.append(el("b", adopted ? "adopted" : "kept", r.date + (adopted ? " — rules updated" : " — rules kept")), el("pre", "", r.text.split("\n").slice(2).join("\n")));
+    box.append(card);
+  }
+}
+$("btRun").onclick = async () => { try { await post("/api/autotune/run", {}); say("Backtest started - results here in a few minutes."); loadBacktests(); } catch (e) { say(e.message); } };
+$("btUndo").onclick = async () => { try { await post("/api/autotune/undo", {}); say("Undone."); loadBacktests(); } catch (e) { say(e.message); } };
+
+// ---------------- pulse column search ----------------
+const colQuery = {new: "", near: "", mig: "", calls: ""};
+for (const q of document.querySelectorAll(".colq")) q.oninput = () => { colQuery[q.dataset.col] = q.value.trim().toLowerCase(); if (lastState) render(lastState); };
+function matches(col, o) { const q = colQuery[col]; return !q || [o.symbol, o.name, o.address].some(x => (x || "").toLowerCase().includes(q)); }
 refresh(); setInterval(refresh, 3000);
 </script></body></html>
 """

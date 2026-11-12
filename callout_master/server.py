@@ -63,6 +63,12 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 if not addr.isalnum() or len(addr) > 64:
                     return self._send(400, {"error": "bad address"})
                 return self._send(200, monitor.coin_overview(addr))
+            if self.path == "/api/backtests" and self._authed():
+                files = sorted((monitor.data_dir / "reports").glob("autotune-*.md"), reverse=True)[:14]
+                runs = [{"date": f.stem.split("-", 1)[1], "text": f.read_text(encoding="utf-8")} for f in files]
+                return self._send(200, {"runs": runs, "autotune": {
+                    "running": monitor.autotune_running, "can_undo": bool(monitor.cfg.autotune_prev),
+                    "on": monitor.cfg.autotune_on}})
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/pnl" and self._authed():
