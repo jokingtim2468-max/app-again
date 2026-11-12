@@ -24,7 +24,7 @@ test('built-in skills load with frontmatter and at least 3 examples each', async
   const skills = createSkills({ dataDir: tmpDir('skills') });
   const list = await skills.list();
   const ids = list.map((s) => s.id).sort();
-  assert.deepEqual(ids, ['discord-partnerships', 'emoji-announcements', 'outreach-dm', 'persuasion-psychology', 'tiktok-hooks', 'youtube-creator-pitch']);
+  assert.deepEqual(ids, ['discord-partnerships', 'emoji-announcements', 'outreach-dm', 'persuasion-psychology', 'tiktok-hooks', 'video-editing', 'youtube-creator-pitch']);
   for (const s of list) {
     assert.equal(s.source, 'builtin');
     assert.ok(s.description.length > 10, s.id);

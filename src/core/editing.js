@@ -560,13 +560,25 @@ function createEditing({ dataDir, getSettings, logger, loadEditor, telegram, dis
     };
   }
 
+  // Adds the editor's own learned rules (from its preferences) ahead of the plain averages.
+  async function withEditorRules(learned) {
+    try {
+      const ed = await getEditor();
+      if (ed && typeof ed.learnedRules === 'function') {
+        const own = await ed.learnedRules();
+        if (Array.isArray(own) && own.length) learned.rules = [...own.map(String), ...learned.rules];
+      }
+    } catch { /* the editor is optional; keep the plain averages */ }
+    return learned;
+  }
+
   async function overview() {
     const history = await safeList('history', []);
     const entries = Array.isArray(history) ? history.slice(0, 20) : [];
     return {
       status: await status(),
       history: entries,
-      learned: learnedFrom(Array.isArray(history) ? history : []),
+      learned: await withEditorRules(learnedFrom(Array.isArray(history) ? history : [])),
       styles: await styleList(await getEditor()),
     };
   }
@@ -674,7 +686,7 @@ function createEditing({ dataDir, getSettings, logger, loadEditor, telegram, dis
     },
     learned: async () => {
       const history = await safeList('history', []);
-      return learnedFrom(Array.isArray(history) ? history : []);
+      return withEditorRules(learnedFrom(Array.isArray(history) ? history : []));
     },
     lastEditId: async () => (await loadState()).lastEditId,
     dispose: async () => {

@@ -132,8 +132,8 @@ function createEditor({ dataDir, logger, llm, voice, getSettings, musicDir: musi
 
   // ---- plan ----
   function normalizePlatform(p) {
-    const key = String(p || '').trim().toLowerCase().replace(/^youtube[\s_-]?shorts$/, 'shorts').replace(/\s+/g, '');
-    const aliases = { 'tik-tok': 'tiktok', yt: 'youtube', 'youtube-shorts': 'shorts', reels: 'shorts' };
+    const key = String(p || '').trim().toLowerCase().replace(/\s+/g, '');
+    const aliases = { 'tik-tok': 'tiktok', yt: 'youtube', shorts: 'youtube_shorts', 'youtube-shorts': 'youtube_shorts', youtubeshorts: 'youtube_shorts', reels: 'youtube_shorts' };
     const k = aliases[key] || key || 'tiktok';
     if (!plan.PLATFORMS[k]) throw new EditorError(`platform must be one of ${Object.keys(plan.PLATFORMS).join(', ')}`, 'BAD_INPUT');
     return k;
@@ -416,6 +416,8 @@ function createEditor({ dataDir, logger, llm, voice, getSettings, musicDir: musi
           planId: pid,
           sourceHash: planRec.sourceHash,
           styleId: style.id,
+          styleName: style.name,
+          planId: pid,
           musicId: planRec.music.id,
           musicSeed: planRec.music.seed,
           musicMood: planRec.music.mood || 'custom',
@@ -492,7 +494,7 @@ function createEditor({ dataDir, logger, llm, voice, getSettings, musicDir: musi
   async function get(id) {
     const safe = requireId(id, 'edit');
     const edit = await readJson(path.join(dirs.edits, `${safe}.json`));
-    if (edit) return { ...edit, output: edit.output };
+    if (edit) return { ...edit, id: edit.editId, rating: edit.feedback ? edit.feedback.rating : null, notes: edit.feedback ? edit.feedback.notes : '' };
     const p = await readJson(path.join(dirs.plans, `${safe}.json`));
     if (p) return { ...p, id: p.planId };
     return null;
@@ -509,7 +511,7 @@ function createEditor({ dataDir, logger, llm, voice, getSettings, musicDir: musi
     await writeJson(path.join(dirs.edits, `${id}.json`), rec);
     await history.feedbackFor(id, r, text);
     const prefs = await preferences.derive({ summarize: false });
-    log('info', 'feedback saved', { editId: id, rating: r, hasNotes: text.length > 0, styleId: rec.styleId, disabledStyles: prefs.disabledStyles.length });
+    log('info', 'feedback saved', { editId: id, planId: rec.planId, rating: r, hasNotes: text.length > 0, styleId: rec.styleId, disabledStyles: prefs.disabledStyles.length });
     return { ok: true, editId: id, rating: r, styleId: rec.styleId, disabledStyles: prefs.disabledStyles, rules: prefs.rules };
   }
 
@@ -524,7 +526,19 @@ function createEditor({ dataDir, logger, llm, voice, getSettings, musicDir: musi
   }
 
   async function historyList(n = 20) {
-    return history.history(n);
+    const rows = await history.history(n);
+    return rows.map((r) => ({
+      editId: r.editId,
+      planId: r.planId,
+      styleId: r.styleId,
+      styleName: r.styleName || r.styleId,
+      hook: r.hook,
+      platform: r.platform,
+      seconds: r.seconds,
+      rating: r.feedback ? r.feedback.rating : null,
+      notes: r.feedback ? r.feedback.notes : '',
+      createdAt: r.ts
+    }));
   }
 
   async function cancel(id) {
@@ -554,6 +568,8 @@ function createEditor({ dataDir, logger, llm, voice, getSettings, musicDir: musi
     history: historyList,
     cancel,
     exportTrainingSet,
+    platforms: Object.keys(plan.PLATFORMS),
+    learnedRules: async () => (await preferences.derive({ summarize: false })).rules,
     // Exposed for tests and the Editor view.
     _paths: { root, ...dirs, sfxDir: dirs.sfx, fontsDir: bundledFontsDir() },
     _constants: { STYLE_COUNT: STYLES.length }

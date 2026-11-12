@@ -9,7 +9,7 @@ const { ensureBed, scanMusicDir, detectTempo } = require('./audio');
 
 const PLATFORMS = {
   tiktok: { label: 'TikTok', aspect: '9:16', width: 1080, height: 1920, min: 15, max: 45, target: 30 },
-  shorts: { label: 'YouTube Shorts', aspect: '9:16', width: 1080, height: 1920, min: 15, max: 45, target: 35 },
+  youtube_shorts: { label: 'YouTube Shorts', aspect: '9:16', width: 1080, height: 1920, min: 15, max: 45, target: 35 },
   youtube: { label: 'YouTube', aspect: '16:9', width: 1920, height: 1080, min: 60, max: 120, target: 90 },
   discord: { label: 'Discord clip', aspect: '16:9', width: 1280, height: 720, min: 5, max: 30, target: 25 }
 };
@@ -353,7 +353,7 @@ function limitPunches(segs) {
 // ---- deterministic fallback ----
 function syntheticWindows(srcDur, avoid) {
   const out = [];
-  const step = Math.max(2, Math.min(4, srcDur / 6));
+  const step = 2;
   for (let t = 0; t + 2 <= srcDur; t += step) {
     const w = { start: round(t, 2), end: round(Math.min(srcDur, t + step), 2), score: 0, reasons: ['even coverage (no candidates)'] };
     if (!avoid.some((a) => w.start < a.end && w.end > a.start)) out.push(w);
@@ -374,51 +374,64 @@ function fallbackEdl(ctx) {
   let windows = ranked.slice(1).filter((c) => !(c.start < hookWindow.end && c.end > hookWindow.start));
   let total = hookOut - hookIn;
   const chosen = [];
+  // Overbuild the window pool, so dropping mostly-silent shots still leaves the edit in range.
+  const goal = target * 1.6;
   for (const c of windows) {
-    if (total >= target) break;
+    if (total >= goal) break;
     if (chosen.some((o) => c.start < o.end && c.end > o.start)) continue;
     if (c.start < hookWindow.end && c.end > hookWindow.start) continue;
     chosen.push(c);
     total += c.end - c.start;
   }
-  if (total < range.min || chosen.length < 1) {
+  if (total < goal || chosen.length < 1) {
     for (const w of syntheticWindows(srcDur, [hookWindow, ...chosen])) {
-      if (total >= target) break;
+      if (total >= goal) break;
       chosen.push(w);
       total += w.end - w.start;
     }
   }
   chosen.sort((a, b) => a.start - b.start);
-  const shots = [];
   const captionFor = (t0, t1) => {
     const snip = (ctx.transcript || []).find((s) => s.start <= t1 && s.end >= t0);
     if (!snip) return null;
     const w = cleanText(snip.text, 200).split(' ').slice(0, 4).join(' ');
     return words(w) >= 1 ? w : null;
   };
-  chosen.forEach((win, wi) => {
-    const len = win.end - win.start;
-    const n = Math.max(1, Math.round(len / style.pacing.avgShotSec));
-    const shot = len / n;
-    const lively = (win.reasons || []).some((r) => /high motion|audio|shot change/.test(r));
-    for (let k = 0; k < n; k++) {
-      const s0 = win.start + k * shot;
-      const s1 = s0 + shot;
-      shots.push({
-        src_in: round(s0, 2),
-        src_out: round(s1, 2),
-        speed: !lively && style.speedRamp.travelSpeed > 1 ? style.speedRamp.travelSpeed : 1,
-        zoom: style.punch.onPeaks && lively && k === 0 ? style.punch.zoom : 1,
-        crop_focus: { x: 0.5, y: 0.5 },
-        crop_focus_end: null,
-        transition_in: k === 0 && wi > 0 && style.transitionDefault !== 'cut' && style.transitions.includes(style.transitionDefault) ? style.transitionDefault : 'cut',
-        caption: captionFor(s0, s1),
-        sfx: k === 0 && style.sfx.length ? style.sfx[(wi + 1) % style.sfx.length] : null
-      });
-    }
-  });
+  // Shots are built from the windows. Mostly-silent shots are skipped unless the edit would fall short.
+  const buildShots = (allowSilent, useSpeed = true) => {
+    const out = [];
+    chosen.forEach((win, wi) => {
+      const len = win.end - win.start;
+      const n = Math.max(1, Math.round(len / style.pacing.avgShotSec));
+      const shot = len / n;
+      const lively = (win.reasons || []).some((r) => /high motion|audio|shot change/.test(r));
+      for (let k = 0; k < n; k++) {
+        const s0 = win.start + k * shot;
+        const s1 = s0 + shot;
+        if (!allowSilent && ctx.hasAudio && silentFraction(ctx.silence || [], s0, s1) > 0.5) continue;
+        out.push({
+          src_in: round(s0, 2),
+          src_out: round(s1, 2),
+          speed: useSpeed && !lively && style.speedRamp.travelSpeed > 1 ? style.speedRamp.travelSpeed : 1,
+          zoom: style.punch.onPeaks && lively && k === 0 ? style.punch.zoom : 1,
+          crop_focus: { x: 0.5, y: 0.5 },
+          crop_focus_end: null,
+          transition_in: k === 0 && wi > 0 && style.transitionDefault !== 'cut' && style.transitions.includes(style.transitionDefault) ? style.transitionDefault : 'cut',
+          caption: captionFor(s0, s1),
+          sfx: k === 0 && style.sfx.length ? style.sfx[(wi + 1) % style.sfx.length] : null
+        });
+      }
+    });
+    return out;
+  };
+  // Speed-ups shorten the output, so a short edit is rebuilt at 1x, then with silent shots allowed.
+  const outTotal = (list) => timelineOf([hookSeg, ...list]).total;
+  let shots = buildShots(false, true);
+  if (outTotal(shots) < range.min) shots = buildShots(false, false);
+  if (outTotal(shots) < range.min) shots = buildShots(true, false);
   let segs = [hookSeg, ...shots];
   // Trim to the range: drop the last shots while over the maximum.
+  while (segs.length > 40) segs.pop();
   while (timelineOf(segs).total > range.max && segs.length > 2) segs.pop();
   if (segs.length < 2) segs = [hookSeg, { ...hookSeg, src_in: round(Math.max(0, hookIn - 2), 2), src_out: round(Math.max(0.3, hookIn), 2), zoom: 1, transition_in: 'cut', caption: null, sfx: null }];
   segs = limitPunches(segs);

@@ -35,3 +35,12 @@ Fallback for the Obsidian vault, which wasn't connected this session. See [[SPEC
 - Previews: video/assets/previews/contact_sheet.png. Known weaknesses: they read a bit robotic (long neck, small helmet-like head, faint ears), and the brown renders too light.
 - They're used automatically until the user sets their own models/map. The friend's Unity export (MonkeeMystery_Export.zip) will replace them.
 - Rig: Unity import as Generic (Humanoid needs legs).
+
+## 2026-11-12: Gameplay auto-editor
+- Raw recording -> analyze (scenes, loudness peaks, motion, transcript) -> LLM EDL (or fallback) -> ffmpeg render. See [[EDITOR]].
+- 11 styles. No repeating a style used in the last 3 edits, a music track/seed from the last 8, or a hook similar to the last 10.
+- Music: the owner's musicDir or the generated procedural synth beds (royalty-free). Loudnorm -14 LUFS.
+- Learning = saved ratings/notes -> learned rules + few-shot best EDLs. exportTrainingSet() writes the JSONL for a future LoRA (~200 approved edits).
+- Remote: Telegram <=20 MB, Discord <=25 MB, otherwise the watch folder.
+- Sample: docs/samples/editor_sample.mp4 (fallback plan, synthetic source).
+- Tests: 172 pass, 2 skipped.
