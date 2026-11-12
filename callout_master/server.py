@@ -65,9 +65,10 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.coin_overview(addr))
             if self.path == "/api/backtests" and self._authed():
                 folder = monitor.data_dir / "reports"
-                files = sorted([*folder.glob("autotune-*.md"), *folder.glob("learn-*.md")],
-                               key=lambda f: (f.stem.split("-", 1)[1], f.stem), reverse=True)[:20]
-                runs = [{"date": f.stem.split("-", 1)[1] + (" · calls" if f.stem.startswith("learn") else " · swing"),
+                kinds = {"autotune": "swing", "learn": "which calls", "sell": "when to sell", "misses": "missed coins"}
+                files = sorted([f for k in kinds for f in folder.glob(f"{k}-*.md")],
+                               key=lambda f: (f.stem.split("-", 1)[1], f.stem), reverse=True)[:30]
+                runs = [{"date": f.stem.split("-", 1)[1] + " · " + kinds[f.stem.split("-", 1)[0]],
                          "text": f.read_text(encoding="utf-8")} for f in files]
                 return self._send(200, {"runs": runs, "autotune": {
                     "running": monitor.autotune_running, "can_undo": bool(monitor.cfg.autotune_prev),

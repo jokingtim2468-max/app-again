@@ -27,7 +27,12 @@ new — list with `git branch -r`, read with `git show origin/<branch>:README.md
   ones on held-out charts they were not chosen on, must announce every change with its numbers, and
   must keep one-click Undo. Since 2026-11-12 the same daily run also LEARNS buy filters from the
   bot's own closed calls (learn.py) under the same guard (picked on older calls, adopted only if it
-  wins on newer ones, announce, Undo); filters may only remove calls, never loosen. Never let
+  wins on newer ones, announce, Undo); filters may only remove calls. Since 2026-11-12 (user asked
+  for a bot that learns from its mistakes, misses and wins while left running) the daily run also
+  learns the fast-trade SELL settings by replaying closed calls along their recorded 10s price paths
+  with the live Tracker code (picked on older trades, adopted only if better on newer), and keeps a
+  SHADOW book of near-miss / filtered coins traded silently; only forward shadow results that beat
+  the real calls may loosen a threshold, one step at a time, never below its floor. Never let
   anything else tune itself.
 
 ## Working on the code

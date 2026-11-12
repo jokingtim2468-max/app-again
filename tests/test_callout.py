@@ -1945,6 +1945,52 @@ class LearnTests(unittest.TestCase):
             self.assertTrue(any(r["kind"] == "filtered" for r in decisions.load(Path(d) / "logs")))
 
 
+class LearnFromMistakesTests(unittest.TestCase):
+    def test_learns_to_sell_a_pump_before_it_crashes(self):
+        from callout_master import learn
+        calls, rows = [], []
+        for i in range(30):                                   # each call: +80% then a crash to -60%
+            t0 = 1_794_000_000 + i * 7200
+            path = [(t0 + 10 * k, 1 + 0.8 * k / 60) for k in range(61)]
+            path += [(t0 + 610 + 10 * k, 1.8 * (1 - 0.0135 * k)) for k in range(1, 60)]
+            calls.append({"id": i, "address": f"A{i}", "symbol": f"S{i}", "status": "sl", "category": "MIGRATED",
+                          "called_at": t0, "closed_at": path[-1][0], "entry_price": 1.0, "result_pct": -62.0})
+            rows += [{"kind": "pos", "t": t, "addr": f"A{i}", "price": p} for t, p in path]
+        cfg = RealConfig(lock_after_pct=60, lock_share=0.4, trail_drop_pct=35, stop_loss_pct=-30)
+        res = learn.run_exits(calls, rows, cfg)
+        self.assertTrue(res["adopted"], res["report"])
+        self.assertGreater(res["best_test"], res["current_test"] + learn.EXIT_MIN_EDGE)
+        self.assertIn("peak +80% -> banked -62%", res["report"])
+        self.assertFalse(learn.run_exits(calls[:5], rows, cfg)["adopted"])          # too few paths: no change
+
+    def test_near_misses_are_shadow_traded_silently(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            m = Monitor(Config(callout_score=88, strong_score=99), Path(d), src=src)   # the fake coin scores ~81, just under
+            said = []
+            m._say = lambda text: (said.append(text), text)[1]
+            m.poll()
+            self.assertFalse(any("BUY" in t for t in said))                          # not called
+            row = m.shadow.last_callout("solana", "TOKEN")
+            self.assertIsNotNone(row)
+            self.assertEqual(row["callers"], "shadow:near")
+
+    def test_misses_that_beat_the_calls_loosen_one_step_but_not_past_the_floor(self):
+        from callout_master import learn
+        now = 1_794_500_000
+        real = [{"status": "sl", "result_pct": -20.0, "closed_at": now - 3600, "category": "MIGRATED", "callers": ""}] * 12
+        near = [{"status": "trail", "result_pct": 30.0, "closed_at": now - 3600, "category": "MIGRATED",
+                 "callers": "shadow:near"}] * 12
+        cfg = RealConfig(migration_min_score=45)
+        res = learn.run_shadow(real, near, cfg, now=now)
+        self.assertEqual(res["changes"], {"migration_min_score": 40})
+        self.assertEqual(res["prev"], {"migration_min_score": 45})
+        floor = learn.run_shadow(real, near, RealConfig(migration_min_score=35), now=now)
+        self.assertFalse(floor["adopted"])
+        worse = [dict(r, result_pct=-40.0) for r in near]
+        self.assertFalse(learn.run_shadow(real, worse, cfg, now=now)["adopted"])
+
+
 class LinuxUpdateTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "linux only")
     def test_unpack_replaces_a_running_engine(self):

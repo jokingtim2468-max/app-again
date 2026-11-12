@@ -44,6 +44,7 @@ class Monitor:
         self.last_autotune = started - cfg.autotune_hours * 3600 + 600   # first run 10 minutes after start
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
+        self.shadow = Tracker(data_dir / "shadow.db")   # calls the bot did not make, traded silently
         if cfg.paper_reset_to > 0:   # an upgrade asked for a fresh paper balance
             self.paper.reset(cfg.paper_reset_to)
             cfg.paper_reset_to = 0
@@ -226,10 +227,11 @@ class Monitor:
         sent += self._loss_guard(now)  # before scoring, so no BUY slips out the cycle it trips
         dev_sold = self._dev_sellers(now)
         open_tokens = set(self.tracker.open_tokens())
+        shadow_open = set(self.shadow.open_tokens())
         radar, quotes, pairs_seen = [], {}, {}
 
         by_chain: dict[str, list[str]] = {}
-        for chain, addr in set(self.watch) | open_tokens:
+        for chain, addr in set(self.watch) | open_tokens | shadow_open:
             by_chain.setdefault(chain, []).append(addr)
 
         prices = self._parallel({c: (lambda c=c, a=a: self.src.fetch_pairs(c, a)) for c, a in by_chain.items()})
@@ -245,6 +247,8 @@ class Monitor:
 
                 if key in open_tokens:
                     sent += self._settle(chain, addr, snap and snap["price"], now, addr in dev_sold)
+                if key in shadow_open:
+                    self.shadow.step(chain, addr, snap and snap["price"], cfg, now)   # silent: no alerts
                 if not pair or key not in self.watch:
                     continue
 
@@ -281,6 +285,10 @@ class Monitor:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
                 self.prev[key] = snap
                 level = level_of(ev)
+                shadow = None
+                if not level and not ev.rejected:
+                    from .learn import shadow_kind
+                    shadow = shadow_kind(ev.score, ev.category, fresh, cfg)
                 if level and cfg.entry_filters:
                     from .learn import passes
                     seen = {"category": ev.category, "score": ev.score, "c1h": snap["c1h"], "liq": snap["liq"],
@@ -289,6 +297,11 @@ class Monitor:
                         self.decisions.write("filtered", now, addr=addr, sym=(pair.get("baseToken") or {}).get("symbol", "?"),
                                              score=round(ev.score, 1), filters=cfg.entry_filters)
                         level = ""   # a learned filter says calls like this one have been losing
+                        shadow = "filtered"
+                if shadow and not self.shadow.last_callout(chain, addr) and snap["price"] > 0:
+                    self.shadow.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), pair.get("url", ""),
+                                       ev.score, snap["price"], now, ev.category, ev.risky, callers=["shadow:" + shadow])
+                    self._watch(chain, addr, cfg.track_hours * 3600, "shadow", now)
 
                 self.decisions.scored(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), ev, level, snap,
                                       sorted(self.tags.get(key, ())), now)
@@ -491,6 +504,28 @@ class Monitor:
                     bt, at = lr["best_test"], lr["all_test"]
                     self._say(f"🧠 LEARNED: calls now skip coins that fail this - {lr['describe']}. On {bt['kept']} newer "
                               f"calls it kept: {bt['avg']:+.1f}% avg vs {at['avg']:+.1f}% for all of them. Undo in Health.")
+                # Learn when to sell, from the real 10-second price paths of closed calls.
+                rows14 = decision_log.load(self.data_dir / "logs", days=14)
+                er = learn.run_exits(calls, rows14, self.cfg, self.data_dir)
+                self.decisions.write("learn_exits", adopted=er["adopted"], exits=er.get("exits"), samples=er.get("samples"))
+                if er["adopted"]:
+                    prev_all.update(er["prev"])
+                    for key, value in er["exits"].items():
+                        setattr(self.cfg, key, value)
+                    self.cfg.save(self.data_dir)
+                    self._say(f"🧠 LEARNED (selling): {er['describe']}. On newer trades it was not chosen on: "
+                              f"{er['best_test']:+.1f}% a trade vs {er['current_test']:+.1f}%. Undo in Health.")
+                # Learn from misses: the shadow book of coins the bot did not call.
+                shadow = [dict(r) for r in self.shadow.db.execute("SELECT * FROM callouts")]
+                sr = learn.run_shadow(calls, shadow, self.cfg, self.data_dir)
+                self.decisions.write("learn_misses", adopted=sr["adopted"], changes=sr.get("changes"))
+                if sr["adopted"]:
+                    prev_all.update(sr["prev"])
+                    for key, value in sr["changes"].items():
+                        setattr(self.cfg, key, value)
+                    self.cfg.save(self.data_dir)
+                    self._say("🧠 LEARNED (misses): coins it was skipping kept doing better than its calls - "
+                              + ", ".join(f"{k} now {v}" for k, v in sr["changes"].items()) + ". Undo in Health.")
                 if prev_all:
                     self.cfg.autotune_prev = prev_all
                     self.cfg.save(self.data_dir)

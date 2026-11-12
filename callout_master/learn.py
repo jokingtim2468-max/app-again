@@ -129,11 +129,168 @@ def run(calls: list[dict], decision_rows: list[dict], current: dict, folder: Pat
             "current_test": cur_test, "all_test": base_test, "samples": len(rows), "describe": describe(best)}
 
 
-def _save(folder: Path | None, now: float, text: str) -> None:
+def _save(folder: Path | None, now: float, text: str, kind: str = "learn") -> None:
     if not folder:
         return
     try:
         (folder / "reports").mkdir(parents=True, exist_ok=True)
-        (folder / "reports" / f"learn-{time.strftime('%Y-%m-%d', time.localtime(now))}.md").write_text(text, encoding="utf-8")
+        (folder / "reports" / f"{kind}-{time.strftime('%Y-%m-%d', time.localtime(now))}.md").write_text(text, encoding="utf-8")
     except OSError:
         pass
+
+
+# ---------------- learning when to sell, from real recorded price paths ----------------
+EXIT_GRID = {"lock_after_pct": [25, 40, 60], "lock_share": [0.4, 0.5, 0.65], "trail_drop_pct": [20, 25, 35],
+             "stop_loss_pct": [-20, -25, -30]}
+EXIT_MIN_TRADES = 12      # closed calls with a recorded path before exits are judged
+EXIT_MIN_EDGE = 3.0       # points of average result a new set must add on newer trades
+EXIT_KEYS = tuple(EXIT_GRID)
+
+
+def paths(calls: list[dict], decision_rows: list[dict], max_points: int = 400) -> list[dict]:
+    """Closed fast calls with their recorded price path (decision-log 'pos' lines, every ~10s)."""
+    by_addr: dict[str, list[tuple[float, float]]] = {}
+    for r in decision_rows:
+        if r.get("kind") == "pos" and r.get("price"):
+            by_addr.setdefault(r["addr"], []).append((r["t"], r["price"]))
+    out = []
+    for c in calls:
+        if c["status"] == "open" or c["category"] in ("MY BAG", "SWING", "CELEB") or not c.get("closed_at"):
+            continue
+        pts = [p for p in by_addr.get(c["address"], []) if c["called_at"] <= p[0] <= c["closed_at"] + 6 * 3600]
+        if len(pts) < 20:
+            continue
+        step = max(1, len(pts) // max_points)
+        out.append({"t": c["called_at"], "symbol": c["symbol"], "entry": c["entry_price"], "path": pts[::step],
+                    "actual": c["result_pct"], "peak": max(p for _, p in pts) / c["entry_price"] * 100 - 100})
+    return sorted(out, key=lambda x: x["t"])
+
+
+def replay(trades: list[dict], cfg) -> list[float]:
+    """Result % of each trade if sold by cfg's rules: runs the bot's own Tracker on the path."""
+    from .tracker import Tracker
+    t = Tracker(":memory:")
+    results = []
+    for k, tr in enumerate(trades):
+        addr = f"R{k}"
+        t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"])
+        res = None
+        for when, price in tr["path"]:
+            _, closed = t.step("solana", addr, price, cfg, now=when)
+            if closed:
+                res = closed[0]["result_pct"]
+                break
+        if res is None:   # path ended with the call still open: mark it at the last price
+            row = t.db.execute("SELECT * FROM callouts WHERE address=?", (addr,)).fetchone()
+            last = tr["path"][-1][1]
+            res = (row["realized_pct"] or 0) + row["remaining"] * (last / tr["entry"] * 100 - 100) - cfg.round_trip_cost_pct
+        results.append(res)
+    return results
+
+
+def run_exits(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | None = None,
+              now: float | None = None) -> dict:
+    """Pick sell settings on older trades' real paths; adopt only if they win on newer ones."""
+    import dataclasses
+    now = now or time.time()
+    trades = paths(calls, decision_rows)
+    head = f"# Sell-rule learn run {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}\n\n"
+    if len(trades) < EXIT_MIN_TRADES:
+        text = head + (f"Only {len(trades)} closed calls have a recorded price path so far (recorded every 10s "
+                       f"since 0.31); sell rules are learned from {EXIT_MIN_TRADES}.")
+        _save(folder, now, text, "sell")
+        return {"adopted": False, "report": text, "samples": len(trades)}
+    cut = int(len(trades) * TRAIN_SHARE)
+    train, test = trades[:cut], trades[cut:]
+    current = {k: getattr(cfg, k) for k in EXIT_KEYS}
+    tried = []
+    for vals in itertools.product(*EXIT_GRID.values()):
+        cand = dict(zip(EXIT_KEYS, vals))
+        tried.append((cand, _avg(replay(train, dataclasses.replace(cfg, **cand)))))
+    best, best_train = max(tried, key=lambda x: x[1])
+    cur_train = _avg(replay(train, cfg))
+    cur_test, best_test = replay(test, cfg), replay(test, dataclasses.replace(cfg, **best))
+    adopted = best != current and _avg(best_test) >= _avg(cur_test) + EXIT_MIN_EDGE
+    gave_back = sorted(trades, key=lambda x: x["actual"] - x["peak"])[:5]
+    lines = [head.rstrip(), "",
+             f"{len(trades)} closed calls with their real price path. Picked on the older {len(train)}, judged on "
+             f"the newer {len(test)}. Same selling code as live, costs included.", "",
+             "Biggest give-backs (best gain on the way vs what was banked):"]
+    lines += [f"  {x['symbol'][:14]:14} peak {x['peak']:+.0f}% -> banked {x['actual']:+.0f}%" for x in gave_back]
+    lines += ["", f"Current sell rules ({_desc_exits(current)}): older {cur_train:+.1f}% avg, newer {_avg(cur_test):+.1f}% avg",
+              f"Best on the older trades ({_desc_exits(best)}): older {best_train:+.1f}% avg, newer {_avg(best_test):+.1f}% avg", ""]
+    if adopted:
+        lines.append(f"ADOPTED: +{_avg(best_test) - _avg(cur_test):.1f} points a trade on trades it was not chosen on. "
+                     "Undo in Health if you disagree.")
+    else:
+        lines.append(f"Kept the current sell rules: the best set did not add {EXIT_MIN_EDGE:g}+ points on newer trades.")
+    text = "\n".join(lines)
+    _save(folder, now, text, "sell")
+    return {"adopted": adopted, "exits": best, "prev": current, "report": text, "samples": len(trades),
+            "best_test": round(_avg(best_test), 2), "current_test": round(_avg(cur_test), 2), "describe": _desc_exits(best)}
+
+
+def _desc_exits(e: dict) -> str:
+    return (f"lock {e['lock_share']:.0%} of the best gain once up {e['lock_after_pct']:g}%, "
+            f"trail {e['trail_drop_pct']:g}%, stop {e['stop_loss_pct']:g}%")
+
+
+# ---------------- learning from misses: the shadow book ----------------
+SHADOW_BAND = 10          # coins scoring this close under the call line are shadow-traded
+SHADOW_MIN = 10           # closed shadow trades of a kind before it can change anything
+SHADOW_EDGE = 5.0         # they must beat the real calls by this many points a trade
+FLOORS = {"migration_min_score": 35, "callout_score": 55}
+
+
+def shadow_kind(ev_score: float, category: str, fresh_migration: bool, cfg) -> str | None:
+    """'near' if this uncalled coin is close enough under the call line to shadow-trade."""
+    line = cfg.migration_min_score if fresh_migration else cfg.callout_score
+    return "near" if line - SHADOW_BAND <= ev_score < line else None
+
+
+def run_shadow(real: list[dict], shadow: list[dict], cfg, folder: Path | None = None,
+               now: float | None = None, days: float = 14) -> dict:
+    """Compare the last `days` of shadow trades (calls the bot did NOT make) with its real calls.
+    Shadow trades are a forward test - made live, without knowing how the coin would end - so a
+    kind that keeps beating the real calls is evidence the bot is too strict there."""
+    now = now or time.time()
+    since = now - days * 86400
+    closed = lambda rows: [r for r in rows if r["status"] != "open" and r["result_pct"] is not None
+                           and (r.get("closed_at") or 0) >= since and r["category"] not in ("MY BAG", "SWING", "CELEB")]
+    real_c, shadow_c = closed(real), closed(shadow)
+    real_avg = _avg([r["result_pct"] for r in real_c])
+    groups = {"near:MIGRATED": ("migration_min_score", -5), "near:OTHER": ("callout_score", -5), "filtered": ("entry_filters", None)}
+    lines = [f"# Missed-coin learn run {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}", "",
+             f"Real calls closed in the last {days:g} days: {len(real_c)}, {real_avg:+.1f}% avg.",
+             "Shadow trades (coins the bot did not call, traded on paper the same way, without alerts):"]
+    changes, prev = {}, {}
+    for key, (setting, step) in groups.items():
+        kind, _, cat = key.partition(":")
+        rows = [r for r in shadow_c if r["callers"] == "shadow:" + kind
+                and (not cat or (r["category"] == "MIGRATED") == (cat == "MIGRATED"))]
+        avg = _avg([r["result_pct"] for r in rows])
+        verdict = "not enough yet"
+        if len(rows) >= SHADOW_MIN and real_c:
+            if avg >= real_avg + SHADOW_EDGE:
+                if setting == "entry_filters" and cfg.entry_filters:
+                    prev[setting], changes[setting] = dict(cfg.entry_filters), {}
+                    verdict = "they beat the real calls: the learned buy filter is removed"
+                elif setting != "entry_filters":
+                    cur = getattr(cfg, setting)
+                    new = max(FLOORS[setting], cur + step)
+                    if new < cur:
+                        prev[setting], changes[setting] = cur, new
+                        verdict = f"they beat the real calls: {setting} {cur:g} -> {new:g}"
+                    else:
+                        verdict = f"they beat the real calls, but {setting} is already at its floor ({cur:g})"
+            else:
+                verdict = "not better than the real calls: no change"
+        label = {"near:MIGRATED": "near-miss migrations", "near:OTHER": "near-miss regular coins",
+                 "filtered": "coins a learned filter stopped"}[key]
+        lines.append(f"  {label}: {len(rows)} closed, {avg:+.1f}% avg - {verdict}")
+    lines.append("")
+    lines.append("ADOPTED: " + ", ".join(f"{k} -> {v}" for k, v in changes.items()) + ". Undo in Health."
+                 if changes else "No change.")
+    text = "\n".join(lines)
+    _save(folder, now, text, "misses")
+    return {"adopted": bool(changes), "changes": changes, "prev": prev, "report": text}
