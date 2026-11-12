@@ -1871,6 +1871,7 @@ class WindowsRunFixTests(unittest.TestCase):
             m = Monitor(Config(), Path(d), src=FakeSource())
             self.assertEqual([c["address"] for c in m.state["callouts"]], ["OLD"])
             self.assertEqual(m.state["mode"], "paper")
+            self.assertTrue(m.state["terminal_url"].startswith("https://"))         # Buy buttons work at once
 
 
 class SellOnTimeTests(unittest.TestCase):

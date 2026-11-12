@@ -84,6 +84,9 @@ class Monitor:
         self.stop = threading.Event()
         self.state: dict = {"version": __version__, "updated": 0, "radar": [], "near": [], "mode": cfg.mode,
                             "callouts": self.tracker.recent(100),   # show saved calls before the first scan ends
+                            "terminal_url": cfg.terminal_url, "plan": {"take_profit_pct": cfg.take_profit_pct,
+                                                                         "stop_loss_pct": cfg.stop_loss_pct,
+                                                                         "track_hours": cfg.track_hours},
                             "migrations": [], "tweets": [], "log": [], "stats": self.tracker.stats(),
                             "watching": 0, "twitter": self._twitter_status()}
 
