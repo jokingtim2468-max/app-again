@@ -72,3 +72,28 @@ US retail accounts (CFTC/NFA rules) can't trade spot gold CFDs; US gold is futur
 
 No forex major has an edge with this method. The gold edge doesn't carry over to forex.
 US constraints: 50:1 leverage on majors, FIFO, no hedging. MT5 brokers for US clients: tastyfx, FOREX.com ($100 minimum), OANDA.
+
+## Round 6: Nasdaq-100 and S&P 500 (run 2026-11-12)
+The sandbox MCP was offline, so I pulled the data from Twelve Data (via Firecrawl) and tested with a local engine (`idx/bt.py`).
+It fills at the next bar's open, checks stops and targets within each bar (stop first), and compounds 1% risk per trade.
+QQQ stands in for NQ and SPY for ES; no futures intraday data was available.
+Data: daily 2022-11 to 2026-11, 1h 2024-01 to 2026-11, 5m 2026-08 to 2026-11 (regular trading hours only).
+Full table: `idx/results.txt`. All figures below include a 0.02% round-trip cost.
+
+| Strategy | Data | Trades | Win% | PF | Return @1% | Max DD |
+|---|---|---|---|---|---|---|
+| **Swing turtle long-only** | QQQ 1h | 67 | 41.8 | **1.46** | +11.6% | 4.2% |
+| Swing turtle long-only | SPY 1h | 75 | 41.3 | 1.26 | +7.6% | 6.7% |
+| Swing turtle long-only | QQQ / SPY daily | 15 / 16 | 47 / 56 | 1.84 / 2.32 | +4.4 / +4.9% | 3.3 / 2.0% |
+| Swing RSI2 pullback long-only | SPY daily | 37 | 86.5 | 4.02 | +6.1% | 1.0% |
+| Swing turtle long+short | QQQ / SPY 1h | 116 / 116 | 35 / 32 | 0.98 / 0.90 | loses | 12-18% |
+| Scalp RSI2 5m | QQQ / SPY | 81 / 84 | 65 / 60 | 0.83 / 0.53 | loses | |
+| Scalp ORB 5m with swing filter | QQQ | 23 | 56.5 | 1.57 | +4.9% | 3.0% |
+| Scalp ORB 5m with swing filter | SPY | 33 | 45.5 | 1.00 | 0% | 5.4% |
+
+Findings:
+- Short trades lose on indices; only **long-only** swing works. These indices rose strongly over the period, so part of the edge is market drift: buy-and-hold made more, with far larger drawdowns.
+- Scalping: RSI2 dip-buying loses after costs. The swing-filtered ORB is positive on QQQ but has only 23 trades, which is too few to trust.
+- Most robust: **long-only turtle swing, QQQ 1h**, with a low 4.2% drawdown.
+- Small-account fit: one MNQ contract ($2/pt) with a 3×ATR 1h stop risks about $400-500, so futures are not possible at $100.
+  QQQ via **fractional shares** at a US stock broker (cash account, no PDT issue for swing trades) can trade this at 1% risk with $100.

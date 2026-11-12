@@ -1,1 +1,37 @@
 strategy                           data     cost trades  win%    PF  ret%@1%  maxDD%
+Swing turtle L/S                   qqq_1d  0.00%     18  38.9  1.35      2.4     4.0
+Swing turtle L/S                   qqq_1d  0.02%     18  38.9  1.33      2.3     4.1
+Swing turtle L/S                   spy_1d  0.00%     21  42.9  1.18      1.2     3.1
+Swing turtle L/S                   spy_1d  0.02%     21  42.9  1.16      1.1     3.1
+Swing turtle L/S                   qqq_1h  0.00%    116  34.5  1.01     -0.4    11.5
+Swing turtle L/S                   qqq_1h  0.02%    116  34.5  0.98     -1.9    11.9
+Swing turtle L/S                   spy_1h  0.00%    116  31.9  0.93     -4.2    17.5
+Swing turtle L/S                   spy_1h  0.02%    116  31.9   0.9     -6.2    18.3
+Swing turtle long-only             qqq_1d  0.00%     15  46.7  1.86      4.5     3.3
+Swing turtle long-only             qqq_1d  0.02%     15  46.7  1.84      4.4     3.3
+Swing turtle long-only             spy_1d  0.00%     16  56.2  2.36      5.0     2.0
+Swing turtle long-only             spy_1d  0.02%     16  56.2  2.32      4.9     2.0
+Swing turtle long-only             qqq_1h  0.00%     67  43.3  1.51     12.6     4.1
+Swing turtle long-only             qqq_1h  0.02%     67  41.8  1.46     11.6     4.2
+Swing turtle long-only             spy_1h  0.00%     75  41.3  1.32      9.1     6.5
+Swing turtle long-only             spy_1h  0.02%     75  41.3  1.26      7.6     6.7
+Swing RSI2 pullback long-only      qqq_1d  0.00%     35  68.6  1.57      2.3     1.0
+Swing RSI2 pullback long-only      qqq_1d  0.02%     35  68.6  1.52      2.1     1.0
+Swing RSI2 pullback long-only      spy_1d  0.00%     37  86.5  4.19      6.4     1.0
+Swing RSI2 pullback long-only      spy_1d  0.02%     37  86.5  4.02      6.1     1.0
+Swing RSI2 pullback long-only      qqq_1h  0.00%    144  69.4  0.95     -1.7     5.8
+Swing RSI2 pullback long-only      qqq_1h  0.02%    144  66.7  0.88     -3.9     7.2
+Swing RSI2 pullback long-only      spy_1h  0.00%    153  66.7  1.04      1.0     6.7
+Swing RSI2 pullback long-only      spy_1h  0.02%    153  64.7  0.93     -2.5     8.7
+Scalp RSI2 5m intraday long-only   qqq_5m  0.00%     81  76.5  1.25      2.9     3.1
+Scalp RSI2 5m intraday long-only   qqq_5m  0.02%     81  65.4  0.83     -2.4     4.7
+Scalp RSI2 5m intraday long-only   spy_5m  0.00%     84  70.2   1.0     -0.2     5.2
+Scalp RSI2 5m intraday long-only   spy_5m  0.02%     84  59.5  0.53     -8.2     9.8
+Scalp ORB 5m with swing            qqq_5m  0.00%     23  56.5   1.7      5.8     2.7
+Scalp ORB 5m with swing            qqq_5m  0.02%     23  56.5  1.57      4.9     3.0
+Scalp ORB 5m with swing            spy_5m  0.00%     33  48.5  1.14      1.7     4.8
+Scalp ORB 5m with swing            spy_5m  0.02%     33  45.5   1.0     -0.1     5.4
+Scalp ORB 5m no filter             qqq_5m  0.00%     40  52.5  1.05      0.6     4.9
+Scalp ORB 5m no filter             qqq_5m  0.02%     40  52.5  0.96     -0.7     5.3
+Scalp ORB 5m no filter             spy_5m  0.00%     42  40.5  0.76     -5.0     6.9
+Scalp ORB 5m no filter             spy_5m  0.02%     42  38.1  0.66     -7.4     9.0
