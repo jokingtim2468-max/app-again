@@ -18,6 +18,8 @@ function localDay(d = new Date()) {
 function redactText(input) {
   return String(input)
     .replace(/\b\d{6,12}:[A-Za-z0-9_-]{20,}\b/g, '[redacted-token]')
+    // Discord bot tokens: base64 id, timestamp and HMAC parts joined by dots.
+    .replace(/\b[A-Za-z0-9_-]{24,30}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,40}\b/g, '[redacted-token]')
     .replace(/https?:\/\/(?:[\w-]+\.)*(?:discord|discordapp)\.com\/api\/(?:v\d+\/)?webhooks\/\S+/gi, '[redacted-webhook]')
     .replace(/([?&](?:key|api_key|token)=)[^&\s]+/gi, '$1[redacted]');
 }

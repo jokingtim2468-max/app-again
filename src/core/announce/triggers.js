@@ -63,8 +63,10 @@ function announcementPrompt(kind, cmd, s) {
   return { system, user };
 }
 
-function createTriggers({ store, llm, getSettings, announce, logger }) {
-  const { discordWebhook, telegram, email } = announce;
+const SHORTCUT_RE = /^\s*(partner|update)\s*:/i;
+
+function createTriggers({ store, llm, getSettings, announce, logger, onTelegramOwnerMessage }) {
+  const { discordWebhook, telegram, email, discordBot } = announce;
   const inFlight = new Set();
   let running = false;
   let abortCtl = null;
@@ -99,7 +101,24 @@ function createTriggers({ store, llm, getSettings, announce, logger }) {
     });
   }
 
-  // Posts an announcement to the Discord webhook and the Telegram channel (whichever are set).
+  // Saves an announcement whose final text is already written (chat agent). No LLM rewrite.
+  async function createAnnouncementText({ source, kind, input, text }) {
+    const clean = cleanAnnouncement(text);
+    return store.upsert('announcements', {
+      id: uuid(),
+      source,
+      kind,
+      input: truncate(String(input ?? ''), 2000),
+      text: clean,
+      status: 'pending',
+      generatedBy: 'agent',
+      results: null,
+      postedAt: null
+    });
+  }
+
+  // Posts an announcement to Discord (the bot's announcement channel when online, else the webhook)
+  // and to the Telegram channel (whichever are set).
   async function publish(id) {
     if (inFlight.has(id)) throw new Error('announcement is already being published');
     inFlight.add(id);
@@ -109,7 +128,11 @@ function createTriggers({ store, llm, getSettings, announce, logger }) {
       if (ann.status === 'posted') return ann;
       const s = await getSettings();
       const results = {};
-      if (s.discordWebhookUrl) results.discord = await discordWebhook.send(ann.text);
+      if (discordBot && s.discordAnnounceChannelId && discordBot.isOnline()) {
+        results.discord = await discordBot.postAnnouncement(ann.text);
+      } else if (s.discordWebhookUrl) {
+        results.discord = await discordWebhook.send(ann.text);
+      }
       if (s.telegramBotToken && s.telegramChannelId) results.telegram = await telegram.sendChannel(ann.text);
       if (!Object.keys(results).length) {
         throw new Error('no destinations set: add a Discord webhook URL or a Telegram channel in Settings');
@@ -156,16 +179,25 @@ function createTriggers({ store, llm, getSettings, announce, logger }) {
     });
   }
 
+  // Owner chat only. "partner:" / "update:" are shortcuts that save a pending announcement.
+  // Everything else (text, voice notes, audio) goes to the remote gateway.
   async function handleTelegramUpdate(update, s) {
-    const msg = update.message;
-    if (!msg || typeof msg.text !== 'string') return;
+    const msg = update && update.message;
+    if (!msg) return;
     if (msg.date && msg.date * 1000 < startedAt - 5000) return; // stale backlog from before start
     if (!s.telegramOwnerChatId || String(msg.chat && msg.chat.id) !== String(s.telegramOwnerChatId)) {
       logger && logger.warn('telegram: ignored message from a non-owner chat');
       return;
     }
-    const result = await submit({ text: msg.text, source: 'telegram' });
-    if (result.reply) await telegram.sendOwner(result.reply);
+    const isText = typeof msg.text === 'string' && msg.text.trim() !== '';
+    if (isText && SHORTCUT_RE.test(msg.text)) {
+      const result = await submit({ text: msg.text, source: 'telegram' });
+      if (result.reply) await telegram.sendOwner(result.reply);
+      return;
+    }
+    if (typeof onTelegramOwnerMessage === 'function' && (isText || msg.voice || msg.audio)) {
+      await onTelegramOwnerMessage(msg);
+    }
   }
 
   async function telegramLoop(signal) {
@@ -260,6 +292,8 @@ function createTriggers({ store, llm, getSettings, announce, logger }) {
     submit,
     publish,
     createAnnouncement,
+    createAnnouncementText,
+    handleTelegramUpdate,
     async list(filter = {}) {
       const all = await store.list('announcements');
       return all

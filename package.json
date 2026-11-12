@@ -16,9 +16,12 @@
     "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "discord.js": "14.27.0",
     "electron-updater": "^6.8.11",
-    "nodemailer": "^6.10.1",
-    "imapflow": "^1.0.191"
+    "ffmpeg-static": "5.3.0",
+    "imapflow": "^1.0.191",
+    "nodemailer": "^6.10.1"
   },
   "devDependencies": {
     "electron": "^45.3.1",
@@ -31,6 +34,11 @@
       "output": "release",
       "buildResources": "build"
     },
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/onnxruntime-node/**",
+      "node_modules/sharp/**"
+    ],
     "files": [
       "main.js",
       "preload.js",
@@ -51,7 +59,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.ico"
@@ -72,11 +82,15 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["universal"]
+          "arch": [
+            "universal"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["universal"]
+          "arch": [
+            "universal"
+          ]
         }
       ],
       "icon": "build/icon.png",

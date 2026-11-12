@@ -33,4 +33,27 @@ async function fetchJson(fetchImpl, url, init = {}, { timeoutMs = 20000, signal 
   }
 }
 
-module.exports = { fetchJson, defaultFetch };
+// Downloads raw bytes with a timeout and a size cap. Errors never include the URL.
+async function fetchBytes(fetchImpl, url, { timeoutMs = 60000, maxBytes = 25 * 1024 * 1024 } = {}) {
+  const doFetch = fetchImpl || defaultFetch;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+  try {
+    const res = await doFetch(url, { method: 'GET', signal: controller.signal });
+    if (!res.ok) throw new Error(`download failed (HTTP ${res.status})`);
+    const declared = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : 0);
+    if (declared && declared > maxBytes) throw new Error('file is too large');
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error('file is too large');
+    return buf;
+  } catch (err) {
+    if (timedOut) throw new Error(`download timed out after ${timeoutMs} ms`);
+    if (/^(download failed|file is too large)/.test(String(err && err.message))) throw err;
+    throw new Error('download failed');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = { fetchJson, fetchBytes, defaultFetch };

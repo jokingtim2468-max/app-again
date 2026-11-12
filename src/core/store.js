@@ -9,7 +9,9 @@ const ALL_COLLECTIONS = ['settings', ...ENTITY_COLLECTIONS];
 
 const STRING_SETTINGS = [
   'gameName', 'gamePitch', 'ollamaUrl', 'ollamaModel', 'youtubeApiKey', 'discordWebhookUrl',
-  'telegramBotToken', 'telegramOwnerChatId', 'telegramChannelId', 'allowedEmailSender'
+  'telegramBotToken', 'telegramOwnerChatId', 'telegramChannelId', 'allowedEmailSender',
+  'discordBotToken', 'discordOwnerUserId', 'discordAnnounceChannelId', 'discordGuildId',
+  'whisperModel', 'whisperLanguage'
 ];
 
 function defaultSettings() {
@@ -27,6 +29,13 @@ function defaultSettings() {
     imap: { host: '', port: 993, user: '', pass: '' },
     allowedEmailSender: '',
     autoPostAnnouncements: false,
+    discordBotToken: '',
+    discordOwnerUserId: '',
+    discordAnnounceChannelId: '',
+    discordGuildId: '',
+    remoteAgentEnabled: false,
+    whisperModel: 'onnx-community/whisper-base',
+    whisperLanguage: 'auto',
     keywords: ['roblox horror', 'mystery game', 'indie game', 'monkey game']
   };
 }
@@ -62,6 +71,9 @@ function sanitizeSettingsPatch(patch) {
   for (const key of STRING_SETTINGS) if (key in patch) out[key] = String(patch[key] ?? '').trim();
   if ('autoPostAnnouncements' in patch) {
     out.autoPostAnnouncements = patch.autoPostAnnouncements === true || patch.autoPostAnnouncements === 'true';
+  }
+  if ('remoteAgentEnabled' in patch) {
+    out.remoteAgentEnabled = patch.remoteAgentEnabled === true || patch.remoteAgentEnabled === 'true';
   }
   if ('keywords' in patch) out.keywords = normalizeKeywords(patch.keywords);
   if ('smtp' in patch) out.smtp = sanitizeMail(patch.smtp, ['host', 'user', 'pass', 'from']);

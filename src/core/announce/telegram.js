@@ -1,5 +1,5 @@
 'use strict';
-const { fetchJson, defaultFetch } = require('../http');
+const { fetchJson, fetchBytes, defaultFetch } = require('../http');
 const { truncate } = require('../util');
 const { redactText } = require('../logger');
 
@@ -45,6 +45,15 @@ function createTelegram({ getSettings, logger, fetchImpl }) {
     async sendOwner(text) {
       const s = await getSettings();
       return sendTo(s.telegramOwnerChatId, text);
+    },
+    // Downloads a file sent to the bot (voice notes, audio). Returns a Buffer. The token stays in the URL only.
+    async downloadFile(fileId, { maxBytes = 20 * 1024 * 1024 } = {}) {
+      const info = await call('getFile', { file_id: String(fileId) });
+      if (!info || !info.file_path) throw new Error('Telegram returned no file path');
+      if (info.file_size && Number(info.file_size) > maxBytes) throw new Error('file is too large');
+      const s = await getSettings();
+      const url = `https://api.telegram.org/file/bot${s.telegramBotToken}/${info.file_path}`;
+      return fetchBytes(doFetch, url, { maxBytes });
     },
     // Long-poll for updates. Throws on error so the caller can back off; aborts via signal.
     async getUpdates({ offset, timeoutSec = 25, signal } = {}) {
