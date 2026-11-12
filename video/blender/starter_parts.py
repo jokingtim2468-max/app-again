@@ -25,6 +25,15 @@ VARIANTS = {
         "accent": "#10B981",
         "sigil": True,
     },
+    # mother monkey: the brown monkey, a little larger, lighter face, a faceted bow and hair tuft
+    "mother": {
+        "fur": "#6B4423",
+        "face": "#E3C49A",
+        "accent": "#2B2F3A",
+        "sigil": False,
+        "tuft": True,
+        "scale": 1.1,          # applied to the exported mesh; the origin stays at the hips
+    },
 }
 
 
@@ -54,6 +63,13 @@ def monkey_parts(variant="brown"):
         parts.append((name, chamfered_box((s * 0.19, 0.0, 0.56), (0.05, 0.07, 0.09), 0.35), MAT_FUR))
     for s, name in ((1, "eye_L"), (-1, "eye_R")):
         parts.append((name, chamfered_box((s * 0.07, -0.19, 0.56), (0.05, 0.03, 0.03), 0.3), MAT_ACCENT))
+    if VARIANTS[variant].get("tuft"):
+        # hair tuft and bow on the crown: planar chamfered plates only
+        parts.append(("tuft_base", chamfered_box((0.0, 0.03, 0.69), (0.09, 0.07, 0.05), 0.35), MAT_FUR))
+        parts.append(("tuft_tip", chamfered_box((0.0, 0.05, 0.75), (0.05, 0.06, 0.08), 0.4), MAT_FUR))
+        for s, name in ((1, "bow_R"), (-1, "bow_L")):
+            parts.append((name, chamfered_box((s * 0.09, -0.01, 0.71), (0.08, 0.03, 0.06), 0.4), MAT_ACCENT))
+        parts.append(("bow_knot", chamfered_box((0.0, -0.01, 0.71), (0.035, 0.04, 0.04), 0.35), MAT_ACCENT))
 
     # arms: shoulder, upper arm, forearm, wrist, chunky hand, fingers and thumb
     for s, side in ((1, "L"), (-1, "R")):

@@ -28,6 +28,7 @@ if HERE not in sys.path:
 from motion import CharState, Dims, Samples, apply_samples, run_action, validate_action  # noqa: E402
 from schema_check import load_schema, validate_job  # noqa: E402
 import cameras  # noqa: E402
+import props as propmod  # noqa: E402
 
 FPS = 30
 
@@ -61,14 +62,34 @@ def load_job(job):
                     validate_action(act["action"], act.get("params", {}))
                 except ValueError as exc:
                     errors.append(f"$.shots[{si}].actions[{ai}]: {exc}")
+    if not errors:
+        errors += _check_targets(job)
     if errors:
         raise JobError("invalid job:\n  " + "\n  ".join(errors))
     job.setdefault("fps", FPS)
     job.setdefault("engine", "eevee")
     job.setdefault("keep_frames", False)
     job.setdefault("preview_scale", 1.0)
+    job.setdefault("resolution_scale", job["preview_scale"])
     job.setdefault("samples", 48)
     return job
+
+
+def _check_targets(job):
+    """Cross-field checks for the gun actions: the target must be another character."""
+    ids = {c["id"] for c in job["characters"]}
+    errors = []
+    for si, shot in enumerate(job["shots"]):
+        for ai, act in enumerate(shot["actions"]):
+            tc = act.get("params", {}).get("target_character")
+            if tc is None:
+                continue
+            where = f"$.shots[{si}].actions[{ai}].params.target_character"
+            if tc not in ids:
+                errors.append(f"{where}: unknown character '{tc}'")
+            elif tc == act["character"]:
+                errors.append(f"{where}: a character cannot target itself")
+    return errors
 
 
 class Plan:
@@ -82,11 +103,13 @@ class Plan:
         self.warnings = warnings
 
     def summary(self):
+        events = [dict(e, character=cid) for cid, s in self.timeline.items() for e in s.events]
         return {
             "frames": self.total,
             "seconds": round(self.total / float(self.fps), 3),
             "shots": [{"start_frame": s, "frames": n} for s, n in self.shot_ranges],
             "actions": self.actions,
+            "events": sorted(events, key=lambda e: e["frame"]),
             "warnings": self.warnings,
         }
 
@@ -127,6 +150,9 @@ def plan_job(job, dims_for=None, ground=None):
     for si, shot in enumerate(job["shots"]):
         n_shot = max(1, int(round(float(shot["duration"]) * fps)))
         shot_ranges.append((cursor, n_shot))
+        # aim targets are read at the start of the shot, so the order of characters does not matter
+        ctx = {"head_points": {cid: (states[cid].root[0], states[cid].root[1],
+                                     states[cid].root[2] + 0.8 * dims_for[cid].reach) for cid in ids}}
         for cid in ids:
             dims = dims_for[cid]
             seg = Samples()
@@ -146,7 +172,7 @@ def plan_job(job, dims_for=None, ground=None):
                 if seg.n >= n_shot:
                     warnings.append(f"shot {si}: {cid} {a['action']} has no room left; skipped")
                     continue
-                sm, info = run_action(a["action"], state, dims, fps, a.get("params", {}), ground)
+                sm, info = run_action(a["action"], state, dims, fps, a.get("params", {}), ground, ctx)
                 room = n_shot - seg.n
                 if sm.n > room:
                     warnings.append(f"shot {si}: {cid} {a['action']} needs {sm.n} frames but only "
@@ -210,14 +236,14 @@ def render_job(job, progress=emit):
     frames_dir = base + "_frames"
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = scene.setup_render(job["format"], job["engine"], float(job.get("preview_scale", 1.0)),
+    sc = scene.setup_render(job["format"], job["engine"], float(job["resolution_scale"]),
                             samples=int(job.get("samples", 48)))
     progress(5, "rendering setup done")
 
     map_meshes = scene.import_model(resolve(job["map"]))
     progress(8, f"imported map ({len(map_meshes)} meshes)")
 
-    rigs, dims_for, char_objs = {}, {}, []
+    rigs, dims_for, char_objs, guns = {}, {}, [], {}
     for i, c in enumerate(job["characters"]):
         meshes = scene.import_model(resolve(c["model"]))
         if len(meshes) > 1:
@@ -233,6 +259,11 @@ def render_job(job, progress=emit):
         rigs[c["id"]] = r
         dims_for[c["id"]] = r.dims
         char_objs += [r.mesh, r.armature, *r.hand_targets.values(), *r.pole_targets.values(), r.look_target]
+        for p in c.get("props", []):
+            obj = attach_prop(c["id"], r, p)
+            char_objs.append(obj)
+            if p["id"] == "revolver":
+                guns[c["id"]] = obj
         progress(8 + 6 * (i + 1) / len(job["characters"]), f"rigged {c['id']} ({r.weight_method})")
 
     ground = scene.make_ground_fn(map_meshes, char_objs)
@@ -244,6 +275,12 @@ def render_job(job, progress=emit):
     for cid, r in rigs.items():
         apply_character(r, plan.timeline[cid])
     progress(30, "keyed character motion")
+
+    for ev in plan.summary()["events"]:
+        if ev["kind"] == "muzzle_flash" and ev["character"] in guns:
+            scene.add_muzzle_flash(guns[ev["character"]], propmod.MUZZLE, 1 + ev["frame"])
+        elif ev["kind"] == "muzzle_flash":
+            print(f"WARN {ev['character']} fired without a revolver prop; no flash", flush=True)
 
     first = plan.timeline[job["characters"][0]["id"]].root[0]
     scene.add_three_point_lighting(first)
@@ -282,6 +319,33 @@ def render_job(job, progress=emit):
 
 def apply_character(r, samples):
     apply_samples(samples, r, start_frame=1)
+
+
+def attach_prop(cid, r, spec):
+    """Import a prop and attach it to a bone with a Child Of constraint.
+
+    offset is in the bone's local frame (metres), rotation is XYZ Euler in degrees.
+    """
+    import bpy  # type: ignore
+    import scene
+    path = resolve(propmod.PROP_FILES[spec["id"]])
+    if not os.path.exists(path):
+        raise JobError(f"prop file missing: {path} (run video/blender/props.py to build it)")
+    if spec["bone"] not in r.armature.data.bones:
+        raise JobError(f"character '{cid}' has no bone '{spec['bone']}' for prop '{spec['id']}'")
+    meshes = scene.import_model(path)
+    if len(meshes) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for m in meshes:
+            m.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.join()
+        meshes = [bpy.context.view_layer.objects.active]
+    obj = meshes[0]
+    obj.name = f"{cid}_{spec['id']}"
+    scene.attach_prop(obj, r.armature, spec["bone"], spec.get("offset", [0, 0, 0]),
+                      spec.get("rotation", [0, 0, 0]))
+    return obj
 
 
 def run_job(job, progress=emit):

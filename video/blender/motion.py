@@ -19,7 +19,7 @@ import math
 from dataclasses import dataclass, field
 
 from gait import Clip, GaitParams, plan_arm_swing, plan_climb, smoothstep
-from springs import accelerations, lean_from_acceleration, simulate
+from springs import Spring1D, accelerations, lean_from_acceleration, simulate, simulate_vec
 
 try:  # bpy is only present inside Blender
     import bpy  # type: ignore
@@ -36,6 +36,10 @@ ACTIONS = {
     "wave": {"required": [], "optional": ["duration", "hand", "count"]},
     "scared_recoil": {"required": [], "optional": ["duration", "distance"]},
     "celebrate": {"required": [], "optional": ["duration", "cycles"]},
+    "aim": {"required": [], "optional": ["target_character", "target", "hold"]},
+    "shoot": {"required": ["target_character"], "optional": ["hold"]},
+    "hit_fall": {"required": ["from"], "optional": ["duration"]},
+    "lower_arm": {"required": [], "optional": ["duration"]},
 }
 
 
@@ -71,6 +75,18 @@ def validate_action(name, params):
                 raise ValueError("climb with params.target needs a positive params.height (metres)")
     if "hand" in params and params["hand"] not in ("L", "R"):
         raise ValueError("wave params.hand must be 'L' or 'R'")
+    if "hold" in params and not (0.0 <= float(params["hold"]) <= 30.0):
+        raise ValueError(f"action '{name}' hold must be 0 to 30 seconds")
+    if name == "aim":
+        has_char, has_point = "target_character" in params, "target" in params
+        if has_char == has_point:
+            raise ValueError("aim needs exactly one of params.target_character or params.target [x, y, z]")
+        if has_point and len(params["target"]) != 3:
+            raise ValueError("aim params.target must be [x, y, z]")
+    if name == "shoot" and not isinstance(params["target_character"], str):
+        raise ValueError("shoot params.target_character must be a character id")
+    if name == "hit_fall" and len(params["from"]) != 3:
+        raise ValueError("hit_fall params.from must be [x, y, z], the shooter's position")
     return True
 
 
@@ -80,6 +96,8 @@ class Dims:
     reach: float = 0.7
     lateral: float = 0.2          # shoulder offset used for hand rest points
     clearance: float = 0.02       # hands sit this far above the surface
+    shoulder_up: float = 0.28     # shoulder height above the hips (root)
+    arm_len: float = 0.5          # shoulder to wrist with the arm straight
 
     @property
     def drop(self):
@@ -110,12 +128,19 @@ class Samples:
     locked: dict = field(default_factory=lambda: {"L": [], "R": []})
     lean: list = field(default_factory=list)     # chest pitch, +forward
     head: list = field(default_factory=list)     # (pitch, yaw) radians
+    events: list = field(default_factory=list)   # {"kind", "frame"} with frame local to these samples
+    look: list = field(default_factory=list)     # world look-target point per frame, or None (not keyed)
 
     @property
     def n(self):
         return len(self.root)
 
     def extend(self, other):
+        base = self.n
+        for e in other.events:
+            self.events.append(dict(e, frame=e["frame"] + base))
+        other_look = other.look if len(other.look) == other.n else [None] * other.n
+        self.look = self.look[:base] + [None] * (base - len(self.look)) + list(other_look)
         self.root.extend(other.root)
         self.yaw.extend(other.yaw)
         self.lean.extend(other.lean)
@@ -126,6 +151,8 @@ class Samples:
         return self
 
     def truncate(self, n):
+        self.events = [e for e in self.events if e["frame"] < n]
+        self.look = self.look[:n]
         self.root = self.root[:n]
         self.yaw = self.yaw[:n]
         self.lean = self.lean[:n]
@@ -516,6 +543,239 @@ def celebrate(state, dims, fps, params, ground_fn=None):
     return s
 
 
+# ---------------------------------------------------------------------------
+# gun actions: aim, shoot, hit_fall, lower_arm
+# ---------------------------------------------------------------------------
+
+AIM_RISE_S = 0.45          # seconds for the raised arm to reach the aim pose
+AIM_LEAN = 0.06            # chest lean toward the target, radians
+AIM_LOOK_STIFFNESS = 60.0  # the look target springs from straight ahead to the aim point
+HEAD_HEIGHT = 0.8          # eye line above the hips, as a multiple of the reach
+FIRE_POST_S = 0.2          # frames after the shot: a 3-frame kick, then the spring settles
+KICK_UP = 0.07             # hand kick, metres
+KICK_BACK = 0.03           # hand kick toward the shooter's back, metres
+JOLT_LEAN = 0.12           # torso jolt on the fire frame, radians
+RECOIL_S = 0.12            # the hit pushes the body away
+RECOIL_DIST = 0.18         # metres
+FALL_S = 0.8               # the torso tips and falls, ease-in
+FALL_DIST = 0.22           # extra metres the body travels while falling
+FALL_LEAN = 1.45           # torso angle when lying down, radians (negative tips backward)
+RECOIL_LEAN = 0.25         # torso angle during the recoil, radians
+LIE_HIP_HEIGHT = 0.14      # hips above the ground when lying
+BOUNCE_SPEED = 0.6         # landing bounce: initial speed of the spring, m/s
+LIMP_SIDE = 0.22           # hands land this far to each side of the body
+LIMP_BACK = 0.12           # hands land this far behind the body
+
+
+def _wrap(a):
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+def _shift(p, direction, dist):
+    return (p[0] + direction[0] * dist, p[1] + direction[1] * dist, p[2] + direction[2] * dist)
+
+
+def _shoulder(root, yaw, dims, side):
+    """World position of a shoulder: lateral offset from the root, raised by shoulder_up."""
+    lx, ly = left_of(yaw)
+    s = 1.0 if side == "L" else -1.0
+    return (root[0] + lx * dims.lateral * s, root[1] + ly * dims.lateral * s,
+            root[2] + dims.shoulder_up)
+
+
+def _head_point(state, dims):
+    return (state.root[0], state.root[1], state.root[2] + HEAD_HEIGHT * dims.reach)
+
+
+def resolve_target(params, ctx):
+    """The aim point: params.target, or the head of params.target_character at shot start."""
+    if "target" in params:
+        return tuple(float(c) for c in params["target"])
+    cid = params["target_character"]
+    heads = (ctx or {}).get("head_points") or {}
+    if cid not in heads:
+        raise ValueError(f"no position is known for target_character '{cid}'")
+    return tuple(heads[cid])
+
+
+def aim(state, dims, fps, params, ground_fn=None, ctx=None):
+    """Raise the right arm (IK) to point at the target, turn the head to it, lean a little.
+
+    The hand moves to a point on the line from the shoulder to the target, at 80 per cent
+    of the arm length, so the arm stays inside its reach. The left hand stays planted.
+    """
+    T = resolve_target(params, ctx)
+    n_rise = _frames(AIM_RISE_S, fps)
+    n_hold = max(0, int(round(float(params.get("hold", 0.6)) * fps)))
+    N = n_rise + n_hold
+    S = _shoulder(state.root, state.yaw, dims, "R")
+    d = (T[0] - S[0], T[1] - S[1], T[2] - S[2])
+    dist = math.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2)
+    if dist < 1e-6:
+        fx, fy = forward_of(state.yaw)
+        d, dist = (fx, fy, 0.0), 1.0
+    u = (d[0] / dist, d[1] / dist, d[2] / dist)
+    reach_len = min(0.8 * dims.arm_len, 0.9 * dist)
+    H = [S[i] + u[i] * reach_len for i in range(3)]
+    gz = _ground(ground_fn, H[0], H[1], state.root[2] - dims.reach)
+    H[2] = max(H[2], gz + dims.clearance + 0.05)
+    H = tuple(H)
+
+    s = Samples()
+    s.root = [state.root] * N
+    s.yaw = [state.yaw] * N
+    s.hands["L"] = [state.hands["L"]] * N
+    s.locked["L"] = [True] * N
+    s.hands["R"] = _key_path([(0, state.hands["R"]), (n_rise, H), (N - 1, H)], N)
+    s.locked["R"] = [False] * N
+
+    # the head looks at the target through the rig's look target (see scene/run). The look target
+    # starts straight ahead of the head and springs to the aim point, so the head lags and settles.
+    hp = _head_point(state, dims)
+    fx, fy = forward_of(state.yaw)
+    s.look = simulate_vec([T] * N, fps, stiffness=AIM_LOOK_STIFFNESS, damping_ratio=1.0,
+                          initial=_shift(hp, (fx, fy, 0.0), 2.0))
+    s.head = [(0.0, 0.0)] * N
+    s.lean = simulate([AIM_LEAN] * N, fps, stiffness=70.0, damping_ratio=1.0, initial=0.0)
+    info = {"aim_distance_m": round(dist, 3), "aim_frames": N}
+    return s, info
+
+
+def shoot(state, dims, fps, params, ground_fn=None, ctx=None):
+    """Aim, then fire on the frame after the aim. The fire frame carries a muzzle-flash event.
+
+    After the fire frame: the hand kicks up for three frames, the torso jolts back, and
+    springs settle both over FIRE_POST_S.
+    """
+    hold = float(params.get("hold", 0.35))
+    a, _ = aim(state, dims, fps, {"target_character": params["target_character"], "hold": hold},
+               ground_fn, ctx)
+    fire = a.n
+    M = _frames(FIRE_POST_S, fps)
+    kick = simulate([1.0 if i < 3 else 0.0 for i in range(M)], fps, stiffness=500.0,
+                    damping_ratio=0.6, initial=0.0)
+    jolt = simulate([-1.0 if i < 3 else 0.0 for i in range(M)], fps, stiffness=160.0,
+                    damping_ratio=0.5, initial=0.0)
+    fx, fy = forward_of(state.yaw)
+    H = a.hands["R"][-1]
+    s = Samples()
+    s.extend(a)
+    base_lean = a.lean[-1]
+    for i in range(M):
+        k, j = kick[i], jolt[i]
+        s.root.append(state.root)
+        s.yaw.append(state.yaw)
+        s.hands["L"].append(a.hands["L"][-1])
+        s.locked["L"].append(True)
+        s.hands["R"].append((H[0] - fx * KICK_BACK * k, H[1] - fy * KICK_BACK * k, H[2] + KICK_UP * k))
+        s.locked["R"].append(False)
+        s.lean.append(base_lean + JOLT_LEAN * j)
+        s.head.append((0.0, 0.0))
+    s.look = list(s.look) + [a.look[-1]] * M
+    s.events.append({"kind": "muzzle_flash", "frame": fire, "hand": "R"})
+    return s, {"fire_frame": fire, "fire_s": round(fire / float(fps), 3)}
+
+
+def hit_fall(state, dims, fps, params, ground_fn=None):
+    """Recoil away from params.from, then the torso tips over and the body falls, no blood.
+
+    Timeline: 0 to RECOIL_S the body is pushed back and the chest turns to face the shooter.
+    Then the torso tips back over FALL_S with ease-in. The hips land on the ground and a
+    spring bounce settles them. The arms go limp: the hands drop to the ground beside the body.
+    """
+    src = params["from"]
+    N = _frames(params.get("duration", 2.0), fps)
+    rx, ry = state.root[0] - float(src[0]), state.root[1] - float(src[1])
+    dist = math.hypot(rx, ry)
+    if dist > 1e-6:
+        ax, ay = rx / dist, ry / dist            # away from the shooter
+    else:
+        fx, fy = forward_of(state.yaw)
+        ax, ay = -fx, -fy                         # no shooter position: fall backward
+    face = yaw_towards(-ax, -ay)                  # chest faces the shooter, so the back is to the fall
+
+    n_rec = _frames(RECOIL_S, fps)
+    n_fall = _frames(FALL_S, fps)
+    t_fall0, t_fall1 = n_rec, n_rec + n_fall
+    z0 = state.root[2]
+
+    def ease_in(u):
+        return u * u
+
+    def fall_u(i):
+        return _clamp((i - t_fall0) / float(n_fall), 0.0, 1.0)
+
+    def recoil_u(i):
+        return _clamp(i / float(n_rec), 0.0, 1.0)
+
+    disp = [RECOIL_DIST * smoothstep(recoil_u(i)) + FALL_DIST * ease_in(fall_u(i)) for i in range(N)]
+    end_xy = (state.root[0] + ax * (RECOIL_DIST + FALL_DIST), state.root[1] + ay * (RECOIL_DIST + FALL_DIST))
+    lying_z = _ground(ground_fn, end_xy[0], end_xy[1], z0 - dims.reach) + LIE_HIP_HEIGHT
+
+    # the hips drop onto the ground; a spring bounce after landing, never below the ground
+    s = Samples()
+    s.root = []
+    bounce_spring = Spring1D(stiffness=180.0, damping_ratio=0.3, value=0.0, velocity=BOUNCE_SPEED)
+    bounce = [0.0] * N
+    for i in range(t_fall1, N):
+        bounce[i] = max(0.0, bounce_spring.step(0.0, 1.0 / fps))
+    for i in range(N):
+        x = state.root[0] + ax * disp[i]
+        y = state.root[1] + ay * disp[i]
+        z = z0 + (lying_z - z0) * ease_in(fall_u(i)) + bounce[i]
+        s.root.append((x, y, z))
+
+    # torso: pushed back in the recoil, then tips with ease-in; a spring gives the settle
+    targets = []
+    for i in range(N):
+        if i < t_fall0:
+            targets.append(-RECOIL_LEAN * smoothstep(recoil_u(i)))
+        else:
+            targets.append(-RECOIL_LEAN - (FALL_LEAN - RECOIL_LEAN) * ease_in(fall_u(i)))
+    s.lean = simulate(targets, fps, stiffness=120.0, damping_ratio=0.45, initial=0.0)
+    s.yaw = _turn_yaw(state.yaw, face, N, fps, turn_s=RECOIL_S)
+    s.head = [(0.0, 0.0)] * N
+
+    # arms go limp: the hands are dragged with the recoil, then land beside the body
+    new_lx, new_ly = left_of(face)
+    end_root = (end_xy[0], end_xy[1])
+    for h, side in (("L", 1.0), ("R", -1.0)):
+        cur = state.hands[h]
+        drag = (ax * RECOIL_DIST, ay * RECOIL_DIST, 0.0)
+        mid = (cur[0] + drag[0], cur[1] + drag[1], cur[2])
+        lx = end_root[0] + new_lx * LIMP_SIDE * side + ax * LIMP_BACK
+        ly = end_root[1] + new_ly * LIMP_SIDE * side + ay * LIMP_BACK
+        gz = _ground(ground_fn, lx, ly, cur[2])
+        land = (lx, ly, gz + dims.clearance)
+        track = _key_path([(0, cur), (t_fall0, mid), (t_fall1, land), (N - 1, land)], N)
+        s.hands[h] = track
+        s.locked[h] = [i >= t_fall1 for i in range(N)]
+    return s, {"fall_away_deg": round(math.degrees(math.atan2(ay, ax)), 1)}
+
+
+def lower_arm(state, dims, fps, params, ground_fn=None):
+    """The right hand goes back to its rest point, on the ground beside the body."""
+    N = _frames(params.get("duration", 0.8), fps)
+    rest = rest_hands(state.root, state.yaw, dims, ground_fn)["R"]
+    s = Samples()
+    s.root = [state.root] * N
+    s.yaw = [state.yaw] * N
+    s.hands["L"] = [state.hands["L"]] * N
+    s.locked["L"] = [True] * N
+    s.hands["R"] = _key_path([(0, state.hands["R"]), (N - 1, rest)], N)
+    s.locked["R"] = [i >= N - 1 for i in range(N)]
+    s.lean = [0.0] * N
+    s.head = [(0.0, 0.0)] * N
+    return s, None
+
+
+# actions that need the shot's context (the target positions) as a third argument
+WITH_CONTEXT = {"aim", "shoot"}
+
 DISPATCH = {
     "idle": lambda st, d, fps, p, g: idle(st, d, fps, p.get("duration", 2.0), g),
     "arm_swing_locomotion": arm_swing_locomotion,
@@ -525,13 +785,24 @@ DISPATCH = {
     "wave": wave,
     "scared_recoil": scared_recoil,
     "celebrate": celebrate,
+    "aim": aim,
+    "shoot": shoot,
+    "hit_fall": hit_fall,
+    "lower_arm": lower_arm,
 }
 
 
-def run_action(name, state, dims, fps, params, ground_fn=None):
-    """Return (Samples, info). info is planner metadata, or None for non-planned actions."""
+def run_action(name, state, dims, fps, params, ground_fn=None, ctx=None):
+    """Return (Samples, info). info is planner metadata, or None for non-planned actions.
+
+    ctx is the shot context: {"head_points": {character_id: (x, y, z)}} at shot start.
+    """
     validate_action(name, params)
-    out = DISPATCH[name](state, dims, fps, dict(params or {}), ground_fn)
+    p = dict(params or {})
+    if name in WITH_CONTEXT:
+        out = DISPATCH[name](state, dims, fps, p, ground_fn, ctx)
+    else:
+        out = DISPATCH[name](state, dims, fps, p, ground_fn)
     if isinstance(out, tuple):
         return out
     return out, None
@@ -560,7 +831,8 @@ def _ensure_slot_fcurves(obj, action_name):
         layer.strips.new(type="KEYFRAME")
     strip = layer.strips[0]
     if getattr(ad, "action_slot", None) is None:
-        slot = action.slots.new(id_type="OBJECT", name=obj.name)
+        id_type = "LIGHT" if isinstance(obj, bpy.types.Light) else "OBJECT"
+        slot = action.slots.new(id_type=id_type, name=obj.name)
         ad.action_slot = slot
     slot = ad.action_slot
     return strip.channelbag(slot, ensure=True).fcurves
@@ -612,3 +884,32 @@ def apply_samples(samples: Samples, rig, start_frame):
     _write_keys(arm, f'pose.bones["{head}"].rotation_euler', 0, frames, [p for p, _ in samples.head])
     # the head bone points up, so its yaw (about world Z) is rotation about its local Y
     _write_keys(arm, f'pose.bones["{head}"].rotation_euler', 1, frames, [y for _, y in samples.head])
+    _key_look(rig.look_target, samples, start_frame)
+
+
+def _key_look(look_obj, samples, start_frame):
+    """Key the look target where a gun action set one. Its parent is the armature, which moves with
+    the root and turns with yaw, so the world point is converted to armature space each frame:
+    local = Rz(-yaw) (world - root). Runs of frames without a point keep their last key.
+    """
+    from mathutils import Matrix, Vector  # type: ignore
+    looks = samples.look
+    if len(looks) != samples.n:
+        return
+    i, n = 0, samples.n
+    while i < n:
+        if looks[i] is None:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and looks[j + 1] is not None:
+            j += 1
+        idx = list(range(i, j + 1))
+        local = []
+        for k in idx:
+            d = Vector(looks[k]) - Vector(samples.root[k])
+            local.append(Matrix.Rotation(-samples.yaw[k], 3, "Z") @ d)
+        frames = [start_frame + k for k in idx]
+        for axis in range(3):
+            _write_keys(look_obj, "location", axis, frames, [v[axis] for v in local])
+        i = j + 1

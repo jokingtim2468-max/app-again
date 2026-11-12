@@ -78,6 +78,60 @@
             "minimum": -360,
             "maximum": 360,
             "default": 0
+          },
+          "props": {
+            "description": "Hand props. Each prop is attached to a bone with a Child Of constraint. offset is in the bone's local frame (metres); rotation is XYZ Euler in degrees.",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "bone"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "Prop id. Files are listed in props.py (PROP_FILES).",
+                  "enum": [
+                    "revolver"
+                  ]
+                },
+                "bone": {
+                  "description": "Bone to attach to (Unity Humanoid name).",
+                  "enum": [
+                    "RightHand",
+                    "LeftHand"
+                  ]
+                },
+                "offset": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "default": [
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "rotation": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "default": [
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -190,7 +244,11 @@
                     "look_around",
                     "wave",
                     "scared_recoil",
-                    "celebrate"
+                    "celebrate",
+                    "aim",
+                    "shoot",
+                    "hit_fall",
+                    "lower_arm"
                   ]
                 },
                 "start": {
@@ -199,7 +257,7 @@
                   "minimum": 0
                 },
                 "params": {
-                  "description": "Action parameters. See docs/VIDEO-PIPELINE.md for each action's fields. Checked again by motion.validate_action.",
+                  "description": "Action parameters. See docs/VIDEO-PIPELINE.md for each action's fields. Checked again by motion.validate_action, and target_character by run.load_job.",
                   "type": "object"
                 }
               }
@@ -218,7 +276,7 @@
       "default": false
     },
     "preview_scale": {
-      "description": "Scale factor for previews (0.25 to 1). 1 renders the full preset size.",
+      "description": "Older name for resolution_scale, read only when resolution_scale is absent.",
       "type": "number",
       "minimum": 0.25,
       "maximum": 1,
@@ -230,6 +288,13 @@
       "minimum": 1,
       "maximum": 256,
       "default": 48
+    },
+    "resolution_scale": {
+      "description": "Scale of the preset size, 0.25 to 1. 0.5 renders 540x960 for 9:16. 1 renders the full preset (1080x1920).",
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 1,
+      "default": 1
     }
   }
 }

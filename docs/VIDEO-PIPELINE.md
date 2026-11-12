@@ -27,9 +27,10 @@ and `video/blender/tests/`.
 | `cameras.py` | Shot planning: wide, follow, orbit, closeup, pov (pure Python) |
 | `scene.py` | Import, lights, camera keys, EEVEE/Cycles settings, ground raycast (bpy) |
 | `faceted.py`, `starter_parts.py` | Faceted solids for the starter models (pure Python) |
+| `props.py` | Hand props. `make_revolver()` (pure Python) and the GLB export (bpy) |
 | `make_starter_monkey.py` | Builds and exports the starter monkeys and test map |
 | `render_previews.py` | Design previews (front, side, 3/4, back) |
-| `examples/` | `example.job.json` (10 s, 9:16), `test_clip.job.json` (3 s clip) |
+| `examples/` | `example.job.json` (10 s, 9:16), `test_clip.job.json` (3 s clip), `revolver_reveal.job.json` (6 s, 9:16, the gun reveal) |
 
 ## Running
 
@@ -60,7 +61,8 @@ Warnings come out as `WARN <text>`. Every line is flushed. Frames go to
 encode is H.264, CRF 18, yuv420p.
 
 Presets: `9:16` is 1080x1920 and `16:9` is 1920x1080, both 30 fps. Use
-`preview_scale` (0.25 to 1) and `samples` to make quick previews.
+`resolution_scale` (0.25 to 1; 0.5 gives 540x960 for 9:16) and `samples` to make quick
+previews. `preview_scale` is the older name and is read only when `resolution_scale` is absent.
 
 ## Job format
 
@@ -95,6 +97,19 @@ Presets: `9:16` is 1080x1920 and `16:9` is 1920x1080, both 30 fps. Use
   Gaps are filled with `idle`. A shot never runs past its duration: a late action is
   cut short and a `WARN` line says so.
 - Camera `target` is a character id or an `[x, y, z]` point.
+- A character may carry `props`, each attached to a hand bone with a Child Of constraint:
+
+```json
+"props": [
+  { "id": "revolver", "bone": "RightHand", "offset": [0, 0, 0], "rotation": [0, 0, 0] }
+]
+```
+
+  `offset` is in the bone's local frame, in metres. `rotation` is XYZ Euler, in degrees.
+  A prop named by `id` must exist in `props.py` (`PROP_FILES`).
+- `aim`, `shoot` and `hit_fall` name their targets. `target_character` is read at the start of
+  the shot (the target's head point), so the order of characters inside a shot does not matter.
+  A character cannot target itself.
 
 ### Camera types
 
@@ -122,6 +137,14 @@ rejected.
 | `wave` | `hand` "L"/"R" (R), `duration` (2), `count` (3) | one hand rises to shoulder height and waves. The other stays planted |
 | `scared_recoil` | `distance` (0.5), `duration` (1.0) | steps back, hands go up, chest pulls back, then a small shiver |
 | `celebrate` | `duration` (2.2), `cycles` (2) | arms up in a V, hops, head rocks, arms return to rest |
+| `aim` | `target_character` **or** `target` [x,y,z] (one of them), `hold` (s, 0.6) | the right hand rises by IK to a point on the line from the shoulder to the target, at 80 per cent of the arm length, in 0.45 s, then holds. The head's look target springs from straight ahead to the aim point, so the head lags and settles. The chest leans 0.06 rad toward it. The left hand stays planted |
+| `shoot` | `target_character` (required), `hold` (s, 0.35) | `aim` for `hold`, then fires on the frame after it. That frame has a `muzzle_flash` event. For the next 0.2 s the hand kicks up for three frames and the torso jolts back, and springs settle both |
+| `hit_fall` | `from` [x,y,z] (required, the shooter), `duration` (2.0) | a recoil of 0.18 m away from `from` over 0.12 s, with the chest turning to face the shooter. Then the torso tips back to 1.45 rad over 0.8 s with ease-in, the hips land, a spring bounce settles them and the arms go limp (the hands drop to the ground beside the body). No blood |
+| `lower_arm` | `duration` (0.8) | the right hand returns to its rest point on the ground, from wherever it is |
+
+Muzzle flash: a `muzzle_flash` event becomes a faceted, flat star of emission `#FFC857`
+at strength 30, at the barrel tip of the character's `revolver` prop, plus a short point
+light. Both are on for two frames only (scene.add_muzzle_flash).
 
 `validate_action` in `motion.py` is the source of truth for these fields.
 
@@ -155,6 +178,11 @@ on the ground at z = -0.61.
 |---|---|---|---|---|
 | `monkey_brown` | #6B4423 | #D9B38C | eyes #2B2F3A | 1240 |
 | `monkey_mystery` | #2B2F3A | #2B2F3A | chest sigil and eyes #10B981 | 1284 |
+| `monkey_mother` | #6B4423 | #E3C49A | eyes #2B2F3A, bow #2B2F3A, hair tuft on the crown | 1460 |
+
+`monkey_mother` is the brown variant at scale 1.1, with a lighter face and a faceted
+bow and hair tuft (planar chamfered plates). The scale is applied to the export, so the
+origin stays at the hips. Rebuild only this model with `--mother-only`.
 
 Test map `video/assets/maps/test_map.glb` (616 tris): a ground slab with its top at
 z = 0, six faceted rocks, and a faceted tree trunk with knot stubs to climb.
@@ -164,6 +192,18 @@ Rebuild:
 ```bash
 blender --background --python video/blender/make_starter_monkey.py
 ```
+
+### Props
+
+`props.py` builds faceted props from convex hulls, the same way as the monkeys.
+
+| prop | parts | tris | GLB |
+|---|---|---|---|
+| `revolver` | octagonal barrel and cylinder, chamfered frame, guard and grip | 348 | `video/assets/props/revolver.glb` |
+
+Gunmetal `#3A3F47` and wood grip `#5A3A22`. The barrel points to -Y. The origin is where
+the frame meets the hand, and the muzzle is at `props.MUZZLE`. Rebuild with
+`blender --background --python video/blender/props.py`.
 
 ### Exporting the Unity map
 
@@ -206,7 +246,15 @@ Bone names use Unity Humanoid names: `Root`, `Hips`, `Spine`, `Chest`, `Neck`,
 
 - IK on each `LowerArm` (chain 2) with targets `hand_IK.L` / `hand_IK.R` at the wrist,
   and pole targets `pole_elbow.L/R` behind the elbows.
-- The `Head` has a Damped Track to `look_target`.
+- The `Head` has a Damped Track to `look_target`, on the head's local **+Z**. The face is
+  +Z (world -Y at rest). Earlier this was -Y, which pointed the back of the head at the
+  target. Checked in Blender: the face lands within 0.84 to 0.99 of the direction to the target.
+- The spine, chest, neck and head pose bones use **XYZ Euler** rotation. Blender pose bones
+  default to quaternion, which silently ignores the `rotation_euler` keys the motion library
+  writes. Before this fix the chest lean and head turns had no effect in any action.
+- `shoulder_up` and `arm_len` are measured with the other landmarks. The aim reach uses them.
+- The look target (the head's Damped Track goal) is keyed by `aim`, `shoot`, and `hit_fall`
+  only when they set one. Otherwise it keeps its rest position.
 - Weights come from Blender's automatic (heat) method. Vertices with no weight snap to
   their nearest bone. A distance-based fallback runs if heat coverage is below 90%.
 
@@ -222,3 +270,8 @@ match, so you can drive them by name.
   shim that runs the same script with bpy.
 - Unity import of the exported FBX is not verified here.
 - Previews: `video/assets/previews/` (see the design review notes in [[marketing-master-log]]).
+- `revolver_reveal.job.json` renders the gun reveal at 540x960 with 8 samples, to
+  `video/assets/previews/revolver_reveal.mp4`. Its contact sheet is `revolver_reveal_sheet.png`.
+- Two rig fixes change how existing actions look, and the existing model files are unchanged:
+  the Head track axis (-Y to +Z, see Rig) and the XYZ rotation mode of the spine and head,
+  so the chest lean and head turns now take effect.

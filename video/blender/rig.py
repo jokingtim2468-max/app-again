@@ -244,7 +244,7 @@ def _add_constraints(arm, targets, poles, look, prefix):
         c.use_stretch = False
     c = pb["Head"].constraints.new("DAMPED_TRACK")
     c.target = look
-    c.track_axis = "TRACK_NEGATIVE_Y"
+    c.track_axis = "TRACK_Z"   # the face is the head bone's local +Z (world -Y at rest)
     c.influence = 0.6
 
 
@@ -371,6 +371,9 @@ def auto_rig(mesh_obj, prefix="", landmarks=None):
     _build_skeleton(arm, lm)
     targets, poles, look = _add_targets(arm, lm, prefix)
     _add_constraints(arm, targets, poles, look, prefix)
+    # pose bones default to quaternion; the motion library keys Euler angles on the spine and head
+    for name in ("Spine", "Chest", "Neck", "Head"):
+        arm.pose.bones[name].rotation_mode = "XYZ"
     method = _parent_mesh(mesh_obj, arm, lm)
     coverage = _weighted_fraction(mesh_obj)
     if coverage < 0.90:
@@ -390,7 +393,10 @@ def auto_rig(mesh_obj, prefix="", landmarks=None):
     )
     clearance = max(0.005, min(lm["arms"][k]["wrist"].z - lm["arms"][k]["hand_bottom"] for k in ("L", "R")))
     lateral = abs(lm["arms"]["L"]["shoulder"].x - lm["cx"])
-    dims = Dims(reach=reach, lateral=max(0.05, min(lateral, reach * 0.9)), clearance=clearance)
+    shoulder_up = max(0.05, sum(lm["arms"][k]["shoulder"].z for k in ("L", "R")) / 2.0 - lm["hips_z"])
+    arm_len = max((lm["arms"][k]["shoulder"] - lm["arms"][k]["wrist"]).length for k in ("L", "R"))
+    dims = Dims(reach=reach, lateral=max(0.05, min(lateral, reach * 0.9)), clearance=clearance,
+                shoulder_up=shoulder_up, arm_len=max(0.1, arm_len))
     names = {k: k for k in CENTRE_BONES}
     for side in ("L", "R"):
         for part in ARM_BONES + THUMB_BONES + FINGER_BONES:

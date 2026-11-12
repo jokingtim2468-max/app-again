@@ -101,6 +101,10 @@ def build_monkey(variant):
             _material(f"{variant}_face", pal["face"]),
             _material(f"{variant}_accent", pal["accent"], roughness=0.4)]
     obj, tris = _mesh_from_parts(f"monkey_{variant}", sp.monkey_parts(variant), mats)
+    s = float(pal.get("scale", 1.0))
+    if s != 1.0:
+        obj.scale = (s, s, s)
+    _select_only(obj)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     return obj, tris
 
@@ -131,9 +135,24 @@ def build_all(repo_root):
     return report
 
 
+def build_mother(repo_root):
+    """Export the mother monkey (a scaled brown variant) as a GLB only."""
+    obj, tris = build_monkey("mother")
+    chars = os.path.join(repo_root, "video", "assets", "characters")
+    os.makedirs(chars, exist_ok=True)
+    path = os.path.join(chars, "monkey_mother.glb")
+    export_glb(obj, path)
+    return {"tris": tris, "glb": path}
+
+
 def main():
+    """Rebuild everything. Pass --mother-only to rebuild just monkey_mother.glb."""
     repo = os.path.abspath(os.path.join(HERE, "..", ".."))
-    report = build_all(repo)
+    if "--mother-only" in sys.argv:
+        report = {"monkey_mother": build_mother(repo)}
+    else:
+        report = build_all(repo)
+        report["monkey_mother"] = build_mother(repo)
     for k, v in report.items():
         print(f"{k}: {v['tris']} tris -> {v.get('glb')}")
     return report

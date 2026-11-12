@@ -224,3 +224,81 @@ def make_ground_fn(map_meshes, exclude_objects, z_top=100.0):
         return z
 
     return ground
+
+
+# ---------------------------------------------------------------------------
+# props and muzzle flashes
+# ---------------------------------------------------------------------------
+
+FLASH_COLOR_HEX = "#FFC857"
+FLASH_STRENGTH = 30.0       # emission strength of the star plane
+FLASH_LIGHT_W = 4.0         # point light power during the flash (watts); a small source, or it blows out the face
+FLASH_FRAMES = 2            # the flash is visible for this many frames
+
+
+def attach_prop(obj, armature, bone, offset, rotation_deg):
+    """Child Of constraint to a bone. The inverse is identity, so offset and rotation are in the bone's frame."""
+    from mathutils import Matrix  # type: ignore
+    con = obj.constraints.new("CHILD_OF")
+    con.target = armature
+    con.subtarget = bone
+    con.inverse_matrix = Matrix.Identity(4)
+    obj.location = Vector(offset)
+    obj.rotation_euler = Euler(tuple(math.radians(a) for a in rotation_deg), "XYZ")
+    return obj
+
+
+def _star_mesh(name, outer, inner, points=6):
+    """A flat, faceted star in the XZ plane, facing -Y (toward the chest of a monkey facing -Y)."""
+    verts = []
+    for k in range(2 * points):
+        r = outer if k % 2 == 0 else inner
+        ang = math.pi * k / float(points)
+        verts.append((r * math.cos(ang), 0.0, r * math.sin(ang)))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], [tuple(range(len(verts)))])
+    mesh.update()
+    return mesh
+
+
+def _emission_material(name, hex_str, strength):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    h = hex_str.lstrip("#")
+    rgb = tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)) + (1.0,)
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+        bsdf.inputs["Emission Color"].default_value = rgb
+        bsdf.inputs["Emission Strength"].default_value = strength
+    return mat
+
+
+def add_muzzle_flash(gun, muzzle_local, scene_frame):
+    """Muzzle flash at the barrel tip: an emissive star plane and a point light, both on the gun.
+
+    Both are keyed on for FLASH_FRAMES frames from scene_frame and off before and after.
+    """
+    from mathutils import Matrix  # type: ignore
+    frames = [scene_frame - 1 + i for i in range(FLASH_FRAMES + 2)]
+    on = [0.0] + [1.0] * FLASH_FRAMES + [0.0]
+
+    star_mesh = _star_mesh(f"{gun.name}_flash_mesh", outer=0.085, inner=0.035)
+    star = bpy.data.objects.new(f"{gun.name}_flash", star_mesh)
+    star.data.materials.append(_emission_material(f"{gun.name}_flash_mat", FLASH_COLOR_HEX, FLASH_STRENGTH))
+    star.parent = gun
+    star.location = Vector((muzzle_local[0], muzzle_local[1] - 0.01, muzzle_local[2]))
+    bpy.context.collection.objects.link(star)
+    for axis in range(3):
+        _write_keys(star, "scale", axis, frames, on)
+
+    ld = bpy.data.lights.new(name=f"{gun.name}_flash_light", type="POINT")
+    ld.energy = 0.0
+    ld.color = (1.0, 0.7843, 0.3412)
+    ld.shadow_soft_size = 0.05
+    lo = bpy.data.objects.new(f"{gun.name}_flash_light", ld)
+    lo.parent = gun
+    lo.location = Vector((muzzle_local[0], muzzle_local[1] - 0.03, muzzle_local[2]))
+    bpy.context.collection.objects.link(lo)
+    _write_keys(ld, "energy", 0, frames, [v * FLASH_LIGHT_W for v in on])
+    return star, lo
