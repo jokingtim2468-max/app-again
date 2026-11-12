@@ -42,6 +42,12 @@ class Config:
     new_pool_watch_minutes: float = 30  # brand-new pools get a shorter look unless they heat up
     max_watch: int = 1500
     gecko_seconds: int = 60           # how often to pull new pools + bonding-curve lists
+    # Solana pump.fun coins are watched from launch, not only near migration (category LAUNCH).
+    launch_watch: bool = True
+    launch_watch_minutes: float = 20  # first look at a new curve coin; extended while it keeps scoring
+    launch_max_minutes: float = 120   # hard limit on one launch watch
+    max_launch_watch: int = 300       # most launch coins watched at once (bounds API calls)
+    launch_min_buys: int = 3          # buy transactions in its first 5 minutes needed to be watched
 
     # Hard filters: a token failing any of these is never called
     min_liquidity_usd: float = 15_000

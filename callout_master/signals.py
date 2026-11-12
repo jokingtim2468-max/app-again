@@ -170,7 +170,10 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
         ev.rejected = "no price"
     elif s["liq"] < cfg.min_liquidity_usd and not s["curve"]:
         ev.rejected = f"liquidity ${s['liq']:,.0f} too low"
-    elif not cfg.min_market_cap_usd <= s["mcap"] <= cfg.max_market_cap_usd:
+    elif not (cfg.min_market_cap_usd <= s["mcap"] or (s["curve"] and s["mcap"] > 0)) \
+            or s["mcap"] > cfg.max_market_cap_usd:
+        # A pump.fun curve coin starts far below the floor (a fresh launch is ~$4k-$12k), so curve
+        # coins are exempt from the minimum; the maximum still applies.
         ev.rejected = f"market cap ${s['mcap']:,.0f} out of range"
     elif fake_volume(s["v24h"], s["mcap"], s["age_h"], cfg.min_daily_volume_pct_of_mcap):
         ev.rejected = (f"fake-looking: ${s['v24h']:,.0f} daily volume on "

@@ -269,22 +269,38 @@ def movers(index: int, chains: list[str], fetch=get_json) -> tuple[str, list[str
     return chain, out
 
 
+# Pages of the new-pools list read per chain. Solana carries every pump.fun launch, so two pages
+# (40 pools) are read per tick rather than one: a busy minute is not cut off at the first 20.
+NEW_POOL_PAGES = {"solana": 2}
+
+
 def new_pools(chain: str, fetch=get_json) -> list[dict]:
-    """Pools created in the last few minutes on a chain: [{address, dex, bonding}]."""
+    """Pools created in the last few minutes on a chain: [{address, dex, bonding}]. When GeckoTerminal
+    sends the 5-minute trade counts, buys5 / sells5 are added (a pump.fun curve coin's first buyers)."""
     net = GECKO_NETWORKS.get(chain)
     if not net:
         return []
-    try:
-        data = fetch(f"{GECKO}/networks/{net}/new_pools?page=1").get("data") or []
-    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
-        return []
-    out = []
-    for pool in data:
-        rel = pool.get("relationships") or {}
-        token = (((rel.get("base_token") or {}).get("data") or {}).get("id") or "").partition("_")[2]
-        dex = ((rel.get("dex") or {}).get("data") or {}).get("id") or ""
-        if token:
-            out.append({"address": token, "dex": dex, "bonding": dex in BONDING_GECKO_DEXES})
+    out, seen = [], set()
+    for page in range(1, NEW_POOL_PAGES.get(chain, 1) + 1):
+        try:
+            data = fetch(f"{GECKO}/networks/{net}/new_pools?page={page}").get("data") or []
+        except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+            break
+        for pool in data:
+            rel = pool.get("relationships") or {}
+            token = (((rel.get("base_token") or {}).get("data") or {}).get("id") or "").partition("_")[2]
+            dex = ((rel.get("dex") or {}).get("data") or {}).get("id") or ""
+            if not token or token in seen:
+                continue
+            seen.add(token)
+            item = {"address": token, "dex": dex, "bonding": dex in BONDING_GECKO_DEXES}
+            m5 = (((pool.get("attributes") or {}).get("transactions") or {}).get("m5") or {})
+            if isinstance(m5, dict) and "buys" in m5:
+                try:
+                    item["buys5"], item["sells5"] = int(m5.get("buys") or 0), int(m5.get("sells") or 0)
+                except (TypeError, ValueError):
+                    pass
+            out.append(item)
     return out
 
 

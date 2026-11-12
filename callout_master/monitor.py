@@ -74,6 +74,7 @@ class Monitor:
         self.prev: dict[tuple[str, str], dict] = {}         # token -> previous snapshot
         self.rug: dict[str, dict | None] = {}               # solana address -> rugcheck summary
         self.was_bonding: set[tuple[str, str]] = set()      # seen on a launchpad curve
+        self.launch_since: dict[tuple[str, str], float] = {}  # pump.fun coin -> when its launch watch began
         self.migrated_seen: set[tuple[str, str]] = set()
         self.near_alerted: set[str] = set()
         self.near: list[dict] = []                          # current about-to-migrate list
@@ -101,6 +102,31 @@ class Monitor:
         key = (chain, addr)
         self.watch[key] = max(self.watch.get(key, 0), now + seconds)
         self.tags.setdefault(key, set()).add(tag)
+
+    def _launch_count(self, now: float) -> int:
+        return sum(1 for k, t in self.watch.items() if t > now and k in self.launch_since)
+
+    def _admit_launch(self, chain: str, pool: dict, now: float) -> None:
+        """A pump.fun coin just launched: watch it from launch for a short look. Each coin is admitted
+        once (no re-admission after its window), only with early buying, and never past max_launch_watch."""
+        cfg, addr = self.cfg, pool["address"]
+        key = (chain, addr)
+        if key in self.launch_since:
+            return
+        if (pool.get("buys5") or 0) < cfg.launch_min_buys:
+            self.decisions.skip(addr, "pump.fun launch: too few buys in its first 5 minutes to watch yet", now)
+            return
+        if self.watch.get(key, 0) <= now and self._launch_count(now) >= cfg.max_launch_watch:
+            self.decisions.skip(addr, f"launch watch full ({cfg.max_launch_watch} coins): not watched", now)
+            return
+        self.launch_since[key] = now
+        self._watch(chain, addr, cfg.launch_watch_minutes * 60, "launch", now)
+
+    def _extend_launch(self, key: tuple[str, str], now: float) -> None:
+        """A launch coin still scoring 40+ keeps its watch, up to launch_max_minutes from launch."""
+        until = min(now + self.cfg.launch_watch_minutes * 60,
+                    self.launch_since[key] + self.cfg.launch_max_minutes * 60)
+        self.watch[key] = max(self.watch.get(key, 0), until)
 
     @staticmethod
     def _parallel(jobs: dict) -> dict:
@@ -156,12 +182,15 @@ class Monitor:
             for chain in cfg.chains:
                 for pool in got.get("new:" + chain) or []:
                     if pool["bonding"]:
-                        self.was_bonding.add((chain, pool["address"]))  # watched via the curve list instead
-                        if chain == "solana":
-                            why = f"on its bonding curve: not watched until {cfg.near_migration_pct:g}% full"
+                        self.was_bonding.add((chain, pool["address"]))
+                        if chain == "solana" and cfg.launch_watch:
+                            self._admit_launch(chain, pool, now)
                         else:
-                            why = f"on a {chain} bonding curve: only Solana curves are tracked"
-                        self.decisions.skip(pool["address"], why, now)
+                            if chain == "solana":
+                                why = f"on its bonding curve: not watched until {cfg.near_migration_pct:g}% full"
+                            else:
+                                why = f"on a {chain} bonding curve: only Solana curves are tracked"
+                            self.decisions.skip(pool["address"], why, now)
                     else:
                         self._watch(chain, pool["address"], cfg.new_pool_watch_minutes * 60, "new", now)
             # coins already running that nobody boosted: trending + top-volume pools, one list a tick
@@ -207,6 +236,8 @@ class Monitor:
             self.watch = {k: self.watch[k] for k in keep}
         self.tags = {k: v for k, v in self.tags.items() if k in self.watch}
         self.prev = {k: v for k, v in self.prev.items() if k in self.watch}
+        # kept for a day so a coin already given its launch look is not admitted again
+        self.launch_since = {k: t for k, t in self.launch_since.items() if now - t < 86400}
         return sent
 
     def _near_migration(self, now: float) -> list[str]:
@@ -307,6 +338,8 @@ class Monitor:
                     ev = signals.evaluate(pair, self.prev.get(key), self.rug[addr], *args[3:])
                     if self.rug[addr] is None:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
+                if key in self.launch_since and ev.category == "BONDING":
+                    ev.category = "LAUNCH"   # a pump.fun curve coin watched from its launch
                 self.prev[key] = snap
                 level = level_of(ev)
                 shadow = None
@@ -332,8 +365,13 @@ class Monitor:
                                       sorted(self.tags.get(key, ())), now, holders=holders)
                 if not level and not ev.rejected:
                     self.decisions.skip(addr, f"score under the call line ({cfg.callout_score:g})", now)
+                if ev.rejected and key in self.launch_since:
+                    self.decisions.skip(addr, f"launch: rejected - {ev.rejected}", now)
                 if ev.score >= 40 and not ev.rejected:  # heating up: keep watching it longer
-                    self._watch(chain, addr, 2 * 3600, "hot", now)
+                    if key in self.launch_since:
+                        self._extend_launch(key, now)   # launch coins keep the short, capped window
+                    else:
+                        self._watch(chain, addr, 2 * 3600, "hot", now)
                 if addr in self.new_bags:  # you bought this in your own wallet
                     self.new_bags.discard(addr)
                     sent.append(self._record_bag(chain, addr, pair, snap, now))

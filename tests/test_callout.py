@@ -2578,5 +2578,130 @@ class MissedCallsTests(unittest.TestCase):
         self.assertIn("sell when 5m sellers", res["describe"])
 
 
+class PumpLaunchTests(unittest.TestCase):
+    """Solana pump.fun coins are watched from launch (category LAUNCH), not only near migration."""
+
+    def launch_pair(self, addr="LAUNCH1", sym="PUMP", age_min=3, liq=0, mcap=12_000, buys=60, sells=15,
+                    v1h=20_000, c5=20, c1h=20):
+        # A curve coin as DexScreener reports it: dexId pumpfun, no liquidity (estimated from market cap)
+        return pair(dexId="pumpfun", baseToken={"address": addr, "symbol": sym, "name": sym},
+                    priceUsd="0.00003", marketCap=mcap, liquidity={"usd": liq},
+                    pairCreatedAt=(time.time() - age_min * 60) * 1000, boosts={"active": 0},
+                    volume={"m5": 6000, "h1": v1h, "h6": v1h, "h24": v1h},
+                    txns={"m5": {"buys": buys, "sells": sells}, "h1": {"buys": buys, "sells": sells}},
+                    priceChange={"m5": c5, "h1": c1h, "h6": c1h, "h24": c1h})
+
+    @staticmethod
+    def launch_pool(addr, buys5=40, sells5=10):
+        return {"address": addr, "dex": "pump-fun", "bonding": True, "buys5": buys5, "sells5": sells5}
+
+    def monitor(self, d, src, **cfg):
+        m = Monitor(Config(**cfg), Path(d), src=src)
+        m._say = lambda text, **kw: (m.log.appendleft({"time": 0, "text": text}), text)[1]
+        return m
+
+    def test_fresh_launch_with_strong_buys_is_watched_and_called(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = LaunchSource({"LAUNCH1": self.launch_pair()}, [self.launch_pool("LAUNCH1")])
+            m = self.monitor(d, src)
+            out = m.poll()  # one poll: found on the new-pools feed, watched, scored, called
+            self.assertIn(("solana", "LAUNCH1"), m.watch)
+            self.assertIn("launch", m.tags[("solana", "LAUNCH1")])
+            self.assertTrue(any("[LAUNCH]" in s for s in out), out)
+            call = m.state["callouts"][0]
+            self.assertEqual((call["address"], call["category"]), ("LAUNCH1", "LAUNCH"))
+
+    def test_weak_launch_is_scored_but_not_called(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            weak = self.launch_pair("WEAK", buys=12, sells=40, c5=-6, c1h=-10, v1h=400)
+            m = self.monitor(d, LaunchSource({"WEAK": weak}, [self.launch_pool("WEAK", buys5=5)]))
+            out = m.poll()
+            self.assertEqual(m.state["callouts"], [])
+            self.assertFalse([s for s in out if "BUY" in s])
+            self.assertLess(m.state["radar"][0]["score"], m.cfg.callout_score)
+            self.assertEqual(m.decisions.last_skip.get("WEAK"), f"score under the call line ({m.cfg.callout_score:g})")
+
+    def test_launch_without_early_buys_is_not_watched(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.monitor(d, LaunchSource({"QUIET": self.launch_pair("QUIET")},
+                                             [self.launch_pool("QUIET", buys5=1)]))
+            m.poll()
+            self.assertNotIn(("solana", "QUIET"), m.watch)
+            self.assertIn("too few buys", m.decisions.last_skip["QUIET"])
+
+    def test_launch_watch_cap_holds(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            names = [f"L{i}" for i in range(5)]
+            src = LaunchSource({n: self.launch_pair(n) for n in names}, [self.launch_pool(n) for n in names])
+            m = self.monitor(d, src, max_launch_watch=2)
+            m.poll()
+            self.assertEqual(len(m.launch_since), 2)
+            self.assertEqual(m._launch_count(time.time()), 2)
+            full = [a for a, why in m.decisions.last_skip.items() if why.startswith("launch watch full")]
+            self.assertEqual(len(full), 3)
+
+    def test_zero_liquidity_curve_coin_is_not_rejected_as_too_thin(self):
+        ev = signals.evaluate(self.launch_pair("CURVE", liq=0, mcap=5_000), None, None, Config())
+        self.assertEqual(ev.rejected, "")
+        self.assertGreater(ev.score, 0)
+        self.assertTrue(any("bonding curve" in w for w in ev.warnings), ev.warnings)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.monitor(d, LaunchSource({"CURVE": self.launch_pair("CURVE", liq=0, mcap=5_000)},
+                                             [self.launch_pool("CURVE")]))
+            m.poll()
+            self.assertIn(("solana", "CURVE"), m.launch_since)            # admitted to the launch watch
+            self.assertNotIn("liquidity", m.decisions.last_skip.get("CURVE", ""))
+
+    def test_launch_near_miss_goes_to_shadow_book(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.monitor(d, LaunchSource({"LAUNCH1": self.launch_pair()}, [self.launch_pool("LAUNCH1")]),
+                             callout_score=80)  # the fixture scores ~76: just under this line
+            out = m.poll()
+            self.assertEqual(m.state["callouts"], [])
+            self.assertFalse([s for s in out if "BUY" in s])
+            shadow = m.shadow.last_callout("solana", "LAUNCH1")
+            self.assertIsNotNone(shadow)
+            self.assertEqual(shadow["category"], "LAUNCH")
+
+    def test_launch_watch_extends_while_scoring_but_is_capped(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.monitor(d, LaunchSource({"LAUNCH1": self.launch_pair()}, [self.launch_pool("LAUNCH1")]))
+            m.poll()
+            key = ("solana", "LAUNCH1")
+            now = time.time()
+            m.launch_since[key] = now - 119 * 60          # nearly at its 120-minute limit, still scoring
+            m.watch[key] = m.launch_since[key] + 120 * 60  # as the capped watch would have left it
+            m.poll()
+            self.assertLessEqual(m.watch[key], m.launch_since[key] + m.cfg.launch_max_minutes * 60 + 1)
+            self.assertGreater(m.watch[key], time.time())
+            m._extend_launch(key, now)                     # extending never passes the limit either
+            self.assertLessEqual(m.watch[key], m.launch_since[key] + m.cfg.launch_max_minutes * 60 + 1)
+            self.assertIn("launch", m.tags[key])
+
+    def test_launch_watch_can_be_switched_off(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.monitor(d, LaunchSource({"LAUNCH1": self.launch_pair()}, [self.launch_pool("LAUNCH1")]),
+                             launch_watch=False)
+            m.poll()
+            self.assertNotIn(("solana", "LAUNCH1"), m.watch)
+            self.assertIn("not watched until", m.decisions.last_skip["LAUNCH1"])
+
+
+class LaunchSource(FakeSource):
+    """A source whose new pump.fun launches and their DexScreener pairs are set per test."""
+    def __init__(self, pairs, pools):
+        super().__init__()
+        self.pairs, self.pools = pairs, pools
+
+    def discover(self, chains):
+        return {}
+
+    def fetch_pairs(self, chain, addrs):
+        return {a: self.pairs[a] for a in addrs if a in self.pairs}
+
+    def rugcheck_report(self, addr):
+        return {}
+
+
 if __name__ == "__main__":
     unittest.main()

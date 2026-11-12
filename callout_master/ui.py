@@ -247,6 +247,7 @@ main.off{display:none}
 .b-MIGRATED,.b-MIGRATION{color:var(--violet);background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.3)}
 .b-BONDING,.b-PRE-MIGRATION,.b-NEWS{color:var(--trim);background:var(--trim-bg);border-color:rgba(245,158,11,.3)}
 .b-MY{color:var(--text);background:var(--raised)}
+.b-LAUNCH{color:var(--muted);background:transparent;border-color:var(--border-strong)}
 .score{margin-left:auto;font:600 13px var(--mono)}
 .bar{height:3px;background:var(--surface2);border-radius:2px;margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--dim)}
