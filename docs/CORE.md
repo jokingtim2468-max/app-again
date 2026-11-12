@@ -19,8 +19,9 @@ const core = createCore({ dataDir, logger? });
 - Triggers do not start by themselves. Call `core.remote.resume()` (starts the listeners only if `remoteAgentEnabled`) or `core.announce.triggers.start()`.
 - `core.dispose()` stops the listeners. It does not change `remoteAgentEnabled`.
 - `createCore` options for tests: `voice` (a fake transcriber), `discordClientFactory` (a fake discord.js client), `fetchImpl`.
+- `createCore` options for video: `videoRoot` (the folder holding `blender/run.py`; the shell passes the unpacked path when packaged) and `onVideoEvent` (receives render progress).
 
-Top-level keys: `logger`, `store`, `llm`, `leads`, `scoring`, `drafts`, `announce`, `conversations`, `skills`, `agent`, `remote`, `voice`, `extractors`, `dispose`.
+Top-level keys: `logger`, `store`, `llm`, `leads`, `scoring`, `drafts`, `announce`, `conversations`, `skills`, `agent`, `remote`, `voice`, `video`, `extractors`, `dispose`.
 
 ## Safety rules (apply to every service)
 - The app never auto-DMs anyone. Nothing sends on its own: a message goes out only when the owner asks for it.
@@ -139,6 +140,45 @@ Markdown files with YAML frontmatter: `id`, `name`, `description`, `default: tru
 - `core.voice.transcribe(buffer, {mime, filename})`, `core.voice.status()`, `core.voice.warmup()`.
 - Settings: `whisperModel` (default `onnx-community/whisper-base`), `whisperLanguage` (default `auto`).
 
+## video (monkey clips)
+Plans a shot list with the local AI, renders it with Blender 5.0 in the background, and adds captions and platform exports with ffmpeg. Code: `src/core/video/`. The Blender pipeline is in `video/blender/` (its interface is in [[#video-blender-interface]]).
+
+Modules:
+- `director.js`: `planVideo({prompt, format, characters, mapInfo, llm})`. The LLM answers with JSON only (`format: 'json'`). Every plan is validated against the shot rules; the LLM gets the problems back and may repair up to 2 times. If Ollama is down, or the plan still fails, a deterministic template plan is used and `fallbackReason` says why. Characters are monkeys with no legs: the rules tell the model to use arm locomotion only.
+- `jobs.js`: `buildJobs(plan, {mapPath, videosDir})` returns one job per format. For `both`, the plan is made to the 16:9 length (60-90 s) and the 9:16 job is cut from it (middle shots dropped, the hook and last shot kept) to 15-45 s. `validateJob` checks a job against `job.schema.json` and the Blender action rules before render.
+- `renderer.js`: `render(job, onProgress)` spawns Blender headless (`--background --python video/blender/run.py -- --job <file>`) and parses `PROGRESS <0-100> <message>` lines. One render at a time (a queue). `cancel(id)` removes a queued job or kills a running one and deletes the partial output. The job id is the output file name, `<id>.mp4`. Blender is found in `blenderPath`, then the usual install folders, then `blender` on PATH.
+- `mapInfo.js`: reads the map's bounding box for the planner (`.glb`, `.gltf`, `.obj`). The box is converted to Blender's frame (Z up). Unreadable or FBX maps use default bounds and a warning. Node transforms are not applied, so the box is approximate.
+- `ffmpeg.js`: `probe`, `captionVideo` (ASS subtitles burned in with the libass `subtitles` filter, bold, bottom-centered, 30% of the height above the bottom for vertical clips), `exportForPlatform` (exact frame size; letterboxed when the aspect differs). The Linux ffmpeg-static build has no `drawtext`, so captions use ASS.
+- `index.js`: `createVideo(...)`, the service behind `core.video`. Records are kept in `dataDir/videos/videos.json`.
+
+Files under `dataDir/videos`: `plans/<planId>.json` (the validated shot list), `jobs/<id>.json` (the Blender job), `<id>.mp4` (renders and captioned copies), `exports/<id>-<platform>.mp4`.
+
+API (`core.video`, all async):
+- `plan({prompt, format})` → `{planId, format, jobs:[{format, seconds}], shotLines, source: 'llm'|'template', fallbackReason, warnings, needsConfirmation: true}`. Saves the plan; renders nothing. `format` is `9:16`, `16:9` or `both`, and defaults to `defaultVideoFormat`.
+- `renderPlan(planId, {notify?})` → `{planId, jobs: [records]}`. Queues one render per job and returns at once. Refused when no map is set, when the map changed since planning, or while the plan is already rendering.
+- `list({kind?})`, `status(id)` (adds `queue`), `cancel(id)`, `remove(id)` (refused while active; deletes the files).
+- `addCaptions(videoId, lines)`: lines are strings (spread evenly) or `{text, start, end}` in seconds. Makes a new captioned copy (max 12 lines).
+- `exportForPlatform(videoId, 'tiktok' | 'youtube_shorts' | 'youtube')` → `{path, width, height, seconds, warnings}`. TikTok and Shorts are 1080x1920; YouTube is 1920x1080.
+- `readiness()`: Blender (found, verified, path), render script present, ffmpeg present, map source and warnings, monkeys, default format, queue.
+- Record: `{id, kind: 'render'|'captioned', planId, sourceId, title, format, seconds, status: queued|rendering|done|failed|cancelled, progress, message, output, bytes, error, notify, createdAt, updatedAt}`.
+- Progress: `createCore({onVideoEvent})` receives `{type:'record', record}` on every change. The Electron shell forwards these to the renderer as `video:progress`.
+- `dispose()` cancels running renders and waits for the pending writes.
+
+Remote owners: when a render started from Telegram or Discord finishes, the mp4 is sent back to the owner. Telegram `sendVideo` takes up to 50 MB; a Discord DM attachment takes up to 25 MB. Larger files, and failures, get a text note with the local path.
+
+Agent tools (see the `agent` section):
+- `make_video {prompt, format}` plans only. It returns the shot list and asks for confirmation.
+- `render_video {planId}` renders only when the owner's latest message is a yes (the same check as the Discord sends). Otherwise it returns `{error, needsConfirmation: true}` and nothing is queued.
+- `video_status {jobId}`.
+
+Settings: `blenderPath` (empty = autodetect), `mapPath` (the map exported from Unity), `characterModels` (`[{id, path}]`, up to 8; ids match `^[a-z][a-z0-9_]{0,31}$`), `defaultVideoFormat` (`9:16` by default; `16:9`; `both`).
+
+<a id="video-blender-interface"></a>
+### Blender interface and checks in use
+- Job JSON: `{format, map, characters:[{id, model, start}], shots:[{duration, camera:{type, target}, actions:[{character, action, params}]}], output}`, as in `video/blender/job.schema.json`. The tests validate generated jobs with that schema's `schema_check.py` when Python 3 is available.
+- Positions are metres, Z up. A character's `start` is the floor point under its root.
+- Actions and params follow `video/blender/motion.py`. The planner uses `climb {target, height}` as the spec describes. The job sends climb as `{points: [target]}`, because `motion.validate_action` requires `points` and rejects `target`/`height`. `height` is checked against the map and not sent. This needs confirming with the Blender side.
+
 ## Settings added for the remote agent
 `discordBotToken`, `discordOwnerUserId`, `discordAnnounceChannelId`, `discordGuildId`, `remoteAgentEnabled` (default false), `whisperModel`, `whisperLanguage`. `discordBotToken` is redacted in logs and in `get_settings`.
 
@@ -150,3 +190,5 @@ node --test test/*.test.js
 ```
 
 `test/helpers.js` holds a fake Ollama server and temp-dir helpers. `test/remote.test.js` and `test/agent-remote.test.js` cover the gateway (text, voice, lock), the owner checks for Telegram and Discord, the DM confirmation rules, `post_announcement` and the follow-up question. They use fake Discord clients and fake transcribers, so they need no network.
+
+Video tests (no Blender, no network): `test/video-director.test.js` (validation, repair, fallback, "both", the Blender schema check), `test/video-renderer.test.js` (PROGRESS parsing, the queue, cancel, failures; a fake Blender is a small Node script), `test/video-service.test.js` (map bounds, settings rules, captions and exports with a real ffmpeg when it is available, the render lifecycle, delivery, restart recovery, and the chat's yes gate). Shared helpers are in `test/video-helpers.js`.

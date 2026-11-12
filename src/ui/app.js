@@ -914,6 +914,7 @@
     drafts: { refresh: () => Drafts.refresh() },
     announcements: { refresh: () => Announcements.refresh() },
     skills: { refresh: () => MM.skills && MM.skills.refresh() },
+    video: { refresh: () => MM.video && MM.video.refresh() },
     settings: { refresh: () => Settings.refresh() },
     logs: { refresh: () => Logs.refresh() },
   };

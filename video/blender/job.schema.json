@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monkee-video-job.schema.json",
+  "title": "Monkee Mystery promo render job",
+  "description": "One render job for run.py. Positions are Blender world units in metres, Z up. start is the ground point under the character's root (hips). Validated with a subset of JSON Schema (see schema_check.py and test/video-blender.test.js).",
+  "type": "object",
+  "required": ["format", "map", "characters", "shots", "output"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "description": "Output preset: 9:16 = 1080x1920, 16:9 = 1920x1080.",
+      "enum": ["9:16", "16:9"]
+    },
+    "fps": {
+      "description": "Frame rate. Only 30 is supported by the presets.",
+      "enum": [30],
+      "default": 30
+    },
+    "engine": {
+      "description": "Render engine. eevee is the default. cycles is the CPU fallback for hosts where EEVEE has no GPU context.",
+      "enum": ["eevee", "cycles"],
+      "default": "eevee"
+    },
+    "map": {
+      "description": "Path to the map file (.glb, .gltf, .fbx or .obj), relative to the repo root or absolute.",
+      "type": "string",
+      "minLength": 1
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "model", "start"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Short handle used by shots[].actions[].character.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "model": {
+            "description": "Path to a character file (.glb, .fbx or .obj). Must be a legless monkey mesh.",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "description": "Ground point [x, y, z] under the root. Its z is the ground height.",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "number" }
+          },
+          "facing": {
+            "description": "Start heading in degrees about +Z. 0 means the chest faces -Y.",
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360,
+            "default": 0
+          }
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["duration", "camera", "actions"],
+        "additionalProperties": false,
+        "properties": {
+          "duration": {
+            "description": "Shot length in seconds.",
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 120
+          },
+          "camera": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": ["wide", "follow", "orbit", "closeup", "pov"]
+              },
+              "target": {
+                "description": "A character id, or a [x, y, z] point. Defaults to the first character.",
+                "anyOf": [
+                  { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+                  { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } }
+                ]
+              },
+              "distance": {
+                "description": "Camera distance from the target in metres. Defaults depend on the shot type.",
+                "type": "number",
+                "minimum": 0.3,
+                "maximum": 100
+              },
+              "height": {
+                "description": "Camera height above the target in metres.",
+                "type": "number",
+                "minimum": -5,
+                "maximum": 20
+              },
+              "lag": {
+                "description": "follow only: spring stiffness. Higher values track more tightly.",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 400
+              },
+              "handheld": {
+                "description": "pov and follow only: strength of the handheld noise, 0 to 1.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "orbit_degrees": {
+                "description": "orbit only: how far the camera swings around the target during the shot.",
+                "type": "number",
+                "minimum": -720,
+                "maximum": 720
+              }
+            }
+          },
+          "actions": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": ["character", "action"],
+              "additionalProperties": false,
+              "properties": {
+                "character": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                "action": {
+                  "enum": [
+                    "idle",
+                    "arm_swing_locomotion",
+                    "climb",
+                    "jump_fling",
+                    "look_around",
+                    "wave",
+                    "scared_recoil",
+                    "celebrate"
+                  ]
+                },
+                "start": {
+                  "description": "Seconds into the shot when the action begins. Defaults to when the character's previous action ends.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "params": {
+                  "description": "Action parameters. See docs/VIDEO-PIPELINE.md for each action's fields. Checked again by motion.validate_action.",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "description": "Path of the mp4 to write. Frames go to a sibling folder and are deleted unless keep_frames is true.",
+      "type": "string",
+      "pattern": "\\.mp4$"
+    },
+    "keep_frames": {
+      "type": "boolean",
+      "default": false
+    },
+    "preview_scale": {
+      "description": "Scale factor for previews (0.25 to 1). 1 renders the full preset size.",
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 1,
+      "default": 1
+    }
+  }
+}

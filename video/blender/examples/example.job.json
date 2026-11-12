@@ -1,0 +1,38 @@
+{
+  "format": "9:16",
+  "fps": 30,
+  "engine": "eevee",
+  "map": "video/assets/maps/test_map.glb",
+  "characters": [
+    { "id": "brown", "model": "video/assets/characters/monkey_brown.glb", "start": [-1.5, -1.0, 0.0], "facing": 0 },
+    { "id": "mystery", "model": "video/assets/characters/monkey_mystery.glb", "start": [1.2, -2.2, 0.0], "facing": 0 }
+  ],
+  "shots": [
+    {
+      "duration": 3.0,
+      "camera": { "type": "wide", "target": [0, -0.5, 0.8] },
+      "actions": [
+        { "character": "brown", "action": "arm_swing_locomotion", "params": { "to": [0.5, -1.0, 0.0] } },
+        { "character": "mystery", "action": "idle", "params": { "duration": 3.0 } }
+      ]
+    },
+    {
+      "duration": 3.5,
+      "camera": { "type": "follow", "target": "brown", "distance": 3.0, "height": 1.1, "lag": 60 },
+      "actions": [
+        { "character": "brown", "action": "arm_swing_locomotion", "params": { "to": [3.2, -1.0, 0.0], "speed": 1.4 } },
+        { "character": "mystery", "action": "jump_fling", "start": 0.4, "params": { "to": [2.4, -2.6, 0.0], "height": 0.7, "duration": 1.4 } }
+      ]
+    },
+    {
+      "duration": 2.5,
+      "camera": { "type": "closeup", "target": "mystery" },
+      "actions": [
+        { "character": "mystery", "action": "celebrate", "params": { "duration": 2.4, "cycles": 2 } },
+        { "character": "brown", "action": "look_around", "params": { "duration": 2.4 } }
+      ]
+    }
+  ],
+  "output": "video/render/example.mp4",
+  "keep_frames": false
+}

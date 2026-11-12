@@ -11,8 +11,12 @@ const STRING_SETTINGS = [
   'gameName', 'gamePitch', 'ollamaUrl', 'ollamaModel', 'youtubeApiKey', 'discordWebhookUrl',
   'telegramBotToken', 'telegramOwnerChatId', 'telegramChannelId', 'allowedEmailSender',
   'discordBotToken', 'discordOwnerUserId', 'discordAnnounceChannelId', 'discordGuildId',
-  'whisperModel', 'whisperLanguage'
+  'whisperModel', 'whisperLanguage', 'blenderPath', 'mapPath'
 ];
+const VIDEO_FORMATS = ['9:16', '16:9', 'both'];
+// Same rule as job.schema.json (characters[].id), so a saved id is always valid for Blender.
+const CHARACTER_ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
+const MAX_CHARACTER_MODELS = 8;
 
 function defaultSettings() {
   return {
@@ -36,8 +40,29 @@ function defaultSettings() {
     remoteAgentEnabled: false,
     whisperModel: 'onnx-community/whisper-base',
     whisperLanguage: 'auto',
+    blenderPath: '',
+    mapPath: '',
+    characterModels: [],
+    defaultVideoFormat: '9:16',
     keywords: ['roblox horror', 'mystery game', 'indie game', 'monkey game']
   };
+}
+
+// [{id, path}]: the monkey models the video planner can cast. At most 20, ids unique.
+function sanitizeCharacterModels(list) {
+  if (!Array.isArray(list)) throw new Error('characterModels must be an array');
+  if (list.length > MAX_CHARACTER_MODELS) throw new Error(`at most ${MAX_CHARACTER_MODELS} character models`);
+  const seen = new Set();
+  return list.map((c) => {
+    if (!isPlainObject(c)) throw new Error('each character model needs an id and a path');
+    const id = String(c.id ?? '').trim();
+    const file = String(c.path ?? '').trim();
+    if (!CHARACTER_ID_RE.test(id)) throw new Error(`invalid character id: ${id || '(empty)'} (lowercase letters, digits and _, starting with a letter)`);
+    if (!file || file.length > 1000) throw new Error(`character ${id} needs a model file`);
+    if (seen.has(id)) throw new Error(`duplicate character id: ${id}`);
+    seen.add(id);
+    return { id, path: file };
+  });
 }
 
 function normalizeKeywords(list) {
@@ -75,6 +100,12 @@ function sanitizeSettingsPatch(patch) {
   if ('remoteAgentEnabled' in patch) {
     out.remoteAgentEnabled = patch.remoteAgentEnabled === true || patch.remoteAgentEnabled === 'true';
   }
+  if ('defaultVideoFormat' in patch) {
+    const v = String(patch.defaultVideoFormat ?? '').trim();
+    if (!VIDEO_FORMATS.includes(v)) throw new Error('defaultVideoFormat must be 9:16, 16:9 or both');
+    out.defaultVideoFormat = v;
+  }
+  if ('characterModels' in patch) out.characterModels = sanitizeCharacterModels(patch.characterModels);
   if ('keywords' in patch) out.keywords = normalizeKeywords(patch.keywords);
   if ('smtp' in patch) out.smtp = sanitizeMail(patch.smtp, ['host', 'user', 'pass', 'from']);
   if ('imap' in patch) out.imap = sanitizeMail(patch.imap, ['host', 'user', 'pass']);

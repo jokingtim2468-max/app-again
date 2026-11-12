@@ -18,13 +18,19 @@ const { createGateway } = require('./remote/gateway');
 const { createTelegramBot } = require('./remote/telegramBot');
 const { createDiscordBot } = require('./remote/discordBot');
 const { createRemote } = require('./remote');
+const { createVideo } = require('./video');
 
 const childOf = (logger, scope) => (logger && typeof logger.child === 'function' ? logger.child(scope) : logger);
+// Upload limits for finished videos sent back to the owner in chat.
+const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024;
+const DISCORD_FILE_MAX = 25 * 1024 * 1024;
 
 // Creates every core service. All service methods are async and return JSON-serializable data.
 // Triggers are not started here: call core.remote.resume() or core.announce.triggers.start() from the shell.
 // Options for tests: voice (a transcriber), discordClientFactory (a fake discord.js client), fetchImpl.
-function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOverride, discordClientFactory } = {}) {
+// Video options: videoRoot (the folder holding blender/run.py; the shell passes the unpacked path when
+// packaged), onVideoEvent (receives {type:'record', record} as renders progress; the shell forwards it).
+function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOverride, discordClientFactory, videoRoot, onVideoEvent } = {}) {
   if (!dataDir || typeof dataDir !== 'string') throw new Error('createCore: dataDir is required');
   fs.mkdirSync(dataDir, { recursive: true });
 
@@ -80,10 +86,55 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOv
     onTelegramOwnerMessage: (msg) => telegramBot.handleOwnerMessage(msg)
   });
 
+  // Finished renders for remote owners go back to the owner's chat; too-large files get a note with the path.
+  async function fileSize(file) {
+    try { return (await fs.promises.stat(file)).size; } catch (_) { return 0; }
+  }
+  async function deliverVideo(record) {
+    const s = await getSettings();
+    const channel = record.notify && record.notify.channel;
+    const done = record.status === 'done';
+    const size = done ? await fileSize(record.output) : 0;
+    const note = done
+      ? `Video ready: ${record.title}`
+      : `Video ${record.status}: ${record.error || record.message || ''}`.trim();
+    if (channel === 'telegram') {
+      if (done && size > 0 && size <= TELEGRAM_VIDEO_MAX) {
+        const r = await telegram.sendOwnerVideo(record.output, note);
+        if (r.ok) return;
+      }
+      const why = done && size > TELEGRAM_VIDEO_MAX ? ' It is too large for Telegram (50 MB max).' : '';
+      await telegram.sendOwner(done ? `${note}.${why} Saved at: ${record.output}` : note);
+      return;
+    }
+    if (channel === 'discord') {
+      if (!s.discordOwnerUserId || !discordBot.isOnline()) return;
+      if (done && size > 0 && size <= DISCORD_FILE_MAX) {
+        try {
+          await discordBot.sendFileDM(s.discordOwnerUserId, record.output, note);
+          return;
+        } catch (_) { /* fall through to the note */ }
+      }
+      const why = done && size > DISCORD_FILE_MAX ? ' It is too large to attach (25 MB max).' : '';
+      await discordBot.sendDM(s.discordOwnerUserId, done ? `${note}.${why} Saved at: ${record.output}` : note);
+    }
+  }
+
+  // Video: plans, Blender renders, captions and exports (see src/core/video).
+  const video = createVideo({
+    dataDir,
+    videoRoot,
+    getSettings,
+    llm,
+    logger: childOf(baseLogger, 'video'),
+    onEvent: onVideoEvent,
+    deliver: (record) => deliverVideo(record)
+  });
+
   const conversations = createConversations({ dataDir, logger: childOf(baseLogger, 'conversations') });
   const skills = createSkills({ dataDir, logger: childOf(baseLogger, 'skills') });
   const agent = createAgent({
-    store, llm, getSettings, conversations, skills, leads, drafts, triggers,
+    store, llm, getSettings, conversations, skills, leads, drafts, triggers, video,
     remote: { discord: discordBot },
     logger: childOf(baseLogger, 'agent')
   });
@@ -213,11 +264,26 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOv
     },
     // Optional speech-to-text (src/core/voice). status() reports available:false when it is missing.
     voice: voiceApi,
+    // Monkey videos: plan (shot list, no render), renderPlan (queues Blender jobs), list/status/cancel/remove,
+    // addCaptions and exportForPlatform (ffmpeg), readiness (what is set up). See docs/CORE.md.
+    video: {
+      plan: async (args) => video.plan(args),
+      renderPlan: async (planId, opts) => video.renderPlan(planId, opts),
+      list: async (filter) => video.list(filter),
+      status: async (id) => video.status(id),
+      cancel: async (id) => video.cancel(id),
+      remove: async (id) => video.remove(id),
+      addCaptions: async (id, lines) => video.addCaptions(id, lines),
+      exportForPlatform: async (id, platform) => video.exportForPlatform(id, platform),
+      readiness: async () => video.readiness(),
+      paths: async () => video.paths()
+    },
     // Page-side extractor script for the built-in browser (see leads/extractors.js).
     extractors: {
       script: async (hostname) => extractorScript(hostname)
     },
     dispose: async () => {
+      await video.dispose();
       await remote.stopListeners();
     }
   };

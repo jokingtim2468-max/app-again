@@ -1,6 +1,8 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
+const { Readable } = require('stream');
 const {
   app,
   BrowserWindow,
@@ -9,9 +11,15 @@ const {
   dialog,
   session,
   shell,
+  protocol,
 } = require('electron');
 
 const pkg = require('./package.json');
+
+// Finished videos play through mmvideo://clip/<id>. The scheme must be declared before the app is ready.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'mmvideo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
 
 // ---------------------------------------------------------------------------
 // State
@@ -482,13 +490,32 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+// Folder holding video/blender/run.py. Blender runs as its own process, so the script must sit
+// outside the asar archive when packaged (asarUnpack in package.json).
+function videoRootDir() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', 'video')
+    : path.join(__dirname, 'video');
+}
+
+function videosDir() {
+  return path.join(app.getPath('userData'), 'videos');
+}
+
 async function loadCore() {
   step(0);
   const { createCore } = require('./src/core');
   stepDone(0);
 
   step(1);
-  core = createCore({ dataDir: app.getPath('userData') });
+  core = createCore({
+    dataDir: app.getPath('userData'),
+    videoRoot: videoRootDir(),
+    // Render progress goes to the Video view; the renderer only accepts 'video:progress' from here.
+    onVideoEvent: (evt) => {
+      if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('video:progress', evt);
+    },
+  });
   // Touch the store once so a corrupt data file fails here, not in the UI.
   if (core && core.store && typeof core.store.getSettings === 'function') {
     await core.store.getSettings();
@@ -619,7 +646,90 @@ function resolveCoreMethod(dotted) {
   return { fn: target, thisArg: parent };
 }
 
+// ---------------------------------------------------------------------------
+// Video: file pickers, the open-folder action and the mmvideo:// player protocol
+// ---------------------------------------------------------------------------
+const VIDEO_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+const MODEL_FILTERS = [{ name: '3D models', extensions: ['glb', 'fbx', 'obj'] }];
+
+// Serves dataDir/videos/<id>.mp4 only. Range requests are supported so <video> can seek.
+async function serveVideo(request) {
+  const notFound = () => new Response('not found', { status: 404 });
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch (_) {
+    return notFound();
+  }
+  if (url.hostname !== 'clip') return notFound();
+  const id = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+  if (!VIDEO_ID_RE.test(id)) return notFound();
+  const dir = videosDir();
+  const file = path.join(dir, `${id}.mp4`);
+  if (path.dirname(file) !== dir) return notFound();
+  let size;
+  try {
+    size = (await fs.promises.stat(file)).size;
+  } catch (_) {
+    return notFound();
+  }
+  const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+  if (m && (m[1] !== '' || m[2] !== '')) {
+    let start;
+    let end;
+    if (m[1] === '') {
+      const suffix = Number(m[2]);
+      start = Math.max(0, size - suffix);
+      end = size - 1;
+    } else {
+      start = Number(m[1]);
+      end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+    }
+    if (!(start <= end && start < size)) {
+      return new Response('range not satisfiable', { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    }
+    return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), {
+      status: 206,
+      headers: { ...headers, 'content-length': String(end - start + 1), 'content-range': `bytes ${start}-${end}/${size}` },
+    });
+  }
+  return new Response(Readable.toWeb(fs.createReadStream(file)), {
+    status: 200,
+    headers: { ...headers, 'content-length': String(size) },
+  });
+}
+
+function registerVideoIpc() {
+  // Native file picker. kind: 'map' | 'character' (3D models) or 'blender' (program). Returns a path or null.
+  ipcMain.handle('video:pick', async (event, kind) => {
+    const picks = {
+      map: { title: 'Choose the map exported from Unity', filters: MODEL_FILTERS },
+      character: { title: 'Choose a monkey model', filters: MODEL_FILTERS },
+      blender: {
+        title: 'Find Blender',
+        filters: [{ name: 'Blender', extensions: ['exe', 'app'] }, { name: 'All files', extensions: ['*'] }],
+      },
+    };
+    const pick = picks[kind];
+    if (!pick) throw new Error('unknown file picker');
+    const owner = BrowserWindow.fromWebContents(event.sender) || mainWin;
+    const res = await dialog.showOpenDialog(owner, { title: pick.title, properties: ['openFile'], filters: pick.filters });
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0];
+  });
+
+  // Opens dataDir/videos in the file manager. Takes no path from the page.
+  ipcMain.handle('video:openFolder', async () => {
+    const dir = videosDir();
+    await fs.promises.mkdir(dir, { recursive: true });
+    const err = await shell.openPath(dir);
+    if (err) throw new Error(err);
+    return true;
+  });
+}
+
 function registerIpc() {
+  registerVideoIpc();
   ipcMain.handle('core', async (event, dotted, args) => {
     const callArgs = Array.isArray(args) ? args : [];
     try {
@@ -727,6 +837,7 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    protocol.handle('mmvideo', serveVideo);
     registerIpc();
     return startup();
   });

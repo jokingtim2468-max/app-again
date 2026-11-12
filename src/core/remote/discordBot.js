@@ -178,6 +178,18 @@ function createDiscordBot({ getSettings, handler, logger, fetchImpl, clientFacto
     return { ok: true, id: m && m.id ? String(m.id) : undefined };
   }
 
+  // Sends one file (plus a short text) to one user by DM. The caller checks the 25 MB limit.
+  async function sendFileDM(userId, filePath, text = '') {
+    const c = requireOnline();
+    const user = await c.users.fetch(String(userId));
+    const m = await user.send({
+      content: String(text).slice(0, 1900),
+      files: [filePath],
+      allowedMentions: { parse: [] }
+    });
+    return { ok: true, id: m && m.id ? String(m.id) : undefined };
+  }
+
   async function sendChannel(channelId, text) {
     const c = requireOnline();
     const channel = await c.channels.fetch(String(channelId));
@@ -223,6 +235,7 @@ function createDiscordBot({ getSettings, handler, logger, fetchImpl, clientFacto
     isOnline,
     handleMessage,
     sendDM,
+    sendFileDM,
     sendChannel,
     postAnnouncement,
     findMembers

@@ -131,6 +131,59 @@ Send these as text or as a voice note:
 Announcements are posted right away only when you ask to post, announce or make an
 announcement. Otherwise they are saved as pending in the Announcements tab.
 
+## Video (monkey clips)
+
+The Video tab makes short clips of the monkey characters. The local AI plans a shot list
+from your idea, and Blender renders it in the background. The monkeys have no legs: they
+move by swinging on their arms.
+
+### Install Blender 5.0
+
+1. Download Blender 5.0 from [blender.org](https://www.blender.org/download/) and install it
+   in the default folder. The app finds it at `C:\Program Files\Blender Foundation\Blender 5.0\blender.exe`
+   on Windows and `/Applications/Blender.app` on macOS. Otherwise, click **Find Blender** in
+   the Video tab.
+2. The app starts Blender for each render in background mode, so you do not need to open it.
+
+### Export the map from Unity
+
+The planner places the monkeys inside the map, so it needs the level's geometry.
+
+1. In Unity, export the level with a glTF exporter (for example UnityGLTF) as a binary
+   `.glb`. Export only the level you want filmed, not the whole project.
+2. Check the scale: one Unity unit must be one metre. Otherwise the shots will be too small
+   or too far apart.
+3. In the Video tab, click **Choose map**. `.gltf` and `.obj` also work. FBX maps are not read
+   yet, so the planner uses default bounds and shows a warning.
+
+Export one legless monkey model per character as `.glb`, `.fbx` or `.obj`, then add each one
+under **Monkeys** with a short id (lowercase letters, digits and `_`, such as `mo`). Up to
+8 monkeys.
+
+### Make a video
+
+1. Describe the video in the box and pick a format: **9:16** for TikTok and Shorts (15-45 s),
+   **16:9** for YouTube (60-90 s), or **Both** for one of each (one plan, two renders).
+2. Click **Plan shot list**. Read the shot list. It shows the camera and the actions of each
+   shot. The first shot is a 1.5 s hook.
+3. Click **Render it**. That click is your yes. Rendering takes minutes. The queue shows
+   the progress of each render, and you can cancel one.
+4. Finished videos appear under **Videos**. Play them there, then:
+   - **Add captions** writes one caption per line, spread evenly over the clip, or with a
+     start and end time. Vertical clips keep the text above the bottom third, where TikTok
+     puts its caption and buttons. Captions make a new copy.
+   - **Export TikTok**, **Export Shorts** or **Export YouTube** re-encodes the clip at the
+     platform's frame size. A clip with the wrong shape gets black bars.
+   - **Open videos folder** shows where the files are kept.
+
+If Ollama is not running, the shot list comes from a built-in template, and the Video tab
+says so. You can still render.
+
+In the chat, ask for a video in the same way: "make a video about the monkeys racing to the
+lantern". The agent shows the shot list and asks "Render it?". Only a yes in your next
+message starts the render. From Telegram or Discord, the finished video is sent back to you
+(up to 50 MB on Telegram, 25 MB on Discord). Larger files get a message with the local path.
+
 ## The no-auto-DM rule
 
 The app never sends direct messages, comments, or posts on its own, and it never automates

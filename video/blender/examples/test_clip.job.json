@@ -1,0 +1,76 @@
+{
+  "format": "9:16",
+  "fps": 30,
+  "engine": "eevee",
+  "map": "video/assets/maps/test_map.glb",
+  "characters": [
+    {
+      "id": "brown",
+      "model": "video/assets/characters/monkey_brown.glb",
+      "start": [
+        0.0,
+        1.6,
+        0.0
+      ],
+      "facing": 0
+    }
+  ],
+  "shots": [
+    {
+      "duration": 3.0,
+      "camera": {
+        "type": "follow",
+        "target": "brown",
+        "distance": 3.2,
+        "height": 1.0,
+        "lag": 60
+      },
+      "actions": [
+        {
+          "character": "brown",
+          "action": "arm_swing_locomotion",
+          "params": {
+            "to": [
+              0.0,
+              3.45,
+              0.0
+            ],
+            "duration": 0.9
+          }
+        },
+        {
+          "character": "brown",
+          "action": "climb",
+          "params": {
+            "points": [
+              [
+                0.25,
+                3.95,
+                1.0
+              ],
+              [
+                -0.2,
+                3.95,
+                1.6
+              ],
+              [
+                0.2,
+                3.95,
+                2.2
+              ],
+              [
+                -0.2,
+                3.95,
+                2.8
+              ]
+            ],
+            "frames_per_grab": 9
+          }
+        }
+      ]
+    }
+  ],
+  "output": "video/assets/previews/test_clip.mp4",
+  "preview_scale": 0.5,
+  "keep_frames": false
+}

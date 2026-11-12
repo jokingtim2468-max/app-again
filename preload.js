@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 // Only these main -> renderer channels may be subscribed to.
-const ALLOWED_EVENTS = new Set(['splash:progress', 'update:status', 'browser:state']);
+const ALLOWED_EVENTS = new Set(['splash:progress', 'update:status', 'browser:state', 'video:progress']);
 
 function unwrap(res) {
   if (res && res.ok) return res.value;
@@ -44,6 +44,16 @@ const api = {
 
   appInfo() {
     return ipcRenderer.invoke('app:info');
+  },
+
+  // Native file picker for the Video view. kind: 'map' | 'character' | 'blender'. Resolves a path or null.
+  pickFile(kind) {
+    return ipcRenderer.invoke('video:pick', String(kind));
+  },
+
+  // Opens the videos folder in the file manager.
+  openVideoFolder() {
+    return ipcRenderer.invoke('video:openFolder');
   },
 
   // Chat agent streaming. Each request has its own event channel.

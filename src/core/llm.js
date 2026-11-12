@@ -41,7 +41,7 @@ function createLlm({ getSettings, logger, fetchImpl }) {
 
   // messages: optional full array (system/user/assistant/tool). tools: optional JSON-schema tool list.
   // Returns {content, toolCalls}. Plain chat(system, user) returns the content string.
-  function buildBody(s, { messages, tools, temperature, stream }) {
+  function buildBody(s, { messages, tools, temperature, stream, format }) {
     if (!s.ollamaModel) throw new Error('no Ollama model configured');
     const body = {
       model: s.ollamaModel,
@@ -51,12 +51,14 @@ function createLlm({ getSettings, logger, fetchImpl }) {
       messages
     };
     if (tools && tools.length) body.tools = tools;
+    // format: 'json' asks Ollama to emit only valid JSON (used by the video director).
+    if (format) body.format = format;
     return body;
   }
 
-  async function chatRaw({ messages, tools, timeoutMs = 90000, temperature = 0.7, signal } = {}) {
+  async function chatRaw({ messages, tools, timeoutMs = 90000, temperature = 0.7, signal, format } = {}) {
     const s = await getSettings();
-    const body = buildBody(s, { messages, tools, temperature, stream: false });
+    const body = buildBody(s, { messages, tools, temperature, stream: false, format });
     const url = `${await base()}/api/chat`;
     const { ok, status, data } = await fetchJson(doFetch, url, {
       method: 'POST',

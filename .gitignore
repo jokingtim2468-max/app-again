@@ -2,3 +2,5 @@ node_modules/
 dist/
 release/
 build/.*.log
+__pycache__/
+*.pyc
