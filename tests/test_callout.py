@@ -26,6 +26,7 @@ class Config(RealConfig):
     trims: list = field(default_factory=lambda: ["20:50", "50:25"])
     trade_usd: float = 0             # sizing tests use bankroll + risk
     paper_start_usd: float = 1000
+    rug_mode: str = "flag"           # the fake source's coin is RugCheck-dangerous; mechanics tests still call it
 
 
 from callout_master.monitor import Monitor
@@ -1249,10 +1250,15 @@ class DiagnosticsTests(unittest.TestCase):
         self.closed(t, 14, 0.5, tag="D", category="MIGRATED", callers=["tg:badch"])
         rows = t.db.execute("SELECT * FROM callouts").fetchall()
         tips = {x["change"].__iter__().__next__(): x for x in suggest(Config(tg_channels=["badch", "ok"]), rows)}
+        # report 2026-11-12: losing MIGRATED calls must not argue for the callout score (it doesn't govern them)
+        self.assertNotIn("callout_score", tips)
+        self.closed(t, 14, 0.5, tag="R")                                   # now 20 losing regular calls
+        rows = t.db.execute("SELECT * FROM callouts").fetchall()
+        tips = {x["change"].__iter__().__next__(): x for x in suggest(Config(tg_channels=["badch", "ok"]), rows)}
         self.assertEqual(tips["callout_score"]["change"], {"callout_score": 70})
         self.assertEqual(tips["min_liquidity_usd"]["change"], {"min_liquidity_usd": 22000})  # stops gapped to -53%
         self.assertEqual(tips["tg_channels"]["change"], {"tg_channels": ["ok"]})
-        self.assertIn("20 closed signals average", tips["callout_score"]["why"])
+        self.assertIn("20 regular closed signals average", tips["callout_score"]["why"])
         dismissed = Config(dismissed_suggestions=[tips["callout_score"]["id"]], tg_channels=["badch", "ok"])
         self.assertNotIn("callout_score", {next(iter(x["change"])) for x in suggest(dismissed, rows)})
 
@@ -1397,7 +1403,7 @@ class CelebTests(unittest.TestCase):
             order = m.paper.report()["pending"][0]
             self.assertEqual((order["reason"], order["share"]), ("CELEB signal", 0.5))
             self.assertEqual(m._cfg_for("CELEBpump").stop_loss_pct, -35)  # its own exit plan
-            self.assertEqual(m._liq(signals.snapshot(p)), 20000)         # curve with no pool: estimated from MC
+            self.assertEqual(m._liq(signals.snapshot(p)), 16000)         # curve with no pool: 40% of MC
 
 
 
@@ -1776,6 +1782,45 @@ class BackgroundUpdateTests(unittest.TestCase):
         st = self.make("v" + __version__).check(1.0)
         self.assertFalse(st["ready"])
         self.assertEqual(st["error"], "")
+
+
+class ReportFixTests(unittest.TestCase):
+    """Problems from the 2026-11-12 report, each reproduced."""
+
+    def test_bonding_curve_coins_are_scored_not_rejected_for_zero_liquidity(self):
+        p = pair(dexId="pumpfun", liquidity={"usd": 0}, marketCap=45_000,
+                 baseToken={"address": "CURVEpump", "symbol": "CRV", "name": "Curve"})
+        s = signals.snapshot(p)
+        self.assertTrue(s["curve"])
+        self.assertAlmostEqual(s["liq"], 18_000)                            # estimated, never zero
+        ev = signals.evaluate(p, None, None, Config())
+        self.assertNotIn("liquidity", ev.rejected)
+        self.assertTrue(any("bonding curve" in w for w in ev.warnings))
+        pooled = pair(dexId="pumpswap", liquidity={"usd": 0}, marketCap=45_000)
+        self.assertIn("liquidity", signals.evaluate(pooled, None, None, Config()).rejected)   # real pools still need liquidity
+
+    def test_rugcheck_danger_is_rejected_by_default_and_old_installs_move(self):
+        import json
+        danger = {"risks": [{"name": "Creator history of rugged tokens", "level": "danger"}]}
+        self.assertIn("rugcheck danger", signals.evaluate(pair(), None, danger, RealConfig()).rejected)
+        with TemporaryDirectory() as d:
+            (Path(d) / "config.json").write_text(json.dumps({"rug_mode": "flag", "celeb_channels": ["tweetsofelon", "WatcherGuru"]}))
+            cfg = RealConfig.load(Path(d))
+            self.assertEqual(cfg.rug_mode, "reject")
+            self.assertEqual(cfg.celeb_channels, ["tweetsofelon"])
+            cfg.rug_mode = "flag"; cfg.save(Path(d))                             # chosen again by the user: kept
+            self.assertEqual(RealConfig.load(Path(d)).rug_mode, "flag")
+
+    def test_missed_runner_list_ignores_placeholder_first_prices(self):
+        from callout_master import decisions
+        rows = [{"kind": "price", "t": 1, "addr": "P", "sym": "PREDICT", "price": 1e-12, "mcap": 0, "liq": 0},
+                {"kind": "price", "t": 2, "addr": "P", "sym": "PREDICT", "price": 0.001, "mcap": 50_000, "liq": 20_000},
+                {"kind": "price", "t": 3, "addr": "P", "sym": "PREDICT", "price": 0.0012, "mcap": 60_000, "liq": 22_000},
+                {"kind": "eval", "t": 4, "addr": "P", "sym": "PREDICT", "rejected": "already dumped -77% in 24h", "price": 0.0012, "mcap": 60_000},
+                {"kind": "eval", "t": 5, "addr": "Q", "sym": "Q", "rejected": "already dumped -71% in 24h", "price": 1, "mcap": 9_000}]
+        text = decisions.summary(rows)
+        self.assertNotIn("PREDICT", text.split("then went up")[1])           # 1.2x from the real start, not 10^9x
+        self.assertIn("2  already dumped", text)                              # one line, not one per percentage
 
 
 class LinuxUpdateTests(unittest.TestCase):

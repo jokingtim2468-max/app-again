@@ -571,8 +571,9 @@ class Monitor:
 
     @staticmethod
     def _liq(snap: dict) -> float:
-        """Pool size for fills. Launchpad curves report no liquidity: estimate it from market cap."""
-        return snap["liq"] if snap["liq"] > 0 else snap["mcap"] / 2
+        """Pool size for fills. Launchpad curves report no liquidity: snapshot() estimates it
+        (signals.CURVE_LIQ_SHARE of market cap); this is the fallback for older snapshots."""
+        return snap["liq"] if snap["liq"] > 0 else snap["mcap"] * signals.CURVE_LIQ_SHARE
 
     def celeb_tick(self, now: float) -> None:
         """Check celebrity posts and hunt their coins (runs every few seconds between scans)."""

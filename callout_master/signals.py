@@ -85,15 +85,25 @@ def _scale(value: float, lo: float, hi: float, points: float) -> float:
     return points * min(1.0, (value - lo) / (hi - lo))
 
 
+# A launchpad bonding curve holds SOL worth roughly 20% of market cap; counted both sides, the way
+# DexScreener reports pool liquidity, that is about 40%.
+CURVE_LIQ_SHARE = 0.4
+
 def snapshot(pair: dict) -> dict:
-    """Flatten the DexScreener pair into the numbers we score on."""
+    """Flatten the DexScreener pair into the numbers we score on. Coins still on a launchpad bonding
+    curve report $0 liquidity (there is no pool yet); their liquidity is estimated from market cap
+    and they are marked curve=True."""
     txns, vol, chg = pair.get("txns") or {}, pair.get("volume") or {}, pair.get("priceChange") or {}
     info = pair.get("info") or {}
     created = pair.get("pairCreatedAt") or 0
+    liq = _num(pair.get("liquidity"), "usd")
+    mcap = _num(pair, "marketCap") or _num(pair, "fdv")
+    curve = (pair.get("dexId") or "").lower() in BONDING_DEXES and liq <= 0
     return {
+        "curve": curve,
         "price": _num(pair, "priceUsd"),
-        "liq": _num(pair.get("liquidity"), "usd"),
-        "mcap": _num(pair, "marketCap") or _num(pair, "fdv"),
+        "liq": mcap * CURVE_LIQ_SHARE if curve else liq,
+        "mcap": mcap,
         "v5": _num(vol, "m5"), "v1h": _num(vol, "h1"), "v6h": _num(vol, "h6"),
         "v24h": max(_num(vol, "h24"), _num(vol, "h6"), _num(vol, "h1")),
         "b5": _num(txns.get("m5"), "buys"), "s5": _num(txns.get("m5"), "sells"),
@@ -156,7 +166,7 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     # ---- hard safety filters ----
     if s["price"] <= 0:
         ev.rejected = "no price"
-    elif s["liq"] < cfg.min_liquidity_usd:
+    elif s["liq"] < cfg.min_liquidity_usd and not s["curve"]:
         ev.rejected = f"liquidity ${s['liq']:,.0f} too low"
     elif not cfg.min_market_cap_usd <= s["mcap"] <= cfg.max_market_cap_usd:
         ev.rejected = f"market cap ${s['mcap']:,.0f} out of range"
@@ -169,7 +179,7 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
         ev.rejected = f"already dumped {s['c24h']:.0f}% in 24h"
     elif s["b1h"] >= 20 and s["s1h"] == 0:
         ev.rejected = "nobody can sell (honeypot pattern)"
-    elif prev and prev["liq"] > 0 and s["liq"] < prev["liq"] * cfg.liquidity_pull_ratio:
+    elif prev and prev["liq"] > 0 and not s["curve"] and s["liq"] < prev["liq"] * cfg.liquidity_pull_ratio:
         ev.rejected = "liquidity being pulled"
     else:
         dangers = [r.get("name", "?") for r in (rug or {}).get("risks") or [] if r.get("level") == "danger"]
@@ -180,6 +190,9 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
             ev.warnings.append("RUG RISK: " + ", ".join(dangers) + " - set sell-on-dev-sell and size small")
     if ev.rejected:
         return ev
+    if s["curve"]:
+        ev.warnings.append(f"still on its bonding curve (liquidity ~${s['liq']:,.0f} estimated) - "
+                           "very early and very risky; it can stall before migrating")
 
     # ---- volume acceleration (25) ----
     # Averages are taken over the pair's real lifetime: for a 20-minute-old pair the "1h" volume

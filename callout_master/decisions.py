@@ -26,6 +26,7 @@ from pathlib import Path
 
 KEEP_DAYS = 14
 PRICE_EVERY_S = 1800
+MIN_REAL_MCAP = 5_000    # readings below this market cap are placeholders from brand-new pools
 
 
 class DecisionLog:
@@ -84,7 +85,9 @@ def summary(rows: list[dict], ran_x: float = 3.0) -> str:
     from collections import Counter
     kinds = Counter(r["kind"] for r in rows)
     lines = [f"Decision log: {len(rows)} entries " + ", ".join(f"{k} {n}" for k, n in kinds.most_common())]
-    rejects = Counter(r["rejected"].split(" $")[0].split(":")[0] for r in rows if r["kind"] == "eval" and r.get("rejected"))
+    import re
+    rejects = Counter(re.sub(r"\s*[-$]?[\d,.]+%?.*$", "", r["rejected"].split(":")[0]).strip() or r["rejected"]
+                      for r in rows if r["kind"] == "eval" and r.get("rejected"))
     if rejects:
         lines += ["", "Why coins were skipped:"] + [f"  {n:5}  {why}" for why, n in rejects.most_common(12)]
     called = {r["addr"] for r in rows if r["kind"] == "eval" and r.get("level")}
@@ -92,7 +95,10 @@ def summary(rows: list[dict], ran_x: float = 3.0) -> str:
     first: dict[str, dict] = {}
     best: dict[str, float] = {}
     for r in rows:
-        if r["kind"] in ("eval", "price") and r.get("price"):
+        # A brand-new pool's first quote can be a placeholder (no liquidity, market cap ~$0), which
+        # would make any later price look like a billion-x: start from the first real reading.
+        real = r.get("price") and (r.get("mcap") or 0) >= MIN_REAL_MCAP and (r.get("liq") is None or r["liq"] > 0)
+        if r["kind"] in ("eval", "price") and real:
             first.setdefault(r["addr"], r)
             best[r["addr"]] = max(best.get(r["addr"], 0), r["price"])
     missed = sorted(((best[a] / f["price"], f) for a, f in first.items()

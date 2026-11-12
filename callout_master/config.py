@@ -63,7 +63,7 @@ class Config:
     use_rugcheck: bool = True
     # "flag" = still call coins RugCheck marks dangerous, labelled HIGH RISK (rug plays can pay
     # if you exit before the dev). "reject" = never call them.
-    rug_mode: str = "flag"
+    rug_mode: str = "reject"
     # Dev-sell exit: close the paper trade and alert when the creator wallet dumps.
     dev_sell_alerts: bool = True
     dev_sell_drop: float = 0.5      # creator balance down 50%+ since the callout = dev sold
@@ -139,7 +139,7 @@ class Config:
     mode: str = "paper"
 
     # Whale / celebrity watcher: free Telegram mirrors of famous accounts' posts (checked Nov 2026)
-    celeb_channels: list[str] = field(default_factory=lambda: ["tweetsofelon", "trumptruthposts", "WatcherGuru"])
+    celeb_channels: list[str] = field(default_factory=lambda: ["tweetsofelon", "trumptruthposts"])
     celeb_poll_seconds: float = 15
     celeb_search_seconds: float = 20    # how often each word is searched while hunting
     celeb_hunt_minutes: float = 30      # how long after a post to keep looking for its coins
@@ -193,7 +193,8 @@ class Config:
     # Trimming: "gain%:sell%" steps, sell% of the ORIGINAL position. Empty = sell everything at
     # take_profit_pct instead. After the first trim the stop moves up to break-even.
     trims: list[str] = field(default_factory=lambda: ["100:33", "400:33"])
-    exits_version: int = 2   # 2 = let winners run (2026-11-12); older installs are moved up once
+    exits_version: int = 2
+    risk_version: int = 2    # 2 = no RugCheck-danger calls, no news-channel whale coins (2026-11-12 report)   # 2 = let winners run (2026-11-12); older installs are moved up once
     breakeven_after_trim: bool = True
     pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
     round_trip_cost_pct: float = 3.0  # fees + slippage assumed per trade
@@ -236,6 +237,15 @@ class Config:
                     if raw.get(key, value) == value:
                         setattr(cfg, key, getattr(fresh, key))
                 cfg.exits_version = 2
+                changed = True
+            if raw.get("risk_version", 1) < 2:
+                # Report 2026-11-12: HIGH RISK signals averaged -28.9% (8 closed, 25% won) against -0.6%
+                # for clean ones; whale coins from the WatcherGuru news channel averaged -90.7% (3 of 3
+                # lost). Move installs still on the old defaults; own choices are kept.
+                if raw.get("rug_mode", "flag") == "flag":
+                    cfg.rug_mode = "reject"
+                cfg.celeb_channels = [c for c in cfg.celeb_channels if c.lower() != "watcherguru"]
+                cfg.risk_version = 2
                 changed = True
             seen = raw.get("traders_defaults_seen")
             if seen is None:  # 0.15.0 installs already got unipcs via a yes/no flag

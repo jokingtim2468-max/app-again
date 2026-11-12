@@ -107,11 +107,14 @@ def suggest(cfg, rows: list, paper: dict | None = None) -> list[dict]:
         if sid not in (cfg.dismissed_suggestions or []):
             out.append({"id": sid, "title": title, "why": why, "change": change})
 
-    if len(signals) >= MIN_SAMPLE + 5 and _avg(signals) < 0 and cfg.callout_score < 90:
+    # The callout score only decides regular calls: migration calls use migration_min_score, and
+    # whale / swing calls have their own rules, so judge it on regular calls alone.
+    regular = [r for r in signals if r["category"] not in ("MIGRATED", "CELEB", "SWING")]
+    if len(regular) >= MIN_SAMPLE + 5 and _avg(regular) < 0 and cfg.callout_score < 90:
         new = min(90, cfg.callout_score + 5)
         add("callout_score", f"Raise the callout score from {cfg.callout_score:g} to {new:g}",
-            f"{len(signals)} closed signals average {_avg(signals):+.1f}% after costs. Asking for a stronger "
-            f"setup means fewer, better signals.", {"callout_score": new})
+            f"{len(regular)} regular closed signals average {_avg(regular):+.1f}% after costs. Asking for a "
+            f"stronger setup means fewer, better signals.", {"callout_score": new})
 
     migrated = [r for r in signals if r["category"] == "MIGRATED"]
     others = [r for r in signals if r["category"] != "MIGRATED"]
