@@ -3,7 +3,7 @@ tags: [mt5, trading, scalper, ea]
 ---
 # AdaptiveScalper (MT5 EA)
 
-M1 EMA-cross scalper with an M5 200-EMA trend filter and RSI confirmation. Built for a **$100 start**; its settings change automatically as account equity grows or shrinks.
+M1 EMA-cross scalper with a 1000-EMA (M1) trend filter and RSI confirmation. Built for a **$100 start**; its settings change automatically as account equity grows or shrinks.
 
 ## Equity tiers
 | Equity | Risk/trade | Max open | SL (×ATR) | TP (×SL) | Trail (×ATR) |
