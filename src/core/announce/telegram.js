@@ -1,0 +1,69 @@
+'use strict';
+const { fetchJson, defaultFetch } = require('../http');
+const { truncate } = require('../util');
+const { redactText } = require('../logger');
+
+function createTelegram({ getSettings, logger, fetchImpl }) {
+  const doFetch = fetchImpl || defaultFetch;
+
+  // Bot API call. The token lives only in the URL, which is never included in errors.
+  async function call(method, params = {}, { timeoutMs = 20000, signal } = {}) {
+    const s = await getSettings();
+    const token = s.telegramBotToken;
+    if (!token) throw new Error('Telegram bot token is not set');
+    const url = `https://api.telegram.org/bot${token}/${method}`;
+    const res = await fetchJson(doFetch, url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(params)
+    }, { timeoutMs, signal });
+    if (!res.ok || !res.data || res.data.ok !== true) {
+      const desc = (res.data && res.data.description) || `HTTP ${res.status}`;
+      throw new Error(`Telegram ${method} failed: ${redactText(String(desc)).slice(0, 200)}`);
+    }
+    return res.data.result;
+  }
+
+  async function sendTo(chatId, text) {
+    if (!chatId) return { ok: false, error: 'Telegram chat is not set' };
+    try {
+      await call('sendMessage', { chat_id: chatId, text: truncate(String(text ?? ''), 4000) });
+      return { ok: true };
+    } catch (err) {
+      logger && logger.warn('telegram send failed', { error: err.message });
+      return { ok: false, error: err.message };
+    }
+  }
+
+  return {
+    // Public channel post. Never throws.
+    async sendChannel(text) {
+      const s = await getSettings();
+      return sendTo(s.telegramChannelId, text);
+    },
+    // Private reply to the owner chat. Never throws.
+    async sendOwner(text) {
+      const s = await getSettings();
+      return sendTo(s.telegramOwnerChatId, text);
+    },
+    // Long-poll for updates. Throws on error so the caller can back off; aborts via signal.
+    async getUpdates({ offset, timeoutSec = 25, signal } = {}) {
+      const result = await call('getUpdates', {
+        offset,
+        timeout: timeoutSec,
+        allowed_updates: ['message']
+      }, { timeoutMs: (timeoutSec + 15) * 1000, signal });
+      return Array.isArray(result) ? result : [];
+    },
+    async test() {
+      try {
+        const me = await call('getMe');
+        return { ok: true, username: me && me.username ? String(me.username) : '' };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    }
+  };
+}
+
+module.exports = { createTelegram };
