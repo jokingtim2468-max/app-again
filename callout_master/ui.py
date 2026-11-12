@@ -395,6 +395,67 @@ textarea.log{font:11px/1.5 var(--mono)}
   .focuscard .av .pic{width:76px;height:76px}
   #add{width:100%}
 }
+
+/* ================= design layer v2 (hand-tuned) =================
+   Type: Bahnschrift (Windows' DIN face, built in) for headings and figures read at a glance,
+   Cascadia Mono for prices; no network fonts. Depth: 4 elevation tiers, glass only on chrome
+   that floats (header, sidebar, dialogs); every text surface stays solid. */
+:root{
+  --display:Bahnschrift,"DIN Alternate","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  --bg:#090c10;--surface:#10151c;--surface2:#151c25;--raised:#1b2430;
+  --border:#1f2833;--border-strong:#2a3644;
+  --violet:#7fa6c9;                                   /* migration = steel blue, not purple */
+  --e0:none;
+  --e1:0 1px 0 rgba(255,255,255,.03) inset;
+  --e2:0 1px 0 rgba(255,255,255,.05) inset,0 10px 30px -12px rgba(0,0,0,.7);
+  --e3:0 1px 0 rgba(255,255,255,.08) inset,0 24px 60px -10px rgba(0,0,0,.75);
+  --spring:260ms cubic-bezier(.34,1.56,.64,1);
+  --glass:rgba(16,21,28,.72);--glass-edge:rgba(255,255,255,.07);
+}
+body{background:
+  radial-gradient(900px 500px at 85% -10%,rgba(34,211,238,.07),transparent 60%),
+  radial-gradient(700px 500px at -10% 110%,rgba(16,185,129,.05),transparent 60%),var(--bg);font-size:13px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+h1,h2,h3,section h2,.jbar h2,.focushead b,.tk,.l1 .tk{font-family:var(--display);letter-spacing:0}
+h1{font-size:16px;font-weight:600}
+/* floating chrome: glass, with a solid fallback */
+header,#side,dialog{background:var(--surface)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  header,#side{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+  dialog{background:rgba(16,21,28,.9);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%)}
+}
+header{border-bottom:1px solid var(--glass-edge);box-shadow:var(--e1)}
+#side{border-right:1px solid var(--glass-edge)}
+dialog{border:1px solid var(--glass-edge)!important;border-radius:16px!important;box-shadow:var(--e3)!important}
+dialog::backdrop{background:rgba(4,6,9,.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+/* elevation by hierarchy, not one shadow for everything */
+section,.card,.period,.break,.btrun,.scorecard,.charts>div{box-shadow:var(--e1)!important;border-radius:12px}
+.coin,#pulse #callouts .coin,#scanner .coin{box-shadow:var(--e1)!important;border-radius:8px}
+.coin:hover,#pulse #callouts .coin:hover{border-color:var(--border-strong);transform:none;box-shadow:var(--e1)!important;background:var(--surface2)}
+#pulse #callouts .focuswrap{border-radius:16px;box-shadow:var(--e2)!important;
+  background:linear-gradient(180deg,rgba(34,211,238,.06),rgba(34,211,238,0) 40%),var(--surface)}
+#pulse #callouts .coin.focuscard,#pulse #callouts .coin.focuscard:hover{border-radius:12px;box-shadow:none!important}
+/* labels: sentence case, no tracked-out caps */
+.focushead b{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
+.stat b,.card b,.period b,.cv-stats b,.trades th{text-transform:none!important;letter-spacing:0!important;font-size:11px}
+/* figures in the display face; metadata chips in the reading face */
+.stat,.rt .pnl,.period .big,.card span,.focuscard .rt .pnl{font-family:var(--display)!important;font-weight:600;font-variant-numeric:tabular-nums}
+.focuscard .rt .pnl{font-size:30px!important}
+.ck{font-family:var(--sans)!important;font-size:11px;border-radius:5px}
+.planline,.cv-stats div,.trades td{font-variant-numeric:tabular-nums}
+/* physical press: spring back, slight scale */
+button,.pill{transition:background var(--ease),border-color var(--ease),color var(--ease),box-shadow var(--ease),transform var(--spring)}
+button:hover,.pill:hover{transform:translateY(-1px)}
+button:active,.pill:active{transform:scale(.95);transition-duration:60ms}
+.charts h3,.break h3,.cv-cols h3,.scorecard h3,.btrun b{text-transform:none!important;letter-spacing:0!important;font-family:var(--display);font-size:13px}
+.cards{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+/* the one motion moment: your coin arrives */
+@keyframes arrive{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+#pulse #callouts .focuswrap{animation:arrive 420ms cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion: reduce){#pulse #callouts .focuswrap{animation:none}button,.pill{transition:none}}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="18" height="18" viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0b0c10" stroke="#23262e" stroke-width="3"/><path d="M18 58 L32 46 L41 52 L56 32" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 L60 28 L58 39" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="58" r="5" fill="#526fff"/></svg>Callout Master<small id="ver"></small></h1>
