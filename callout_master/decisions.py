@@ -7,10 +7,17 @@ Files: <data dir>/logs/decisions-YYYY-MM-DD.jsonl (UTC days, last 14 kept). Each
   eval    a watched coin was scored. Logged when its verdict changes (score moves 10+ points,
           the reject reason changes, or it becomes callable) - not every 30 seconds.
           Fields: chain, addr, sym, how (how we found it), score, level, rejected, cat,
-          mcap, liq, price, age_h, c5, c1h, c6h, v1h, reasons, warnings.
+          mcap, liq, price, age_h, c5, c1h, c6h, v1h, reasons, warnings, and the trader population:
+          buyers_5m, sellers_5m, buyers_1h, sellers_1h (buy and sell TRANSACTIONS from DexScreener,
+          not distinct wallets - no source gives unique buyers) and holders (RugCheck holder count,
+          Solana, only when that coin's report was fetched; otherwise None).
   price   a watched coin's price, market cap, liquidity, volume and buys/sells, at most every 30
           minutes. With "eval" this answers "what happened to the coins we skipped?", and it is
           the coin model's training data: every coin the bot watched, including the ones that died.
+  skip    a watched coin was dropped without a call, with the reason (reason=...). Logged once per
+          coin per reason, so a coin that stays under the line is not written every poll.
+  pos     an open call's price, with buyers_5m / sellers_5m (buy and sell transactions in 5 minutes)
+          when the source sent them: the price path the sell-rule learner replays.
   swing   one swing chart check: addr, sym, ok, why, mcap.
   trader  a followed trader bought or sold: wallet, name, side, mint, sym, usd / result_pct.
   alert   every message the bot sent (or would send in Paper mode): text.
@@ -34,6 +41,7 @@ class DecisionLog:
         self.folder = Path(folder)
         self.last_eval: dict[str, tuple] = {}
         self.last_price: dict[str, float] = {}
+        self.last_skip: dict[str, str] = {}
         self._day = ""
 
     def write(self, kind: str, now: float | None = None, **fields) -> None:
@@ -53,7 +61,15 @@ class DecisionLog:
         except Exception:
             pass
 
-    def scored(self, chain: str, addr: str, sym: str, ev, level: str, snap: dict, how: list[str], now: float) -> None:
+    def skip(self, addr: str, reason: str, now: float | None = None, dedupe: bool = True, **fields) -> None:
+        """A coin dropped without a call, and why. The same reason for the same coin is written once."""
+        if dedupe and self.last_skip.get(addr) == reason:
+            return
+        self.last_skip[addr] = reason
+        self.write("skip", now, addr=addr, reason=reason, **fields)
+
+    def scored(self, chain: str, addr: str, sym: str, ev, level: str, snap: dict, how: list[str], now: float,
+               holders: int | None = None) -> None:
         verdict = (int(ev.score // 10), ev.rejected.split(" ")[0] if ev.rejected else "", bool(level))
         if self.last_eval.get(addr) != verdict:
             self.last_eval[addr] = verdict
@@ -62,6 +78,8 @@ class DecisionLog:
                        price=snap["price"],   # meme prices like 0.00004 must not be rounded to 0
                        **{k: round(snap[k], 4) if isinstance(snap[k], float) else snap[k]
                           for k in ("mcap", "liq", "age_h", "c5", "c1h", "c6h", "v1h")},
+                       buyers_5m=snap.get("b5"), sellers_5m=snap.get("s5"),
+                       buyers_1h=snap.get("b1h"), sellers_1h=snap.get("s1h"), holders=holders,
                        reasons=ev.reasons, warnings=ev.warnings)
         if now - self.last_price.get(addr, 0) >= PRICE_EVERY_S:
             self.last_price[addr] = now

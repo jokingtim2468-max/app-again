@@ -210,6 +210,10 @@ class Config:
     risk_version: int = 2    # 2 = no RugCheck-danger calls, no news-channel whale coins (2026-11-12 report)   # 2 = let winners run (2026-11-12); older installs are moved up once
     breakeven_after_trim: bool = True
     pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
+    # Sell when the 5-minute sellers outnumber the buyers by this ratio (sell transactions / buy
+    # transactions) while the call is in profit. None = off. Learned on real trades (learn.py), never
+    # set by hand: it is only adopted when it wins on the newer trades.
+    exit_on_sellers_ratio: float | None = None
     round_trip_cost_pct: float = 3.0  # fees + slippage assumed per trade
 
     # Alert channels (leave blank to disable)

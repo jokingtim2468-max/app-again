@@ -26,6 +26,10 @@ from .traders import TraderBook, parse as trader_parse
 from .twitter import XFeed
 
 
+# Calls that never take or wait for the one-coin focus: your own bags, swing trades, whale coins.
+FOCUS_EXEMPT = ("MY BAG", "SWING", "CELEB")
+
+
 class Monitor:
     def __init__(self, cfg: Config, data_dir: Path, src=sources, xfeed: XFeed | None = None,
                  tgfeed: TelegramFeed | None = None):
@@ -153,6 +157,11 @@ class Monitor:
                 for pool in got.get("new:" + chain) or []:
                     if pool["bonding"]:
                         self.was_bonding.add((chain, pool["address"]))  # watched via the curve list instead
+                        if chain == "solana":
+                            why = f"on its bonding curve: not watched until {cfg.near_migration_pct:g}% full"
+                        else:
+                            why = f"on a {chain} bonding curve: only Solana curves are tracked"
+                        self.decisions.skip(pool["address"], why, now)
                     else:
                         self._watch(chain, pool["address"], cfg.new_pool_watch_minutes * 60, "new", now)
             # coins already running that nobody boosted: trending + top-volume pools, one list a tick
@@ -188,9 +197,13 @@ class Monitor:
             self.last_value = now
             sent += self._value_wallets(now)
 
+        for key in [k for k, t in self.watch.items() if t <= now]:
+            self.decisions.skip(key[1], "watch time ran out: no longer checked", now, dedupe=False)
         self.watch = {k: t for k, t in self.watch.items() if t > now}
         if len(self.watch) > cfg.max_watch:  # keep the tokens we intend to watch longest
             keep = sorted(self.watch, key=self.watch.get, reverse=True)[: cfg.max_watch]
+            for key in set(self.watch) - set(keep):
+                self.decisions.skip(key[1], f"watch list full ({cfg.max_watch} coins): not checked", now)
             self.watch = {k: self.watch[k] for k in keep}
         self.tags = {k: v for k, v in self.tags.items() if k in self.watch}
         self.prev = {k: v for k, v in self.prev.items() if k in self.watch}
@@ -204,11 +217,18 @@ class Monitor:
             self.was_bonding.add(("solana", p["address"]))
             key = ("solana", p["address"])
             if p["progress"] < 50 or p["progress"] >= 99.5 or p["v1h"] <= 0:
+                why = ("curve under 50% full: not watched yet" if p["progress"] < 50 else
+                       "curve already full: graduated" if p["progress"] >= 99.5 else
+                       "curve with no trades in the last hour")
+                self.decisions.skip(p["address"], why, now)
                 continue  # early, already graduated, or nobody trading it
             if key in self.migrated_seen or "new" in self.tags.get(key, ()):
+                self.decisions.skip(p["address"], "already has an open-market pool", now)
                 continue  # already has an open-market pool: the old curve pool is just leftover
             p["url"] = f"https://dexscreener.com/solana/{p['address']}"
             near.append(p)
+            if not (p["progress"] >= cfg.near_migration_pct and p["v1h"] >= cfg.near_migration_min_h1_volume):
+                self.decisions.skip(p["address"], f"curve under {cfg.near_migration_pct:g}% full: alert not yet due", now)
             if (p["progress"] >= cfg.near_migration_pct and p["v1h"] >= cfg.near_migration_min_h1_volume
                     and p["address"] not in self.near_alerted):
                 self.near_alerted.add(p["address"])
@@ -247,10 +267,13 @@ class Monitor:
                     self.last_pair[addr] = (chain, pair, now)
 
                 if key in open_tokens:
-                    sent += self._settle(chain, addr, snap and snap["price"], now, addr in dev_sold)
+                    sent += self._settle(chain, addr, snap and snap["price"], now, addr in dev_sold, pop=self._pop(snap))
                 if key in shadow_open:
                     self.shadow.step(chain, addr, snap and snap["price"], cfg, now)   # silent: no alerts
-                if not pair or key not in self.watch:
+                if key not in self.watch:
+                    continue
+                if not pair:
+                    self.decisions.skip(addr, "no pair data from DexScreener this poll", now)
                     continue
 
                 mentions = self.mentions(addr, now)
@@ -293,7 +316,7 @@ class Monitor:
                 if level and cfg.entry_filters:
                     from .learn import passes
                     seen = {"category": ev.category, "score": ev.score, "c1h": snap["c1h"], "liq": snap["liq"],
-                            "dex_paid": snap["dex_paid"]}
+                            "dex_paid": snap["dex_paid"], "buyers_1h": snap["b1h"], "sellers_1h": snap["s1h"]}
                     if not passes(cfg.entry_filters, seen):
                         self.decisions.write("filtered", now, addr=addr, sym=(pair.get("baseToken") or {}).get("symbol", "?"),
                                              score=round(ev.score, 1), filters=cfg.entry_filters)
@@ -304,8 +327,11 @@ class Monitor:
                                        ev.score, snap["price"], now, ev.category, ev.risky, callers=["shadow:" + shadow])
                     self._watch(chain, addr, cfg.track_hours * 3600, "shadow", now)
 
+                holders = (self.rug.get(addr) or {}).get("totalHolders") if chain == "solana" else None
                 self.decisions.scored(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), ev, level, snap,
-                                      sorted(self.tags.get(key, ())), now)
+                                      sorted(self.tags.get(key, ())), now, holders=holders)
+                if not level and not ev.rejected:
+                    self.decisions.skip(addr, f"score under the call line ({cfg.callout_score:g})", now)
                 if ev.score >= 40 and not ev.rejected:  # heating up: keep watching it longer
                     self._watch(chain, addr, 2 * 3600, "hot", now)
                 if addr in self.new_bags:  # you bought this in your own wallet
@@ -313,6 +339,7 @@ class Monitor:
                     sent.append(self._record_bag(chain, addr, pair, snap, now))
                 elif level and self._should_alert(chain, addr, ev.score, now):
                     if self.paused_until > now:
+                        self.decisions.skip(addr, f"loss guard pause: {self.pause_reason}", now)
                         level = ""  # loss guard: keep scoring, stop telling you to buy
                     else:
                         creator, dev_bal = self._creator(addr, check_rug)
@@ -323,9 +350,12 @@ class Monitor:
                                             pair.get("url", ""), ev.score, snap["price"], now,
                                             ev.category, ev.risky, dev_bal, creator, pair.get("pairAddress"),
                                             sized and sized[0], self.callers(addr, now))
+                        self.decisions.last_skip.pop(addr, None)
                         sent.append(self._buy(alerts.format_callout(level, pair, ev, snap, cfg),
                                               (pair.get("baseToken") or {}).get("symbol", "?")))
                         self.paper.on_buy(self.tracker.last_callout(chain, addr), cfg, now)
+                elif level:
+                    self.decisions.skip(addr, "called recently: cooldown (a re-call needs a higher score)", now)
                 if not ev.rejected:
                     radar.append(self._radar_row(chain, addr, pair, snap, ev, level, mentions))
 
@@ -615,7 +645,7 @@ class Monitor:
         c = self.cfg
         return dataclasses.replace(c, trims=c.swing_trims, stop_loss_pct=c.swing_stop_loss_pct,
                                    trail_arm_pct=c.swing_trail_arm_pct, trail_drop_pct=c.swing_trail_drop_pct,
-                                   track_hours=c.swing_track_hours, take_profit_pct=100)
+                                   track_hours=c.swing_track_hours, take_profit_pct=100, exit_on_sellers_ratio=None)
 
     def swing_tick(self, now: float, pairs_by_token: dict) -> list[str]:
         """Check the charts of trending and on-radar coins against the swing rules (swing.py)."""
@@ -684,7 +714,7 @@ class Monitor:
         return dataclasses.replace(c, trims=c.celeb_trims, stop_loss_pct=c.celeb_stop_loss_pct,
                                    trail_arm_pct=c.celeb_trail_arm_pct, trail_drop_pct=c.celeb_trail_drop_pct,
                                    track_hours=c.celeb_track_hours, take_profit_pct=first[0][0] if first else 100,
-                                   risk_per_trade_pct=c.risk_per_trade_pct * c.celeb_risk_mult)
+                                   risk_per_trade_pct=c.risk_per_trade_pct * c.celeb_risk_mult, exit_on_sellers_ratio=None)
 
     @staticmethod
     def _liq(snap: dict) -> float:
@@ -724,14 +754,20 @@ class Monitor:
             self.paper.on_buy(self.tracker.last_callout(chain, addr), ccfg, now, mult=self.cfg.celeb_risk_mult)
         self.state = {**self.state, "whale": self.celeb.view(), "log": list(self.log)}
 
-    def _settle(self, chain: str, addr: str, price: float | None, now: float, dev_sold: bool = False) -> list[str]:
+    @staticmethod
+    def _pop(snap: dict | None) -> dict | None:
+        """Trader population of a coin right now: buy and sell transactions in the last 5 minutes."""
+        return None if not snap else {"buyers_5m": snap["b5"], "sellers_5m": snap["s5"]}
+
+    def _settle(self, chain: str, addr: str, price: float | None, now: float, dev_sold: bool = False,
+                pop: dict | None = None) -> list[str]:
         """Feed a new price to the open calls on this coin: trims, sells, paper orders, journal."""
         cfg, sent = self.cfg, []
         if dev_sold:
             sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
         if price and price > 0:
-            self.decisions.write("pos", now, addr=addr, price=price)   # every open-position price, for exit tuning
-        trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold)
+            self.decisions.write("pos", now, addr=addr, price=price, **(pop or {}))   # every open-position price, for exit tuning
+        trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold, pop=pop)
         loud = lambda row: not cfg.one_coin_at_a_time or row["focus"] or row["category"] == "MY BAG"
         for trim in trims:
             text = alerts.format_trim(trim)
@@ -762,7 +798,7 @@ class Monitor:
                 if not snap or snap["price"] <= 0:
                     continue
                 quotes[addr] = (snap["price"], self._liq(snap))
-                sent += self._settle(chain, addr, snap["price"], now)
+                sent += self._settle(chain, addr, snap["price"], now, pop=self._pop(snap))
         if quotes:
             self.paper.mark(quotes)
         return sent
@@ -1013,16 +1049,17 @@ class Monitor:
         return score >= last["score"] + self.cfg.recall_score_jump
 
     def focus_call(self):
-        """The open call you are trading (the one alerts are about), or None."""
-        return self.tracker.db.execute("SELECT * FROM callouts WHERE status='open' AND focus=1 AND category!='MY BAG' "
-                                       "ORDER BY called_at LIMIT 1").fetchone()
+        """The open fast call you are trading (the one alerts are about), or None. Swing and whale
+        (CELEB) calls are held for days or hours by their own rules, so they never hold the focus."""
+        return self.tracker.db.execute("SELECT * FROM callouts WHERE status='open' AND focus=1 "
+                                       f"AND category NOT IN {FOCUS_EXEMPT} ORDER BY called_at LIMIT 1").fetchone()
 
     def _buy(self, text: str, speak_symbol: str) -> str:
         """Announce the call just recorded - unless you are already in another trade, in which case
         it is tracked and paper-traded silently (focus=0) so you only ever act on one coin."""
         row = self.tracker.db.execute("SELECT * FROM callouts ORDER BY id DESC LIMIT 1").fetchone()
-        busy = self.cfg.one_coin_at_a_time and self.tracker.db.execute(
-            "SELECT 1 FROM callouts WHERE status='open' AND focus=1 AND category!='MY BAG' AND id!=?",
+        busy = self.cfg.one_coin_at_a_time and row["category"] not in FOCUS_EXEMPT and self.tracker.db.execute(
+            f"SELECT 1 FROM callouts WHERE status='open' AND focus=1 AND category NOT IN {FOCUS_EXEMPT} AND id!=?",
             (row["id"],)).fetchone()
         if busy:
             self.tracker.db.execute("UPDATE callouts SET focus=0 WHERE id=?", (row["id"],))

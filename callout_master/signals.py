@@ -109,6 +109,8 @@ def snapshot(pair: dict) -> dict:
         "b5": _num(txns.get("m5"), "buys"), "s5": _num(txns.get("m5"), "sells"),
         "b1h": _num(txns.get("h1"), "buys"), "s1h": _num(txns.get("h1"), "sells"),
         "c5": _num(chg, "m5"), "c1h": _num(chg, "h1"), "c6h": _num(chg, "h6"), "c24h": _num(chg, "h24"),
+        # False when the source did not send the field at all (a real 0% is True with 0.0)
+        "has_c5": chg.get("m5") is not None, "has_c1h": chg.get("h1") is not None,
         "age_h": (time.time() - created / 1000) / 3600 if created else 1e9,
         "boosts": _num(pair.get("boosts"), "active"),
         "socials": len(info.get("socials") or []), "websites": len(info.get("websites") or []),
@@ -194,55 +196,75 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
         ev.warnings.append(f"still on its bonding curve (liquidity ~${s['liq']:,.0f} estimated) - "
                            "very early and very risky; it can stall before migrating")
 
+    # Missing data is not zero. A figure that cannot be measured yet is left out of the total, and the
+    # component points are scaled up over the weight that could be measured (see `unmeasured` below).
+    # Before this, a coin under 10 minutes old had its volume and momentum points forced to 0, so it
+    # could never score above 55 and never reached the 65 callout line, however strong its launch was.
+    comp, unmeasured = 0.0, 0.0   # component points earned; weight of the components not measurable yet
+
     # ---- volume acceleration (25) ----
     # Averages are taken over the pair's real lifetime: for a 20-minute-old pair the "1h" volume
-    # is only 20 minutes of trading. Under 10 minutes there is no history to compare against.
+    # is only 20 minutes of trading. Under 10 minutes there is no 5m baseline to compare against.
     age_min = s["age_h"] * 60
     has_history = age_min >= 10
     avg5 = s["v1h"] / min(12.0, max(age_min / 5, 1.0))
     accel5 = s["v5"] / avg5 if has_history and avg5 > 0 else 0
     avg1h = s["v6h"] / min(6.0, max(s["age_h"], 1.0))
     accel1h = s["v1h"] / avg1h if s["age_h"] >= 1.5 and avg1h > 0 else 0
+    if not has_history:
+        unmeasured += 17      # no 5m baseline yet
+    if s["age_h"] < 1.5:
+        unmeasured += 8       # no 1h baseline yet
     pts = _scale(accel5, 1.0, 3.0, 17) + _scale(accel1h, 1.0, 2.5, 8)
     if pts >= 5:
         ev.reasons.append(f"volume accelerating: 5m pace is {accel5:.1f}x its recent average")
-    ev.score += pts
+    comp += pts
 
     # ---- buy pressure (20) ----
-    r5 = s["b5"] / (s["b5"] + s["s5"])
+    r5 = s["b5"] / (s["b5"] + s["s5"]) if s["b5"] + s["s5"] else 0.5
     r1h = s["b1h"] / (s["b1h"] + s["s1h"]) if s["b1h"] + s["s1h"] else 0.5
     pts = _scale(r5, 0.5, 0.75, 12) + _scale(r1h, 0.5, 0.65, 8)
     if pts >= 5:
         ev.reasons.append(f"buy pressure: {r5:.0%} of 5m trades are buys ({s['b5']:.0f} vs {s['s5']:.0f} sells)")
-    ev.score += pts
+    comp += pts
 
     # ---- price momentum (20), minus a penalty for being late ----
-    pts = _scale(s["c5"], 0, 15, 10) + _scale(s["c1h"], 0, 50, 10) if has_history else 0
+    # The 5m and 1h changes are measured from the launch price, so they count from the first poll.
+    # Only a change the source did not send at all is left out.
+    pts = 0.0
+    if s["has_c5"]:
+        pts += _scale(s["c5"], 0, 15, 10)
+    else:
+        unmeasured += 10
+    if s["has_c1h"]:
+        pts += _scale(s["c1h"], 0, 50, 10)
+    else:
+        unmeasured += 10
     if not has_history:
-        ev.warnings.append(f"only {age_min:.0f}m old - too new to measure momentum, score is buy pressure and turnover")
+        ev.warnings.append(f"only {age_min:.0f}m old - no volume baseline yet, so volume acceleration is not scored")
     if pts >= 5 and s["c5"] >= 0:
         ev.reasons.append(f"price moving: {s['c5']:+.1f}% in 5m, {s['c1h']:+.1f}% in 1h")
+    comp += pts
     if s["c5"] >= cfg.pumped_5m_pct:
-        pts -= 25
+        ev.score -= 25
         ev.warnings.append(f"already pumped {s['c5']:+.0f}% in 5m - buying here is usually buying the top")
     elif s["c1h"] > 200 or s["c6h"] > 500:
-        pts -= 10
+        ev.score -= 10
         ev.warnings.append(f"already ran hard (+{s['c1h']:.0f}% 1h, +{s['c6h']:.0f}% 6h) - late entry risk")
-    ev.score += pts
 
     # ---- turnover vs liquidity (10) ----
-    turnover = s["v1h"] / s["liq"]
+    turnover = s["v1h"] / s["liq"] if s["liq"] > 0 else 0.0
     pts = _scale(turnover, 0.2, 2.0, 10)
     if pts >= 4:
         ev.reasons.append(f"hot turnover: 1h volume is {turnover:.1f}x pool liquidity")
-    ev.score += pts
+    comp += pts
 
     # ---- freshness (10) ----
     age = s["age_h"]
     pts = 10 if age < 6 else 7 if age < 24 else 4 if age < 72 else 0
     if pts >= 7:
         ev.reasons.append(f"fresh pair: {age:.1f}h old")
-    ev.score += pts
+    comp += pts
 
     # ---- fresh migration bonus ----
     if ev.category == "MIGRATED" and age < 6:
@@ -263,12 +285,16 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     elif not s["socials"] and not s["websites"]:
         ev.warnings.append("not Dex paid yet and no socials listed - normal early (big coins often pay "
                            "late), check before sizing up")
-    ev.score += min(pts, 10)
+    comp += min(pts, 10)
 
     # ---- poll-over-poll trend (5) ----
     if prev and s["price"] > prev["price"] and s["b1h"] + s["s1h"] > prev["b1h"] + prev["s1h"]:
-        ev.score += 5
+        comp += 5
         ev.reasons.append("price and trade count both up since last check")
+
+    # The component points, scaled to 100 over the weight that could be measured (unchanged when
+    # nothing was missing, which is every coin older than 1.5 hours with its price changes sent).
+    ev.score += comp * 100 / (100 - unmeasured)
 
     # ---- risk penalties ----
     if s["liq"] / s["mcap"] < 0.03:

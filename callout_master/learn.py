@@ -23,11 +23,15 @@ MIN_KEPT = 5          # held-out calls a filter must still make
 MIN_EDGE = 5.0        # points of average result it must add on held-out calls
 
 GRID = {"min_score_migrated": [None, 50, 55, 60], "max_c1h": [None, 300, 150, 80],
-        "min_liq": [None, 20_000, 30_000], "require_paid": [False, True]}
+        "min_liq": [None, 20_000, 30_000], "require_paid": [False, True],
+        # trader population over the last hour: buy vs sell transactions (DexScreener), not wallets
+        "min_buy_ratio_1h": [None, 1.2, 1.5], "min_buyers_1h": [None, 50, 150]}
 
 
 def passes(filters: dict, f: dict) -> bool:
-    """Would a call with these conditions get through these filters? f: category, score, c1h, liq, dex_paid."""
+    """Would a call with these conditions get through these filters?
+    f: category, score, c1h, liq, dex_paid, buyers_1h, sellers_1h. A filter only removes a call when the
+    figure it checks is known and fails it; a call with no population figures is never removed by it."""
     if not filters:
         return True
     if filters.get("min_score_migrated") is not None and f.get("category") == "MIGRATED" \
@@ -38,6 +42,12 @@ def passes(filters: dict, f: dict) -> bool:
     if filters.get("min_liq") is not None and (f.get("liq") or 0) < filters["min_liq"]:
         return False
     if filters.get("require_paid") and not f.get("dex_paid"):
+        return False
+    buys, sells = f.get("buyers_1h"), f.get("sellers_1h")
+    if filters.get("min_buy_ratio_1h") is not None and buys is not None and sells is not None \
+            and buys + sells > 0 and buys < filters["min_buy_ratio_1h"] * sells:
+        return False
+    if filters.get("min_buyers_1h") is not None and buys is not None and buys < filters["min_buyers_1h"]:
         return False
     return True
 
@@ -58,6 +68,7 @@ def dataset(calls: list[dict], decision_rows: list[dict]) -> list[dict]:
         r = min(near, key=lambda r: abs(r["t"] - c["called_at"]))
         out.append({"t": c["called_at"], "symbol": c["symbol"], "result": c["result_pct"], "category": c["category"],
                     "score": c["score"], "c1h": r.get("c1h"), "liq": r.get("liq"),
+                    "buyers_1h": r.get("buyers_1h"), "sellers_1h": r.get("sellers_1h"),
                     "dex_paid": any("Dex paid" in x for x in r.get("reasons") or [])})
     return sorted(out, key=lambda x: x["t"])
 
@@ -82,6 +93,10 @@ def describe(f: dict) -> str:
         parts.append(f"liquidity at least ${f['min_liq']:,.0f}")
     if f.get("require_paid"):
         parts.append("Dex paid only")
+    if f.get("min_buy_ratio_1h") is not None:
+        parts.append(f"buy transactions at least {f['min_buy_ratio_1h']:g}x the sell transactions over 1h")
+    if f.get("min_buyers_1h") is not None:
+        parts.append(f"at least {f['min_buyers_1h']} buy transactions in the last hour")
     return "; ".join(parts) or "no extra filters"
 
 
@@ -142,18 +157,20 @@ def _save(folder: Path | None, now: float, text: str, kind: str = "learn") -> No
 
 # ---------------- learning when to sell, from real recorded price paths ----------------
 EXIT_GRID = {"lock_after_pct": [25, 40, 60], "lock_share": [0.4, 0.5, 0.65], "trail_drop_pct": [20, 25, 35],
-             "stop_loss_pct": [-20, -25, -30]}
+             "stop_loss_pct": [-20, -25, -30],
+             "exit_on_sellers_ratio": [None, 2.0, 3.0]}   # sell when 5m sellers outnumber buyers this much, in profit
 EXIT_MIN_TRADES = 12      # closed calls with a recorded path before exits are judged
 EXIT_MIN_EDGE = 3.0       # points of average result a new set must add on newer trades
 EXIT_KEYS = tuple(EXIT_GRID)
 
 
 def paths(calls: list[dict], decision_rows: list[dict], max_points: int = 400) -> list[dict]:
-    """Closed fast calls with their recorded price path (decision-log 'pos' lines, every ~10s)."""
-    by_addr: dict[str, list[tuple[float, float]]] = {}
+    """Closed fast calls with their recorded price path (decision-log 'pos' lines, every ~10s). Each point is
+    (time, price, buyers_5m, sellers_5m); the trader counts are None on lines logged before they existed."""
+    by_addr: dict[str, list[tuple]] = {}
     for r in decision_rows:
         if r.get("kind") == "pos" and r.get("price"):
-            by_addr.setdefault(r["addr"], []).append((r["t"], r["price"]))
+            by_addr.setdefault(r["addr"], []).append((r["t"], r["price"], r.get("buyers_5m"), r.get("sellers_5m")))
     out = []
     for c in calls:
         if c["status"] == "open" or c["category"] in ("MY BAG", "SWING", "CELEB") or not c.get("closed_at"):
@@ -163,7 +180,7 @@ def paths(calls: list[dict], decision_rows: list[dict], max_points: int = 400) -
             continue
         step = max(1, len(pts) // max_points)
         out.append({"t": c["called_at"], "symbol": c["symbol"], "entry": c["entry_price"], "path": pts[::step],
-                    "actual": c["result_pct"], "peak": max(p for _, p in pts) / c["entry_price"] * 100 - 100})
+                    "actual": c["result_pct"], "peak": max(p[1] for p in pts) / c["entry_price"] * 100 - 100})
     return sorted(out, key=lambda x: x["t"])
 
 
@@ -176,8 +193,10 @@ def replay(trades: list[dict], cfg) -> list[float]:
         addr = f"R{k}"
         t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"])
         res = None
-        for when, price in tr["path"]:
-            _, closed = t.step("solana", addr, price, cfg, now=when)
+        for point in tr["path"]:
+            when, price = point[0], point[1]
+            pop = {"buyers_5m": point[2], "sellers_5m": point[3]} if len(point) > 3 else None
+            _, closed = t.step("solana", addr, price, cfg, now=when, pop=pop)
             if closed:
                 res = closed[0]["result_pct"]
                 break
@@ -232,8 +251,11 @@ def run_exits(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | 
 
 
 def _desc_exits(e: dict) -> str:
-    return (f"lock {e['lock_share']:.0%} of the best gain once up {e['lock_after_pct']:g}%, "
+    text = (f"lock {e['lock_share']:.0%} of the best gain once up {e['lock_after_pct']:g}%, "
             f"trail {e['trail_drop_pct']:g}%, stop {e['stop_loss_pct']:g}%")
+    if e.get("exit_on_sellers_ratio"):
+        text += f", sell when 5m sellers pass {e['exit_on_sellers_ratio']:g}x the buyers"
+    return text
 
 
 # ---------------- learning from misses: the shadow book ----------------

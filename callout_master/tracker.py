@@ -55,12 +55,24 @@ CREATE INDEX IF NOT EXISTS idx_callouts_token ON callouts(chain, address, called
 """
 
 
+def sellers_outnumber(cfg: Config, pop: dict | None, pct: float) -> bool:
+    """True when the call is in profit and the 5-minute sell transactions exceed the buy transactions by
+    cfg.exit_on_sellers_ratio. Unknown population (None, or no trades) never triggers a sell."""
+    ratio = getattr(cfg, "exit_on_sellers_ratio", None)
+    if not ratio or not pop or pct <= 0:
+        return False
+    buys, sells = pop.get("buyers_5m"), pop.get("sellers_5m")
+    if buys is None or sells is None or buys + sells <= 0:
+        return False
+    return sells > ratio * buys
+
+
 def _summarise(rows) -> dict:
     done = [r for r in rows if r["status"] != "open"]
     results = sorted(r["result_pct"] for r in done)
     out = {"total": len(rows), "open": len(rows) - len(done), "closed": len(done)}
     for status, name in (("tp", "take_profit"), ("trail", "trailing_stop"), ("sl", "stop_loss"),
-                         ("dev", "dev_sold"), ("expired", "time_up"), ("you", "you_sold")):
+                         ("dev", "dev_sold"), ("expired", "time_up"), ("you", "you_sold"), ("sellers", "sellers_outnumber")):
         out[name] = sum(r["status"] == status for r in done)
     out["win_rate_pct"] = round(100 * sum(x > 0 for x in results) / len(done), 1) if done else None
     out["avg_result_pct"] = round(sum(results) / len(results), 2) if results else None
@@ -114,9 +126,10 @@ class Tracker:
         return self.step(chain, address, price, cfg, now, dev_sold)[1]
 
     def step(self, chain: str, address: str, price: float | None, cfg: Config, now=None,
-             dev_sold: bool = False) -> tuple[list[dict], list[sqlite3.Row]]:
+             dev_sold: bool = False, pop: dict | None = None) -> tuple[list[dict], list[sqlite3.Row]]:
         """Feed the latest price to open callouts. Returns (trims done now, callouts closed now).
-        A trim is {"row", "fraction" (of the original position), "pct" (gain at the trim)}."""
+        A trim is {"row", "fraction" (of the original position), "pct" (gain at the trim)}.
+        pop = {"buyers_5m", "sellers_5m"} transaction counts now, for the sellers-outnumber exit (optional)."""
         now = now or time.time()
         trims_out, closed = [], []
         ladder = trim_ladder(cfg)
@@ -152,6 +165,8 @@ class Tracker:
                 status = "trail"
             elif dev_sold:
                 status = "dev"
+            elif sellers_outnumber(cfg, pop, pct):
+                status = "sellers"   # in profit and the sellers have taken over: take the rest
             elif now - row["called_at"] >= cfg.track_hours * 3600:
                 status = "expired"
             result = None

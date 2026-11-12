@@ -2258,7 +2258,7 @@ class SimDayTests(unittest.TestCase):
             self.assertEqual(len(c["candles"]), 84)
             self.assertEqual(len(c["path"]), 2161)
             self.assertTrue(all(p > 0 for _, p in c["path"]), c["address"])
-            for t, o, h, l, cl, v in c["candles"]:
+            for t, o, h, l, cl, v, *_ in c["candles"]:
                 self.assertTrue(min(o, h, l, cl) > 0, c["address"])
                 self.assertGreaterEqual(v, 0.0)
                 self.assertGreaterEqual(h, max(o, cl))
@@ -2275,6 +2275,307 @@ class SimDayTests(unittest.TestCase):
                 if v is not None:
                     self.assertEqual(len(v), len(coinmodel.FEATURES))
                     self.assertTrue(all(math.isfinite(x) for x in v))
+
+
+class SimRealismTests(unittest.TestCase):
+    """callout_master/simday.py realism: regimes, decoys, overlapping signals, trader population."""
+
+    @classmethod
+    def setUpClass(cls):
+        from callout_master import simday
+        cls.simday = simday
+        cls.sample = simday.simulate_days(4, seed=21, n_launches=40)
+
+    @staticmethod
+    def _auc(scores, labels):
+        """Rank (Mann-Whitney) AUC with average ranks for ties."""
+        pairs = sorted(zip(scores, labels))
+        n_pos = sum(labels)
+        n_neg = len(labels) - n_pos
+        rank_sum, i = 0.0, 0
+        while i < len(pairs):
+            j = i
+            while j + 1 < len(pairs) and pairs[j + 1][0] == pairs[i][0]:
+                j += 1
+            avg_rank = (i + j) / 2 + 1
+            rank_sum += avg_rank * sum(lbl for _, lbl in pairs[i:j + 1])
+            i = j + 1
+        return (rank_sum - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
+
+    def test_regime_varies_across_days(self):
+        regimes = {self.simday.simulate_day(seed, n_launches=1)[0]["regime"] for seed in range(1, 25)}
+        self.assertGreaterEqual(len(regimes), 2, regimes)
+        self.assertTrue(regimes <= set(self.simday.REGIMES), regimes)
+
+    def test_static_signals_cannot_pick_out_rugs(self):
+        import math
+        import statistics
+        y = [1 if c["kind"] in ("instant_rug", "rug") else 0 for c in self.sample]
+        x = [(c["dev_share"], math.log(c["liq_usd"]), c["top10_share"]) for c in self.sample]
+        cols = list(zip(*x))
+        mu = [statistics.mean(col) for col in cols]
+        sd = [statistics.pstdev(col) for col in cols]
+        z = [[(v - m) / s for v, m, s in zip(row, mu, sd)] for row in x]
+        # simple logistic-like rule with fixed equal weights: dev share up, liquidity down, top-10 up
+        equal = [row[0] - row[1] + row[2] for row in z]
+        # the best linear logistic rule on these signals, fitted by plain gradient descent
+        w, b = [0.0, 0.0, 0.0], 0.0
+        for _ in range(400):
+            g, gb = [0.0, 0.0, 0.0], 0.0
+            for row, label in zip(z, y):
+                p = 1.0 / (1.0 + math.exp(-(sum(wi * ri for wi, ri in zip(w, row)) + b)))
+                d = p - label
+                g = [gi + d * ri for gi, ri in zip(g, row)]
+                gb += d
+            w = [wi - 0.5 * gi / len(z) for wi, gi in zip(w, g)]
+            b -= 0.5 * gb / len(z)
+        fitted = [sum(wi * ri for wi, ri in zip(w, row)) for row in z]
+        auc_equal = self._auc(equal, y)
+        auc_fitted = self._auc(fitted, y)
+        self.assertLessEqual(auc_equal, 0.72, auc_equal)
+        self.assertLessEqual(auc_fitted, 0.72, auc_fitted)
+        self.assertGreater(auc_fitted, 0.55, auc_fitted)     # overlapping, but not pure noise
+
+    def test_population_fields_are_aligned_counts(self):
+        for c in self.sample:
+            self.assertEqual(len(c["pop"]), len(c["path"]), c["address"])
+            for (t, h, b, s, n), (pt, _) in zip(c["pop"], c["path"]):
+                self.assertEqual(t, pt)
+                for v in (h, b, s, n):
+                    self.assertIsInstance(v, int)
+                    self.assertGreaterEqual(v, 0)
+
+    def test_candles_keep_ohlcv_first_and_add_population(self):
+        for c in self.sample:
+            self.assertGreaterEqual(len(c["candles"]), 6)
+            for m, row in enumerate(c["candles"]):
+                t, o, h, l, cl, v = row[:6]
+                self.assertEqual(t, c["launch_t"] + m * self.simday.CANDLE_S)
+                self.assertTrue(min(o, h, l, cl) > 0, c["address"])
+                self.assertGreaterEqual(h, max(o, cl))
+                self.assertLessEqual(l, min(o, cl))
+                self.assertGreaterEqual(v, 0.0)
+                self.assertEqual(len(row), 9)
+                for extra in row[6:]:
+                    self.assertIsInstance(extra, int)
+                    self.assertGreaterEqual(extra, 0)
+
+    def test_runners_grow_holders_faster_than_rugs_after_day_one(self):
+        import math
+        import statistics
+
+        def growth(c):
+            return math.log((c["candles"][-1][6] + 1) / (c["candles"][5][6] + 1))
+
+        runners = [growth(c) for c in self.sample if c["kind"] == "runner"]
+        rugs = [growth(c) for c in self.sample if c["kind"] == "rug"]
+        self.assertGreaterEqual(len(runners), 5)
+        self.assertGreaterEqual(len(rugs), 10)
+        self.assertGreater(statistics.median(runners), statistics.median(rugs))
+
+    def test_trader_ratio_predicts_dumps_only_partly(self):
+        scores, labels = [], []
+        for c in self.sample[:60]:
+            p = [x[1] for x in c["path"]]
+            for i in range(0, self.simday.N_PATH - 181, 6):
+                labels.append(1 if min(p[i + 1: i + 181]) <= 0.85 * p[i] else 0)   # 15% drop within 30 min
+                scores.append((c["pop"][i][3] + 1) / (c["pop"][i][2] + 1))          # sellers / buyers, 5 min
+        auc = self._auc(scores, labels)
+        self.assertGreater(auc, 0.6, auc)
+        self.assertLess(auc, 0.85, auc)
+
+    def test_same_seed_gives_same_day_including_population(self):
+        a = self.simday.simulate_day(9, n_launches=6)
+        self.assertEqual(a, self.simday.simulate_day(9, n_launches=6))
+        self.assertNotEqual(a, self.simday.simulate_day(10, n_launches=6))
+
+
+class MissedCallsTests(unittest.TestCase):
+    """Why obvious launches were skipped: brand-new coins with missing history, the one-coin focus,
+    cooldown and loss-guard pauses, and the trader population (buy/sell counts) the learners use."""
+
+    @staticmethod
+    def launch(age_min=3.0, **over):
+        """A strong Solana launch: price up fast, buyers well ahead of sellers, real liquidity."""
+        base = dict(
+            pairCreatedAt=(time.time() - age_min * 60) * 1000,
+            priceUsd="0.0004", marketCap=90_000, liquidity={"usd": 30_000},
+            volume={"m5": 20_000, "h1": 60_000, "h6": 60_000, "h24": 60_000},
+            txns={"m5": {"buys": 120, "sells": 20}, "h1": {"buys": 300, "sells": 60}},
+            priceChange={"m5": 40, "h1": 120, "h6": 120, "h24": 120},
+            boosts={"active": 0}, info={"socials": [{"type": "twitter", "url": "x"}], "websites": []},
+        )
+        base.update(over)
+        return pair(**base)
+
+    @staticmethod
+    def weak(age_min=3.0):
+        return MissedCallsTests.launch(age_min, txns={"m5": {"buys": 30, "sells": 30}, "h1": {"buys": 80, "sells": 80}},
+                                       priceChange={"m5": -3, "h1": -3, "h6": -3, "h24": -3},
+                                       volume={"m5": 1000, "h1": 3000, "h6": 3000, "h24": 3000})
+
+    @staticmethod
+    def source(pairs: dict):
+        """Solana pairs by token address (the dict can change between polls), a clean RugCheck report."""
+        class Source(FakeSource):
+            def discover(self, chains):
+                return {("solana", a): 50 for a in pairs}
+
+            def fetch_pairs(self, chain, addrs):
+                return {a: pairs[a] for a in addrs if a in pairs}
+
+            def rugcheck_report(self, addr):
+                return {"risks": [], "totalHolders": 412}
+        return Source()
+
+    def make(self, d, pairs):
+        m = Monitor(Config(trims=[], rug_mode="reject"), Path(d), src=self.source(pairs))
+        m._say = lambda text, **kw: text
+        return m
+
+    @staticmethod
+    def logged(d):
+        from callout_master import decisions
+        return decisions.load(Path(d) / "logs")
+
+    def test_obvious_three_minute_launch_is_called(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, {"TOKEN": self.launch(3)})
+            out = m.poll()
+            self.assertTrue(any(t.startswith("🟢 BUY") and "MOON" in t for t in out), out)
+            self.assertIsNotNone(m.tracker.last_callout("solana", "TOKEN"))
+
+    def test_a_fast_price_rise_counts_on_a_three_minute_old_coin(self):
+        cfg = RealConfig(rug_mode="reject")
+        fast = signals.evaluate(self.launch(3), None, None, cfg)
+        flat = signals.evaluate(self.launch(3, priceChange={"m5": 0, "h1": 0, "h6": 0, "h24": 0}), None, None, cfg)
+        self.assertGreater(fast.score - flat.score, 15)
+
+    def test_a_missing_one_hour_change_does_not_block_a_launch(self):
+        ev = signals.evaluate(self.launch(3, priceChange={"m5": 40}), None, None, RealConfig(rug_mode="reject"))
+        self.assertEqual(ev.rejected, "")
+        self.assertGreaterEqual(ev.score, RealConfig().callout_score)
+
+    def test_no_trades_in_five_minutes_cannot_crash_the_scorer(self):
+        pair_ = self.launch(3, txns={"m5": {"buys": 0, "sells": 0}, "h1": {"buys": 5, "sells": 5}})
+        ev = signals.evaluate(pair_, None, None, RealConfig(min_m5_txns=0, rug_mode="reject"))
+        self.assertEqual(ev.rejected, "")
+
+    def test_a_weak_three_minute_coin_is_not_called_and_the_log_says_why(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, {"TOKEN": self.weak(3)})
+            self.assertFalse(any("BUY" in t for t in m.poll()))
+            reasons = [r["reason"] for r in self.logged(d) if r["kind"] == "skip" and r["addr"] == "TOKEN"]
+            self.assertTrue(any("call line" in x for x in reasons), reasons)
+
+    def test_every_coin_left_out_of_a_call_has_a_reason_written_once(self):
+        pairs = {"STRONG": self.launch(3), "WEAK": self.weak(3)}
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, pairs)
+            m.watch[("solana", "GHOST")] = time.time() + 600   # watched, but DexScreener returns no pair
+            m.watch[("solana", "OLD")] = time.time() - 5       # watch time already up
+            m.poll()
+            m.poll()
+            rows = self.logged(d)
+            reasons = {}
+            for r in rows:
+                if r["kind"] == "skip":
+                    reasons.setdefault(r["addr"], []).append(r["reason"])
+            self.assertIn("no pair data", " ".join(reasons["GHOST"]))
+            self.assertIn("watch time ran out", " ".join(reasons["OLD"]))
+            self.assertIn("call line", " ".join(reasons["WEAK"]))
+            self.assertEqual(len(reasons["WEAK"]), 1)          # same reason on two polls: one line
+            self.assertTrue(any(r["kind"] == "eval" and r["addr"] == "STRONG" and r["level"] for r in rows))
+
+    def test_cooldown_and_loss_guard_pauses_are_written_down(self):
+        pairs = {"TOKEN": self.launch(3)}
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, pairs)
+            m.cfg.guard_in_paper = True                         # the guard is off in Paper mode by default
+            self.assertTrue(any(t.startswith("🟢 BUY") for t in m.poll()))
+            m.poll()                                            # still a strong read, called a poll ago
+            m.paused_until, m.pause_reason = time.time() + 3600, "3 losing signals in a row"
+            pairs["NEW1"] = self.launch(3)
+            out = m.poll()
+            self.assertFalse(any("BUY" in t for t in out), out)
+            reasons = [r["reason"] for r in self.logged(d) if r["kind"] == "skip"]
+            self.assertTrue(any(x.startswith("called recently") for x in reasons), reasons)
+            self.assertTrue(any(x.startswith("loss guard pause") for x in reasons), reasons)
+
+    def test_a_swing_hold_does_not_silence_fast_calls(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, {"TOKEN": self.launch(3)})
+            m.tracker.record("solana", "SWINGTOK", "SW", "", 0, 1.0, time.time(), category="SWING")
+            out = m.poll()
+            self.assertTrue(any(t.startswith("🟢 BUY") for t in out), out)
+            self.assertFalse(any(t.startswith("🔕") for t in out), out)
+
+    def test_a_quiet_second_call_is_still_paper_traded(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, {"ONE": self.launch(3), "TWO": self.launch(3)})
+            out = m.poll()
+            self.assertEqual(sum(t.startswith("🔕") for t in out), 1, out)   # one of the two is quiet
+            pending = [o["address"] for o in m.paper.report()["pending"]]
+            self.assertEqual(sorted(pending), ["ONE", "TWO"])
+
+    def test_decision_log_carries_trader_population_and_holders(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self.make(d, {"TOKEN": self.launch(3)})
+            m.poll()
+            ev = [r for r in self.logged(d) if r["kind"] == "eval" and r["addr"] == "TOKEN" and r.get("level")][0]
+            self.assertEqual((ev["buyers_5m"], ev["sellers_5m"], ev["buyers_1h"], ev["sellers_1h"]), (120, 20, 300, 60))
+            self.assertEqual(ev["holders"], 412)
+            m.check_positions(time.time() + 60)
+            pos = [r for r in self.logged(d) if r["kind"] == "pos" and r["addr"] == "TOKEN"]
+            self.assertTrue(pos)
+            self.assertEqual((pos[-1]["buyers_5m"], pos[-1]["sellers_5m"]), (120, 20))
+
+    def test_sellers_outnumbering_buyers_takes_a_winner_only_when_switched_on_and_in_profit(self):
+        from callout_master.tracker import Tracker
+        on = RealConfig(trims=[], take_profit_pct=1000, exit_on_sellers_ratio=2.0)
+        off = dataclasses.replace(on, exit_on_sellers_ratio=None)
+        sellers_win = {"buyers_5m": 10, "sellers_5m": 35}
+
+        def run(cfg, price, pop):
+            t = Tracker(":memory:")
+            t.record("solana", "A", "A", "", 70, 1.0, now=1000)
+            return t.step("solana", "A", price, cfg, now=1100, pop=pop)[1]
+
+        closed = run(on, 1.5, sellers_win)
+        self.assertEqual(closed[0]["status"], "sellers")
+        self.assertAlmostEqual(closed[0]["result_pct"], 47.0)           # +50% less 3% costs
+        self.assertEqual(run(off, 1.5, sellers_win), [])                 # off by default
+        self.assertEqual(run(on, 0.9, sellers_win), [])                  # not in profit
+        self.assertEqual(run(on, 1.5, {"buyers_5m": 40, "sellers_5m": 35}), [])
+        self.assertEqual(run(on, 1.5, None), [])                         # no population: never sells on it
+
+    def test_population_filters_only_remove_calls_whose_counts_are_known_and_bad(self):
+        from callout_master import learn
+        self.assertFalse(learn.passes({"min_buy_ratio_1h": 1.5}, {"buyers_1h": 100, "sellers_1h": 90}))
+        self.assertTrue(learn.passes({"min_buy_ratio_1h": 1.5}, {"buyers_1h": 160, "sellers_1h": 90}))
+        self.assertTrue(learn.passes({"min_buy_ratio_1h": 1.5}, {"buyers_1h": 30, "sellers_1h": 0}))
+        self.assertTrue(learn.passes({"min_buy_ratio_1h": 1.5}, {}))    # counts not logged: never removed
+        self.assertFalse(learn.passes({"min_buyers_1h": 50}, {"buyers_1h": 40}))
+        self.assertTrue(learn.passes({"min_buyers_1h": 50}, {"buyers_1h": None}))
+
+    def test_learns_to_sell_when_sellers_take_over_a_pump(self):
+        from callout_master import learn
+        calls, rows = [], []
+        for i in range(30):                                   # each call: +80% then a crash to -60%
+            t0 = 1_794_000_000 + i * 7200
+            path = [(t0 + 10 * k, 1 + 0.8 * k / 60) for k in range(61)]
+            path += [(t0 + 610 + 10 * k, 1.8 * (1 - 0.0135 * k)) for k in range(1, 60)]
+            calls.append({"id": i, "address": f"A{i}", "symbol": f"S{i}", "status": "sl", "category": "MIGRATED",
+                          "called_at": t0, "closed_at": path[-1][0], "entry_price": 1.0, "result_pct": -62.0})
+            for k, (t, p) in enumerate(path):                 # from the top on, sellers take over the trades
+                top = k >= 50
+                rows.append({"kind": "pos", "t": t, "addr": f"A{i}", "price": p,
+                             "buyers_5m": 10 if top else 30, "sellers_5m": 35 if top else 5})
+        cfg = RealConfig(lock_after_pct=60, lock_share=0.4, trail_drop_pct=35, stop_loss_pct=-30)
+        res = learn.run_exits(calls, rows, cfg)
+        self.assertTrue(res["adopted"], res["report"])
+        self.assertIsNotNone(res["exits"]["exit_on_sellers_ratio"])
+        self.assertIn("sell when 5m sellers", res["describe"])
 
 
 if __name__ == "__main__":
