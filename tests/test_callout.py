@@ -467,6 +467,16 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(saved["x_accounts"], ["alice", "bob"])
         self.assertEqual(json.loads(self.call("/api/config", token=t)[1])["callout_score"], 72.0)
 
+    def test_scores_endpoint_skips_garbage(self):
+        reports = Path(self.dir.name) / "reports"
+        reports.mkdir()
+        good1 = {"t": 1, "calls": 5, "avg": 1.5, "newest_avg": 2.0, "changed": False, "ok": True}
+        good2 = {"t": 2, "calls": 6, "avg": 2.5, "newest_avg": 3.0, "changed": True, "ok": False}
+        (reports / "scores.jsonl").write_text(json.dumps(good1) + "\nnot json at all\n" + json.dumps(good2) + "\n")
+        code, body = self.call("/api/scores", token=self.srv.token)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body)["scores"], [good1, good2])
+
 
 
 class ExitPlanTests(unittest.TestCase):

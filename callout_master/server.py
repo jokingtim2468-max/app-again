@@ -74,6 +74,18 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, {"runs": runs, "autotune": {
                     "running": monitor.autotune_running, "can_undo": bool(monitor.cfg.autotune_prev),
                     "on": monitor.cfg.autotune_on}})
+            if self.path == "/api/scores" and self._authed():
+                rows = []
+                path = monitor.data_dir / "reports" / "scores.jsonl"
+                if path.exists():
+                    for line in path.read_text(encoding="utf-8").splitlines():
+                        try:
+                            row = json.loads(line)
+                        except ValueError:
+                            continue
+                        if isinstance(row, dict):
+                            rows.append(row)
+                return self._send(200, {"scores": rows[-60:]})
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/pnl" and self._authed():
