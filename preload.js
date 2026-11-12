@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 // Only these main -> renderer channels may be subscribed to.
-const ALLOWED_EVENTS = new Set(['splash:progress', 'update:status']);
+const ALLOWED_EVENTS = new Set(['splash:progress', 'update:status', 'browser:state']);
 
 function unwrap(res) {
   if (res && res.ok) return res.value;
@@ -40,6 +40,20 @@ const api = {
 
   appInfo() {
     return ipcRenderer.invoke('app:info');
+  },
+
+  // Built-in browser (Scout). Pages in it get no preload and no api.
+  browser: {
+    show: (rect) => ipcRenderer.invoke('browser:show', rect),
+    hide: () => ipcRenderer.invoke('browser:hide'),
+    setBounds: (rect) => ipcRenderer.send('browser:bounds', rect),
+    navigate: (url) => ipcRenderer.invoke('browser:navigate', url),
+    back: () => ipcRenderer.invoke('browser:back'),
+    forward: () => ipcRenderer.invoke('browser:forward'),
+    reload: () => ipcRenderer.invoke('browser:reload'),
+    capture: () => ipcRenderer.invoke('browser:capture').then(unwrap),
+    autoScroll: (on) => ipcRenderer.invoke('browser:autoscroll', Boolean(on)),
+    state: () => ipcRenderer.invoke('browser:state'),
   },
 };
 

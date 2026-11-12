@@ -4,8 +4,10 @@ const path = require('path');
 const {
   app,
   BrowserWindow,
+  WebContentsView,
   ipcMain,
   dialog,
+  session,
   shell,
 } = require('electron');
 
@@ -149,6 +151,258 @@ function createMainWindow() {
     mainWin = null;
   });
   return mainWin;
+}
+
+// ---------------------------------------------------------------------------
+// Built-in browser ("Scout"): a WebContentsView in the Browser tab.
+// It has NO preload and NO window.api, so web pages cannot reach the core.
+// Main reads a page only via executeJavaScript with the read-only extractor.
+// ---------------------------------------------------------------------------
+const SCOUT_PARTITION = 'persist:scout';
+const SCOUT_HOME = 'https://www.youtube.com/';
+const AUTO_SCROLL_MAX = 30;
+let browserView = null;
+let browserAttached = false;
+let autoScroll = null; // { stop, scrolls, running }
+let lastCapture = null; // { found, added, at } or { error }
+
+function chromeUserAgent() {
+  const platform = process.platform === 'win32'
+    ? 'Windows NT 10.0; Win64; x64'
+    : process.platform === 'darwin'
+      ? 'Macintosh; Intel Mac OS X 10_15_7'
+      : 'X11; Linux x86_64';
+  return `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
+}
+
+function isHttps(url) {
+  try {
+    return new URL(String(url)).protocol === 'https:';
+  } catch (_) {
+    return false;
+  }
+}
+
+function browserNav() {
+  const wc = browserView.webContents;
+  const nh = wc.navigationHistory;
+  return {
+    canGoBack: () => (nh ? nh.canGoBack() : wc.canGoBack()),
+    canGoForward: () => (nh ? nh.canGoForward() : wc.canGoForward()),
+    back: () => (nh ? nh.goBack() : wc.goBack()),
+    forward: () => (nh ? nh.goForward() : wc.goForward()),
+  };
+}
+
+function browserState() {
+  if (!browserView) {
+    return { url: '', title: '', canGoBack: false, canGoForward: false, loading: false,
+      autoScrolling: false, scrolls: 0, lastCapture };
+  }
+  const wc = browserView.webContents;
+  const nav = browserNav();
+  return {
+    url: wc.getURL(),
+    title: wc.getTitle(),
+    canGoBack: nav.canGoBack(),
+    canGoForward: nav.canGoForward(),
+    loading: wc.isLoading(),
+    autoScrolling: Boolean(autoScroll && autoScroll.running),
+    scrolls: autoScroll ? autoScroll.scrolls : 0,
+    lastCapture,
+  };
+}
+
+function pushBrowserState() {
+  if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send('browser:state', browserState());
+  }
+}
+
+function ensureBrowserView() {
+  if (browserView) return browserView;
+  const ses = session.fromPartition(SCOUT_PARTITION);
+  const ua = chromeUserAgent();
+  ses.setUserAgent(ua);
+  browserView = new WebContentsView({
+    webPreferences: {
+      session: ses,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  const wc = browserView.webContents;
+  wc.setUserAgent(ua);
+  // Popups open in the same view; external schemes are refused.
+  wc.setWindowOpenHandler(({ url }) => {
+    if (isHttps(url)) wc.loadURL(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  wc.on('did-start-loading', pushBrowserState);
+  wc.on('did-stop-loading', pushBrowserState);
+  wc.on('page-title-updated', pushBrowserState);
+  wc.on('did-navigate', () => {
+    stopAutoScroll();
+    pushBrowserState();
+  });
+  wc.on('did-navigate-in-page', pushBrowserState);
+  wc.loadURL(SCOUT_HOME).catch(() => {});
+  return browserView;
+}
+
+function clampRect(rect) {
+  const n = (v) => Math.max(0, Math.round(Number(v) || 0));
+  return { x: n(rect && rect.x), y: n(rect && rect.y), width: n(rect && rect.width), height: n(rect && rect.height) };
+}
+
+function showBrowser(rect) {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  const view = ensureBrowserView();
+  if (!browserAttached) {
+    mainWin.contentView.addChildView(view);
+    browserAttached = true;
+  }
+  view.setBounds(clampRect(rect));
+}
+
+function setBrowserBounds(rect) {
+  if (browserView && browserAttached) browserView.setBounds(clampRect(rect));
+}
+
+function hideBrowser() {
+  stopAutoScroll();
+  if (browserView && browserAttached && mainWin && !mainWin.isDestroyed()) {
+    mainWin.contentView.removeChildView(browserView);
+  }
+  browserAttached = false;
+}
+
+function sleep(ms, token) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (!token || token.stop || Date.now() - started >= ms) return resolve();
+      setTimeout(tick, 250);
+    };
+    tick();
+  });
+}
+
+function randomBetween(min, max) {
+  return Math.round(min + Math.random() * (max - min));
+}
+
+async function captureCurrentPage() {
+  if (!browserView) throw new Error('Open a page in the browser first');
+  const wc = browserView.webContents;
+  const url = wc.getURL();
+  if (!isHttps(url)) throw new Error('Only https pages can be captured');
+  if (!core || typeof core.leads?.importCaptured !== 'function') {
+    throw new Error('Lead import is not available');
+  }
+  let extractorScript;
+  try {
+    ({ extractorScript } = require('./src/core/leads/extractors'));
+  } catch (err) {
+    throw new Error(`Lead extractor is not available: ${errMessage(err)}`);
+  }
+  const hostname = new URL(url).hostname;
+  // Read-only: the extractor only reads the DOM and returns plain data.
+  const items = await wc.executeJavaScript(extractorScript(hostname));
+  if (!Array.isArray(items)) throw new Error('Extractor returned no list');
+  const batch = items.slice(0, 500);
+  const result = await core.leads.importCaptured(batch);
+  lastCapture = { found: batch.length, result, at: new Date().toISOString() };
+  pushBrowserState();
+  return lastCapture;
+}
+
+function stopAutoScroll() {
+  if (autoScroll) {
+    autoScroll.stop = true;
+    autoScroll = null;
+    pushBrowserState();
+  }
+}
+
+function startAutoScroll() {
+  if (autoScroll || !browserView) return;
+  const token = { stop: false, scrolls: 0, running: true };
+  autoScroll = token;
+  pushBrowserState();
+  (async () => {
+    const wc = browserView.webContents;
+    try {
+      // Capture what is already on screen, then scroll slowly.
+      await captureCurrentPage().catch((err) => {
+        lastCapture = { error: errMessage(err), at: new Date().toISOString() };
+      });
+      while (!token.stop && token.scrolls < AUTO_SCROLL_MAX) {
+        await sleep(randomBetween(2000, 5000), token);
+        if (token.stop) break;
+        // Scroll only. No clicks, no typing, no form submission.
+        await wc.executeJavaScript('window.scrollBy(0, Math.round(window.innerHeight * 0.7)); true');
+        token.scrolls += 1;
+        pushBrowserState();
+        await sleep(1200, token);
+        if (token.stop) break;
+        await captureCurrentPage().catch((err) => {
+          lastCapture = { error: errMessage(err), at: new Date().toISOString() };
+        });
+      }
+    } catch (err) {
+      coreLog('warn', `Auto-scroll stopped: ${errMessage(err)}`);
+    } finally {
+      token.running = false;
+      if (autoScroll === token) autoScroll = null;
+      pushBrowserState();
+    }
+  })();
+}
+
+function registerBrowserIpc() {
+  ipcMain.handle('browser:show', (event, rect) => {
+    showBrowser(rect);
+    return browserState();
+  });
+  ipcMain.handle('browser:hide', () => {
+    hideBrowser();
+    return true;
+  });
+  ipcMain.on('browser:bounds', (event, rect) => setBrowserBounds(rect));
+  ipcMain.handle('browser:navigate', (event, url) => {
+    if (!isHttps(url)) throw new Error('Only https addresses can be opened');
+    ensureBrowserView().webContents.loadURL(String(url)).catch(() => {});
+    return true;
+  });
+  ipcMain.handle('browser:back', () => {
+    if (browserView && browserNav().canGoBack()) browserNav().back();
+    return browserState();
+  });
+  ipcMain.handle('browser:forward', () => {
+    if (browserView && browserNav().canGoForward()) browserNav().forward();
+    return browserState();
+  });
+  ipcMain.handle('browser:reload', () => {
+    if (browserView) browserView.webContents.reload();
+    return true;
+  });
+  ipcMain.handle('browser:capture', async () => {
+    try {
+      return { ok: true, value: await captureCurrentPage() };
+    } catch (err) {
+      lastCapture = { error: errMessage(err), at: new Date().toISOString() };
+      pushBrowserState();
+      return { ok: false, error: { message: errMessage(err) } };
+    }
+  });
+  ipcMain.handle('browser:autoscroll', (event, on) => {
+    if (on) startAutoScroll();
+    else stopAutoScroll();
+    return browserState();
+  });
+  ipcMain.handle('browser:state', () => browserState());
 }
 
 // ---------------------------------------------------------------------------
@@ -302,6 +556,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('open-external', async (event, url) => openExternalSafe(url));
+  registerBrowserIpc();
 
   ipcMain.handle('app:info', () => ({
     name: pkg.productName,

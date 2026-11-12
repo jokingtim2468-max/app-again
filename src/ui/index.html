@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:;">
+  <title>Marketing Master</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="titlebar">
+      <div class="brand">
+        <img class="brand-mark" src="../../assets/logo.png" alt="">
+        <span class="brand-name">Marketing Master</span>
+      </div>
+      <div class="titlebar-drag"></div>
+      <div class="win-controls">
+        <button class="win-btn" type="button" data-win="minimize" title="Minimize" aria-label="Minimize">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5h8" /></svg>
+        </button>
+        <button class="win-btn" type="button" data-win="maximize" title="Maximize" aria-label="Maximize">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" /></svg>
+        </button>
+        <button class="win-btn win-close" type="button" data-win="close" title="Close" aria-label="Close">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <nav class="rail" aria-label="Main">
+        <div class="rail-tabs">
+          <button class="tab is-active" type="button" data-tab="dashboard"><span class="tab-glyph">01</span>Dashboard</button>
+          <button class="tab" type="button" data-tab="leads"><span class="tab-glyph">02</span>Leads</button>
+          <button class="tab" type="button" data-tab="browser"><span class="tab-glyph">03</span>Browser</button>
+          <button class="tab" type="button" data-tab="drafts"><span class="tab-glyph">04</span>Drafts</button>
+          <button class="tab" type="button" data-tab="announcements"><span class="tab-glyph">05</span>Announcements</button>
+          <button class="tab" type="button" data-tab="settings"><span class="tab-glyph">06</span>Settings</button>
+          <button class="tab" type="button" data-tab="logs"><span class="tab-glyph">07</span>Logs</button>
+        </div>
+        <div class="rail-foot">
+          <div class="badge" id="ollama-badge" data-state="unknown">
+            <span class="dot"></span><span class="badge-text">Ollama: checking</span>
+          </div>
+          <div class="update-line" id="update-line">Updates: idle</div>
+        </div>
+      </nav>
+
+      <main class="content">
+        <!-- Dashboard -->
+        <section class="view is-active" data-view="dashboard" id="view-dashboard">
+          <header class="view-head">
+            <h1>Overview</h1>
+            <button class="btn ghost" type="button" data-action="refresh-dashboard">Refresh</button>
+          </header>
+          <div class="grid grid-stats" id="dash-stats"></div>
+          <div class="grid grid-2">
+            <article class="panel">
+              <h2 class="panel-title">Drafts by status</h2>
+              <div id="dash-drafts" class="bars"></div>
+            </article>
+            <article class="panel">
+              <h2 class="panel-title">Pending announcements</h2>
+              <div id="dash-announce" class="stack"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Browser (Scout) -->
+        <section class="view view-browser" data-view="browser" id="view-browser">
+          <header class="view-head">
+            <h1>Browser</h1>
+            <span class="hint">Log in once; the session is kept. Only pages you open are read.</span>
+          </header>
+          <div class="browser-bar">
+            <div class="nav-btns">
+              <button class="btn icon" type="button" id="br-back" title="Back" aria-label="Back">&larr;</button>
+              <button class="btn icon" type="button" id="br-fwd" title="Forward" aria-label="Forward">&rarr;</button>
+              <button class="btn icon" type="button" id="br-reload" title="Reload" aria-label="Reload">&#x21bb;</button>
+            </div>
+            <form id="br-url-form" class="url-form">
+              <input id="br-url" type="text" placeholder="https://" spellcheck="false" aria-label="Address">
+              <button class="btn ghost" type="submit">Go</button>
+            </form>
+            <button class="btn primary" type="button" id="br-capture">Capture leads on this page</button>
+            <label class="toggle"><input id="br-auto" type="checkbox"><span>Auto-scroll &amp; capture</span></label>
+          </div>
+          <div class="quick" id="br-quick" aria-label="Quick searches"></div>
+          <div class="browser-status" id="br-status" aria-live="polite">Idle</div>
+          <div class="browser-slot" id="browser-slot"></div>
+        </section>
+
+        <!-- Leads -->
+        <section class="view" data-view="leads" id="view-leads">
+          <header class="view-head">
+            <h1>Leads</h1>
+            <div class="seg" role="group" aria-label="Platform filter" id="lead-filter">
+              <button class="seg-btn is-active" type="button" data-platform="all">All</button>
+              <button class="seg-btn" type="button" data-platform="youtube">YouTube</button>
+              <button class="seg-btn" type="button" data-platform="tiktok">TikTok</button>
+              <button class="seg-btn" type="button" data-platform="discord">Discord</button>
+            </div>
+          </header>
+
+          <div class="grid grid-3">
+            <article class="panel">
+              <h2 class="panel-title">YouTube API search <span class="tag">optional</span></h2>
+              <p class="hint">Needs a YouTube Data API key in Settings. The Browser tab works without it.</p>
+              <form id="yt-form" class="form">
+                <label class="field">
+                  <span>Keywords</span>
+                  <input name="keywords" type="text" placeholder="indie horror, retro puzzle" required>
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span>Min subs</span>
+                    <input name="minSubs" type="number" min="0" step="100" value="1000">
+                  </label>
+                  <label class="field">
+                    <span>Max subs</span>
+                    <input name="maxSubs" type="number" min="0" step="1000" value="200000">
+                  </label>
+                </div>
+                <button class="btn primary" type="submit">Search YouTube</button>
+              </form>
+            </article>
+
+            <article class="panel">
+              <h2 class="panel-title">TikTok</h2>
+              <p class="hint">Paste profile URLs or exported rows. Nothing is scraped.</p>
+              <textarea id="tt-text" class="textarea" rows="5" placeholder="https://www.tiktok.com/@creator"></textarea>
+              <div class="row-end">
+                <button class="btn primary" type="button" id="tt-import">Import profiles</button>
+              </div>
+              <div class="hashtag-block">
+                <span class="label-sm">Open hashtag search</span>
+                <div class="chip-row" id="tt-hashtags"></div>
+              </div>
+            </article>
+
+            <article class="panel">
+              <h2 class="panel-title">Discord</h2>
+              <p class="hint">Paste invite links or notes about partner servers.</p>
+              <textarea id="dc-text" class="textarea" rows="5" placeholder="https://discord.gg/xxxx  - retro game server, 3k members"></textarea>
+              <div class="row-end">
+                <button class="btn primary" type="button" id="dc-import">Import invites</button>
+              </div>
+            </article>
+          </div>
+
+          <article class="panel panel-table">
+            <div class="table-head">
+              <h2 class="panel-title">Lead list</h2>
+              <span class="count" id="lead-count">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th class="num">Score</th>
+                    <th>Platform</th>
+                    <th>Name</th>
+                    <th class="num">Subs</th>
+                    <th>Status</th>
+                    <th class="actions-col"></th>
+                  </tr>
+                </thead>
+                <tbody id="lead-rows"></tbody>
+              </table>
+              <div class="empty" id="lead-empty" hidden>No leads yet. Run a search or paste profiles above.</div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Drafts -->
+        <section class="view" data-view="drafts" id="view-drafts">
+          <header class="view-head">
+            <h1>Drafts</h1>
+            <div class="view-tools">
+              <select id="draft-filter" class="select" aria-label="Draft status">
+                <option value="all">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="approved">Approved</option>
+                <option value="sent">Sent</option>
+                <option value="replied">Replied</option>
+              </select>
+            </div>
+          </header>
+          <div class="banner" role="note">
+            <span class="banner-mark" aria-hidden="true">!</span>
+            <p><strong>You send every message.</strong> Marketing Master never DMs, comments or posts on your behalf. Copy a draft, open the profile, paste it yourself, then mark it sent.</p>
+          </div>
+          <div id="draft-list" class="stack"></div>
+          <div class="empty" id="draft-empty" hidden>No drafts here. Generate one from the Leads tab.</div>
+        </section>
+
+        <!-- Announcements -->
+        <section class="view" data-view="announcements" id="view-announcements">
+          <header class="view-head">
+            <h1>Announcements</h1>
+            <div class="seg" role="group" aria-label="Announcement state" id="announce-filter">
+              <button class="seg-btn is-active" type="button" data-state="pending">Pending</button>
+              <button class="seg-btn" type="button" data-state="published">Published</button>
+            </div>
+          </header>
+
+          <div class="grid grid-2-wide">
+            <div class="stack" id="announce-list"></div>
+            <div class="stack">
+              <article class="panel">
+                <div class="panel-head">
+                  <h2 class="panel-title">Listeners</h2>
+                  <div class="badge" id="listener-badge" data-state="stopped"><span class="dot"></span><span class="badge-text">Stopped</span></div>
+                </div>
+                <p class="hint">Telegram and email messages from you become announcements. Use "partner: NAME" or "update: TEXT".</p>
+                <div class="row-gap">
+                  <button class="btn primary" type="button" id="listen-start">Start listeners</button>
+                  <button class="btn ghost" type="button" id="listen-stop">Stop</button>
+                </div>
+                <dl class="kv" id="listener-status"></dl>
+              </article>
+              <article class="panel">
+                <h2 class="panel-title">Compose</h2>
+                <form id="compose-form" class="form">
+                  <textarea name="text" class="textarea" rows="5" placeholder="Partner: Sunny Arcade - their channel is now part of the launch week." required></textarea>
+                  <div class="row-end">
+                    <button class="btn primary" type="submit">Add to pending</button>
+                  </div>
+                </form>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="view" data-view="settings" id="view-settings">
+          <header class="view-head">
+            <h1>Settings</h1>
+            <div class="view-tools">
+              <button class="btn ghost" type="button" id="settings-reload">Reload</button>
+              <button class="btn primary" type="button" id="settings-save">Save</button>
+            </div>
+          </header>
+          <form id="settings-form" class="settings-grid" autocomplete="off"></form>
+          <article class="panel">
+            <h2 class="panel-title">Connection tests</h2>
+            <div class="row-gap wrap">
+              <button class="btn ghost" type="button" data-test="ollama">Test Ollama</button>
+              <button class="btn ghost" type="button" data-test="discord">Test Discord webhook</button>
+              <button class="btn ghost" type="button" data-test="telegram">Test Telegram</button>
+            </div>
+            <pre class="test-out" id="test-out" hidden></pre>
+          </article>
+        </section>
+
+        <!-- Logs -->
+        <section class="view" data-view="logs" id="view-logs">
+          <header class="view-head">
+            <h1>Logs</h1>
+            <div class="view-tools">
+              <select id="log-level" class="select" aria-label="Minimum level">
+                <option value="debug">Debug+</option>
+                <option value="info" selected>Info+</option>
+                <option value="warn">Warn+</option>
+                <option value="error">Errors</option>
+              </select>
+              <label class="toggle"><input id="log-auto" type="checkbox" checked><span>Auto-refresh</span></label>
+              <button class="btn ghost" type="button" data-action="refresh-logs">Refresh</button>
+            </div>
+          </header>
+          <article class="panel panel-logs">
+            <div class="log-list" id="log-list" role="log" aria-live="off"></div>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
