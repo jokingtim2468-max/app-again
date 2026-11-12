@@ -18,6 +18,7 @@
     run: null,
     emptyNode: null,
     searchTimer: null,
+    attachment: null, // {path, name}: a video picked with the paperclip, sent with the next message
   };
 
   function loadSelected() {
@@ -353,9 +354,12 @@
     return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2);
   }
 
-  async function send(raw) {
-    const text = String(raw || '').trim();
-    if (!text || S.run) return false;
+  // attachment (optional): {path, name} of a video. It is sent as context: "[attached video: name]".
+  async function send(raw, attachment) {
+    const typed = String(raw || '').trim();
+    if (!typed || S.run) return false;
+    const att = attachment && attachment.path ? { path: String(attachment.path), name: String(attachment.name || '') } : null;
+    const text = att ? `${typed}\n[attached video: ${att.name}]` : typed;
 
     if (!S.activeId) {
       const created = await call(M.convCreate, { title: text.slice(0, 60) });
@@ -379,7 +383,7 @@
     S.run = run;
     setSending(true);
     run.off = api.agent.onEvent(reqId, (evt) => onEvent(run, evt));
-    api.agent.stream({ convId: S.activeId, text, skills: [...S.selected], reqId });
+    api.agent.stream({ convId: S.activeId, text, skills: [...S.selected], reqId, attachment: att });
     return true;
   }
 
@@ -495,6 +499,7 @@
     btn.disabled = !S.run && !input().value.trim();
   }
 
+
   function setSending(on) {
     const btn = $('#send-btn');
     btn.classList.toggle('is-stop', on);
@@ -511,15 +516,56 @@
     const ta = input();
     const text = ta.value;
     if (!text.trim()) return;
+    const att = S.attachment;
     ta.value = '';
+    S.attachment = null;
+    renderAttachment();
     autoGrow();
     updateSendState();
-    const ok = await send(text);
-    if (!ok && !ta.value) {
-      ta.value = text;
-      autoGrow();
+    const ok = await send(text, att);
+    if (!ok) {
+      if (!ta.value) {
+        ta.value = text;
+        autoGrow();
+      }
+      if (att && !S.attachment) S.attachment = att;
+      renderAttachment();
       updateSendState();
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Paperclip: attach a recording (mp4, mov, mkv, webm). It becomes "the most recent file" for the editor.
+  // ---------------------------------------------------------------------------
+  function renderAttachment() {
+    const row = $('#attach-row');
+    const att = S.attachment;
+    row.hidden = !att;
+    if (!att) {
+      row.replaceChildren();
+      return;
+    }
+    row.replaceChildren(
+      el('span', { class: 'label-sm', text: 'Attached' }),
+      el('span', { class: 'attach-chip', title: att.path }, [
+        el('span', { class: 'attach-name', text: att.name }),
+        el('button', {
+          class: 'attach-remove', type: 'button', text: '\u00d7', 'aria-label': 'Remove attachment',
+          on: { click: () => { S.attachment = null; renderAttachment(); updateSendState(); } },
+        }),
+      ]),
+    );
+  }
+
+  async function pickAttachment(button) {
+    await withBusy(button, async () => {
+      const picked = await api.editor.pickVideo();
+      if (!picked) return;
+      S.attachment = { path: picked.path, name: picked.name };
+      renderAttachment();
+      updateSendState();
+      input().focus();
+    });
   }
 
   function openWith(text) {
@@ -605,6 +651,8 @@
       updateSendState();
     });
     $('#send-btn').addEventListener('click', onSendClick);
+    $('#attach-btn').addEventListener('click', (e) => pickAttachment(e.currentTarget).catch((err) => toast(err.message, 'error')));
+    renderAttachment();
 
     $('#starters').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-prompt]');

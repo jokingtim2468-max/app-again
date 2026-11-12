@@ -79,6 +79,12 @@
       { key: 'telegramOwnerChatId', label: 'Owner chat ID (only this chat can send commands)', type: 'text' },
       { key: 'telegramChannelId', label: 'Channel ID for posts', type: 'text' },
     ] },
+    { group: 'Editor (raw recordings)', fields: [
+      { key: 'musicDir', label: 'Music folder: your own or royalty-free tracks only', type: 'text' },
+      { key: 'editorDefaultPlatform', label: 'Default platform (for example tiktok)', type: 'text', placeholder: 'tiktok' },
+      { key: 'editorWatchDir', label: 'Watch folder for recordings (empty uses the default folder)', type: 'text' },
+      { key: 'editorAutoRender', label: 'Render right after planning (skip the "Render it?" step)', type: 'bool' },
+    ] },
     { group: 'Remote agent', fields: [
       { key: 'remoteAgentEnabled', label: 'Start the remote agent when the app opens', type: 'bool' },
       { key: 'discordBotToken', label: 'Discord bot token', type: 'secret' },
@@ -915,6 +921,7 @@
     announcements: { refresh: () => Announcements.refresh() },
     skills: { refresh: () => MM.skills && MM.skills.refresh() },
     video: { refresh: () => MM.video && MM.video.refresh() },
+    editor: { refresh: () => MM.editor && MM.editor.refresh() },
     settings: { refresh: () => Settings.refresh() },
     logs: { refresh: () => Logs.refresh() },
   };

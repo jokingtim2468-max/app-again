@@ -4,6 +4,9 @@ const { redactText } = require('../logger');
 
 const IS_VOICE_MESSAGE = 1 << 13; // discord.js MessageFlags.IsVoiceMessage
 const MAX_VOICE_BYTES = 25 * 1024 * 1024;
+// Owner video attachments: up to the Discord attachment limit for bots (25 MB).
+const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
+const VIDEO_NAME_RE = /\.(mp4|mov|mkv|webm|m4v)$/i;
 const REPLY_CHUNK = 1900;
 
 function chunkText(text, size = REPLY_CHUNK) {
@@ -14,21 +17,32 @@ function chunkText(text, size = REPLY_CHUNK) {
   return out;
 }
 
+function listAttachments(msg) {
+  return msg.attachments
+    ? Array.from(typeof msg.attachments.values === 'function' ? msg.attachments.values() : msg.attachments)
+    : [];
+}
+
 // A voice message is an audio/ogg attachment on a message with the IS_VOICE_MESSAGE flag.
 function pickVoiceAttachment(msg) {
   const flags = typeof msg.flags === 'number'
     ? msg.flags
     : (msg.flags && typeof msg.flags.bitfield === 'number' ? msg.flags.bitfield : 0);
   if ((flags & IS_VOICE_MESSAGE) === 0) return null;
-  const list = msg.attachments
-    ? Array.from(typeof msg.attachments.values === 'function' ? msg.attachments.values() : msg.attachments)
-    : [];
-  return list.find((a) => a && String(a.contentType || '').toLowerCase().startsWith('audio/ogg')) || null;
+  return listAttachments(msg).find((a) => a && String(a.contentType || '').toLowerCase().startsWith('audio/ogg')) || null;
+}
+
+// A video attachment (by content type, or by a video file name).
+function pickVideoAttachment(msg) {
+  return listAttachments(msg).find((a) => a && (
+    String(a.contentType || '').toLowerCase().startsWith('video/') || VIDEO_NAME_RE.test(String(a.name || ''))
+  )) || null;
 }
 
 // Discord bot. Accepts commands only from discordOwnerUserId: in DMs, or with a mention in the guild.
 // clientFactory is injected by tests; the real discord.js client is created lazily.
-function createDiscordBot({ getSettings, handler, logger, fetchImpl, clientFactory }) {
+// largeFileNote(platform) -> text for a file that is too big to download (the watch-folder message).
+function createDiscordBot({ getSettings, handler, logger, fetchImpl, clientFactory, largeFileNote }) {
   const doFetch = fetchImpl || defaultFetch;
   let client = null;
   let online = false;
@@ -153,13 +167,34 @@ function createDiscordBot({ getSettings, handler, logger, fetchImpl, clientFacto
         return { handled: false, reason: 'download-failed' };
       }
     }
-    if (!text && !audio) return { handled: false, reason: 'empty' };
+    let upload = null;
+    const video = pickVideoAttachment(msg);
+    if (video) {
+      const reply = (t) => sendTo(msg.channel, t);
+      if (video.size && Number(video.size) > MAX_VIDEO_UPLOAD_BYTES) {
+        const note = typeof largeFileNote === 'function'
+          ? await largeFileNote('discord')
+          : 'That video is over 25 MB. Drop it into the watch folder instead.';
+        await reply(note);
+        return { handled: false, reason: 'too-large' };
+      }
+      try {
+        const buffer = await fetchBytes(doFetch, video.url, { maxBytes: MAX_VIDEO_UPLOAD_BYTES });
+        upload = { buffer, filename: video.name || 'video.mp4', mime: String(video.contentType || 'video/mp4'), kind: 'video' };
+      } catch (err) {
+        await reply(`Could not download that video: ${safeError(err)}`);
+        return { handled: false, reason: 'download-failed' };
+      }
+    }
+
+    if (!text && !audio && !upload) return { handled: false, reason: 'empty' };
 
     return handler({
       channel: 'discord',
       ownerId: authorId,
       text,
       audio,
+      upload,
       reply: (t) => sendTo(msg.channel, t).then((r) => {
         if (!r.ok) throw new Error(r.error);
       })
@@ -242,4 +277,4 @@ function createDiscordBot({ getSettings, handler, logger, fetchImpl, clientFacto
   };
 }
 
-module.exports = { createDiscordBot, pickVoiceAttachment, chunkText, IS_VOICE_MESSAGE };
+module.exports = { createDiscordBot, pickVoiceAttachment, pickVideoAttachment, chunkText, IS_VOICE_MESSAGE, MAX_VIDEO_UPLOAD_BYTES };

@@ -427,7 +427,7 @@ const agentRuns = new Map(); // reqId -> AbortController
 
 function registerAgentIpc() {
   ipcMain.on('agent:stream', (event, req) => {
-    const { convId, text, skills, reqId } = req || {};
+    const { convId, text, skills, reqId, attachment } = req || {};
     if (typeof reqId !== 'string' || !reqId || agentRuns.has(reqId)) return;
     const sender = event.sender;
     let finished = false;
@@ -450,6 +450,7 @@ function registerAgentIpc() {
         // Core signature: sendStream(convId, text, opts, onEvent).
         const out = core.agent.sendStream(String(convId), String(text || ''), {
           skills: Array.isArray(skills) ? skills.map(String) : [],
+          attachment: chatAttachment(attachment),
           signal: controller.signal,
         }, send);
         // Support both styles: events via onEvent, or an async iterable.
@@ -502,6 +503,11 @@ function videosDir() {
   return path.join(app.getPath('userData'), 'videos');
 }
 
+// Finished edits from the video editor (see core/editing.js). Served through mmvideo://edit/<file>.
+function editorOutDir() {
+  return path.join(app.getPath('userData'), 'editor', 'out');
+}
+
 async function loadCore() {
   step(0);
   const { createCore } = require('./src/core');
@@ -514,6 +520,10 @@ async function loadCore() {
     // Render progress goes to the Video view; the renderer only accepts 'video:progress' from here.
     onVideoEvent: (evt) => {
       if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('video:progress', evt);
+    },
+    // Editor progress and results go to the Editor view (only 'editor:progress' is allowed in preload).
+    onEditorEvent: (evt) => {
+      if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('editor:progress', evt);
     },
   });
   // Touch the store once so a corrupt data file fails here, not in the UI.
@@ -534,6 +544,12 @@ async function startRemoteAgent() {
     }
   } catch (err) {
     coreLog('warn', `Remote agent did not start: ${errMessage(err)}`);
+  }
+  // The watch folder for recordings. Non-fatal: the editor is optional.
+  try {
+    if (core && core.editor && typeof core.editor.start === 'function') await core.editor.start();
+  } catch (err) {
+    coreLog('warn', `Editor watch folder did not start: ${errMessage(err)}`);
   }
 }
 
@@ -652,7 +668,35 @@ function resolveCoreMethod(dotted) {
 const VIDEO_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 const MODEL_FILTERS = [{ name: '3D models', extensions: ['glb', 'fbx', 'obj'] }];
 
-// Serves dataDir/videos/<id>.mp4 only. Range requests are supported so <video> can seek.
+const EDIT_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(mp4|webm|mov)$/i;
+const MEDIA_TYPES = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+
+// mmvideo://clip/<id> -> dataDir/videos/<id>.mp4 (renders, captioned copies).
+// mmvideo://edit/<file> -> dataDir/editor/out/<file> (finished edits). Nothing else is served.
+function resolveMediaFile(url) {
+  let name;
+  try {
+    name = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+  } catch (_) {
+    return null;
+  }
+  if (url.hostname === 'clip') {
+    if (!VIDEO_ID_RE.test(name)) return null;
+    const dir = videosDir();
+    const file = path.join(dir, `${name}.mp4`);
+    return path.dirname(file) === dir ? { file, type: 'video/mp4' } : null;
+  }
+  if (url.hostname === 'edit') {
+    if (!EDIT_FILE_RE.test(name)) return null;
+    const dir = editorOutDir();
+    const file = path.join(dir, name);
+    if (path.dirname(file) !== dir) return null;
+    return { file, type: MEDIA_TYPES[name.split('.').pop().toLowerCase()] };
+  }
+  return null;
+}
+
+// Serves the media files above. Range requests are supported so <video> can seek.
 async function serveVideo(request) {
   const notFound = () => new Response('not found', { status: 404 });
   let url;
@@ -661,19 +705,16 @@ async function serveVideo(request) {
   } catch (_) {
     return notFound();
   }
-  if (url.hostname !== 'clip') return notFound();
-  const id = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
-  if (!VIDEO_ID_RE.test(id)) return notFound();
-  const dir = videosDir();
-  const file = path.join(dir, `${id}.mp4`);
-  if (path.dirname(file) !== dir) return notFound();
+  const target = resolveMediaFile(url);
+  if (!target) return notFound();
+  const file = target.file;
   let size;
   try {
     size = (await fs.promises.stat(file)).size;
   } catch (_) {
     return notFound();
   }
-  const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes' };
+  const headers = { 'content-type': target.type, 'accept-ranges': 'bytes' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
   if (m && (m[1] !== '' || m[2] !== '')) {
     let start;
@@ -698,6 +739,44 @@ async function serveVideo(request) {
     status: 200,
     headers: { ...headers, 'content-length': String(size) },
   });
+}
+
+// Editor: the file picker for the chat paperclip and the Editor view, and the folder shortcut.
+const EDITOR_FOLDERS = ['watch', 'inbox', 'out'];
+const VIDEO_FILTERS = [{ name: 'Video', extensions: ['mp4', 'mov', 'mkv', 'webm'] }];
+
+function registerEditorIpc() {
+  ipcMain.handle('editor:pick', async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) || mainWin;
+    const res = await dialog.showOpenDialog(owner, {
+      title: 'Choose a recording to edit',
+      properties: ['openFile'],
+      filters: VIDEO_FILTERS,
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    const file = res.filePaths[0];
+    return { path: file, name: path.basename(file) };
+  });
+
+  // Opens the watch, inbox or output folder. The page names the folder; the path comes from core.
+  ipcMain.handle('editor:openFolder', async (event, kind) => {
+    if (!EDITOR_FOLDERS.includes(kind)) throw new Error('unknown folder');
+    if (!core || !core.editor) throw new Error('The editor is not available');
+    const p = await core.editor.paths();
+    const dir = kind === 'watch' ? p.watchDir : kind === 'inbox' ? p.inboxDir : p.outDir;
+    await fs.promises.mkdir(dir, { recursive: true });
+    const err = await shell.openPath(dir);
+    if (err) throw new Error(err);
+    return true;
+  });
+}
+
+// The chat attachment: a video the owner picked. Only an absolute path with a video extension passes.
+function chatAttachment(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = typeof raw.path === 'string' ? raw.path : '';
+  if (!p || p.length > 2000 || !path.isAbsolute(p) || !/\.(mp4|mov|mkv|webm|m4v)$/i.test(p)) return null;
+  return { path: p, name: path.basename(p).slice(0, 200) };
 }
 
 function registerVideoIpc() {
@@ -730,6 +809,7 @@ function registerVideoIpc() {
 
 function registerIpc() {
   registerVideoIpc();
+  registerEditorIpc();
   ipcMain.handle('core', async (event, dotted, args) => {
     const callArgs = Array.isArray(args) ? args : [];
     try {

@@ -1,9 +1,9 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 // Only these main -> renderer channels may be subscribed to.
-const ALLOWED_EVENTS = new Set(['splash:progress', 'update:status', 'browser:state', 'video:progress']);
+const ALLOWED_EVENTS = new Set(['splash:progress', 'update:status', 'browser:state', 'video:progress', 'editor:progress']);
 
 function unwrap(res) {
   if (res && res.ok) return res.value;
@@ -54,6 +54,20 @@ const api = {
   // Opens the videos folder in the file manager.
   openVideoFolder() {
     return ipcRenderer.invoke('video:openFolder');
+  },
+
+  // Video editor: the file picker (chat paperclip, Editor view), a folder shortcut, and the path of a
+  // dropped file (sandboxed pages have no File.path, so webUtils gives it).
+  editor: {
+    pickVideo: () => ipcRenderer.invoke('editor:pick'),
+    openFolder: (kind) => ipcRenderer.invoke('editor:openFolder', String(kind)),
+    pathForFile: (file) => {
+      try {
+        return webUtils.getPathForFile(file) || '';
+      } catch (_) {
+        return '';
+      }
+    },
   },
 
   // Chat agent streaming. Each request has its own event channel.

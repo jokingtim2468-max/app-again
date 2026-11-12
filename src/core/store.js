@@ -11,8 +11,10 @@ const STRING_SETTINGS = [
   'gameName', 'gamePitch', 'ollamaUrl', 'ollamaModel', 'youtubeApiKey', 'discordWebhookUrl',
   'telegramBotToken', 'telegramOwnerChatId', 'telegramChannelId', 'allowedEmailSender',
   'discordBotToken', 'discordOwnerUserId', 'discordAnnounceChannelId', 'discordGuildId',
-  'whisperModel', 'whisperLanguage', 'blenderPath', 'mapPath'
+  'whisperModel', 'whisperLanguage', 'blenderPath', 'mapPath', 'musicDir', 'editorWatchDir'
 ];
+const EDITOR_PLATFORM_RE = /^[a-z][a-z0-9_]{1,31}$/;
+const PATH_SETTING_MAX = 1000;
 const VIDEO_FORMATS = ['9:16', '16:9', 'both'];
 // Same rule as job.schema.json (characters[].id), so a saved id is always valid for Blender.
 const CHARACTER_ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
@@ -44,6 +46,11 @@ function defaultSettings() {
     mapPath: '',
     characterModels: [],
     defaultVideoFormat: '9:16',
+    // Editor (raw gameplay recordings). musicDir: your own or royalty-free tracks only.
+    musicDir: '',
+    editorDefaultPlatform: 'tiktok',
+    editorWatchDir: '',
+    editorAutoRender: false,
     keywords: ['roblox horror', 'mystery game', 'indie game', 'monkey game']
   };
 }
@@ -104,6 +111,17 @@ function sanitizeSettingsPatch(patch) {
     const v = String(patch.defaultVideoFormat ?? '').trim();
     if (!VIDEO_FORMATS.includes(v)) throw new Error('defaultVideoFormat must be 9:16, 16:9 or both');
     out.defaultVideoFormat = v;
+  }
+  for (const key of ['musicDir', 'editorWatchDir']) {
+    if (key in out && out[key].length > PATH_SETTING_MAX) throw new Error(`${key} is too long`);
+  }
+  if ('editorAutoRender' in patch) {
+    out.editorAutoRender = patch.editorAutoRender === true || patch.editorAutoRender === 'true';
+  }
+  if ('editorDefaultPlatform' in patch) {
+    const v = String(patch.editorDefaultPlatform ?? '').trim().toLowerCase();
+    if (v && !EDITOR_PLATFORM_RE.test(v)) throw new Error('editorDefaultPlatform must be a short platform name, such as tiktok');
+    out.editorDefaultPlatform = v || 'tiktok';
   }
   if ('characterModels' in patch) out.characterModels = sanitizeCharacterModels(patch.characterModels);
   if ('keywords' in patch) out.keywords = normalizeKeywords(patch.keywords);

@@ -21,7 +21,7 @@ const core = createCore({ dataDir, logger? });
 - `createCore` options for tests: `voice` (a fake transcriber), `discordClientFactory` (a fake discord.js client), `fetchImpl`.
 - `createCore` options for video: `videoRoot` (the folder holding `blender/run.py`; the shell passes the unpacked path when packaged) and `onVideoEvent` (receives render progress).
 
-Top-level keys: `logger`, `store`, `llm`, `leads`, `scoring`, `drafts`, `announce`, `conversations`, `skills`, `agent`, `remote`, `voice`, `video`, `extractors`, `dispose`.
+Top-level keys: `logger`, `store`, `llm`, `leads`, `scoring`, `drafts`, `announce`, `conversations`, `skills`, `agent`, `remote`, `voice`, `video`, `editor`, `extractors`, `dispose`.
 
 ## Safety rules (apply to every service)
 - The app never auto-DMs anyone. Nothing sends on its own: a message goes out only when the owner asks for it.
@@ -179,6 +179,85 @@ Settings: `blenderPath` (empty = autodetect), `mapPath` (the map exported from U
 - Positions are metres, Z up. A character's `start` is the floor point under its root.
 - Actions and params follow `video/blender/motion.py`. The planner uses `climb {target, height}` as the spec describes. The job sends climb as `{points: [target]}`, because `motion.validate_action` requires `points` and rejects `target`/`height`. `height` is checked against the map and not sent. This needs confirming with the Blender side.
 
+## editor (raw recordings -> posts)
+Turns a raw gameplay recording into a post: analyse, plan (hook, segments, music), render on a yes, rate.
+Code: `src/core/editing.js` (the flows, state, uploads, delivery, logs), `src/core/editingWatch.js` (watch folder).
+The editor itself is in `src/core/editor/` and is optional. `core.editor` works without it: `status().available`
+is false with the reason, the editor tools say "not available", and the rest of the core is unchanged.
+
+`src/core/index.js` loads it lazily inside a try/catch: `createEditor({dataDir, logger, llm, voice, getSettings})`.
+Tests inject a fake with `createCore({editorModule: {createEditor}})`.
+
+The editor contract it expects: `analyze(file)` -> `{id}`; `plan(analysisId, {platform, request, styleId?})` ->
+`{id, styleId, styleName, hook, segments[], music, durationSec}`; `render(planId, onProgress)` -> `{editId}` with
+`onProgress({percent, message})`; `get(id)` -> `{output, title}`; `list()`, `history(n)`, `styles()`,
+`feedback(editId, {rating, notes})`, `cancel(id)`, `exportTrainingSet()`. Optional: `platforms` (an array).
+Finished files are expected under `${dataDir}/editor/out` (served as `mmvideo://edit/<file>`).
+
+API (`core.editor`, all async):
+- `status()`: `{available, reason, platforms, defaultPlatform, autoRender, musicDir, watchDir, inboxDir, outDir, watching, rendering[]}`.
+- `overview()`: `{status, history (20), learned: {ratedCount, byStyle, rules[], examples[]}, styles}`.
+- `startEdit({file?, platform?, request?, style?})`: analyses and plans. Returns the plan summary (`planId`, `styleName`,
+  `hook`, `segmentCount`, `durationSec`, `musicMood`) and `rendering` (true only when `editorAutoRender` is on).
+- `planView(planId)`: hook, segments (compact), music, duration. For the timeline.
+- `recentPlans(n)`: plans from any channel, newest first, with `rendered`.
+- `renderPlan(planId)`: starts the render in the background and returns `{planId, status:'rendering'}`. Progress and the result
+  arrive as `onEditorEvent` events: `{type:'progress'|'done'|'error'|'plan'|'watch', ...}`. Remote owners get the file back.
+- `restyle(planId, {style?})`: re-plans with a different style (never the same one). Renders nothing.
+- `feedback(editId?, {rating 1-5, notes})`: saves a rating. Without an editId, rates the most recent edit.
+- `noteFile(path, source)`: makes a recording "the most recent one" (the chat paperclip and the Editor's drop/browse call it).
+- `analyze(file)`, `plan(analysisId, opts)`, `cancel(id)`, `list()`, `get(id)`, `history(n)`, `styles()`, `exportTrainingSet()`: the editor's own calls, file-checked.
+- `paths()`, `start()`, `stop()`: the watch folder. The shell calls `start()` at launch.
+
+Which file is "this video": the file must be one the owner gave us. Accepted: a chat attachment, a remote upload,
+a file in the inbox or the watch folder, or a file picked in the app. Any other path is refused, so a remote message
+cannot point the editor at an arbitrary file.
+
+Agent tools (`src/core/agent.js`):
+- `edit_video {file?, platform?, request?, style?}`: analyses and plans. Replies with the summary and asks "Render it?"
+  unless `editorAutoRender` is on. Without `file`, uses the most recent recording.
+- `render_edit {planId}`: renders only when the owner's latest message is a whole-message yes (the same check as the Discord sends).
+  Otherwise it returns `{error, needsConfirmation: true}` and queues nothing.
+- `restyle_edit {planId, style?}`: re-plans with a different style and music.
+- `rate_edit {editId?, rating 1-5, notes?}`: the model infers the rating from the owner's words ("that was perfect" is 5).
+- `list_edit_styles`.
+The system prompt says the same: plan, ask, render only on a yes, and ask "Rate it 1-5?" after delivery.
+
+Remote input (`remote/telegramBot.js`, `remote/discordBot.js`, `remote/gateway.js`):
+- Telegram: a video or a video document from the owner is downloaded with getFile (20 MB limit). Over 20 MB, the bot replies
+  with the watch-folder message and the folder path; nothing is downloaded.
+- Discord: an owner video attachment is downloaded from its URL (25 MB limit, the same over-limit message).
+- Uploads are saved to `${dataDir}/editor/inbox/` (validated: mp4, mov, mkv, webm, m4v, and a size cap per channel),
+  noted as the most recent recording, and sent to the agent as `[attached video: name]`. With no text, the bot
+  replies "Saved ... Tell me what to do with it" and does not start an edit.
+- A finished edit goes back to the owner: Telegram `sendVideo` (50 MB), Discord `sendFileDM` (25 MB); larger files, or a
+  failed send, get a note with the saved path. Then "Rate it 1-5? (edit id: ...)" is sent and written into the owner's remote
+  conversation, so a later reply knows which edit it means. A delivery failure does not mark the render as failed.
+
+Chat attachments: the paperclip on the composer (IPC `editor:pick`, mp4/mov/mkv/webm) sends `attachment: {path, name}` with the
+message. The core notes the file as the most recent recording, and the message text carries `[attached video: name]`.
+
+Watch folder (`editingWatch.js`): `${dataDir}/editor/watch` (or `editorWatchDir`). `fs.watch` plus a debounce. A file is queued
+once its size has not changed for 5 s (`stableMs`), so partial copies are never analysed. Files that are already in the folder
+when the watch starts are not queued. A queued file is planned, and rendered when `editorAutoRender` is on. Nothing is sent to
+the owner for a watch-folder edit: it has no remote channel, so the plan and the finished edit show in the Editor tab (and
+"Recent plans" lists the plan). Only edits started from Telegram or Discord are sent back there.
+
+Settings: `musicDir` (your own or royalty-free tracks, or empty), `editorDefaultPlatform` (default `tiktok`, a short lowercase
+name), `editorWatchDir` (empty = default folder), `editorAutoRender` (default false).
+
+Logs: `editor: ...`, `editing ...` and `remote: upload` lines (in the log files). Each upload is logged with its `uploadId`, each
+tool call as `editor tool` with `planId` (and `editId` for rate and render), and each render with `planId` and `editId`. The
+editor assigns edit ids itself, so an `editId` exists only after the render has finished. Before that, the lines carry the
+`planId`.
+
+Learning: ratings and notes are saved through `feedback`, and the best ones are passed to the editor as examples. `learned`
+summarises the saved ratings per style (a plain average). This is not model training. A LoRA export can come later; the
+current `exportTrainingSet()` returns whatever the editor exports.
+
+Electron: `mmvideo://edit/<file>` serves `${dataDir}/editor/out/<file>` (mp4, webm, mov only). Drag-and-drop uses
+`webUtils.getPathForFile` in the preload, because sandboxed pages have no `File.path`.
+
 ## Settings added for the remote agent
 `discordBotToken`, `discordOwnerUserId`, `discordAnnounceChannelId`, `discordGuildId`, `remoteAgentEnabled` (default false), `whisperModel`, `whisperLanguage`. `discordBotToken` is redacted in logs and in `get_settings`.
 
@@ -190,5 +269,7 @@ node --test test/*.test.js
 ```
 
 `test/helpers.js` holds a fake Ollama server and temp-dir helpers. `test/remote.test.js` and `test/agent-remote.test.js` cover the gateway (text, voice, lock), the owner checks for Telegram and Discord, the DM confirmation rules, `post_announcement` and the follow-up question. They use fake Discord clients and fake transcribers, so they need no network.
+
+Editor tests (`test/editor-integration.test.js`, fakes only: the editor, Ollama, Telegram and Discord): the agent tools and the yes gate, the rating from a fake tool call, the Telegram 20 MB and Discord limits, the remote upload end to end, the watch folder (a stable file is queued once), restyle, the missing-editor path and the settings.
 
 Video tests (no Blender, no network): `test/video-director.test.js` (validation, repair, fallback, "both", the Blender schema check), `test/video-renderer.test.js` (PROGRESS parsing, the queue, cancel, failures; a fake Blender is a small Node script), `test/video-service.test.js` (map bounds, settings rules, captions and exports with a real ffmpeg when it is available, the render lifecycle, delivery, restart recovery, and the chat's yes gate). Shared helpers are in `test/video-helpers.js`.

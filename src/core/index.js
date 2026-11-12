@@ -19,6 +19,7 @@ const { createTelegramBot } = require('./remote/telegramBot');
 const { createDiscordBot } = require('./remote/discordBot');
 const { createRemote } = require('./remote');
 const { createVideo } = require('./video');
+const { createEditing } = require('./editing');
 
 const childOf = (logger, scope) => (logger && typeof logger.child === 'function' ? logger.child(scope) : logger);
 // Upload limits for finished videos sent back to the owner in chat.
@@ -30,7 +31,9 @@ const DISCORD_FILE_MAX = 25 * 1024 * 1024;
 // Options for tests: voice (a transcriber), discordClientFactory (a fake discord.js client), fetchImpl.
 // Video options: videoRoot (the folder holding blender/run.py; the shell passes the unpacked path when
 // packaged), onVideoEvent (receives {type:'record', record} as renders progress; the shell forwards it).
-function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOverride, discordClientFactory, videoRoot, onVideoEvent } = {}) {
+// Editor options: editorModule (tests: an object with createEditor; default: require('./editor')),
+// onEditorEvent (receives {type:'progress'|'plan'|'done'|'watch'|'error', ...}; the shell forwards it).
+function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOverride, discordClientFactory, videoRoot, onVideoEvent, editorModule, onEditorEvent, editorWatch } = {}) {
   if (!dataDir || typeof dataDir !== 'string') throw new Error('createCore: dataDir is required');
   fs.mkdirSync(dataDir, { recursive: true });
 
@@ -66,17 +69,24 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOv
   // Remote bots hand owner messages to the gateway. The gateway is created below, so these
   // handlers look it up at call time.
   let gateway = null;
+  // Set below, before any bot can receive a message. Only read when a file is too large to download.
+  let editing = null;
+  const largeFileNote = (platform) => (editing
+    ? editing.largeFileNote(platform)
+    : 'That video is too large to download. Drop it into the watch folder instead.');
   const discordBot = createDiscordBot({
     getSettings,
     logger: childOf(baseLogger, 'discord-bot'),
     fetchImpl,
     clientFactory: discordClientFactory,
-    handler: (args) => gateway.handleMessage(args)
+    handler: (args) => gateway.handleMessage(args),
+    largeFileNote
   });
   const telegramBot = createTelegramBot({
     telegram,
     logger: childOf(baseLogger, 'telegram-bot'),
-    handler: (args) => gateway.handleMessage(args)
+    handler: (args) => gateway.handleMessage(args),
+    largeFileNote
   });
 
   const triggers = createTriggers({
@@ -131,19 +141,54 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOv
     deliver: (record) => deliverVideo(record)
   });
 
+  // Editing (raw gameplay recordings). The editor module (src/core/editor) is loaded lazily, inside a
+  // try/catch: without it, the editor tools and the Editor view report "not available" and nothing else changes.
+  const loadEditor = async () => {
+    const mod = editorModule || require('./editor');
+    return mod.createEditor({
+      dataDir,
+      logger: childOf(baseLogger, 'editor'),
+      llm,
+      voice: voiceApi,
+      getSettings
+    });
+  };
+  editing = createEditing({
+    dataDir,
+    getSettings,
+    logger: childOf(baseLogger, 'editing'),
+    loadEditor,
+    telegram,
+    discordBot,
+    appendRemoteNote: (channel, ownerId, text) => (gateway ? gateway.appendNote(channel, ownerId, text) : null),
+    onEvent: (evt) => { if (typeof onEditorEvent === 'function') onEditorEvent(evt); },
+    watchOptions: editorWatch || {}
+  });
+
   const conversations = createConversations({ dataDir, logger: childOf(baseLogger, 'conversations') });
   const skills = createSkills({ dataDir, logger: childOf(baseLogger, 'skills') });
   const agent = createAgent({
-    store, llm, getSettings, conversations, skills, leads, drafts, triggers, video,
+    store, llm, getSettings, conversations, skills, leads, drafts, triggers, video, editing,
     remote: { discord: discordBot },
     logger: childOf(baseLogger, 'agent')
   });
 
   gateway = createGateway({
-    dataDir, conversations, skills, agent,
+    dataDir, conversations, skills, agent, editing,
     getVoice: () => voice,
     logger: childOf(baseLogger, 'remote')
   });
+
+  // A file attached in the app chat becomes the most recent recording ("this video" means it).
+  const noteChatAttachment = async (opts) => {
+    const att = opts && opts.attachment;
+    if (!att || !att.path) return;
+    try {
+      await editing.noteFile(att.path, 'chat');
+    } catch (err) {
+      baseLogger.warn('editor: chat attachment not noted', { error: err.message });
+    }
+  };
 
   const voiceApi = {
     status: async () => {
@@ -248,10 +293,17 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOv
       remove: async (id) => skills.remove(id)
     },
     agent: {
-      send: async (conversationId, text, opts) => agent.send(conversationId, text, opts),
+      send: async (conversationId, text, opts) => {
+        await noteChatAttachment(opts);
+        return agent.send(conversationId, text, opts);
+      },
       // Streaming: onEvent receives {type:'token'|'tool_call'|'tool_result'|'done'|'error'}.
       // Accepts a function as the 4th argument, so it is for the main process bridge only.
-      sendStream: (conversationId, text, opts, onEvent) => agent.sendStream(conversationId, text, opts, onEvent)
+      // opts.attachment ({path, name}) is a video the owner attached in the chat.
+      sendStream: async (conversationId, text, opts, onEvent) => {
+        await noteChatAttachment(opts);
+        return agent.sendStream(conversationId, text, opts, onEvent);
+      }
     },
     // Remote agent: Telegram and Discord listeners. handleMessage takes a reply function, so it is
     // in-process only (the bots call it); the UI uses start, stop, resume and status.
@@ -278,12 +330,43 @@ function createCore({ dataDir, logger: externalLogger, fetchImpl, voice: voiceOv
       readiness: async () => video.readiness(),
       paths: async () => video.paths()
     },
+    // Video editor (raw recordings -> posts). Flows: startEdit (edit_video), renderPlan (render_edit, runs in
+    // the background and emits progress), restyle, feedback (rate_edit). The editor module is optional:
+    // status().available says whether it loaded. See docs/CORE.md.
+    editor: {
+      status: async () => editing.status(),
+      overview: async () => editing.overview(),
+      paths: async () => editing.paths(),
+      start: async () => editing.start(),
+      stop: async () => editing.stop(),
+      styles: async () => editing.styles(),
+      list: async () => editing.list(),
+      get: async (id) => editing.get(id),
+      history: async (n) => editing.history(n),
+      learned: async () => editing.learned(),
+      analyze: async (file) => editing.analyze(file),
+      plan: async (analysisId, opts) => editing.plan(analysisId, opts),
+      cancel: async (id) => editing.cancel(id),
+      // Only the fields the app may set. The source is always 'app'.
+      startEdit: async (args) => {
+        const a = args && typeof args === 'object' ? args : {};
+        return editing.startEdit({ file: a.file, platform: a.platform, request: a.request, style: a.style, source: 'app' });
+      },
+      renderPlan: async (planId) => editing.renderPlan(planId, { channel: '' }),
+      restyle: async (planId, opts) => editing.restyle(planId, { style: opts && opts.style }),
+      planView: async (planId) => editing.planView(planId),
+      recentPlans: async (n) => editing.recentPlans(n),
+      feedback: async (editId, fields) => editing.feedback(editId, fields),
+      noteFile: async (file, source) => editing.noteFile(file, source),
+      exportTrainingSet: async () => editing.exportTrainingSet()
+    },
     // Page-side extractor script for the built-in browser (see leads/extractors.js).
     extractors: {
       script: async (hostname) => extractorScript(hostname)
     },
     dispose: async () => {
       await video.dispose();
+      await editing.dispose();
       await remote.stopListeners();
     }
   };

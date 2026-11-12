@@ -184,6 +184,37 @@ lantern". The agent shows the shot list and asks "Render it?". Only a yes in you
 message starts the render. From Telegram or Discord, the finished video is sent back to you
 (up to 50 MB on Telegram, 25 MB on Discord). Larger files get a message with the local path.
 
+## Editor (raw gameplay recordings)
+
+The Editor turns a raw gameplay recording into a short post. Give it the recording and say
+"edit this for posting" (in the app chat, or to the bot on Telegram or Discord). The editor
+analyses the clip, plans the edit (hook, segments, music mood), and waits for you.
+
+1. Get the recording in: attach it in the chat (paperclip), drop it on the **Editor** tab,
+   send it to the bot (Telegram up to 20 MB, Discord up to 25 MB), or drop it in the **watch
+   folder**. Bigger files: drop them in the watch folder. The app shows the folder path.
+2. The plan shows the hook, a timeline (faster segments in cyan, slower in amber, zoomed in
+   green on top) and the music mood. **Restyle** re-plans with another style.
+3. Render only when you say yes: "Render it?" in the chat, or **Render** on the Editor tab.
+   Rendering runs in the background. Telegram and Discord get the finished file back, then
+   the question "Rate it 1-5?". Finished edits are in the gallery on the Editor tab.
+4. Rate it with the stars and a note, or just tell the bot "that one was great" or "too many
+   zooms". Ratings and notes are saved and shown in "Edit history and learned preferences".
+
+Settings (Settings tab, Editor group): the music folder, the default platform (tiktok), the
+watch folder (empty uses the default folder), and "Render right after planning" (off by
+default, so you always get the "Render it?" step).
+
+Music: use only your own music or royalty-free tracks, or the built-in generated tracks.
+Do not use copyrighted songs.
+
+"Learning" here means saved feedback: your ratings and notes are kept, and the best ones are
+shown to the editor as examples. It is not model training. A LoRA training export may come
+later; today "Export training set" writes the saved data.
+
+The editor itself (analysis, planning, rendering) lives in `src/core/editor/`. If it is not
+installed, the Editor tab says so and the rest of the app works as before.
+
 ## The no-auto-DM rule
 
 The app never sends direct messages, comments, or posts on its own, and it never automates

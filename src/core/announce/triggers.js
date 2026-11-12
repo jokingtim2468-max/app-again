@@ -195,7 +195,7 @@ function createTriggers({ store, llm, getSettings, announce, logger, onTelegramO
       if (result.reply) await telegram.sendOwner(result.reply);
       return;
     }
-    if (typeof onTelegramOwnerMessage === 'function' && (isText || msg.voice || msg.audio)) {
+    if (typeof onTelegramOwnerMessage === 'function' && (isText || msg.voice || msg.audio || msg.video || msg.document)) {
       await onTelegramOwnerMessage(msg);
     }
   }
