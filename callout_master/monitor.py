@@ -1247,7 +1247,7 @@ class Monitor:
     def _smart_step(self, now: float) -> None:
         """Daily (with the swing training): rebuild the smart-wallet list from the followed traders' early buys."""
         try:
-            doc = smart.build(self.traders.db, now, books=self._coin_books())
+            doc = smart.build(self.traders.db, now, books=self._coin_books(), candles=self.src.candles_15m)
             smart.save(self.data_dir, doc)
             self.smart_top = list(doc["wallets"])
             self.decisions.write("smart", now, early_buys=doc["early_buys"], labelled=doc["labelled"],

@@ -3105,5 +3105,441 @@ class SpecialistTests(unittest.TestCase):
         self.assertLess(per_coin_ms, 1.0, f"{per_coin_ms:.4f} ms per coin")
 
 
+class VipAndSimsTests(unittest.TestCase):
+    """VIP tweet alarm (vip.py, twitter.py, monitor._vip_alarms) and the ten paper sims (sims.py)."""
+
+    @staticmethod
+    def tweet_feed(tweets, **cfg):
+        cfg = Config(x_bearer_token="t", **cfg)
+        users = [{"id": "1", "username": "elonmusk"}, {"id": "2", "username": "randomguy"},
+                 {"id": "3", "username": "alice"}]
+        state = {"data": tweets}
+
+        def fetch(url, headers=None):
+            return {"data": state["data"], "includes": {"users": users}}
+        return XFeed(cfg, fetch), state
+
+    @staticmethod
+    def vip_tweet(tid, user_id, text, created=""):
+        return {"id": tid, "author_id": user_id, "text": text, "created_at": created}
+
+    def monitor(self, d, x, src=None, **cfg):
+        src = src or FakeSource()
+        m = Monitor(Config(**{"use_rugcheck": False, "trims": [], **cfg}), Path(d), src=src, xfeed=x)
+        m._say = lambda text, **kw: text
+        return m, src
+
+    def test_vip_post_alarms_once_deduped_and_rate_limited(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            x, state = self.tweet_feed([self.vip_tweet("100", "1", "Dogecoin to the moon")], vip_accounts=["elonmusk"])
+            m, _ = self.monitor(d, x, vip_accounts=["elonmusk"], paper_sims=[])
+            state["data"] = [self.vip_tweet("101", "2", "gm everyone"), self.vip_tweet("100", "1", "Dogecoin to the moon")]
+            m.poll()
+            alarms = [e for e in m.log if e.get("vip")]
+            self.assertEqual(len(alarms), 1)
+            self.assertIn("elonmusk", alarms[0]["text"])
+            self.assertEqual([p["user"] for p in m.vip.view()], ["elonmusk"])   # the non-VIP post is not on the banner
+            # the same post again (the feed can return it twice): deduped, no second alarm
+            m.last_x = 0
+            m.poll()
+            self.assertEqual(len([e for e in m.log if e.get("vip")]), 1)
+            # a second post from the same account inside two minutes: on the banner, no siren or voice
+            state["data"] = [self.vip_tweet("102", "1", "another one")]
+            m.last_x = 0
+            m.poll()
+            self.assertEqual(len([e for e in m.log if e.get("vip")]), 1)
+            self.assertEqual(len(m.vip.view()), 2)
+            self.assertFalse(m.vip.view()[0]["alarm"])
+
+    def test_vip_alarm_rate_limit_is_per_account_and_two_minutes(self):
+        from callout_master.vip import VipWatch
+        w = VipWatch(started=0)
+        first = w.observe([{"id": "1", "user": "elonmusk", "text": "a"}], ["elonmusk"], now=1000)
+        second = w.observe([{"id": "2", "user": "elonmusk", "text": "b"}], ["elonmusk"], now=1060)
+        other = w.observe([{"id": "3", "user": "cobie", "text": "c"}], ["elonmusk", "cobie"], now=1060)
+        later = w.observe([{"id": "4", "user": "elonmusk", "text": "d"}], ["elonmusk"], now=1121)
+        self.assertEqual([p["alarm"] for p in first + second + other + later], [True, False, True, True])
+        self.assertEqual(w.observe([{"id": "4", "user": "elonmusk", "text": "d"}], ["elonmusk"], now=1200), [])  # dedupe
+
+    def test_non_vip_post_and_history_do_not_alarm(self):
+        from callout_master.vip import VipWatch
+        started = 1_700_000_000                       # the app started in November 2023 (epoch seconds)
+        w = VipWatch(started=started)
+        self.assertEqual(w.observe([{"id": "1", "user": "randomguy", "text": "buy"}], ["elonmusk"], now=started + 100), [])
+        # a VIP post from before the app started is history, not news
+        self.assertEqual(w.observe([{"id": "2", "user": "elonmusk", "text": "old",
+                                     "time": "2001-01-01T00:00:00.000Z"}], ["elonmusk"], now=started + 100), [])
+        # a VIP post with a time after start alarms
+        self.assertTrue(w.observe([{"id": "3", "user": "elonmusk", "text": "new",
+                                    "time": "2100-01-01T00:00:00.000Z"}], ["elonmusk"], now=started + 100)[0]["alarm"])
+
+    def test_x_feed_failure_does_not_crash_the_scan(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            x, state = self.tweet_feed([], vip_accounts=["elonmusk"])
+            m, _ = self.monitor(d, x, vip_accounts=["elonmusk"], paper_sims=[])
+
+            def broken(url, headers=None):
+                raise RuntimeError("X exploded")
+            x.fetch = broken
+            m.poll()                                  # no exception
+            x.fetch = lambda url, headers=None: (_ for _ in ()).throw(urllib.error.URLError("offline"))
+            m.last_x = 0
+            m.poll()
+            self.assertIn("unreachable", x.error)
+            self.assertEqual(m.vip.view(), [])
+            self.assertEqual(m.state["vip"], [])
+
+    def test_vip_post_names_a_known_coin_and_watches_it_without_buying(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            x, state = self.tweet_feed([], vip_accounts=["elonmusk"])
+            m, _ = self.monitor(d, x, vip_accounts=["elonmusk"], paper_sims=[], callout_score=101)  # the bot calls nothing
+            m.poll()                                  # MOON is now a known coin (seen on the scan)
+            state["data"] = [self.vip_tweet("200", "1", "watching $MOON closely")]
+            m.last_x = 0
+            m.poll()
+            post = m.vip.view()[0]
+            self.assertEqual([c["symbol"] for c in post["coins"]], ["MOON"])
+            self.assertIn("vip", m.tags.get(("solana", "TOKEN"), set()))
+            self.assertIn(("solana", "TOKEN"), m.watch)
+            self.assertIsNone(m.tracker.last_callout("solana", "TOKEN"))   # the post alone buys nothing
+
+    def test_vip_alarm_off_and_real_mode_sends_to_phone(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            x, state = self.tweet_feed([self.vip_tweet("300", "1", "hello")], vip_accounts=["elonmusk"])
+            m, _ = self.monitor(d, x, vip_accounts=["elonmusk"], vip_alarm=False, paper_sims=[])
+            m.poll()
+            self.assertEqual(m.vip.view(), [])
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            x, state = self.tweet_feed([self.vip_tweet("301", "1", "hello")], vip_accounts=["elonmusk"])
+            sent_to_phone = []
+            from callout_master import alerts as alerts_mod
+            real_send = alerts_mod.send
+            alerts_mod.send = lambda text, cfg: sent_to_phone.append(text)
+            try:
+                m, _ = self.monitor(d, x, vip_accounts=["elonmusk"], mode="real", paper_sims=[])
+                m.poll()
+            finally:
+                alerts_mod.send = real_send
+            self.assertTrue(any("VIP tweet from elonmusk" in t for t in sent_to_phone))
+
+    def test_ten_sims_exist_with_valid_config_keys(self):
+        from callout_master.sims import sim_config
+        cfg = RealConfig()
+        self.assertEqual(len(cfg.paper_sims), 10)
+        names = [s["name"] for s in cfg.paper_sims]
+        self.assertEqual(len(set(names)), 10)
+        for spec in cfg.paper_sims:
+            sim = sim_config(cfg, spec["overrides"])          # raises on an unknown key
+            self.assertTrue(sim.paper_unlimited)
+        self.assertEqual(cfg.paper_sims[0]["overrides"], {})  # the first sim is the live settings
+        with self.assertRaises(ValueError):
+            sim_config(cfg, {"no_such_setting": 1})
+
+    def test_strict_sim_skips_a_coin_the_loose_sim_takes(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d1:
+            probe, _ = self.monitor(d1, XFeed(Config()), paper_sims=[])
+            probe.poll()
+            score = probe.state["radar"][0]["score"]
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            specs = [{"name": "Strict", "overrides": {"callout_score": score + 1}},
+                     {"name": "Loose", "overrides": {"callout_score": score - 1}}]
+            m, _ = self.monitor(d, XFeed(Config()), paper_sims=specs)
+            m.poll()
+            strict, loose = m.sims.books
+            self.assertIsNone(strict.tracker.last_callout("solana", "TOKEN"))
+            self.assertIsNotNone(loose.tracker.last_callout("solana", "TOKEN"))
+
+    def test_sim_exits_follow_its_own_overrides(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            specs = [{"name": "Tight stop", "overrides": {"stop_loss_pct": -15.0}}, {"name": "Live settings", "overrides": {}}]
+            m, src = self.monitor(d, XFeed(Config()), paper_sims=specs, stop_loss_pct=-30.0,
+                                  paper_buy_delay_s=0, paper_sell_delay_s=0)
+            m.poll()
+            tight, live_like = m.sims.books
+            self.assertIsNotNone(tight.tracker.last_callout("solana", "TOKEN"))
+            src.pair = pair(priceUsd="0.00075")      # -25%: past the tight stop, not the live -30%
+            m.poll()
+            self.assertEqual(tight.tracker.last_callout("solana", "TOKEN")["status"], "sl")
+            self.assertEqual(live_like.tracker.last_callout("solana", "TOKEN")["status"], "open")
+            self.assertEqual(m.tracker.last_callout("solana", "TOKEN")["status"], "open")
+
+    def test_sims_never_change_the_live_settings(self):
+        import dataclasses
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            specs = [{"name": "Tight", "overrides": {"stop_loss_pct": -15.0, "callout_score": 40.0}},
+                     {"name": "Broken", "overrides": {"not_a_setting": 1}}]
+            cfg = Config(stop_loss_pct=-30.0, paper_sims=specs)
+            before = dataclasses.asdict(cfg)
+            m, src = self.monitor(d, XFeed(Config()), paper_sims=specs, stop_loss_pct=-30.0)
+            m.poll()
+            src.pair = pair(priceUsd="0.00075")
+            m.poll()
+            self.assertEqual(m.cfg.stop_loss_pct, -30.0)
+            self.assertEqual(m.sims.books[0].cfg.stop_loss_pct, -15.0)
+            self.assertTrue(m.sims.books[1].error)                     # a broken sim is shown, not run
+            self.assertEqual(dataclasses.asdict(cfg), before)
+
+    def test_api_sims_shape(self):
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m, _ = self.monitor(d, XFeed(Config()), paper_sims=[
+                {"name": "Live settings", "overrides": {}},
+                {"name": "Strict", "overrides": {"callout_score": 75.0}},
+                {"name": "Broken", "overrides": {"nope": 1}}])
+            m.poll()
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{srv.server_address[1]}"
+                req = urllib.request.Request(base + "/api/sims", headers={"X-Token": srv.token})
+                with urllib.request.urlopen(req) as r:
+                    body = json.loads(r.read().decode())
+            finally:
+                srv.shutdown()
+                srv.server_close()
+        rows = body["sims"]
+        self.assertEqual(len(rows), 3)
+        good = [r for r in rows if "error" not in r]
+        self.assertEqual([r["rank"] for r in good], [1, 2])
+        keys = {"name", "overrides", "trades", "open", "profit_usd", "profit_pct_of_staked", "win_rate_pct",
+                "avg_per_trade_usd", "peak_money_usd", "max_drawdown_usd"}
+        self.assertTrue(keys <= set(good[0]))
+        self.assertTrue(any("nope" in r.get("error", "") for r in rows))
+        self.assertEqual(good[0]["profit_usd"] >= good[1]["profit_usd"], True)
+
+
+class OnChainSignalsTests(unittest.TestCase):
+    """Smart wallets (smart.py and the smart specialist), the bundle and sniper safety floors, the dev share
+    in the dev veto, and the dev watch on open calls. Sources: the RugCheck fields the bot already reads and
+    the trader book's buys (traders.py). No new API is called."""
+    cfg = Config()
+
+    @staticmethod
+    def _book():
+        import sqlite3
+        from callout_master.traders import TraderBook
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        return TraderBook(db)
+
+    def test_smart_list_builds_from_early_buys_that_doubled(self):
+        from callout_master import smart
+        now = time.time()
+        book, candles = self._book(), {}
+
+        def buy(wallet, i, hit, early=True):
+            opened = now - 25 * 3600 - i * 60            # the 24h window is closed and the candles cover it
+            pool = f"pool-{wallet}-{i}-{hit}-{early}"
+            candles[pool] = [[opened + 60, 1, 2.6 if hit else 1.2, 1, 1, 0], [now - 120, 1, 1.0, 1, 1, 0]]
+            created_s = opened - (300 if early else 3 * 3600)  # early: the pair was made 5 minutes before the buy
+            book.open(wallet, f"mint-{pool}", "X", 1.0, opened, pool, created_s * 1000)
+
+        for i, hit in enumerate([True, True, True, False]):
+            buy("A", i, hit)                                   # 3 of 4 early buys doubled
+        for i in range(4):
+            buy("B", i, False)                                 # never doubled
+        for i in range(2):
+            buy("C", i, True)                                  # doubled, but too few early buys
+        for i in range(5):
+            buy("D", i, True, early=False)                     # doubled, but never early
+        doc = smart.build(book.db, now, candles=lambda pool: candles[pool])
+        self.assertEqual(list(doc["wallets"]), ["A"], doc)
+        self.assertEqual((doc["wallets"]["A"]["early"], doc["wallets"]["A"]["hits"]), (4, 3))
+        self.assertGreater(doc["wallets"]["A"]["rate"], 0.5)
+        self.assertEqual(doc["early_buys"], 4 * 1 + 4 + 2)     # late buys are not early buys
+
+        # a coin whose candles cannot decide falls back to the bot's own call / shadow peak for the same mint
+        books = {}
+        for i in range(3):
+            mint = f"book-mint-{i}"
+            opened = now - 25 * 3600 - i * 60
+            book.open("E", mint, "Y", 1.0, opened, "", (opened - 300) * 1000)
+            books[mint] = 2.5
+        doc = smart.build(book.db, now, books=books, candles=lambda pool: candles.get(pool, []))
+        self.assertIn("E", doc["wallets"])
+
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            smart.save(Path(d), doc)
+            self.assertIn("E", smart.top_wallets(Path(d)))
+            self.assertEqual(smart.top_wallets(Path(d) / "missing"), [])
+
+    def test_smart_buyers_count_only_listed_wallets_and_recent_buys(self):
+        from callout_master import smart
+        now = time.time()
+        book = self._book()
+        book.open("A", "HOT", "H", 1.0, now - 600, "", 0)      # listed wallet, 10 minutes ago
+        book.open("D", "HOT", "H", 1.0, now - 600, "", 0)      # not listed
+        book.open("A", "OLD", "O", 1.0, now - 9 * 3600, "", 0)  # listed but too long ago
+        self.assertEqual(smart.recent_buyers(book.db, "HOT", ["A", "B"], now), 1)
+        self.assertEqual(smart.recent_buyers(book.db, "HOT", ["A", "D"], now), 2)
+        self.assertIsNone(smart.recent_buyers(book.db, "HOT", [], now))   # no list: unknown, not zero
+        self.assertEqual(smart.recent_buyers(book.db, "OLD", ["A"], now), 0)
+
+    def test_smart_vote_rises_with_smart_buyers_and_is_none_without_data(self):
+        from callout_master import specialists
+        self.assertIn("smart", specialists.SPECIALISTS)
+        self.assertIsNone(specialists.smart(None)["score"])
+        self.assertIsNone(specialists.smart(0)["score"])
+        self.assertEqual([specialists.smart(n)["score"] for n in (1, 2, 3, 5)], [50.0, 75.0, 100.0, 100.0])
+        none = signals.evaluate(pair(), None, None, self.cfg)
+        self.assertIsNone(none.votes["smart"])
+        scores = [signals.evaluate(pair(), None, None, self.cfg, smart_buyers=n).score for n in (1, 2, 3)]
+        self.assertLess(scores[0], scores[1])
+        self.assertLess(scores[1], scores[2])
+        self.assertGreater(scores[2], none.score)
+        self.assertEqual(signals.evaluate(pair(), None, None, self.cfg, smart_buyers=3).votes["smart"], 100.0)
+        # with the smart weight at 0 the smart buyers change nothing
+        off = Config(specialist_weights={"order_flow": 1, "chart": 1, "crowd": 1, "coinmodel": 1, "smart": 0})
+        self.assertEqual(signals.evaluate(pair(), None, None, off, smart_buyers=3).score,
+                         signals.evaluate(pair(), None, None, off).score)
+
+    def test_bundle_veto_triggers_at_the_floor_not_below(self):
+        from callout_master import specialists
+        snap = signals.snapshot(pair())
+        at = report([("w1", 5)], networks=[(3, 500)])          # 3 linked wallets funded together hold 50%
+        below = report([("w1", 5)], networks=[(3, 499)])       # 49.9%
+        sf_at = specialists.safety(snap, at, self.cfg)
+        self.assertTrue(sf_at["veto"])
+        self.assertIn("bundle: 3 linked wallets funded together hold 50% of supply", sf_at["reason"])
+        self.assertAlmostEqual(sf_at["bundle_share"], 0.5)
+        sf_below = specialists.safety(snap, below, self.cfg)
+        self.assertFalse(sf_below["veto"])
+        self.assertAlmostEqual(sf_below["bundle_share"], 0.499)
+        self.assertTrue(any(w.startswith("bundle: 3 linked wallets") for w in sf_below["warnings"]))
+        self.assertFalse(signals.evaluate(pair(), None, below, self.cfg).rejected)
+        ev = signals.evaluate(pair(), None, at, self.cfg)
+        self.assertTrue(ev.rejected.startswith("safety: bundle"), ev.rejected)
+        self.assertAlmostEqual(signals.evaluate(pair(), None, below, self.cfg).bundle_share, 0.499)
+        # a pair of linked wallets is not a bundle (3 is the least)
+        pair_only = report([("w1", 5)], networks=[(2, 300)])
+        self.assertEqual(specialists.bundle_risk(pair_only), (0.0, 0))
+        self.assertNotIn("bundle", " ".join(specialists.safety(snap, pair_only, self.cfg)["warnings"]))
+
+    def test_sniper_floor_is_wired_but_unmeasured_until_a_timing_source_exists(self):
+        from callout_master import specialists
+        snap = signals.snapshot(pair())
+        self.assertTrue(specialists.safety(snap, None, self.cfg, sniper_share=0.4)["veto"])
+        sf = specialists.safety(snap, None, self.cfg, sniper_share=0.39)
+        self.assertFalse(sf["veto"])
+        self.assertIn("snipers hold 39% of supply", sf["warnings"])
+        self.assertIsNone(specialists.safety(snap, None, self.cfg)["sniper_share"])   # never measured yet
+        self.assertIsNone(signals.evaluate(pair(), None, None, self.cfg).sniper_share)
+
+    def test_dev_share_flows_into_safety_and_vetoes(self):
+        from callout_master import specialists
+        self.assertEqual(specialists.dev_share(report([("w1", 5)], creator="C", balance=300)), 30.0)
+        self.assertIsNone(specialists.dev_share(report([("w1", 5)])))           # balance not reported
+        self.assertIsNone(specialists.dev_share(None))
+        heavy = signals.evaluate(pair(), None, report([("w1", 5)], creator="C", balance=300), self.cfg)
+        self.assertEqual(heavy.rejected, "safety: dev wallet holds 30% of supply")
+        light = signals.evaluate(pair(), None, report([("w1", 5)], creator="C", balance=200), self.cfg)
+        self.assertFalse(light.rejected)
+        self.assertEqual(light.dev_pct, 20.0)
+
+    def test_dev_selling_30_percent_sells_an_open_call(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text, **kw: text
+            m.poll()                                    # the call: the creator holds 1000
+            src.dev = 690                               # now 69%: sold 31%
+            m.last_dev_check = 0
+            out = m.poll()
+            self.assertTrue(any(s.startswith("🚨 DEV SOLD") for s in out), out)
+            self.assertTrue(any("SELL $MOON NOW - DEV SOLD" in s for s in out), out)
+            self.assertEqual(m.tracker.db.execute("SELECT status FROM callouts").fetchone()[0], "dev")
+            from callout_master import decisions
+            pos = [r for r in decisions.load(Path(d) / "logs") if r["kind"] == "pos"]
+            self.assertEqual(pos[-1]["dev_held_pct"], 69.0)
+
+    def test_dev_selling_under_30_percent_keeps_the_call(self):
+        self.assertEqual(RealConfig().dev_sell_drop, 0.3)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text, **kw: text
+            m.poll()
+            src.dev = 720                               # sold 28%
+            m.last_dev_check = 0
+            out = m.poll()
+            self.assertFalse(any("DEV SOLD" in s for s in out), out)
+            self.assertEqual(m.tracker.db.execute("SELECT status FROM callouts").fetchone()[0], "open")
+
+    def test_old_dev_sell_default_moves_to_30_percent_and_own_choice_stays(self):
+        import json
+        with TemporaryDirectory() as d:
+            (Path(d) / "config.json").write_text(json.dumps({"dev_sell_drop": 0.5}))
+            cfg = RealConfig.load(Path(d))
+            self.assertEqual((cfg.dev_sell_drop, cfg.dev_version), (0.3, 2))
+            (Path(d) / "config.json").write_text(json.dumps({"dev_sell_drop": 0.4}))
+            self.assertEqual(RealConfig.load(Path(d)).dev_sell_drop, 0.4)
+
+    def test_trader_book_records_early_buys_and_migrates_old_databases(self):
+        import sqlite3
+        from callout_master.traders import TraderBook
+        book = self._book()
+        book.scan("W", {}, {}, now=1000)                # first scan only learns what the wallet holds
+        early = {"priceUsd": "1", "baseToken": {"symbol": "X"}, "pairAddress": "POOL", "pairCreatedAt": 700 * 1000}
+        late = {"priceUsd": "1", "baseToken": {"symbol": "Y"}, "pairAddress": "P2", "pairCreatedAt": (1000 - 3 * 3600) * 1000}
+        book.scan("W", {"M": 100.0, "N": 100.0}, {"M": early, "N": late}, now=1000)
+        rows = {r["mint"]: (r["pool"], r["early"]) for r in book.db.execute("SELECT * FROM trader_trades")}
+        self.assertEqual(rows, {"M": ("POOL", 1), "N": ("P2", 0)})
+        old = sqlite3.connect(":memory:")
+        old.row_factory = sqlite3.Row
+        old.execute("CREATE TABLE trader_trades (id INTEGER PRIMARY KEY, wallet TEXT, mint TEXT, symbol TEXT, "
+                    "opened_at REAL, entry_price REAL, closed_at REAL, exit_price REAL, result_pct REAL)")
+        old.execute("INSERT INTO trader_trades (wallet,mint,symbol,opened_at,entry_price) VALUES ('W','M','X',1,1)")
+        TraderBook(old)
+        cols = {r[1] for r in old.execute("PRAGMA table_info(trader_trades)")}
+        self.assertTrue({"pool", "created_ms", "early"} <= cols)
+        self.assertIsNone(old.execute("SELECT early FROM trader_trades").fetchone()[0])   # not known, not early
+
+    def test_daily_run_rebuilds_the_list_and_the_monitor_counts_recent_smart_buys(self):
+        from callout_master import smart
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = FakeSource()
+            now = time.time()
+            opened = now - 25 * 3600                    # the 24h window is closed; the candle sits inside it
+            src.chart = [[opened + 60, 1, 2.6, 1, 1, 0], [now - 120, 1, 1.0, 1, 1, 0]]
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text, **kw: text
+            self.assertIsNone(m._smart_buyers("NEW", now))          # no list yet
+            for i in range(3):
+                m.traders.open("W1", f"OLD{i}", "X", 1.0, opened, "POOL", (opened - 300) * 1000)
+            m.traders.open("W1", "NEW", "N", 1.0, now - 300, "", 0)
+            m._smart_step(now)
+            self.assertTrue((Path(d) / smart.FILE).exists())
+            self.assertEqual(m.smart_top, ["W1"])
+            self.assertEqual(m._smart_buyers("NEW", now), 1)
+            self.assertEqual(m._smart_buyers("OTHER", now), 0)
+
+    def test_all_specialists_stay_under_a_millisecond_a_coin(self):
+        import random
+        from callout_master import specialists
+        rng = random.Random(5)
+        snaps = []
+        for _ in range(1000):
+            p = pair(pairCreatedAt=(time.time() - rng.uniform(0.05, 80) * 3600) * 1000,
+                     marketCap=rng.uniform(3e4, 1e7), liquidity={"usd": rng.uniform(1e4, 3e5)},
+                     volume={"m5": rng.uniform(0, 5e4), "h1": rng.uniform(0, 3e5), "h6": rng.uniform(0, 1e6), "h24": 1e6},
+                     txns={"m5": {"buys": rng.randint(0, 200), "sells": rng.randint(0, 200)},
+                           "h1": {"buys": rng.randint(0, 900), "sells": rng.randint(0, 900)}},
+                     priceChange={"m5": rng.uniform(-30, 60), "h1": rng.uniform(-30, 200)},
+                     boosts={"active": rng.uniform(0, 150)})
+            snaps.append((signals.snapshot(p), signals.snapshot(p), rng.choice([None, 0, 1, 2, 3])))
+        rug = report([("w1", 5)], networks=[(4, 3)], creator="C", balance=40)
+        t0 = time.perf_counter()
+        for s, prev, buyers in snaps:
+            votes = {"order_flow": specialists.order_flow(s)["score"], "chart": specialists.chart(s)["score"],
+                     "crowd": specialists.crowd(s, prev)["score"], "coinmodel": None,
+                     "smart": specialists.smart(buyers)["score"]}
+            specialists.bundle_risk(rug)
+            specialists.dev_share(rug)
+            specialists.safety(s, rug, self.cfg, pair_addr="x", dev_pct=specialists.dev_share(rug), sniper_share=None)
+            specialists.combine(votes, self.cfg.specialist_weights)
+        per_coin_ms = (time.perf_counter() - t0) * 1000 / len(snaps)
+        self.assertLess(per_coin_ms, 1.0, f"{per_coin_ms:.4f} ms per coin")
+
+
 if __name__ == "__main__":
     unittest.main()

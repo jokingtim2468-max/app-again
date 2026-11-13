@@ -65,6 +65,7 @@ class SimBank:
         folder.mkdir(parents=True, exist_ok=True)
         self.books = [SimBook(i, spec, cfg, folder / f"sim{i + 1}.db") for i, spec in enumerate(cfg.paper_sims or [])]
         self.view: list[dict] = []     # latest summary, replaced whole each poll (the web server reads it)
+        self.refresh_view()
 
     def working(self) -> list[SimBook]:
         return [b for b in self.books if not b.error]
