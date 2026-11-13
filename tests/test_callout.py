@@ -3917,5 +3917,310 @@ class ExitTypesMoodTests(unittest.TestCase):
             self.assertEqual(m.cfg.exit_by_category, {})
 
 
+class Round3UiTests(unittest.TestCase):
+    """Round 3: sidebar More toggle, trade menu links, Smart chip, morning summary (morning.py, /api/summary,
+    the once-a-day phone message)."""
+    MINT = "So11111111111111111111111111111111111111112X"
+
+    @staticmethod
+    def page():
+        from callout_master.ui import PAGE
+        return PAGE
+
+    def test_more_toggle_markup_and_old_views_reachable(self):
+        import re
+        page = self.page()
+        self.assertIn('id="navMore"', page)
+        start = page.index('id="moreGroup"')
+        group = page[start:page.index("</div>", start)]
+        for view in ("scanner", "backtest", "swing", "whale", "callers"):
+            self.assertIn(f'data-view="{view}"', group, view)
+        for view in ("dash", "journal", "paper"):
+            self.assertNotIn(f'data-view="{view}"', group, view)
+        for block in ("scanner", "backtestView", "swingView", "whaleView", "callersView"):
+            self.assertIn(f'id="{block}"', page, block)
+        self.assertIn('"cm.more"', page)                  # state remembered
+        self.assertIn('id="morning"', page)
+        self.assertIn('["smart", "Smart"]', page)         # the Smart vote chip
+
+    def test_more_group_collapsed_by_default(self):
+        page = self.page()
+        self.assertIn('class="moreg" id="moreGroup"', page)
+        self.assertIn("#side .moreg{display:none", page)  # hidden until .open is added
+
+    def _links(self, side, pair=None, template=None):
+        import re
+        page = self.page()
+        body = page[page.index("const AXIOM_TEMPLATE"):page.index("// Opens a link in the default browser")]
+        script = body + f"\nconsole.log(JSON.stringify(tradeLinks({json.dumps(self.MINT)}, {json.dumps(pair)}, {json.dumps(side)}, {json.dumps(template)})));\n"
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            path = Path(d) / "links.js"
+            path.write_text(script, encoding="utf-8")
+            import subprocess, shutil
+            node = shutil.which("node")
+            if not node:
+                self.skipTest("node not installed")
+            out = subprocess.run([node, str(path)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_trade_links_buy_direction_for_a_mint(self):
+        import urllib.parse
+        L = self._links("buy", pair="PAIR123")
+        self.assertEqual(L["axiom"], "https://axiom.trade/meme/PAIR123")          # existing link format, pair first
+        self.assertEqual(L["swap"], f"https://jup.ag/swap/SOL-{self.MINT}")         # buy = SOL -> coin
+        self.assertTrue(L["phantom"].startswith("https://phantom.com/ul/browse/"))
+        self.assertEqual(urllib.parse.unquote(L["phantom"].split("/ul/browse/")[1].split("?ref=")[0]), L["swap"])
+        self.assertIn("?ref=", L["phantom"])
+
+    def test_trade_links_sell_direction_is_the_reverse_pair(self):
+        import urllib.parse
+        L = self._links("sell")
+        self.assertEqual(L["swap"], f"https://jup.ag/swap/{self.MINT}-SOL")        # sell = coin -> SOL
+        self.assertEqual(L["axiom"], f"https://axiom.trade/meme/{self.MINT}")       # no pair: the address
+        self.assertEqual(urllib.parse.unquote(L["phantom"].split("/ul/browse/")[1].split("?ref=")[0]), L["swap"])
+
+    def test_trade_links_use_the_configured_terminal_template(self):
+        L = self._links("buy", pair="PAIR9", template="https://example.test/t/{address}/{pair}")
+        self.assertEqual(L["axiom"], f"https://example.test/t/{self.MINT}/PAIR9")
+
+    def test_hotkeys_are_in_app_keydown_only(self):
+        page = self.page()
+        self.assertIn('addEventListener("keydown"', page)
+        self.assertIn('openExternal(k === "s" ? L.swap : L.axiom)', page)   # Ctrl+Shift+B buy screen, Ctrl+Shift+S sell screen
+        self.assertIn("e.ctrlKey", page)
+        self.assertNotIn("globalShortcut", page)          # no OS-level hooks
+
+    def _paper_rows(self, m, now):
+        from callout_master.morning import yesterday_window
+        ys, td = yesterday_window(now)
+        mid = lambda a, b: (a + b) / 2
+        rows = [  # signal, symbol, mode, closed_at, cost, proceeds
+            (1, "AAA", "unlimited", mid(ys, td), 25, 40),          # yesterday, +15
+            (2, "BBB", "unlimited", ys + 3600 * 20, 25, 20),       # yesterday, -5
+            (3, "CCC", "unlimited", td + 3600, 25, 125),           # today: must not count
+            (4, "DDD", "unlimited", ys - 3600, 25, 125),           # the day before: must not count
+            (5, "EEE", "limited", mid(ys, td), 25, 125),           # limited book: not the unlimited one
+        ]
+        for sig, sym, mode, closed, cost, proceeds in rows:
+            m.paper.db.execute("INSERT INTO paper_positions (signal_id, chain, address, symbol, qty, original_qty, "
+                               "cost_usd, proceeds_usd, opened_at, closed_at, last_price, liq_usd, mode) "
+                               "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                               (sig, "solana", f"ADDR{sig}", sym, 0, 1, cost, proceeds, closed - 600, closed, 0, 1e6, mode))
+        m.paper.db.commit()
+
+    def test_summary_reads_yesterday_only(self):
+        import time as _t
+        from callout_master import morning
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(use_rugcheck=False, trims=[]), Path(d), src=FakeSource())
+            now = _t.time()
+            self._paper_rows(m, now)
+            s = morning.build(m, now)
+            self.assertEqual(s["paper"]["trades"], 2)
+            self.assertEqual(s["paper"]["wins"], 1)
+            self.assertAlmostEqual(s["paper"]["profit_usd"], 10.0)
+            self.assertEqual(s["paper"]["best_call"]["symbol"], "AAA")
+            self.assertEqual(s["paper"]["worst_call"]["symbol"], "BBB")
+            self.assertEqual(s["paper"]["by_type"]["OTHER"]["trades"], 2)   # no callouts row: category OTHER
+            self.assertIsNone(s["best_sim"])                                # no sim has traded yet
+
+    def test_summary_endpoint_shape(self):
+        import time as _t
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(use_rugcheck=False, trims=[]), Path(d), src=FakeSource())
+            self._paper_rows(m, _t.time())
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{srv.server_address[1]}"
+                req = urllib.request.Request(base + "/api/summary", headers={"X-Token": srv.token})
+                with urllib.request.urlopen(req) as r:
+                    body = json.loads(r.read().decode())
+                self.assertEqual(set(body), {"generated_at", "day", "window", "paper", "best_sim", "learners"})
+                self.assertEqual(set(body["paper"]), {"trades", "wins", "profit_usd", "by_type", "best_call", "worst_call"})
+                self.assertEqual(body["paper"]["trades"], 2)
+                self.assertEqual(body["learners"], [])
+                with self.assertRaises(urllib.error.HTTPError) as ctx:          # needs the token like the other reads
+                    urllib.request.urlopen(base + "/api/summary")
+                self.assertEqual(ctx.exception.code, 404)   # no token: the read is not served, like the other reads
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_learner_changes_last_24h_only(self):
+        from callout_master import morning
+        now = 1_000_000.0
+        rows = [
+            {"kind": "learn", "t": now - 3600, "adopted": True, "filters": {"age_h": 2, "x": 1}, "samples": 140},
+            {"kind": "learn", "t": now - 3600, "adopted": False},                        # nothing adopted: skipped
+            {"kind": "check", "t": now - 7200, "changed": True, "ok": False, "before": 1.2, "after": 0.4},
+            {"kind": "coinmodel", "t": now - 90000, "adopted": True, "threshold": 0.6},  # older than 24h
+            {"kind": "eval", "t": now - 60, "score": 10},                               # not a learner
+        ]
+        out = morning.learner_changes(rows, now - 86400)
+        self.assertEqual([c["kind"] for c in out], ["learn", "check"])
+        self.assertIn("rolled back", out[1]["text"])
+        self.assertIn("140 closed calls", out[0]["text"])
+
+    def test_morning_push_once_per_day_after_six(self):
+        import time as _t
+        from unittest import mock
+        local = lambda y, mo, d, h, mi=0: _t.mktime((y, mo, d, h, mi, 0, 0, 0, -1))
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d, mock.patch("callout_master.alerts.send") as send:
+            m = Monitor(Config(use_rugcheck=False, trims=[], mode="real"), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            self.assertEqual(m._morning_push(local(2026, 11, 13, 5, 30)), [])     # before 06:00: nothing
+            self.assertEqual(send.call_count, 0)
+            self.assertEqual(len(m._morning_push(local(2026, 11, 13, 7, 0))), 1)  # first look after 06:00
+            self.assertEqual(m._morning_push(local(2026, 11, 13, 9, 0)), [])     # same day: no second send
+            self.assertEqual(m._morning_push(local(2026, 11, 13, 18, 0)), [])
+            self.assertEqual(send.call_count, 1)
+            self.assertIn("Morning", send.call_args[0][0])
+            m2 = Monitor(Config(use_rugcheck=False, trims=[], mode="real"), Path(d), src=FakeSource())   # a restart
+            m2._say = lambda text, **kw: text
+            self.assertEqual(m2._morning_push(local(2026, 11, 13, 10, 0)), [])   # the day is kept on disk
+            self.assertEqual(send.call_count, 1)
+            m2._morning_push(local(2026, 11, 14, 6, 5))                          # next day: once more
+            self.assertEqual(send.call_count, 2)
+
+    def test_morning_push_paper_mode_does_not_phone(self):
+        import time as _t
+        from unittest import mock
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d, mock.patch("callout_master.alerts.send") as send:
+            m = Monitor(Config(use_rugcheck=False, trims=[], mode="paper"), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            m._morning_push(_t.mktime((2026, 11, 13, 7, 0, 0, 0, 0, -1)))
+            self.assertEqual(send.call_count, 0)
+
+
+class VerifyGapTests(unittest.TestCase):
+    """The whole-bot backtest after training (learn.verify) honours per-type sell rules and mood offsets, a
+    skipped check is not announced as passed, and the undo message names what it restored."""
+
+    @staticmethod
+    def launch_calls(n):
+        """n closed LAUNCH calls, each with a pump-then-crash price path and a logged call read."""
+        calls, rows = [], []
+        for i in range(n):
+            t0 = 1_794_000_000 + i * 7200
+            path = ExitTypesMoodTests.pump_crash(t0)
+            calls.append({"id": i, "address": f"G{i}", "symbol": f"G{i}", "status": "sl", "category": "LAUNCH",
+                          "score": 80, "called_at": t0, "closed_at": path[-1][0], "entry_price": 1.0, "result_pct": -62.0})
+            rows.append({"kind": "eval", "t": t0 + 5, "addr": f"G{i}", "level": "CALL", "reasons": []})
+            rows += [{"kind": "pos", "t": t, "addr": f"G{i}", "price": p} for t, p in path]
+        return calls, rows
+
+    @staticmethod
+    def worse_launch_set():
+        """LAUNCH calls locking only 40% of the best gain (the global settings used 65%): worse on pump-then-crash."""
+        return {"LAUNCH": {"lock_after_pct": 25, "lock_share": 0.4, "trail_drop_pct": 35, "stop_loss_pct": -30,
+                           "exit_on_sellers_ratio": None}}
+
+    def test_verify_flags_a_worse_per_category_sell_set(self):
+        from callout_master import learn
+        calls, rows = self.launch_calls(30)
+        old = RealConfig(take_profit_pct=1000, trail_arm_pct=1000, lock_after_pct=25, lock_share=0.65,
+                         trail_drop_pct=35, stop_loss_pct=-30)
+        worse = dataclasses.replace(old, exit_by_category=self.worse_launch_set())
+        res = learn.verify(calls, rows, old, worse)
+        self.assertFalse(res["ok"], res["report"])
+        self.assertEqual(res["status"], "failed")
+        self.assertEqual(res["changed"], ["exit_by_category"])
+        self.assertLess(res["after"], res["before"])
+        self.assertTrue(learn.verify(calls, rows, worse, old)["ok"])        # putting the better rules back passes
+
+    def test_verify_honours_mood_offsets(self):
+        from callout_master import learn
+        calls, rows = [], []
+        for i in range(30):
+            t = 1_794_000_000 + i * 3600
+            band = "risk-off" if i % 2 else "normal"
+            calls.append({"id": i, "address": f"M{i}", "symbol": f"M{i}", "status": "trail", "category": "NEW PAIR",
+                          "score": 66 if band == "risk-off" else 80, "called_at": t,
+                          "result_pct": -30.0 if band == "risk-off" else 25.0})
+            rows.append({"kind": "eval", "t": t + 5, "addr": f"M{i}", "level": "CALL", "mood": band, "reasons": []})
+        old = RealConfig(callout_score=55, mood_offsets={})
+        raised = dataclasses.replace(old, mood_offsets={"risk-off": 15})     # risk-off calls now need 70: the 66s drop
+        res = learn.verify(calls, rows, old, raised)
+        self.assertTrue(res["ok"], res["report"])
+        self.assertEqual(res["changed"], ["mood_offsets"])
+        self.assertGreater(res["after"], res["before"])
+        self.assertFalse(learn.verify(calls, rows, raised, old)["ok"])      # dropping the offset lets the losers back in
+
+    def test_too_few_newest_calls_is_not_announced_as_passed(self):
+        from unittest import mock
+        from callout_master import learn
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(entry_filters={}), Path(d), src=FakeSource())
+            said = []
+            m._say = lambda text, **kw: (said.append(text), text)[1]
+            no = {"adopted": False}
+            learned = {"adopted": True, "filters": {"max_c1h": 150}, "best_test": {"kept": 9, "avg": 1},
+                       "all_test": {"avg": 0}, "describe": "x"}
+            with mock.patch("callout_master.autotune.run", return_value=no), \
+                 mock.patch("callout_master.modeltrain.load_charts", return_value=[]), \
+                 mock.patch.object(learn, "run", return_value=learned), \
+                 mock.patch.object(learn, "run_exits", return_value=no), mock.patch.object(learn, "run_shadow", return_value=no):
+                m.start_autotune()                     # the bot has no closed calls yet: the check has nothing to judge
+                for _ in range(200):
+                    if not m.autotune_running:
+                        break
+                    time.sleep(0.02)
+            self.assertEqual(m.cfg.entry_filters, {"max_c1h": 150})        # kept: the check cannot overrule it
+            self.assertFalse([t for t in said if "BACKTEST" in t], said)   # no "passed" and no "rolled back"
+            self.assertIn("Too few", m.autotune_last["check"])
+
+    def test_monitor_rolls_back_a_per_type_sell_set_that_backtests_worse(self):
+        from unittest import mock
+        from callout_master import learn
+        calls, rows = self.launch_calls(30)
+        real_verify = learn.verify
+
+        def verify_on_fixture(_calls, _rows, old, new, folder=None, now=None):
+            return real_verify(calls, rows, old, new, folder, now)      # the backtest sees the fixture calls
+
+        global_sell = RealConfig(take_profit_pct=1000, trail_arm_pct=1000, lock_after_pct=25, lock_share=0.65,
+                                 trail_drop_pct=35, stop_loss_pct=-30)
+        learned = {"adopted": False, "samples": 30, "report": "r", "exit_by_category": self.worse_launch_set(),
+                   "prev_exit_by_category": {}, "category_changes": {"LAUNCH": {
+                       "describe": "lock 40%", "best_test": -1.0, "current_test": 1.0}}}
+        no = {"adopted": False}
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(global_sell, Path(d), src=FakeSource())
+            said = []
+            m._say = lambda text, **kw: (said.append(text), text)[1]
+            with mock.patch("callout_master.autotune.run", return_value=no), \
+                 mock.patch("callout_master.modeltrain.load_charts", return_value=[]), \
+                 mock.patch.object(learn, "run", return_value=no), \
+                 mock.patch.object(learn, "run_exits", return_value=learned), \
+                 mock.patch.object(learn, "run_shadow", return_value=no), \
+                 mock.patch.object(learn, "verify", side_effect=verify_on_fixture):
+                m.start_autotune()
+                for _ in range(200):
+                    if not m.autotune_running:
+                        break
+                    time.sleep(0.02)
+            self.assertEqual(m.cfg.exit_by_category, {})                    # rolled back
+            self.assertNotIn("exit_by_category", m.cfg.autotune_prev)
+            self.assertTrue(any("rolled back" in t for t in said), said)
+
+    def test_undo_message_lists_what_it_restored(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(RealConfig(entry_filters={"max_c1h": 150}, mood_offsets={"risk-off": 5},
+                                   exit_by_category={"LAUNCH": {"lock_share": 0.4}}), Path(d), src=FakeSource())
+            said = []
+            m._say = lambda text, **kw: (said.append(text), text)[1]
+            m.cfg.autotune_prev = {"entry_filters": {}, "mood_offsets": {}, "exit_by_category": {},
+                                   "lock_share": 0.5, "swing_stop_loss_pct": -30}
+            self.assertTrue(m.undo_autotune())
+            self.assertEqual(said[-1], "↩️ Auto-improve change undone. Restored: entry filters, mood offsets, "
+                                       "sell rules (LAUNCH), global sell rules, swing rules.")
+            self.assertNotIn("are back", said[-1])
+            self.assertEqual(m.cfg.entry_filters, {})
+            self.assertEqual(m.cfg.exit_by_category, {})
+
+
 if __name__ == "__main__":
     unittest.main()

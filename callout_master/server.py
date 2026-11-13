@@ -9,10 +9,11 @@ import copy
 import json
 import logging
 import secrets
+import time
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import diagnostics
+from . import diagnostics, morning
 from .monitor import Monitor
 from .ui import PAGE
 
@@ -86,6 +87,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                         if isinstance(row, dict):
                             rows.append(row)
                 return self._send(200, {"scores": rows[-60:]})
+            if self.path == "/api/summary" and self._authed():
+                return self._send(200, morning.build(monitor, time.time()))   # yesterday only (morning.py)
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/sims" and self._authed():

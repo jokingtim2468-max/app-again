@@ -6,6 +6,7 @@ Requests from the window (add a token, change settings) arrive through `self.com
 from __future__ import annotations
 
 import dataclasses
+import json
 import queue
 import sys
 import threading
@@ -13,7 +14,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__, alerts, diagnostics, signals, smart, sources, specialists
+from . import __version__, alerts, diagnostics, morning, signals, smart, sources, specialists
 from .config import Config
 from .tracker import Tracker
 from .celebs import CelebWatch, format_celeb
@@ -441,6 +442,7 @@ class Monitor:
 
         sent += self._loss_guard(now)
         sent += self._daily_summary(now)
+        sent += self._morning_push(now)
         if self.autotune_due(now):
             self.start_autotune(now)
         if now - self.last_update_check >= self.cfg.update_check_minutes * 60:
@@ -696,12 +698,9 @@ class Monitor:
                     for cat, c in er["category_changes"].items():
                         self._say(f"🧠 LEARNED (selling, {cat}): {c['describe']}. On newer {cat} trades it was not chosen on: "
                                   f"{c['best_test']:+.1f}% a trade vs {c['current_test']:+.1f}%. Undo in Health.")
-                # Backtest the whole bot after every training: old vs new settings together. verify() replays the
-                # sell rules without the per-type sets and does not apply mood offsets yet, so those two are judged
-                # by their own learners and left out of this comparison.
-                checked = dataclasses.replace(self.cfg, exit_by_category=before.exit_by_category,
-                                              mood_offsets=before.mood_offsets)
-                v = learn.verify(calls, rows14, before, checked, self.data_dir)
+                # Backtest the whole bot after every training: old vs new settings together, mood offsets and
+                # per-type sell rules included (they are part of the changed list, so a rollback restores them).
+                v = learn.verify(calls, rows14, before, self.cfg, self.data_dir)
                 self.decisions.write("check", ok=v["ok"], changed=v["changed"], before=v["before"], after=v["after"])
                 self.autotune_last = {**self.autotune_last, "check": v["report"], "check_ok": v["ok"], "at": time.time()}
                 if not v["ok"]:
@@ -711,7 +710,7 @@ class Monitor:
                     self.cfg.save(self.data_dir)
                     self._say(f"🔁 BACKTEST AFTER TRAINING: the new settings together did worse on the newest "
                               f"{v['samples']} calls ({v['after']:+.1f}% vs {v['before']:+.1f}% avg) - rolled back.")
-                elif v["changed"]:
+                elif v.get("status") == "passed":     # a skipped check (too few newest calls) is only logged
                     self._say(f"✅ BACKTEST AFTER TRAINING: passed on the newest {v['samples']} calls "
                               f"({v['after']:+.1f}% vs {v['before']:+.1f}% avg before). Kept.")
                 if prev_all:
@@ -748,10 +747,36 @@ class Monitor:
         self.last_update_check = now
         threading.Thread(target=self.updates.check, args=(now,), daemon=True, name="update-check").start()
 
+    def _restored_names(self, prev: dict) -> list[str]:
+        """Plain names of the settings an undo puts back (read before they are overwritten)."""
+        from . import learn
+        labels = {"entry_filters": "entry filters", "mood_offsets": "mood offsets",
+                  "specialist_weights": "specialist weights", "coinmodel_threshold": "coin model",
+                  "migration_min_score": "migration call line", "callout_score": "call line"}
+        names: list[str] = []
+
+        def add(name: str) -> None:
+            if name not in names:
+                names.append(name)
+
+        for key in prev:
+            if key.startswith("swing_"):
+                add("swing rules")
+            elif key in learn.EXIT_KEYS:
+                add("global sell rules")
+            elif key == "exit_by_category":
+                old, now = prev[key] or {}, self.cfg.exit_by_category or {}
+                cats = sorted(c for c in set(old) | set(now) if old.get(c) != now.get(c))
+                add(f"sell rules ({', '.join(cats)})" if cats else "per-type sell rules")
+            else:
+                add(labels.get(key, key.replace("_", " ")))
+        return names
+
     def undo_autotune(self) -> bool:
         prev = self.cfg.autotune_prev
         if not prev:
             return False
+        restored = self._restored_names(prev)
         for key, value in prev.items():
             setattr(self.cfg, key, value)
         if "coinmodel_threshold" in prev:
@@ -759,7 +784,7 @@ class Monitor:
             modeltrain.restore_prev(self.data_dir)      # the model that was replaced comes back too
         self.cfg.autotune_prev = {}
         self.cfg.save(self.data_dir)
-        self._say("↩️ Auto-improve change undone: swing rules are back to what they were.")
+        self._say(f"↩️ Auto-improve change undone. Restored: {', '.join(restored)}.")
         return True
 
     def swing_cfg(self):
@@ -1145,6 +1170,33 @@ class Monitor:
         self.paused_until, self.pause_reason, self.guard_reset_at = now + cfg.guard_pause_hours * 3600, reason, now
         return [self._say(f"⛔ LOSS GUARD: {reason}. BUY alerts paused for {cfg.guard_pause_hours:g}h - "
                           f"the market is not paying right now. Sell alerts keep running.")]
+
+    def _morning_push(self, now: float) -> list[str]:
+        """Once a day, after MORNING_HOUR local time: the morning summary (morning.py). Logged in the app;
+        in Real mode also sent to the phone with alerts.send. The day is kept in morning.json so a
+        restart does not send it twice."""
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        if time.localtime(now).tm_hour < morning.MORNING_HOUR or self._morning_day() == day:
+            return []
+        try:
+            text = morning.phone_text(morning.build(self, now))
+        except Exception:
+            diagnostics.log.exception("morning summary failed")
+            return []
+        try:
+            (self.data_dir / "morning.json").write_text(json.dumps({"day": day}), encoding="utf-8")
+        except OSError:
+            pass
+        self._note(text)
+        if self.cfg.mode == "real":
+            alerts.send(text, self.cfg)
+        return [text]
+
+    def _morning_day(self) -> str:
+        try:
+            return json.loads((self.data_dir / "morning.json").read_text(encoding="utf-8")).get("day", "")
+        except (OSError, ValueError, AttributeError):
+            return ""
 
     def _daily_summary(self, now: float) -> list[str]:
         cfg, local = self.cfg, time.localtime(now)

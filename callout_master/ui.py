@@ -142,6 +142,12 @@ header label{color:var(--muted);display:flex;align-items:center;gap:6px}
 #side .nav.on svg{color:var(--info)}
 #side .nav.on::before{content:"";position:absolute;left:-6px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--info);box-shadow:0 0 10px rgba(34,211,238,.55)}
 #side .sgrow{flex:1}
+#side .moreg{display:none;flex-direction:column;gap:3px}
+#side .moreg.open{display:flex}
+#side #moreGroup button{padding-left:22px}
+#side .chev{margin-left:auto;opacity:.7;transition:transform .18s}
+#side #navMore.open .chev{transform:rotate(180deg)}
+#side:not(.open) .chev{display:none}
 .burger{position:relative;width:18px;height:14px;flex:none;opacity:1!important;transform:none!important}
 .burger i{position:absolute;left:0;width:18px;height:2px;border-radius:1px;background:currentColor;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .18s,top .24s}
 .burger i:nth-child(1){top:0}.burger i:nth-child(2){top:6px}.burger i:nth-child(3){top:12px}
@@ -255,6 +261,25 @@ main.off{display:none}
 .up{color:var(--buy);white-space:nowrap}.down{color:var(--sell);white-space:nowrap}
 .take{color:var(--info)!important}
 .links{display:flex;gap:14px;margin-top:6px}
+/* trade menu: one ghost button per call; the menu lists the trade links and the stake hint */
+.tmenu{position:relative;display:inline-flex}
+.tmenu-list{position:absolute;right:0;bottom:calc(100% + 6px);z-index:30;min-width:220px;display:grid;gap:2px;padding:6px;background:var(--raised);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.tmenu-list[hidden]{display:none}
+.tmenu-list .thint{font:500 11px var(--mono);color:var(--muted);padding:4px 9px 7px;margin-bottom:3px;border-bottom:1px solid var(--border)}
+.tmenu-list a,.tmenu-list button{display:block;width:100%;text-align:left;color:var(--text);font:500 12px var(--sans);padding:7px 9px;border:0;border-radius:6px;background:none;text-decoration:none;box-shadow:none;transform:none;cursor:pointer}
+.tmenu-list a:hover,.tmenu-list button:hover{background:var(--surface2);color:#fff;box-shadow:none;transform:none}
+/* morning summary: one dismissable card at the top of Bot Calls */
+.morning{margin:12px 14px 0;display:grid;gap:9px;padding:14px 16px;border:1px solid var(--border-strong);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow),var(--hl)}
+.morning[hidden]{display:none}
+.morning .mh{display:flex;align-items:center;gap:10px;font:700 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.morning .mh button{margin-left:auto;background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font:500 11px var(--sans);padding:3px 9px;box-shadow:none;transform:none}
+.morning .mh button:hover{color:var(--text);background:var(--surface2);box-shadow:none;transform:none}
+.morning .mhead{font-size:15px;color:var(--text);line-height:1.45}
+.morning .mhead b{font-weight:700}
+.morning .mrow{display:flex;flex-wrap:wrap;gap:6px}
+.morning .mline{font-size:12px;color:var(--muted);line-height:1.55}
+.morning .mline b{color:var(--text);font-weight:600}
+.morning ul{margin:0;padding-left:18px;font-size:12px;color:var(--muted);line-height:1.6}
 .links a,.links button{color:var(--muted);font:500 11px var(--sans);text-decoration:none;background:none;border:0;padding:2px 0;box-shadow:none;transform:none}
 .links a:hover,.links button:hover{color:var(--info);background:none;border:0;transform:none;box-shadow:none}
 .links button:active{transform:none}
@@ -523,7 +548,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 <div id="shell">
 <nav id="side">
   <button id="sideToggle" class="stog" title="Show / hide the menu"><span class="burger"><i></i><i></i><i></i></span><span class="slbl">Menu</span></button>
-  <button class="nav on" data-view="dash" title="Bot Calls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Bot Calls</span></button><button class="nav" data-view="scanner" title="Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg><span>Scanner</span></button><button class="nav" data-view="journal" title="P&L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>P&amp;L / Journal</span></button><button class="nav" data-view="paper" title="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Paper</span></button><button class="nav" data-view="backtest" title="Backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M17 3h4v4"/></svg><span>Backtests</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="whale" title="Whale watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c3 5 13 5 17-1-2 0-3-1-3-3 2-1 3-3 3-5-3 2-6 2-8 4-4-1-8 0-9 5z"/></svg><span>Whale watch</span></button><button class="nav" data-view="callers" title="Callers & alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Callers &amp; alerts</span></button>
+  <button class="nav on" data-view="dash" title="Bot Calls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Bot Calls</span></button><button class="nav" data-view="journal" title="P&L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>P&amp;L / Journal</span></button><button class="nav" data-view="paper" title="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Paper</span></button><button class="nav" id="navMore" aria-expanded="false" title="More: Scanner, Backtests, Swing, Whale watch, Callers &amp; alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg><span>More</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="moreg" id="moreGroup"><button class="nav" data-view="scanner" title="Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg><span>Scanner</span></button><button class="nav" data-view="backtest" title="Backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M17 3h4v4"/></svg><span>Backtests</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="whale" title="Whale watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c3 5 13 5 17-1-2 0-3-1-3-3 2-1 3-3 3-5-3 2-6 2-8 4-4-1-8 0-9 5z"/></svg><span>Whale watch</span></button><button class="nav" data-view="callers" title="Callers & alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Callers &amp; alerts</span></button></div>
   <div class="sgrow"></div>
   <button class="nav" id="navHealth" title="Health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span>Health</span></button>
   <button class="nav" id="navSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
@@ -531,7 +556,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 <div id="content">
 <main id="pulse">
   <div id="vipBox"></div>
-  <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="list" id="callouts"></div></section>
+  <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="morning" id="morning" hidden></div><div class="list" id="callouts"></div></section>
 </main>
 <main id="scanner" class="off">
   <section><h2><span class="ct">New Pairs</span><span id="radarN"></span><input class="colq" data-col="new" placeholder="Search by ticker or name"></h2><div class="list" id="pnew"></div></section>
@@ -794,7 +819,8 @@ function coinCard(o, extra) {
   for (const line of extra.right || []) rt.append(line);
   const act = el("div", "act");
   const url = tradeUrl(o);
-  if (url) { const t = el("a", "pill"); t.insertAdjacentHTML("beforeend", SVG.bolt); t.append(termUrl ? "Buy" : "Chart"); t.href = url; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = termUrl ? "Open in your trading terminal" : "Open the chart"; t.onclick = ev => ev.stopPropagation(); act.append(t); }
+  if (extra.trade && o.chain === "solana" && o.address) act.append(tradeMenu(o, extra.trade));
+  else if (url) { const t = el("a", "pill"); t.insertAdjacentHTML("beforeend", SVG.bolt); t.append(termUrl ? "Buy" : "Chart"); t.href = url; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = termUrl ? "Open in your trading terminal" : "Open the chart"; t.onclick = ev => ev.stopPropagation(); act.append(t); }
   l3.append(act);
   card.append(av, l1, rt, l2, l3);
   if (extra.votes) card.append(extra.votes);
@@ -804,12 +830,56 @@ function coinCard(o, extra) {
   nextSeen.add(o.address);
   return card;
 }
+// ---------------- trade links: nothing is bought here; the user presses Buy / approve in the terminal or wallet ----------------
+const AXIOM_TEMPLATE = "https://axiom.trade/meme/{pair}";
+// Buy: Jupiter's SOL -> coin swap page. Sell: the reverse pair (coin -> SOL). Phantom's documented browse link
+// (phantom.com/ul/browse/<url>?ref=<ref>, both URL-encoded) opens that page in Phantom for the user to approve.
+function tradeLinks(mint, pair, side, axiomTemplate) {
+  const axiom = (axiomTemplate || AXIOM_TEMPLATE).replace("{pair}", pair || mint).replace("{address}", mint);
+  const swap = side === "sell" ? "https://jup.ag/swap/" + mint + "-SOL" : "https://jup.ag/swap/SOL-" + mint;
+  const phantom = "https://phantom.com/ul/browse/" + encodeURIComponent(swap) + "?ref=" + encodeURIComponent("https://jup.ag");
+  return {axiom, swap, phantom};
+}
+// Opens a link in the default browser the same way the Chart buttons do (a target=_blank anchor).
+function openExternal(url) { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; document.body.append(a); a.click(); a.remove(); }
+function tradeMenu(o, side) {
+  const wrap = el("div", "tmenu");
+  const btn = el("button", "pill ghost", side === "sell" ? "Sell" : "Trade");
+  btn.type = "button"; btn.title = side === "sell" ? "The sell alert for this coin: links to sell it" : "Links to buy this coin";
+  const list = el("div", "tmenu-list"); list.hidden = true;
+  const L = tradeLinks(o.address, o.pair, side, termUrl);
+  list.append(el("div", "thint", o.size_usd ? "Stake " + money(o.size_usd) + " (from the call)" : "Stake: set in Settings"));
+  const link = (label, href) => { const a = el("a", "", label); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.onclick = () => { list.hidden = true; }; return a; };
+  list.append(link("Open on Axiom", L.axiom));
+  list.append(link(side === "sell" ? "Sell in Phantom" : "Swap in Phantom", L.phantom));
+  const copy = el("button", "", "Copy address"); copy.type = "button";
+  copy.onclick = () => { navigator.clipboard.writeText(o.address); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy address"; list.hidden = true; }, 700); };
+  list.append(copy);
+  btn.onclick = ev => { ev.stopPropagation(); document.querySelectorAll(".tmenu-list").forEach(m => { if (m !== list) m.hidden = true; }); list.hidden = !list.hidden; };
+  list.onclick = ev => ev.stopPropagation();
+  wrap.append(btn, list);
+  return wrap;
+}
+document.addEventListener("click", () => document.querySelectorAll(".tmenu-list").forEach(m => { m.hidden = true; }));
+// Ctrl+Shift+B: the focus coin's buy screen (Axiom). Ctrl+Shift+S: its sell screen (the reverse pair). In-app keys only.
+let lastFocus = null;
+document.addEventListener("keydown", e => {
+  if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return;
+  const k = (e.key || "").toLowerCase();
+  if (k !== "b" && k !== "s") return;
+  if (e.target && e.target.closest && e.target.closest("input,textarea,select,[contenteditable]")) return;
+  e.preventDefault();
+  const f = lastFocus;
+  if (!f || !f.address || f.chain !== "solana") { say("No Solana coin in focus to trade."); return; }
+  const L = tradeLinks(f.address, f.pair, k === "s" ? "sell" : "buy", termUrl);
+  openExternal(k === "s" ? L.swap : L.axiom);
+});
 // The specialists' votes on a coin, as a compact row: Flow 78 · Chart 64 · Crowd 71 · Safety ok (chips
 // stay outlined; only a safety risk takes the red edge).
 function votesLine(v) {
   if (!v || !v.votes) return null;
   const row = el("div", "chips"); row.title = "Specialist votes (0-100) on this coin";
-  for (const [k, label] of [["order_flow", "Flow"], ["chart", "Chart"], ["crowd", "Crowd"]]) {
+  for (const [k, label] of [["order_flow", "Flow"], ["chart", "Chart"], ["crowd", "Crowd"], ["smart", "Smart"]]) {
     if (v.votes[k] != null) row.append(chip(label + " " + Math.round(v.votes[k]), "", v.why && v.why[k]));
   }
   const risk = v.safety === "risk" || v.safety === "veto";
@@ -861,7 +931,7 @@ function calloutRow(c) {
     plan = (c.trims ? "Trimmed · stop now at break-even " + price(c.entry_price) : "First sell at " + price(c.entry_price * (1 + pl.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + pl.stop_loss_pct/100))) + " · " + left + " left";
   }
   if (c.status === "open" && c.focus === 0) badges.push(badge("TRACKED QUIETLY", "chain"));
-  const card = coinCard({...c, mcap: c.mcap}, {ring: c.status === "open" ? "hold" : now >= 0 ? "call" : "risk", badges, chips, right: [pnl], plan, votes: votesLine(c.votes)});
+  const card = coinCard({...c, mcap: c.mcap}, {ring: c.status === "open" ? "hold" : now >= 0 ? "call" : "risk", badges, chips, right: [pnl], plan, votes: votesLine(c.votes), trade: c.status === "open" ? "buy" : "sell"});
   if (c.status === "open" && c.focus === 0) card.classList.add("quietcall");
   if (c.category !== "MY BAG" && !taken.has(c.id)) {
     const b = el("button", "pill", "I took this"); b.classList.add("ghost");
@@ -1072,6 +1142,7 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function render(s) {
   nextSeen = new Set();
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; plans = s.plans || {}; taken = new Set(s.taken || []);
+  lastFocus = s.focus || null; maybeMorning();
   if (s.mode) showMode(s.mode);
   if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
   if (s.vip) renderVip(s.vip);
@@ -1182,6 +1253,8 @@ $("save").onclick = async () => {
 
 // ---------------- journal ----------------
 let jdata = null, view = "dash";
+const MORE_VIEWS = ["scanner", "backtest", "swing", "whale", "callers"];   // behind the sidebar's More toggle
+let setMoreOpen = () => {};
 const usd = n => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const cls = n => n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : "";
 function card(label, value, c, note) { const d = el("div", "card"); d.append(el("b", "", label), el("span", c || "", value)); if (note) d.append(el("small", "", note)); return d; }
@@ -1192,6 +1265,7 @@ function showView(v) {
   $("tabPaper").className = v === "paper" ? "on" : ""; $("paperView").className = "pview" + (v === "paper" ? " on" : "");
   $("tabWhale").className = v === "whale" ? "on" : ""; $("whaleView").className = "pview" + (v === "whale" ? " on" : "");
   $("tabSwing").className = v === "swing" ? "on" : ""; $("swingView").className = "pview" + (v === "swing" ? " on" : "");
+  if (MORE_VIEWS.includes(v)) setMoreOpen(true);   // a view behind More is never hidden from the user
   if (v === "swing") renderSwing();
   if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
@@ -1598,9 +1672,58 @@ if (window.__CALLOUT_SHELL__ && window.ipc) {
   side.classList.toggle("open", open);
   $("sideToggle").onclick = () => { open = !open; side.classList.toggle("open", open); try { localStorage.setItem("cm.side", open ? "1" : "0"); } catch (e) {} };
   for (const b of document.querySelectorAll("#side .nav[data-view]")) b.onclick = () => showView(b.dataset.view);
+  // More: Scanner, Backtests, Swing, Whale watch, Callers & alerts. Collapsed by default; the choice is remembered.
+  const more = $("moreGroup"), moreBtn = $("navMore");
+  const paintMore = o => { more.classList.toggle("open", o); moreBtn.classList.toggle("open", o); moreBtn.setAttribute("aria-expanded", o ? "true" : "false"); };
+  let moreOpen = false; try { moreOpen = localStorage.getItem("cm.more") === "1"; } catch (e) {}
+  paintMore(moreOpen);
+  setMoreOpen = o => { moreOpen = o; paintMore(o); try { localStorage.setItem("cm.more", o ? "1" : "0"); } catch (e) {} };
+  moreBtn.onclick = () => setMoreOpen(!moreOpen);
   $("navHealth").onclick = () => $("healthBtn").click();
   $("navSettings").onclick = () => $("settingsBtn").click();
 })();
+
+// ---------------- morning summary: the first look after 06:00 local each day, dismissable ----------------
+let morningAsked = false;
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function morningDismissed(day) { try { return localStorage.getItem("cm.morningSeen") === day; } catch (e) { return false; } }
+async function maybeMorning() {
+  const now = new Date(), day = dayKey(now);
+  if (morningAsked || now.getHours() < 6 || morningDismissed(day)) return;
+  morningAsked = true;
+  try { renderMorning(await (await fetch("/api/summary", {headers: {"X-Token": TOKEN}})).json(), day); }
+  catch (e) { morningAsked = false; }
+}
+function signed(n) { return (n >= 0 ? "+" : "-") + "$" + Math.abs(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+function renderMorning(s, day) {
+  const box = $("morning"), p = s.paper || {};
+  box.replaceChildren();
+  const dayLabel = new Date(s.window.start * 1000).toLocaleDateString([], {weekday: "long", month: "short", day: "numeric"});
+  const x = el("button", "", "Dismiss");
+  const head = el("div", "mh"); head.append(el("span", "", "Morning summary · " + dayLabel), x);
+  box.append(head);
+  const h = el("div", "mhead");
+  if (p.trades) h.append("Yesterday's paper profit (unlimited book): ", el("b", p.profit_usd >= 0 ? "up" : "down", signed(p.profit_usd)),
+    " on " + p.trades + " closed call" + (p.trades === 1 ? "" : "s") + ", " + p.wins + " won.");
+  else h.append("No call closed yesterday, so there is no paper profit to report.");
+  box.append(h);
+  if (p.trades) {
+    const row = el("div", "mrow");
+    for (const [name, g] of Object.entries(p.by_type || {})) row.append(chip(name + " · " + g.trades + " · " + signed(g.profit_usd), g.profit_usd > 0 ? "g" : g.profit_usd < 0 ? "r" : ""));
+    box.append(row);
+    const b = p.best_call, w = p.worst_call, line = el("div", "mline");
+    line.append("Best call ", el("b", "", "$" + b.symbol), " " + signed(b.pnl_usd) + (b.pnl_pct != null ? " (" + pct(b.pnl_pct) + ")" : ""),
+      " · worst ", el("b", "", "$" + w.symbol), " " + signed(w.pnl_usd));
+    box.append(line);
+  }
+  if (s.best_sim) box.append(el("div", "mline", "Best of the ten sims: " + s.best_sim.name + " " + signed(s.best_sim.profit_usd) + " over " + s.best_sim.trades + " trades (all time)."));
+  if (s.learners && s.learners.length) {
+    box.append(el("div", "mline", "What the learners changed in the last 24h:"));
+    const ul = el("ul"); for (const c of s.learners.slice(0, 6)) ul.append(el("li", "", c.text)); box.append(ul);
+  } else box.append(el("div", "mline", "The learners changed nothing in the last 24h."));
+  x.onclick = () => { try { localStorage.setItem("cm.morningSeen", day); } catch (e) {} box.hidden = true; box.replaceChildren(); };
+  box.hidden = false;
+}
 
 // ---------------- backtests view ----------------
 // ---------------- "Is the bot getting better?" chart (inline SVG, no libraries) ----------------

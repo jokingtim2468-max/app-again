@@ -183,18 +183,22 @@ def paths(calls: list[dict], decision_rows: list[dict], max_points: int = 400) -
             continue
         step = max(1, len(pts) // max_points)
         out.append({"t": c["called_at"], "symbol": c["symbol"], "entry": c["entry_price"], "path": pts[::step],
-                    "actual": c["result_pct"], "peak": max(p[1] for p in pts) / c["entry_price"] * 100 - 100})
+                    "actual": c["result_pct"], "peak": max(p[1] for p in pts) / c["entry_price"] * 100 - 100,
+                    "category": c.get("category") or ""})
     return sorted(out, key=lambda x: x["t"])
 
 
-def replay(trades: list[dict], cfg) -> list[float]:
-    """Result % of each trade if sold by cfg's rules: runs the bot's own Tracker on the path."""
+def replay(trades: list[dict], cfg, category: str | None = None) -> list[float]:
+    """Result % of each trade if sold by cfg's rules: runs the bot's own Tracker on the path. Each trade is
+    recorded as its call category (trade["category"], or `category` when given), so Tracker.step applies that
+    category's own sell settings from cfg.exit_by_category, the same as live."""
     from .tracker import Tracker
     t = Tracker(":memory:")
     results = []
     for k, tr in enumerate(trades):
         addr = f"R{k}"
-        t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"])
+        cat = category if category is not None else (tr.get("category") or "")
+        t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"], category=cat)
         res = None
         for point in tr["path"]:
             when, price = point[0], point[1]
@@ -215,31 +219,6 @@ def replay(trades: list[dict], cfg) -> list[float]:
 EXIT_CATEGORIES = ("LAUNCH", "MIGRATED", "NEW PAIR")
 
 
-def replay_cat(trades: list[dict], cfg, category: str) -> list[float]:
-    """replay() for one call type: each trade is recorded as that category, so Tracker.step applies the
-    category's own sell settings from cfg.exit_by_category (the global ones when it has none)."""
-    from .tracker import Tracker
-    t = Tracker(":memory:")
-    results = []
-    for k, tr in enumerate(trades):
-        addr = f"C{k}"
-        t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"], category=category)
-        res = None
-        for point in tr["path"]:
-            when, price = point[0], point[1]
-            pop = {"buyers_5m": point[2], "sellers_5m": point[3]} if len(point) > 3 else None
-            _, closed = t.step("solana", addr, price, cfg, now=when, pop=pop)
-            if closed:
-                res = closed[0]["result_pct"]
-                break
-        if res is None:   # path ended with the call still open: mark it at the last price
-            row = t.db.execute("SELECT * FROM callouts WHERE address=?", (addr,)).fetchone()
-            last = tr["path"][-1][1]
-            res = (row["realized_pct"] or 0) + row["remaining"] * (last / tr["entry"] * 100 - 100) - cfg.round_trip_cost_pct
-        results.append(res)
-    return results
-
-
 def _exit_search(trades: list[dict], cfg, current: dict, category: str | None) -> dict:
     """Older/newer search over the sell-setting grid for one group of trades. current = the settings in force
     for these trades. category None: the global settings; otherwise the settings of that call type."""
@@ -251,7 +230,7 @@ def _exit_search(trades: list[dict], cfg, current: dict, category: str | None) -
         if category is None:
             return replay(rows, dataclasses.replace(cfg, **settings))
         own = {**(cfg.exit_by_category or {}), category: settings}
-        return replay_cat(rows, dataclasses.replace(cfg, exit_by_category=own), category)
+        return replay(rows, dataclasses.replace(cfg, exit_by_category=own), category)
 
     tried = []
     for vals in itertools.product(*EXIT_GRID.values()):
@@ -617,12 +596,21 @@ VERIFY_SHARE = 0.4        # the newest share of closed calls the whole bot is re
 VERIFY_MIN = 8            # newest calls needed before a check can overrule the learners
 
 
+def _mood_passes(row: dict, cfg) -> bool:
+    """Does the call still clear its line with the mood offset of the band it was made in (row["mood"])?"""
+    score = row.get("score")
+    if score is None:
+        return True
+    return score >= _line(row["category"], cfg) + (cfg.mood_offsets or {}).get(row.get("mood"), 0)
+
+
 def _bot_results(rows: list[dict], path_by_t: dict, cfg) -> list[float]:
-    """Result of each call the bot would make with cfg: its buy filters and specialist weights decide which
-    calls are made, its sell rules are replayed on the real price path (the recorded result if there is no path)."""
+    """Result of each call the bot would make with cfg: its buy filters, specialist weights and mood offsets
+    decide which calls are made, its sell rules (per call type too) are replayed on the real price path (the
+    recorded result if there is no path)."""
     out = []
     for r in rows:
-        if not passes(cfg.entry_filters or {}, r) or not _vote_passes(r, cfg):
+        if not passes(cfg.entry_filters or {}, r) or not _vote_passes(r, cfg) or not _mood_passes(r, cfg):
             continue
         tr = path_by_t.get(r["t"])
         out.append(replay([tr], cfg)[0] if tr else r["result"])
@@ -636,6 +624,9 @@ def verify(calls: list[dict], decision_rows: list[dict], old_cfg, new_cfg, folde
     combination of changes did worse together and should be rolled back."""
     now = now or time.time()
     rows = dataset(calls, decision_rows)
+    mood_at = {m["t"]: m["mood"] for m in mood_rows(calls, decision_rows)}
+    for r in rows:
+        r["mood"] = mood_at.get(r["t"])          # the market mood band the call was made in (mood offsets)
     path_by_t = {p["t"]: p for p in paths(calls, decision_rows)}
     newest = rows[int(len(rows) * (1 - VERIFY_SHARE)):] if rows else []
     old_r, new_r = _bot_results(newest, path_by_t, old_cfg), _bot_results(newest, path_by_t, new_cfg)
@@ -645,8 +636,11 @@ def verify(calls: list[dict], decision_rows: list[dict], old_cfg, new_cfg, folde
                      and not k.startswith("coinmodel_"))   # swing rules and the coin model have their own chart backtests
     total = lambda xs: round(sum(xs), 1)
     ok = True
+    # status: "unchanged" (nothing to check), "skipped" (too few newest calls to judge), "passed" or "failed"
+    status = "unchanged" if not changed else "skipped"
     if changed and len(newest) >= VERIFY_MIN:
         ok = total(new_r) >= total(old_r) and (not new_r or _avg(new_r) >= _avg(old_r) - 1.0)
+        status = "passed" if ok else "failed"
     lines = [f"# Backtest after training {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}", "",
              f"Whole bot re-tested on the newest {len(newest)} of {len(rows)} closed calls "
              f"({sum(1 for r in newest if r['t'] in path_by_t)} with a recorded price path). "
@@ -675,6 +669,6 @@ def verify(calls: list[dict], decision_rows: list[dict], old_cfg, new_cfg, folde
                 fh.write(json.dumps(score) + "\n")
         except OSError:
             pass
-    return {"ok": ok, "changed": changed, "report": text, "before": round(_avg(old_r), 2),
+    return {"ok": ok, "status": status, "changed": changed, "report": text, "before": round(_avg(old_r), 2),
             "after": round(_avg(new_r), 2), "before_total": total(old_r), "after_total": total(new_r),
             "samples": len(newest)}
