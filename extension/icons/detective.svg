@@ -1,13 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#f2f2f2" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#a3a3a3" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
   <!-- Callout Master: detective outline - hat, glasses, suit and tie. No face, no body. -->
   <!-- fedora: soft brim, rounded crown with a pinched top, curved band -->
   <path d="M12 38 C34 47 94 47 116 38"/>
   <path d="M31 40 C31 30 32 20 37 15 C45 9 55 10 64 14 C73 10 83 9 91 15 C96 20 97 30 97 40"/>
   <path d="M33 30 C50 36 78 36 95 30"/>
-  <!-- glasses -->
-  <circle cx="47" cy="56" r="10"/>
-  <circle cx="81" cy="56" r="10"/>
-  <path d="M57 55 C60 51.5 68 51.5 71 55"/>
+  <!-- sunglasses: two smooth, slightly tapered lenses (filled), bridge and arms -->
+  <path d="M33 50 C40 48.5 52 48.5 58.5 50.5 C58.5 57 55.5 63.5 47.5 63.5 C39.5 63.5 34.5 58 33 50 Z" fill="#a3a3a3"/>
+  <path d="M95 50 C88 48.5 76 48.5 69.5 50.5 C69.5 57 72.5 63.5 80.5 63.5 C88.5 63.5 93.5 58 95 50 Z" fill="#a3a3a3"/>
+  <path d="M58.5 50.5 C61.5 48.6 66.5 48.6 69.5 50.5"/>
+  <path d="M33 50 C31 49.4 29 49.2 27 49.4"/><path d="M95 50 C97 49.4 99 49.2 101 49.4"/>
   <!-- shoulders -->
   <path d="M8 128 C9 110 20 100 36 97.5 C41 96.7 45 95.8 48 95"/>
   <path d="M120 128 C119 110 108 100 92 97.5 C87 96.7 83 95.8 80 95"/>

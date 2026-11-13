@@ -530,11 +530,41 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .av .dex{background:#fff!important;color:#000!important}
 .l2 .age,.planline,#msg{color:var(--muted)!important}
 .coin>.vrow{grid-column:1/-1;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px;margin-top:4px}
+
+/* ---------- "?" help: icon, tooltip (hover/focus) and popover (click) ---------- */
+.hq{display:inline-grid;place-items:center;width:17px;height:17px;min-width:17px;margin:0 0 0 6px;padding:0;vertical-align:middle;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface2);color:var(--muted);font:600 11px/1 var(--sans);box-shadow:none;transform:none;cursor:pointer}
+.hq:hover{color:var(--text);border-color:#3a4860;background:var(--raised);transform:none;box-shadow:none}
+.hq:focus-visible{box-shadow:var(--focus);border-color:var(--info);color:var(--text)}
+.hq[aria-expanded="true"]{color:var(--info);border-color:var(--info)}
+.bh{display:inline-flex;align-items:center}
+.bh .hq{margin-left:2px}
+.hpop{position:fixed;z-index:400;max-width:340px;background:var(--raised);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px 12px;font-size:12px;line-height:1.5;text-align:left;font-weight:400;text-transform:none;letter-spacing:0}
+.hpop[hidden]{display:none}
+.hpop.tip{max-width:260px;padding:7px 10px;pointer-events:none;background:#0f141b;color:var(--text);box-shadow:var(--shadow)}
+.hpop h4{margin:0 22px 6px 0;font:600 13px/1.3 var(--display)}
+.hpop .hs{color:var(--muted)}
+.hpop ol{margin:8px 0 0;padding-left:18px;color:var(--text)}
+.hpop li{margin:4px 0}
+.hpop .hx{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;line-height:20px;text-align:center;font-size:14px;box-shadow:none;transform:none}
+/* ---------- overnight mode bar ---------- */
+.nightbox{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:0 0 14px;padding:14px 16px;border:1px solid var(--border-strong);border-radius:var(--r);background:var(--surface);box-shadow:var(--hl)}
+.nightbox.on{border-color:var(--info);background:var(--info-bg)}
+.nightbox .nb-main{flex:1 1 300px;min-width:0}
+.nightbox .nb-state{font:700 15px/1.3 var(--display);margin:2px 0 2px}
+.nightbox .nb-tag{display:inline-block;margin:0 0 4px;padding:2px 9px;border-radius:999px;border:1px solid rgba(34,211,238,.35);color:var(--info);font-size:11px;font-weight:600}
+.nightbox .nb-sleep{display:inline-block;margin-top:4px;color:var(--muted);font-size:11px;text-decoration:underline dotted;text-underline-offset:3px}
+.nightbox .nb-ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.nightbox button.nb-big{font-size:15px;padding:12px 22px;border-radius:var(--r)}
+.nightbox .nb-small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.nightbox .nb-small input{width:auto}
+.nightbox .nb-log{flex-basis:100%;font-size:11px;color:var(--muted);margin-top:0}
+.nightbox .nb-log div{padding:1px 0}
+.mnight{border-left:2px solid var(--info);padding:2px 0 2px 10px;margin:6px 0 10px}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="18" height="18" viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0b0c10" stroke="#23262e" stroke-width="3"/><path d="M18 58 L32 46 L41 52 L56 32" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 L60 28 L58 39" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="58" r="5" fill="#526fff"/></svg>Callout Master<small id="ver"></small></h1>
   <button id="backBtn" class="back">&larr; Callouts</button>
-  <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
+  <div class="tabs" id="modeSwitch" data-help="topic.mode_switch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
   <span class="chip" id="moodChip" style="display:none" title="Market mood: how friendly the market is to new coins right now (rug rate and runs in the last hour). Calls need a higher score in a risk-off market once the bot has learned that."></span>
@@ -556,70 +586,85 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 </nav>
 <div id="content">
 <main id="pulse">
+  <div class="nightbox" id="nightBox">
+    <div class="nb-main">
+      <b data-help="sec.overnight">Overnight mode</b>
+      <div class="nb-state" id="nightState">Off</div>
+      <span class="nb-tag" id="nightTag" hidden>Paper only: no real money</span>
+      <div class="m" id="nightDetail">Runs the bot on paper for the night, with learners every 2 hours, and stops at the wake time. Paper only, no real money.</div>
+      <span class="nb-sleep" data-help="topic.sleep">Keep Windows awake: set sleep to Never</span>
+    </div>
+    <div class="nb-ctl">
+      <span data-help="btn.overnight"><button id="runNight" class="primary nb-big" type="button">Run overnight</button></span>
+      <label class="nb-small">Wake at <input id="nightWake" type="time" value="07:00"></label>
+      <label class="nb-small"><input type="checkbox" id="nightMute" style="width:auto" checked> Mute sounds (VIP siren still sounds)</label>
+    </div>
+    <div class="nb-log" id="nightLog"></div>
+  </div>
   <div id="vipBox"></div>
-  <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="morning" id="morning" hidden></div><div class="list" id="callouts"></div></section>
+  <section><h2 data-help="sec.calls"><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="morning" id="morning" hidden></div><div class="list" id="callouts"></div></section>
 </main>
 <main id="scanner" class="off">
-  <section><h2><span class="ct">New Pairs</span><span id="radarN"></span><input class="colq" data-col="new" placeholder="Search by ticker or name"></h2><div class="list" id="pnew"></div></section>
-  <section><h2><span class="ct">Final Stretch</span><span id="nearN"></span><input class="colq" data-col="near" placeholder="Search by ticker or name"></h2><div class="list" id="pnear"></div></section>
-  <section><h2><span class="ct">Migrated</span><span id="migN"></span><input class="colq" data-col="mig" placeholder="Search by ticker or name"></h2><div class="list" id="pmig"></div></section>
+  <section><h2 data-help="sec.newpairs"><span class="ct">New Pairs</span><span id="radarN"></span><input class="colq" data-col="new" placeholder="Search by ticker or name"></h2><div class="list" id="pnew"></div></section>
+  <section><h2 data-help="sec.finalstretch"><span class="ct">Final Stretch</span><span id="nearN"></span><input class="colq" data-col="near" placeholder="Search by ticker or name"></h2><div class="list" id="pnear"></div></section>
+  <section><h2 data-help="sec.migrated"><span class="ct">Migrated</span><span id="migN"></span><input class="colq" data-col="mig" placeholder="Search by ticker or name"></h2><div class="list" id="pmig"></div></section>
 </main>
 <div id="callersView" class="pview">
-  <div class="jbar"><h2>Callers &amp; alerts</h2><span class="m" id="xN"></span></div>
-  <div class="cgrid"><div><h3>Leaderboards</h3><div id="board"></div><h3>Caller posts</h3><div class="list" id="tweets"></div></div>
-  <div><h3>Every alert the bot sent</h3><div class="list" id="log"></div></div></div>
+  <div class="jbar"><h2 data-help="sec.callers">Callers &amp; alerts</h2><span class="m" id="xN"></span></div>
+  <div class="cgrid"><div><h3 data-help="sec.leaders">Leaderboards</h3><div id="board"></div><h3 data-help="sec.caller_posts">Caller posts</h3><div class="list" id="tweets"></div></div>
+  <div><h3 data-help="sec.alerts_log">Every alert the bot sent</h3><div class="list" id="log"></div></div></div>
 </div>
 <div id="backtestView" class="pview">
-  <div class="jbar"><h2>Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
+  <div class="jbar"><h2 data-help="topic.backtests">Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
     <button id="btRun" type="button">Run a backtest now</button><button id="btUndo" type="button">Undo the last change</button></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Every 6 hours the bot also trains on its own closed calls (which calls to skip, when to sell, missed coins) and then backtests the whole bot - old settings vs new together, on the newest calls. If the new settings do worse together they are rolled back automatically. Each change is announced and can be undone here.</div>
-  <div class="scorecard" id="scoreBox"><h3>Is the bot getting better?</h3><svg id="scoreChart" style="display:none" viewBox="0 0 900 240" role="img" aria-label="Average result of the bot calls after each training run"></svg><div class="m" id="scoreNote"></div></div>
+  <div class="scorecard" id="scoreBox"><h3 data-help="sec.scorecard">Is the bot getting better?</h3><svg id="scoreChart" style="display:none" viewBox="0 0 900 240" role="img" aria-label="Average result of the bot calls after each training run"></svg><div class="m" id="scoreNote"></div></div>
   <div id="btRuns"></div>
 </div>
 <div id="whaleView" class="pview">
-  <div class="jbar"><h2>Whale watch: celebrity posts → new coins</h2><span class="m" id="whaleNote"></span></div>
+  <div class="jbar"><h2 data-help="sec.whale">Whale watch: celebrity posts → new coins</h2><span class="m" id="whaleNote"></span></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every new post from the accounts below is read for words a coin could be named after. For 30 minutes the app hunts DexScreener for coins with those names created after the post, and alerts the first one with real trading — with the post attached, to your phone even in Paper mode. The paper account buys it at half size with its own exit plan: sell 50% at +100%, 25% at +300%, the rest rides a 25% trailing stop; stop −35%; max 3 hours. Bots buy these within seconds and most of these coins die within the hour — the Paper tab shows whether the runners pay for the rest.</div>
   <div class="list" id="whaleList" style="overflow:visible"></div>
 </div>
 <div id="swingView" class="pview">
-  <div class="jbar"><h2>Swing trades: coins to hold for hours to days</h2></div>
+  <div class="jbar"><h2 data-help="sec.swing">Swing trades: coins to hold for hours to days</h2></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every 10 minutes the app reads the 15-minute charts of trending and on-radar coins and buys (on paper, and as a 📈 SWING BUY alert) when all of these hold: 6h+ of history, market cap $250k–$50M, price above its rising 8-hour average, within 10% of its 24h high, volume in the last 4h at least 1.5x the 4h before, not up more than 150% in 4h, not more than 50% below its high. It then sells 50% at 2x and 25% at 4x, moves the stop to break-even, and lets the rest ride a 30% trailing stop for up to 7 days (stop −30%). These are exactly the rules the backtest ran.</div>
   <table class="trades"><thead><tr><th>Checked</th><th>Coin</th><th>Market cap</th><th>24h</th><th>Decision</th></tr></thead><tbody id="swingRows"></tbody></table>
 </div>
 <div id="paperView" class="pview">
-  <div class="jbar"><h2>Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
+  <div class="jbar"><h2 data-help="sec.paper">Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
   <div id="unlBox" style="display:none">
-    <h3 style="padding:0 0 6px">Unlimited balance</h3>
+    <h3 style="padding:0 0 6px" data-help="topic.unlimited">Unlimited balance</h3>
     <div class="m" id="unlNote" style="font-size:11px;margin-bottom:8px"></div>
     <div class="cards" id="unlCards"></div>
     <table class="trades"><thead><tr><th>Category</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Staked</th><th>Profit</th></tr></thead><tbody id="unlCats"></tbody></table>
   </div>
   <div id="simBox" style="display:none">
-    <h3 style="padding:0 0 6px">Sims</h3>
+    <h3 style="padding:0 0 6px" data-help="topic.sims">Sims</h3>
     <div class="m" id="simNote" style="font-size:11px;margin-bottom:8px"></div>
     <table class="trades"><thead><tr><th>#</th><th>Sim</th><th>Trades</th><th>Profit</th><th>Profit % of staked</th><th>Win rate</th><th>Avg / trade</th><th>Peak money</th><th>Max drawdown</th></tr></thead><tbody id="simRows"></tbody></table>
   </div>
   <div id="soloBox" style="display:none">
-    <h3 style="padding:8px 0 6px">Each specialist alone</h3>
+    <h3 style="padding:8px 0 6px" data-help="topic.specialists">Each specialist alone</h3>
     <div class="m" id="soloNote" style="font-size:11px;margin-bottom:8px"></div>
     <table class="trades"><thead><tr><th>Specialist</th><th>Trades</th><th>Profit</th><th>Win rate</th><th>Avg / trade</th><th>Max drawdown</th></tr></thead><tbody id="soloRows"></tbody></table>
   </div>
   <div class="periods" id="paperCards"></div>
-  <div class="charts"><div><h3>Paper balance</h3><svg id="paperChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
-    <div><h3>How it trades</h3><div class="m" id="paperRules" style="font-size:11px;line-height:1.7"></div></div></div>
-  <h3 style="padding:8px 0 4px">Open positions</h3>
+  <div class="charts"><div><h3 data-help="sec.paperchart">Paper balance</h3><svg id="paperChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
+    <div><h3 data-help="sec.rules">How it trades</h3><div class="m" id="paperRules" style="font-size:11px;line-height:1.7"></div></div></div>
+  <h3 style="padding:8px 0 4px" data-help="sec.positions">Open positions</h3>
   <table class="trades"><thead><tr><th>Coin</th><th>Bought</th><th>Cost</th><th>Held</th><th>Value now</th><th>P&amp;L</th></tr></thead><tbody id="paperOpen"></tbody></table>
-  <h3 style="padding:14px 0 4px">Every fill</h3>
+  <h3 style="padding:14px 0 4px" data-help="sec.fills">Every fill</h3>
   <table class="trades"><thead><tr><th>Time</th><th>Coin</th><th>Side</th><th>Why</th><th>Market price</th><th>Moved while reacting</th><th>USD</th><th>Fees</th><th>Impact</th></tr></thead><tbody id="paperFills"></tbody></table>
 </div>
 <div id="journal">
   <div class="pnl">
-    <div class="jbar"><h2>Wallet profit &amp; loss</h2><span class="m" id="pnlNow"></span></div>
+    <div class="jbar"><h2 data-help="sec.pnl">Wallet profit &amp; loss</h2><span class="m" id="pnlNow"></span></div>
     <div id="pnlHints"></div>
     <div class="periods" id="periods"></div>
     <div class="charts">
-      <div><h3>Wallet value</h3><svg id="valueChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
-      <div><h3>Profit by day (last 30)</h3><svg id="dayChart" viewBox="0 0 300 170" preserveAspectRatio="none"></svg></div>
+      <div><h3 data-help="sec.walletvalue">Wallet value</h3><svg id="valueChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
+      <div><h3 data-help="sec.profitday">Profit by day (last 30)</h3><svg id="dayChart" viewBox="0 0 300 170" preserveAspectRatio="none"></svg></div>
     </div>
     <div class="flowbar">Moved money in or out? Record it so it isn't counted as profit:
       <input id="flowAmt" type="number" step="any" placeholder="USD"><input id="flowNote" class="note" placeholder="note (optional)">
@@ -627,7 +672,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <div class="flows" id="flows"></div>
   </div>
   <hr class="sep">
-  <div class="jbar"><h2>Trading journal</h2><button id="addTrade">Add trade</button><a id="csv" download="trading-journal.csv"><button>Export CSV</button></a></div>
+  <div class="jbar"><h2 data-help="sec.journal">Trading journal</h2><button id="addTrade">Add trade</button><a id="csv" download="trading-journal.csv"><button>Export CSV</button></a></div>
   <div class="cards" id="cards"></div>
   <svg id="curve" viewBox="0 0 1000 160" preserveAspectRatio="none"></svg>
   <div class="breaks" id="breaks"></div>
@@ -654,16 +699,16 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <div class="actions"><button type="button" id="tDelete" class="danger" style="margin-right:auto">Delete</button><button type="button" id="tCancel">Cancel</button><button class="primary" id="tSave" type="button">Save</button></div>
   </form>
 </dialog>
-<dialog id="hdlg" style="width:760px"><h2>Health &amp; improvements</h2>
+<dialog id="hdlg" style="width:760px"><h2 data-help="sec.health">Health &amp; improvements</h2>
   <div class="m" id="hsum" style="font-size:12px;margin-bottom:10px"></div>
-  <h3 style="padding:6px 0">Auto-improve <span class="m">(daily backtest of the swing rules; a change is kept only if it wins on charts it was not chosen on)</span></h3>
+  <h3 style="padding:6px 0" data-help="topic.learners">Auto-improve <span class="m">(daily backtest of the swing rules; a change is kept only if it wins on charts it was not chosen on)</span></h3>
   <pre id="hauto" class="m" style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;margin:0"></pre>
   <div class="actions" style="justify-content:flex-start;margin-top:6px"><button id="hautoRun" type="button">Run a backtest now</button><button id="hautoUndo" type="button">Undo the last change</button></div>
-  <h3 style="padding:12px 0 6px">Suggested changes <span class="m">(from the app's own results — nothing changes until you press Apply)</span></h3>
+  <h3 style="padding:12px 0 6px" data-help="sec.suggestions">Suggested changes <span class="m">(from the app's own results — nothing changes until you press Apply)</span></h3>
   <div id="htips"></div>
-  <h3 style="padding:12px 0 6px">Problems</h3>
+  <h3 style="padding:12px 0 6px" data-help="sec.problems">Problems</h3>
   <div id="hprobs" style="max-height:220px;overflow:auto"></div>
-  <h3 style="padding:12px 0 6px">Fix it with Claude</h3>
+  <h3 style="padding:12px 0 6px" data-help="sec.fixclaude">Fix it with Claude</h3>
   <div class="m" style="font-size:12px;line-height:1.6">Copies a ready-made prompt: problems, results, paper account, suggestions and settings (secrets blanked out). Paste it into Claude Code with this app's repository open. A copy is also saved every day.</div>
   <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">
     <button class="primary" id="hcopy" type="button">Copy report for Claude</button><button id="hsave" type="button">Save report to file</button>
@@ -673,72 +718,75 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 <dialog id="coinDlg" onclose="stopReplay()"><div id="cvBody"></div></dialog>
 <dialog id="dlg"><h2>Settings</h2>
   <div class="more">
-    <div class="morelbl views">Views</div>
+    <div class="morelbl views" data-help="sec.settings_views">Views</div>
   <div class="tabs viewtabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
-    <div class="morelbl">Updates</div>
+    <div class="morelbl" data-help="sec.updates">Updates</div>
     <div class="moretools"><span class="m" id="updState" style="flex:1"></span><button id="updCheck" type="button">Check for updates now</button></div>
-    <div class="morelbl">Tools</div>
+    <div class="morelbl" data-help="sec.tools">Tools</div>
     <div class="moretools">
-      <input id="add" placeholder="Paste a contract address to watch">
+      <input id="add" data-help="tool.watch" placeholder="Paste a contract address to watch">
       <button id="addBtn">Watch</button>
-      <label><input type="checkbox" id="sound" checked> Sound</label>
+      <label data-help="tool.sound"><input type="checkbox" id="sound" checked> Sound</label>
       <button id="healthBtn" title="Health, suggestions and the report for Claude"><span id="hdot">●</span> Health</button>
     </div>
   </div>
   <form id="form" method="dialog">
-    <label>Discord webhook URL<input name="discord_webhook_url"></label>
+    <label data-help="set.discord_webhook_url">Discord webhook URL<input name="discord_webhook_url"></label>
     <div class="grid2">
-      <label>Telegram bot token<input name="telegram_bot_token"></label>
-      <label>Telegram chat ID<input name="telegram_chat_id"></label>
+      <label data-help="set.telegram_bot_token">Telegram bot token<input name="telegram_bot_token"></label>
+      <label data-help="set.telegram_chat_id">Telegram chat ID<input name="telegram_chat_id"></label>
     </div>
-    <label>Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
-    <label>Celebrity channels for Whale watch (public Telegram mirrors, comma separated)<input name="celeb_channels"></label>
-    <label><input type="checkbox" name="celeb_alerts_always" style="width:auto"> Send Whale alerts to my phone even in Paper mode</label>
-    <label><input type="checkbox" name="vip_alarm" style="width:auto"> VIP tweet alarm: siren, spoken line and a red banner for any new post from the VIP accounts (to your phone too in Real mode)</label>
-    <label>VIP accounts (comma separated, no @; any new post from them alarms; needs the X token below)<input name="vip_accounts"></label>
-    <label>X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
-    <label>X API bearer token (optional)<input name="x_bearer_token"></label>
+    <label data-help="set.tg_channels">Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
+    <label data-help="set.celeb_channels">Celebrity channels for Whale watch (public Telegram mirrors, comma separated)<input name="celeb_channels"></label>
+    <label data-help="set.celeb_alerts_always"><input type="checkbox" name="celeb_alerts_always" style="width:auto"> Send Whale alerts to my phone even in Paper mode</label>
+    <label data-help="set.vip_alarm"><input type="checkbox" name="vip_alarm" style="width:auto"> VIP tweet alarm: siren, spoken line and a red banner for any new post from the VIP accounts (to your phone too in Real mode)</label>
+    <label data-help="set.vip_accounts">VIP accounts (comma separated, no @; any new post from them alarms; needs the X token below)<input name="vip_accounts"></label>
+    <label data-help="set.x_accounts">X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
+    <label data-help="set.x_bearer_token">X API bearer token (optional)<input name="x_bearer_token"></label>
     <div class="grid2">
-      <label>Callers needed before a coin is watched<input name="x_min_mentions" type="number" min="1"></label>
-      <label>Callout score (0–100)<input name="callout_score" type="number" min="0" max="100"></label>
-      <label>Fresh-migration callout score<input name="migration_min_score" type="number" min="0" max="100"></label>
-      <label>About-to-migrate alert at (% of curve)<input name="near_migration_pct" type="number" min="50" max="100"></label>
-      <label>Minimum liquidity (USD)<input name="min_liquidity_usd" type="number" min="0"></label>
-      <label>Coins RugCheck marks dangerous<select name="rug_mode"><option value="flag">Call out as HIGH RISK</option><option value="reject">Never call out</option></select></label>
-      <label>Sell target (%)<input name="take_profit_pct" type="number" min="1"></label>
-      <label>Stop loss (%)<input name="stop_loss_pct" type="number" max="-1"></label>
-      <label>Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
-      <label>Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
-      <label>Trims (gain%:sell% of position, comma separated; empty = sell all at target)<input name="trims"></label>
-      <label><input type="checkbox" name="paper_unlimited" style="width:auto"> Unlimited paper balance (take every call, see total profit)</label>
-      <label>Paper: starting balance (USD, used on reset)<input name="paper_start_usd" type="number" min="1"></label>
-      <label>Paper: your reaction time to buy (seconds)<input name="paper_buy_delay_s" type="number" min="0"></label>
-      <label>Paper: your reaction time to sell (seconds)<input name="paper_sell_delay_s" type="number" min="0"></label>
-      <label>Paper: platform fee per side (%)<input name="paper_fee_pct" type="number" min="0" step="0.1"></label>
-      <label>Paper: network fee per transaction (USD)<input name="paper_tx_fee_usd" type="number" min="0" step="0.01"></label>
-      <label>Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
+      <label data-help="set.x_min_mentions">Callers needed before a coin is watched<input name="x_min_mentions" type="number" min="1"></label>
+      <label data-help="set.callout_score">Callout score (0–100)<input name="callout_score" type="number" min="0" max="100"></label>
+      <label data-help="set.migration_min_score">Fresh-migration callout score<input name="migration_min_score" type="number" min="0" max="100"></label>
+      <label data-help="set.near_migration_pct">About-to-migrate alert at (% of curve)<input name="near_migration_pct" type="number" min="50" max="100"></label>
+      <label data-help="set.min_liquidity_usd">Minimum liquidity (USD)<input name="min_liquidity_usd" type="number" min="0"></label>
+      <label data-help="set.rug_mode">Coins RugCheck marks dangerous<select name="rug_mode"><option value="flag">Call out as HIGH RISK</option><option value="reject">Never call out</option></select></label>
+      <label data-help="set.take_profit_pct">Sell target (%)<input name="take_profit_pct" type="number" min="1"></label>
+      <label data-help="set.stop_loss_pct">Stop loss (%)<input name="stop_loss_pct" type="number" max="-1"></label>
+      <label data-help="set.trail_arm_pct">Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
+      <label data-help="set.trail_drop_pct">Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
+      <label data-help="set.trims">Trims (gain%:sell% of position, comma separated; empty = sell all at target)<input name="trims"></label>
+      <label data-help="set.paper_unlimited"><input type="checkbox" name="paper_unlimited" style="width:auto"> Unlimited paper balance (take every call, see total profit)</label>
+      <label data-help="set.paper_start_usd">Paper: starting balance (USD, used on reset)<input name="paper_start_usd" type="number" min="1"></label>
+      <label data-help="set.paper_buy_delay_s">Paper: your reaction time to buy (seconds)<input name="paper_buy_delay_s" type="number" min="0"></label>
+      <label data-help="set.paper_sell_delay_s">Paper: your reaction time to sell (seconds)<input name="paper_sell_delay_s" type="number" min="0"></label>
+      <label data-help="set.paper_fee_pct">Paper: platform fee per side (%)<input name="paper_fee_pct" type="number" min="0" step="0.1"></label>
+      <label data-help="set.paper_tx_fee_usd">Paper: network fee per transaction (USD)<input name="paper_tx_fee_usd" type="number" min="0" step="0.01"></label>
+      <label data-help="set.track_hours">Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
     </div>
-    <h2 style="margin-top:16px">Your money</h2>
+    <h2 style="margin-top:16px" data-help="sec.money">Your money</h2>
     <div class="grid2">
-      <label><input type="checkbox" name="one_coin_at_a_time" style="width:auto"> One coin at a time: while you are in a trade, other calls are tracked quietly (no alerts, no sound)</label>
-      <label><input type="checkbox" name="speak_alerts" style="width:auto"> Say "Buy &lt;coin&gt;" / "Sell &lt;coin&gt;" out loud</label>
-      <label><input type="checkbox" name="autotune_on" style="width:auto"> Auto-improve: backtest the swing rules every day and keep a better set when it proves itself</label>
-      <label>Size per trade in USD — paper buys and the SIZE on alerts (0 = size by bankroll and risk below)<input name="trade_usd" type="number" min="0" step="1"></label>
-      <label>Bankroll in USD (only used when size per trade is 0)<input name="bankroll_usd" type="number" min="0"></label>
-      <label>Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
-      <label>Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
-      <label>Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
-      <label><input type="checkbox" name="guard_on" style="width:auto"> Loss guard in Real mode (pauses BUY alerts after a losing streak)</label>
-      <label><input type="checkbox" name="guard_in_paper" style="width:auto"> Loss guard in Paper mode too (off = paper tests every signal)</label>
-      <label>Daily summary at hour (0–23, -1 = off)<input name="summary_hour" type="number" min="-1" max="23"></label>
-      <label>Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
+      <label data-help="topic.overnight"><input type="checkbox" id="nightToggle" style="width:auto"> Overnight mode now: paper only, stops at the wake time</label>
+      <label data-help="set.overnight_wake">Overnight wake time (stops by itself)<input name="overnight_wake" type="time"></label>
+      <label data-help="set.overnight_mute"><input type="checkbox" name="overnight_mute" style="width:auto"> Mute sounds during overnight mode (the VIP siren still sounds)</label>
+      <label data-help="set.one_coin_at_a_time"><input type="checkbox" name="one_coin_at_a_time" style="width:auto"> One coin at a time: while you are in a trade, other calls are tracked quietly (no alerts, no sound)</label>
+      <label data-help="set.speak_alerts"><input type="checkbox" name="speak_alerts" style="width:auto"> Say "Buy &lt;coin&gt;" / "Sell &lt;coin&gt;" out loud</label>
+      <label data-help="set.autotune_on"><input type="checkbox" name="autotune_on" style="width:auto"> Auto-improve: backtest the swing rules every day and keep a better set when it proves itself</label>
+      <label data-help="set.trade_usd">Size per trade in USD — paper buys and the SIZE on alerts (0 = size by bankroll and risk below)<input name="trade_usd" type="number" min="0" step="1"></label>
+      <label data-help="set.bankroll_usd">Bankroll in USD (only used when size per trade is 0)<input name="bankroll_usd" type="number" min="0"></label>
+      <label data-help="set.risk_per_trade_pct">Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
+      <label data-help="set.guard_losses_in_row">Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
+      <label data-help="set.guard_day_loss_pct">Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
+      <label data-help="set.guard_on"><input type="checkbox" name="guard_on" style="width:auto"> Loss guard in Real mode (pauses BUY alerts after a losing streak)</label>
+      <label data-help="set.guard_in_paper"><input type="checkbox" name="guard_in_paper" style="width:auto"> Loss guard in Paper mode too (off = paper tests every signal)</label>
+      <label data-help="set.summary_hour">Daily summary at hour (0–23, -1 = off)<input name="summary_hour" type="number" min="-1" max="23"></label>
+      <label data-help="set.max_top10_pct">Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
     </div>
-    <label>Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
-    <label>Traders to follow (e.g. FOMO traders) — Name:WalletAddress, comma separated. Public address only. Their buys alert you once they are proven winners<input name="traders"></label>
-    <label>Trader needs this many closed trades before alerting<input name="trader_min_trades" type="number" min="1"></label>
-    <label>…and at least this win rate (%)<input name="trader_min_win_rate" type="number" min="0" max="100"></label>
-    <label>Solana RPC URL (a free Helius URL is faster than the public one)<input name="solana_rpc"></label>
-    <label>Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
+    <label data-help="set.wallets">Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
+    <label data-help="set.traders">Traders to follow (e.g. FOMO traders) — Name:WalletAddress, comma separated. Public address only. Their buys alert you once they are proven winners<input name="traders"></label>
+    <label data-help="set.trader_min_trades">Trader needs this many closed trades before alerting<input name="trader_min_trades" type="number" min="1"></label>
+    <label data-help="set.trader_min_win_rate">…and at least this win rate (%)<input name="trader_min_win_rate" type="number" min="0" max="100"></label>
+    <label data-help="set.solana_rpc">Solana RPC URL (a free Helius URL is faster than the public one)<input name="solana_rpc"></label>
+    <label data-help="set.terminal_url">Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
     <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
   </form>
 </dialog>
@@ -752,9 +800,149 @@ const pct = n => (n >= 0 ? "+" : "") + Number(n).toFixed(1) + "%";
 const ago = t => { const s = Date.now()/1000 - t; return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s/60) + "m ago" : (s/3600).toFixed(1) + "h ago"; };
 const openRows = new Set(); let seenAlerts = null, taken = new Set(), termUrl = "", plan = {take_profit_pct: 20, stop_loss_pct: -20, track_hours: 1}, plans = {};
 
+// ---------------- "?" help: an icon by each topic; tooltip on hover or focus, popover on click ----------------
+let HELP = {}, helpOwner = null;
+const helpPop = el("div", "hpop"), helpTip = el("div", "hpop tip");
+helpPop.hidden = helpTip.hidden = true; helpPop.setAttribute("role", "dialog"); helpTip.setAttribute("role", "tooltip");
+document.body.append(helpPop, helpTip);
+const fineHover = window.matchMedia && matchMedia("(hover: hover)").matches;
+function helpBtn(key) {
+  const b = el("button", "hq", "?");
+  b.type = "button"; b.dataset.hk = key; b.setAttribute("aria-label", "Help: " + ((HELP[key] || {}).title || key));
+  b.setAttribute("aria-expanded", "false");
+  return b;
+}
+function attachHelp(root) {
+  for (const host of root.querySelectorAll("[data-help]")) {
+    const key = host.dataset.help;
+    if (!HELP[key] || host.querySelector(":scope > .hq")) continue;
+    const b = helpBtn(key), ct = host.querySelector(":scope > .ct");
+    if (host.tagName === "INPUT" || host.tagName === "SELECT") host.after(b);
+    else if (ct) ct.after(b);
+    else if (host.tagName === "LABEL" && host.firstChild && host.firstChild.nodeType === 3 && !host.querySelector('input[type="checkbox"]')) host.firstChild.after(b);
+    else host.append(b);
+  }
+}
+function helpPlace(box, b) {
+  const r = b.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  let y = r.bottom + 8;
+  if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+  box.style.left = Math.min(Math.max(8, r.left - 8), innerWidth - w - 8) + "px";
+  box.style.top = y + "px";
+}
+function helpHost(b) {   // a dialog is in the top layer: its popover must live inside it to be seen
+  const host = b.closest("dialog") || document.body;
+  if (helpPop.parentNode !== host) host.append(helpPop, helpTip);
+}
+function helpClose() {
+  helpPop.hidden = helpTip.hidden = true;
+  if (helpOwner) helpOwner.setAttribute("aria-expanded", "false");
+  helpOwner = null;
+}
+function helpOpen(b) {
+  const h = HELP[b.dataset.hk]; if (!h) return;
+  helpClose(); helpHost(b);
+  helpOwner = b; b.setAttribute("aria-expanded", "true");
+  helpPop.replaceChildren();
+  const x = el("button", "hx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close help"); x.onclick = () => { const o = helpOwner; helpClose(); if (o) o.focus(); };
+  helpPop.append(x, el("h4", "", h.title), el("div", "hs", h.short));
+  if (h.steps && h.steps.length) { const ol = el("ol"); for (const t of h.steps) ol.append(el("li", "", t)); helpPop.append(ol); }
+  helpPop.hidden = false; helpPlace(helpPop, b); x.focus();
+}
+function helpTipShow(b) {
+  const h = HELP[b.dataset.hk];
+  if (!h || (helpOwner === b && !helpPop.hidden)) return;
+  helpHost(b); helpTip.textContent = h.short; helpTip.hidden = false; helpPlace(helpTip, b);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".hq");
+  if (b) { e.preventDefault(); e.stopPropagation(); if (helpOwner === b && !helpPop.hidden) helpClose(); else helpOpen(b); return; }
+  if (!helpPop.hidden && !helpPop.contains(e.target)) helpClose();
+}, true);   // capture: a "?" inside a card must not also open the card
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !helpPop.hidden) { const o = helpOwner; helpClose(); if (o) o.focus(); } });
+document.addEventListener("mouseover", e => { const b = e.target.closest && e.target.closest(".hq"); if (b && fineHover) helpTipShow(b); });
+document.addEventListener("mouseout", e => { const b = e.target.closest && e.target.closest(".hq"); if (b && (!e.relatedTarget || !b.contains(e.relatedTarget))) helpTip.hidden = true; });
+document.addEventListener("focusin", e => { const b = e.target.closest && e.target.closest(".hq"); if (b) helpTipShow(b); });
+document.addEventListener("focusout", e => { if (e.target.closest && e.target.closest(".hq")) helpTip.hidden = true; });
+window.addEventListener("resize", helpClose);
+document.addEventListener("scroll", () => { if (!helpPop.hidden) helpClose(); }, true);
+fetch("/api/help").then(r => r.json()).then(h => { HELP = h; attachHelp(document); }).catch(() => {});
+
+// ---------------- overnight mode: the Bot Calls bar and the Settings toggle ----------------
+let night = null, nightAsked = null;
+const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+function renderNight(n) {
+  night = n;
+  const box = $("nightBox"); if (!box || !n) return;
+  box.classList.toggle("on", !!n.on);
+  $("nightState").textContent = n.on ? "On: paper only, no real money" : "Off";
+  $("nightDetail").textContent = n.on
+    ? "Stops itself at " + clock(n.wake_at) + ". Learners every " + n.learn_hours + " h; swing rules and the coin model tuned at start and every " + n.swing_hours + " h; sounds " + (n.mute ? "muted except the VIP siren" : "on") + "."
+    : "Runs the bot on paper for the night, with learners every 2 hours, and stops at the wake time. Paper only, no real money.";
+  $("nightTag").hidden = !n.on;
+  $("runNight").textContent = n.on ? "Stop overnight" : "Run overnight";
+  $("runNight").className = n.on ? "nb-big" : "primary nb-big";
+  $("nightMute").checked = !!n.mute;
+  if (document.activeElement !== $("nightWake")) $("nightWake").value = n.wake;
+  $("nightToggle").checked = !!n.on;
+  for (const b of document.querySelectorAll('#modeSwitch button[data-mode="real"]')) b.disabled = !!n.on;
+  const log = $("nightLog"); log.replaceChildren();
+  if (n.on) for (const ev of (n.events || []).slice(-4)) log.append(el("div", "", clock(ev.t) + "  " + ev.text));
+  if (n.report_ready) maybeNight(n);
+}
+async function nightSet(on) {
+  try {
+    const renewed = await post("/api/overnight", on ? {on: true, wake: $("nightWake").value || "07:00", mute: $("nightMute").checked} : {on: false});
+    renderNight(renewed);
+    say(on ? "Overnight mode on: paper only, no real money." : "Overnight mode off. The morning summary has the night.");
+  } catch (e) { say(e.message); $("nightToggle").checked = !!(night && night.on); }
+}
+$("runNight").onclick = () => nightSet(!(night && night.on));
+$("nightToggle").onchange = e => nightSet(e.target.checked);
+$("nightWake").onchange = async () => {
+  try {
+    await post("/api/config", {overnight_wake: $("nightWake").value});
+    if (night && night.on) renderNight(await post("/api/overnight", {on: true, wake: $("nightWake").value, mute: $("nightMute").checked}));
+    say("Wake time saved.");
+  } catch (e) { say(e.message); }
+};
+$("nightMute").onchange = async () => { try { await post("/api/config", {overnight_mute: $("nightMute").checked}); say($("nightMute").checked ? "Sounds muted except the VIP siren." : "Sounds on."); } catch (e) { say(e.message); } };
+function nightBlock(n) {
+  const p = n.paper || {}, wrap = el("div", "mnight");
+  wrap.append(el("div", "mline", "The night, " + clock(n.started_at) + " to " + clock(n.ended_at) + ": paper only, no real money."));
+  const head = el("div", "mhead");
+  if (p.trades) head.append("Paper trades closed: " + p.trades + " (" + p.wins + " won), profit ", el("b", p.profit_usd >= 0 ? "up" : "down", signed(p.profit_usd)), ".");
+  else head.append("No paper trade closed during the night.");
+  wrap.append(head);
+  if (p.trades) {
+    const row = el("div", "mrow");
+    for (const [name, g] of Object.entries(p.by_type || {})) row.append(chip(name + " · " + g.trades + " · " + signed(g.profit_usd), g.profit_usd > 0 ? "g" : g.profit_usd < 0 ? "r" : ""));
+    wrap.append(row);
+  }
+  if (n.best_sim) wrap.append(el("div", "mline", "Best sim: " + n.best_sim.name + " " + signed(n.best_sim.profit_usd) + " over " + n.best_sim.trades + " trades (all time)."));
+  wrap.append(el("div", "mline", n.rollbacks ? n.rollbacks + " change(s) rolled back by the backtest after training." : "No change was rolled back."));
+  if (n.learners && n.learners.length) {
+    wrap.append(el("div", "mline", "Learner changes during the night:"));
+    const ul = el("ul"); for (const t of n.learners.slice(0, 12)) ul.append(el("li", "", t)); wrap.append(ul);
+  } else wrap.append(el("div", "mline", "The learners changed nothing during the night."));
+  return wrap;
+}
+async function maybeNight(n) {
+  if (nightAsked === n.report_id) return;
+  let seen = null; try { seen = localStorage.getItem("cm.nightSeen"); } catch (e) {}
+  if (seen === String(n.report_id)) return;
+  nightAsked = n.report_id;
+  try { renderMorning(await (await fetch("/api/summary", {headers: {"X-Token": TOKEN}})).json(), dayKey(new Date())); }
+  catch (e) { nightAsked = null; }
+}
+
 function pctSpan(n, label) { const s = el("span", n >= 0 ? "up" : "down", pct(n)); if (label) s.textContent = label + " " + s.textContent; return s; }
 function badge(text, kind) { return el("span", "badge b-" + kind, text); }
-function catBadge(c) { return badge(c, c === "NEW PAIR" ? "NEW" : c === "MY BAG" ? "MY" : c); }
+function catBadge(c) {
+  const b = badge(c, c === "NEW PAIR" ? "NEW" : c === "MY BAG" ? "MY" : c);
+  if (!HELP["card." + c]) return b;
+  const w = el("span", "bh"); w.append(b, helpBtn("card." + c)); return w;
+}
 function links(row, o) {
   const box = el("div", "links");
   const add = (label, url) => { if (typeof url === "string" && url.startsWith("https://")) { const a = el("a", "", label); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; box.append(a); } };
@@ -858,7 +1046,7 @@ function tradeMenu(o, side) {
   list.append(copy);
   btn.onclick = ev => { ev.stopPropagation(); document.querySelectorAll(".tmenu-list").forEach(m => { if (m !== list) m.hidden = true; }); list.hidden = !list.hidden; };
   list.onclick = ev => ev.stopPropagation();
-  wrap.append(btn, list);
+  wrap.append(btn, list, helpBtn("topic.trade_menu"));
   return wrap;
 }
 document.addEventListener("click", () => document.querySelectorAll(".tmenu-list").forEach(m => { m.hidden = true; }));
@@ -1145,13 +1333,14 @@ function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; plans = s.plans || {}; taken = new Set(s.taken || []);
   lastFocus = s.focus || null; maybeMorning();
   if (s.mode) showMode(s.mode);
+  if (s.overnight) renderNight(s.overnight);
   if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
   if (s.vip) renderVip(s.vip);
   if (s.whale) {
     whale = s.whale;
     const found = whale.reduce((n, p) => n + p.matches.length, 0);
     $("tabWhale").textContent = "🐋 Whale" + (found ? " (" + found + ")" : "");
-    if (whaleSeen !== null && found > whaleSeen && $("sound").checked) beep();
+    if (whaleSeen !== null && found > whaleSeen && $("sound").checked && !(night && night.on && night.mute)) beep();
     whaleSeen = found;
     if (view === "whale") renderWhale();
   }
@@ -1224,8 +1413,10 @@ function render(s) {
     if (fresh.length) {
       document.title = "● New alert — Callout Master";
       if ($("sound").checked) {
-        const vip = fresh.some(l => l.vip); if (vip) siren();
-        const spoken = fresh.filter(l => l.speak); if (spoken.length) spoken.forEach(l => say_out(l.speak)); else if (!vip) beep();
+        const vip = fresh.some(l => l.vip); if (vip) siren();   // the VIP siren sounds even when overnight mode mutes the rest
+        const quiet = !!(night && night.on && night.mute);
+        const spoken = fresh.filter(l => l.speak);
+        if (quiet) { /* overnight mute: no speech, no beep */ } else if (spoken.length) spoken.forEach(l => say_out(l.speak)); else if (!vip) beep();
       }
     }
   }
@@ -1701,8 +1892,9 @@ function renderMorning(s, day) {
   box.replaceChildren();
   const dayLabel = new Date(s.window.start * 1000).toLocaleDateString([], {weekday: "long", month: "short", day: "numeric"});
   const x = el("button", "", "Dismiss");
-  const head = el("div", "mh"); head.append(el("span", "", "Morning summary · " + dayLabel), x);
+  const head = el("div", "mh"); head.append(el("span", "", "Morning summary · " + dayLabel), helpBtn("sec.morning"), x);
   box.append(head);
+  if (s.night) box.append(nightBlock(s.night));
   const h = el("div", "mhead");
   if (p.trades) h.append("Yesterday's paper profit (unlimited book): ", el("b", p.profit_usd >= 0 ? "up" : "down", signed(p.profit_usd)),
     " on " + p.trades + " closed call" + (p.trades === 1 ? "" : "s") + ", " + p.wins + " won.");
@@ -1722,7 +1914,7 @@ function renderMorning(s, day) {
     box.append(el("div", "mline", "What the learners changed in the last 24h:"));
     const ul = el("ul"); for (const c of s.learners.slice(0, 6)) ul.append(el("li", "", c.text)); box.append(ul);
   } else box.append(el("div", "mline", "The learners changed nothing in the last 24h."));
-  x.onclick = () => { try { localStorage.setItem("cm.morningSeen", day); } catch (e) {} box.hidden = true; box.replaceChildren(); };
+  x.onclick = () => { try { localStorage.setItem("cm.morningSeen", day); if (s.night) localStorage.setItem("cm.nightSeen", String(s.night.ended_at)); } catch (e) {} box.hidden = true; box.replaceChildren(); };
   box.hidden = false;
 }
 
