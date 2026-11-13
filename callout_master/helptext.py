@@ -430,6 +430,17 @@ HELP.update({
                    "short": "Upload an mp3, wav or ogg up to 1 MB for the buy, sell or VIP alarm slot. Play checks it. "
                             "Without one, the app's built-in sound is used.",
                    "steps": None},
+    "ext.hud": {"title": "5. The panel on Axiom",
+                "short": "On axiom.trade the extension shows the same calls as its popup, in a sidebar on the right edge "
+                         "below Axiom's header. It lays over the page and pushes nothing. Open moves that tab to the coin without a reload; "
+                         "the two buttons on a row only tell the app you did not take the call or already sold it. "
+                         "The X collapses the sidebar into a small logo beside Axiom's search bar. Click the logo to open it again. "
+                         "Nothing on Axiom is clicked for you: you still buy and sell there yourself.",
+                "steps": None},
+    "ext.open": {"title": "Open on Axiom",
+                 "short": "Open loads the coin on Axiom. With the extension running, it uses the Axiom tab already open in Chrome "
+                          "(no second tab) and moves it to the coin without a reload. Without the extension running, the link opens in your browser.",
+                 "steps": None},
     "ext.install": {"title": "4. Install step by step",
                     "short": "Load the unpacked extension once, then paste the pairing code.",
                     "steps": ["Download the zip and unzip it into a folder you keep.",

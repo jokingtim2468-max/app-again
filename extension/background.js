@@ -1,10 +1,13 @@
 // Callout Master service worker. Polls the app on this PC every 2 seconds:
 //  - /api/ext/feed (paired with the pairing code): the coins that need a click. New ones alert,
-//    the toolbar badge shows how many there are.
+//    the toolbar badge shows how many there are. It also lists "open on Axiom" requests from the app,
+//    which this worker opens (reusing an Axiom tab) and then acknowledges.
 //  - /api/state: trim alerts and the dev-sell watch on the creator wallets (devwatch.js).
-// Sounds play in an offscreen document. Nothing here trades, signs or touches keys.
+// The Axiom HUD (hud.js) asks this worker for the feed and for "I didn't take this" / "I already sold",
+// because only the worker may talk to the app. Sounds play in an offscreen document.
+// Nothing here trades, signs or touches keys.
 import { DevWatch } from "./devwatch.js";
-import { mergeSettings, freshItems, alertFor, devSoldAlert, badgeFor, feedKey } from "./core.js";
+import { mergeSettings, freshItems, alertFor, devSoldAlert, badgeFor, feedKey, openAction } from "./core.js";
 
 const POLL_MS = 2000;
 let settings = mergeSettings();
@@ -16,6 +19,7 @@ let polling = null;
 let busy = false;
 let seen = null;           // feed keys already handled (null until the first feed poll)
 let offscreenReady = null;
+const handledOpens = new Set();   // "open on Axiom" request ids already opened (until the feed drops them)
 
 const base = () => `http://127.0.0.1:${settings.port}`;
 const price = n => "$" + Number(n).toPrecision(4);
@@ -27,15 +31,45 @@ function notify(id, title, message, urgent) {
                                     priority: urgent ? 2 : 1, requireInteraction: urgent });
 }
 
+// Opens a coin on Axiom: reuses an Axiom tab when one is open (no second tab), else a new one.
 async function openCoin(url) {
   const tabs = await chrome.tabs.query({ url: "https://axiom.trade/*" });
-  const tab = tabs.find(t => t.url && t.url.split("?")[0] === url);
-  if (tab) {
-    await chrome.tabs.update(tab.id, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
-  } else {
+  const d = openAction(tabs, url);
+  if (d.action === "create") {
     await chrome.tabs.create({ url, active: true });
+    return;
   }
+  await chrome.tabs.update(d.tabId, { active: true });
+  if (d.action === "navigate") {
+    // the HUD in that tab moves the page without a reload; no answer (no HUD there) means a normal load
+    const r = await chrome.tabs.sendMessage(d.tabId, { target: "hud", type: "soft-open", url }).catch(() => null);
+    if (!r || !r.ok) await chrome.tabs.update(d.tabId, { url });
+  }
+  await chrome.windows.update(d.windowId, { focused: true });
+}
+
+// The app's "Open" buttons: each queued request opens once, then is acknowledged so the app drops it.
+async function serveOpens(feed) {
+  const pending = feed.open || [];
+  for (const o of pending) {
+    if (handledOpens.has(o.id)) continue;
+    handledOpens.add(o.id);
+    if (/^https:\/\//.test(o.url || "")) await openCoin(o.url).catch(() => {});
+  }
+  for (const id of [...handledOpens]) if (!pending.some(o => o.id === id)) handledOpens.delete(id);
+  if (pending.length) {
+    fetch(`${base()}/api/ext/open/ack`, { method: "POST", headers: { "Content-Type": "application/json", "X-Ext-Token": settings.token },
+      body: JSON.stringify({ ids: pending.map(o => o.id) }) }).catch(() => {});
+  }
+}
+
+// "I didn't take this" / "I already sold" for the HUD (the same calls the popup makes).
+async function markCoin(kind, mint) {
+  const path = kind === "sold" ? "/api/ext/sold" : "/api/ext/dismiss";
+  const r = await fetch(`${base()}${path}`, { method: "POST",
+    headers: { "Content-Type": "application/json", "X-Ext-Token": settings.token }, body: JSON.stringify({ mint }) });
+  if (!r.ok) throw new Error(String(r.status));
+  tick();
 }
 
 // ---- sounds: the offscreen document plays the app's custom sound for the slot, or a built-in tone ----
@@ -100,6 +134,7 @@ async function pollFeed() {
     const { fresh, keys } = freshItems(feed.items || [], seen);
     seen = keys;
     for (const item of fresh) await alertItem(item);
+    await serveOpens(feed);
     await chrome.storage.local.set({ seen, feed: { paired: true, connected: true, at: Date.now(), items: feed.items || [], count: feed.count || 0 } });
     const b = badgeFor({ count: feed.count || 0 });
     chrome.action.setBadgeText({ text: b.text });
@@ -181,13 +216,19 @@ chrome.notifications.onClicked.addListener(async id => {
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg.target === "background") {
-    if (msg.type === "refresh") tick();
-    if (msg.type === "test-sound") playSound(msg.slot);
-    reply({ ok: true });
-  }
-  return false;
+  if (!msg || msg.target !== "background") return false;
+  handleMessage(msg).then(reply, e => reply({ ok: false, error: String((e && e.message) || e) }));
+  return true;   // the reply is sent after an await
 });
+
+async function handleMessage(msg) {
+  if (msg.type === "refresh") tick();
+  if (msg.type === "test-sound") playSound(msg.slot);
+  if (msg.type === "open" && /^https:\/\//.test(msg.url || "")) await openCoin(msg.url);
+  if (msg.type === "feed") return { ok: true, feed: (await chrome.storage.local.get("feed")).feed || null };
+  if (msg.type === "dismiss" || msg.type === "sold") await markCoin(msg.type, String(msg.mint || ""));
+  return { ok: true };
+}
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area === "local" && changes.settings) { await loadSettings(); known = null; }

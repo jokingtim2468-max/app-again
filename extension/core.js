@@ -103,3 +103,18 @@ export function toneFor(slot) {
 }
 
 export const SOUND_SLOTS = ["buy", "sell", "vip"];
+
+// ---- Open on Axiom: reuse an Axiom tab when one is open, otherwise open a new tab ----
+// tabs = chrome.tabs.query results. Returns what the background should do:
+//  {action: "activate", tabId, windowId}          an Axiom tab already shows this link: just bring it forward
+//  {action: "navigate", tabId, windowId, url}     reuse an Axiom tab (the active one if there is one) for the link
+//  {action: "create", url}                        no Axiom tab is open
+const hashless = u => String(u || "").split("#")[0];
+export function openAction(tabs, url) {
+  const axiom = (tabs || []).filter(t => t && t.id != null && /^https:\/\/axiom\.trade\//.test(t.url || ""));
+  if (!axiom.length) return { action: "create", url };
+  const same = axiom.find(t => hashless(t.url) === hashless(url));
+  if (same) return { action: "activate", tabId: same.id, windowId: same.windowId };
+  const pick = axiom.find(t => t.active) || axiom[0];
+  return { action: "navigate", tabId: pick.id, windowId: pick.windowId, url };
+}

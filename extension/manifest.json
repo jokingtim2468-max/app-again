@@ -1,13 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Callout Master",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Buy and sell alerts from the Callout Master app, with the coins that need a click, sound alerts, a dev-sell alarm and your exit plan on Axiom.",
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "permissions": ["notifications", "storage", "alarms", "tabs", "offscreen"],
   "host_permissions": ["http://127.0.0.1/*", "https://axiom.trade/*"],
   "background": { "service_worker": "background.js", "type": "module" },
-  "content_scripts": [{ "matches": ["https://axiom.trade/*"], "js": ["content.js"], "run_at": "document_idle" }],
+  "content_scripts": [
+    { "matches": ["https://axiom.trade/*"], "js": ["content.js"], "run_at": "document_idle" },
+    { "matches": ["https://axiom.trade/*"], "js": ["hud.js"], "run_at": "document_idle" }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["icons/detective.svg", "core.js", "hud-core.js", "page-nav.js"], "matches": ["https://axiom.trade/*"] }
+  ],
   "action": {
     "default_title": "Callout Master",
     "default_popup": "popup.html",

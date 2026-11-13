@@ -5022,5 +5022,147 @@ class FocusPanelTests(unittest.TestCase):
         draw = page.index('box.prepend(wrap)')
         self.assertLess(clear, draw)      # an unchanged call list is not refilled, so the old panel must go first
 
+class AxiomHudTests(unittest.TestCase):
+    """"Open on Axiom" (the app's queue, the feed's open list, the ack, auth), the call-card Open button and the
+    extension manifest that puts the HUD on axiom.trade."""
+    MINT = "So11" + "M" * 40
+
+    def setUp(self):
+        from callout_master.server import make_server
+        self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
+        self.m = Monitor(Config(), Path(self.dir.name), src=FakeSource())
+        self.m._say = lambda text, **kw: text
+        self.srv = make_server(self.m, 0)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self.app_token = self.srv.token
+        self.ext_token = self.call("/api/ext/pairing", token=self.app_token)[1]["token"]
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.dir.cleanup()
+
+    def call(self, path, body=None, token=None, ext=None):
+        headers = {}
+        if token:
+            headers["X-Token"] = token
+        if ext:
+            headers["X-Ext-Token"] = ext
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(self.base + path, data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def add_open_call(self, mint=None):
+        self.m.tracker.record("solana", mint or self.MINT, "BUYME", "", 50, 1.0, time.time(), "SWING",
+                              False, None, None, "PAIR" + (mint or self.MINT)[:8], 200.0, ())
+
+    def test_open_is_queued_only_while_the_extension_is_live(self):
+        self.add_open_call()
+        # the extension has not polled the feed yet: the app opens the link itself, nothing is queued
+        status, body = self.call("/api/ext/open", {"mint": self.MINT}, token=self.app_token)
+        self.assertEqual(status, 200)
+        self.assertFalse(body["queued"])
+        self.assertEqual(body["url"], "https://axiom.trade/meme/PAIR" + self.MINT[:8])
+        self.assertEqual(self.call("/api/ext/feed", ext=self.ext_token)[1]["open"], [])
+        # once the extension polls the feed it is live: the request is queued for it
+        status, body = self.call("/api/ext/open", {"mint": self.MINT}, token=self.app_token)
+        self.assertTrue(body["queued"])
+        feed = self.call("/api/ext/feed", ext=self.ext_token)[1]
+        self.assertEqual([(o["mint"], o["url"]) for o in feed["open"]], [(self.MINT, body["url"])])
+
+    def test_feed_returns_the_open_request_until_it_is_acked(self):
+        self.add_open_call()
+        self.call("/api/ext/feed", ext=self.ext_token)                     # the extension is live
+        self.call("/api/ext/open", {"mint": self.MINT}, token=self.app_token)
+        first = self.call("/api/ext/feed", ext=self.ext_token)[1]["open"]
+        self.assertEqual(len(first), 1)
+        again = self.call("/api/ext/feed", ext=self.ext_token)[1]["open"]   # not acked yet: still listed
+        self.assertEqual([o["id"] for o in again], [first[0]["id"]])
+        self.assertEqual(self.call("/api/ext/open/ack", {"ids": [first[0]["id"]]}, ext=self.ext_token)[0], 200)
+        self.assertEqual(self.call("/api/ext/feed", ext=self.ext_token)[1]["open"], [])   # acked: gone for good
+
+    def test_open_endpoints_need_the_right_token(self):
+        self.add_open_call()
+        self.call("/api/ext/feed", ext=self.ext_token)
+        self.assertEqual(self.call("/api/ext/open", {"mint": self.MINT}, ext=self.ext_token)[0], 403)   # app only
+        self.assertEqual(self.call("/api/ext/open", {"mint": self.MINT})[0], 403)
+        self.assertEqual(self.call("/api/ext/open/ack", {"ids": []}, ext="wrong")[0], 403)
+        self.assertEqual(self.call("/api/ext/open/ack", {"ids": []})[0], 403)
+        self.assertEqual(self.call("/api/ext/open/ack", {"ids": []}, ext=self.ext_token)[0], 200)
+        self.assertEqual(self.call("/api/ext/open", {"mint": "bad"}, token=self.app_token)[0], 400)
+        self.assertEqual(self.call("/api/ext/open", {"mint": self.MINT}, token=self.app_token)[0], 200)
+
+    def test_queued_open_expires_when_the_extension_never_picks_it_up(self):
+        store = extension.ExtStore(self.m.data_dir / "callouts.db")
+        store.queue_open(self.MINT, "https://axiom.trade/meme/x", now=time.time() - extension.OPEN_TTL_S - 5)
+        store.queue_open(self.MINT, "https://axiom.trade/meme/y")
+        self.assertEqual([o["url"] for o in store.pending_opens()], ["https://axiom.trade/meme/y"])
+        store.ack_opens(["nope", 7])                                       # unknown or bad ids change nothing
+        self.assertEqual(len(store.pending_opens()), 1)
+
+    def test_open_link_uses_the_pair_and_stays_https(self):
+        self.add_open_call()
+        self.m.cfg.terminal_url = "https://axiom.trade/meme/{pair}?tab=trade"
+        self.assertEqual(extension.open_url(self.m, self.MINT), "https://axiom.trade/meme/PAIR" + self.MINT[:8] + "?tab=trade")
+        self.m.cfg.terminal_url = "http://insecure.example/{pair}"
+        self.assertEqual(extension.open_url(self.m, self.MINT), "https://axiom.trade/meme/PAIR" + self.MINT[:8])
+        self.assertEqual(extension.open_url(self.m, "Z" * 44), "https://axiom.trade/meme/" + "Z" * 44)   # no pair known
+
+    def test_call_cards_have_an_open_button(self):
+        from callout_master import ui
+        page = ui.PAGE
+        start = page.index("function calloutRow(c)")
+        body = page[start:page.index("function plan_default()", start)]
+        self.assertIn('el("button", "pill ghost", "Open")', body)
+        self.assertIn("openOnAxiom(c.address)", body)
+        self.assertIn('trade: c.status === "open" ? "buy" : "sell"', body)          # the Trade menu is still there
+        fn = page[page.index("async function openOnAxiom(mint)"):]
+        self.assertIn('post("/api/ext/open", {mint})', fn[:400])
+        self.assertIn("openExternal(r.url)", fn[:400])                              # the fallback when not live
+
+    def test_popup_and_background_open_through_the_worker(self):
+        ext = Path(extension.extension_dir())
+        popup = (ext / "popup.js").read_text(encoding="utf-8")
+        self.assertIn('type: "open"', popup)
+        self.assertNotIn("chrome.tabs.create", popup)                              # no second tab from the popup
+        bg = (ext / "background.js").read_text(encoding="utf-8")
+        self.assertIn("/api/ext/open/ack", bg)
+        self.assertIn("openAction(tabs, url)", bg)
+
+    def test_hud_is_a_docked_sidebar_with_soft_navigation(self):
+        ext = Path(extension.extension_dir())
+        hud = (ext / "hud.js").read_text(encoding="utf-8")
+        self.assertIn('"callout-master:navigate"', (ext / "page-nav.js").read_text(encoding="utf-8"))
+        self.assertIn("page-nav.js", hud)                                         # injected into the page world
+        self.assertIn("location.assign(url)", hud)                                # the fallback load
+        self.assertIn("softNavOk", hud)
+        self.assertNotIn("clampPosition", hud)                                    # the floating panel is gone
+        self.assertNotIn("setPointerCapture", hud)
+        bg = (ext / "background.js").read_text(encoding="utf-8")
+        self.assertIn('type: "soft-open"', bg)                                    # tab reuse tries a soft move first
+        self.assertIn("chrome.tabs.update(d.tabId, { url })", bg)                 # and falls back to a load
+        self.assertNotIn("click()", hud.split("list.addEventListener")[0])   # the HUD never clicks Axiom
+
+    def test_manifest_puts_the_hud_on_axiom_only(self):
+        ext = Path(extension.extension_dir())
+        manifest = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["version"], "1.1.0")
+        hud = [c for c in manifest["content_scripts"] if "hud.js" in c["js"]]
+        self.assertEqual(len(hud), 1)
+        self.assertEqual(hud[0]["matches"], ["https://axiom.trade/*"])
+        war = manifest["web_accessible_resources"][0]
+        self.assertEqual(war["matches"], ["https://axiom.trade/*"])
+        for name in ("icons/detective.svg", "core.js", "hud-core.js", "page-nav.js"):
+            self.assertIn(name, war["resources"])
+            self.assertTrue((ext / name).is_file())
+        self.assertNotIn("<all_urls>", manifest.get("host_permissions", []))
+        self.assertEqual(manifest["host_permissions"], ["http://127.0.0.1/*", "https://axiom.trade/*"])
+
+
 if __name__ == "__main__":
     unittest.main()

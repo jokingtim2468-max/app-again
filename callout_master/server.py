@@ -189,7 +189,7 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
             self._send(404, {"error": "not found"})
 
         def do_POST(self):
-            ext_post = self.path in ("/api/ext/dismiss", "/api/ext/sold")   # the extension's own buttons
+            ext_post = self.path in ("/api/ext/dismiss", "/api/ext/sold", "/api/ext/open/ack")   # the extension's own calls
             allowed = self._ext_authed() if ext_post else self._authed()
             if not self._local() or not allowed:
                 return self._send(403, {"error": "forbidden"})
@@ -204,6 +204,15 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                     extension.dismiss(store, body.get("mint"))
                 elif self.path == "/api/ext/sold":
                     extension.sold(store, body.get("mint"))
+                elif self.path == "/api/ext/open":   # the app's Open buttons (app token): queued for the extension
+                    mint = extension._mint(body.get("mint"))
+                    url = extension.open_url(monitor, mint)
+                    live = time.time() - (pairing.get("seen") or 0) < extension.LIVE_S
+                    if live:
+                        store.queue_open(mint, url)
+                    return self._send(200, {"queued": live, "url": url})   # not live: the app opens the link itself
+                elif self.path == "/api/ext/open/ack":
+                    store.ack_opens(body.get("ids") or [])
                 elif self.path == "/api/ext/pairing/reset":
                     pairing["token"] = extension.pairing_token(monitor.data_dir, reset=True)
                     return self._send(200, {"token": pairing["token"]})

@@ -82,8 +82,8 @@ $("list").addEventListener("click", async e => {
   const btn = e.target.closest("button[data-act]");
   if (!btn) return;
   const el = btn.closest(".row");
-  if (btn.dataset.act === "open") {
-    chrome.tabs.create({ url: el.dataset.axiom, active: true });
+  if (btn.dataset.act === "open") {   // the worker opens or reuses the Axiom tab
+    chrome.runtime.sendMessage({ target: "background", type: "open", url: el.dataset.axiom }).catch(() => {});
     return;
   }
   const s = await settings();

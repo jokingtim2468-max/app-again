@@ -31,6 +31,8 @@ SOUND_MAX_BYTES = 1_000_000
 SOUND_KINDS = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg"}
 SELL_STATUSES = ("tp", "trail", "sl", "dev", "expired", "safety", "sellers")
 SELL_WINDOW_S = 24 * 3600
+LIVE_S = 30          # the extension counts as running when it polled the feed this recently
+OPEN_TTL_S = 60      # an "open on Axiom" request the extension never picked up is dropped after this
 SHIP_SKIP_DIRS = ("tests", "__pycache__", "node_modules")
 SHIP_SKIP_FILES = ("package.json",)
 ZIP_ROOT = "callout-master-extension"
@@ -62,14 +64,35 @@ def pairing_token(data_dir: Path, reset: bool = False) -> str:
 
 
 class ExtStore:
-    """Dismissed / sold / held marks per coin, kept in the app's callouts.db."""
+    """Dismissed / sold / held marks per coin, kept in the app's callouts.db. Also the queue of
+    "open on Axiom" requests the extension picks up from the feed (kept in memory: they are short-lived)."""
 
     def __init__(self, path: Path | str):
         self.db = sqlite3.connect(str(path), check_same_thread=False, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.Lock()
+        self.opens: list[dict] = []
         with self.lock:
             self.db.executescript(SCHEMA)
+
+    def queue_open(self, mint: str, url: str, now: float | None = None) -> str:
+        """Asks the extension to open (or reuse) the Axiom tab for this coin on its next feed poll."""
+        item = {"id": secrets.token_hex(6), "mint": mint, "url": url, "t": now or time.time()}
+        with self.lock:
+            self.opens.append(item)
+        return item["id"]
+
+    def pending_opens(self, now: float | None = None) -> list[dict]:
+        """Open requests not yet acknowledged. The feed returns them until the extension acks them."""
+        cutoff = (now or time.time()) - OPEN_TTL_S
+        with self.lock:
+            self.opens = [o for o in self.opens if o["t"] >= cutoff]
+            return [{"id": o["id"], "mint": o["mint"], "url": o["url"]} for o in self.opens]
+
+    def ack_opens(self, ids) -> None:
+        done = {str(i) for i in (ids or []) if isinstance(i, str)}
+        with self.lock:
+            self.opens = [o for o in self.opens if o["id"] not in done]
 
     def mark(self, mint: str, kind: str, now: float | None = None) -> None:
         with self.lock:
@@ -86,6 +109,19 @@ class ExtStore:
 
 
 # ---- feed ----
+def axiom_link(template: str | None, pair: str | None, mint: str) -> str:
+    """The trade link for a coin: the app's terminal_url template with the pair (or mint) filled in."""
+    return (template or "https://axiom.trade/meme/{pair}").replace("{pair}", pair or mint).replace("{address}", mint)
+
+
+def open_url(monitor, mint: str) -> str:
+    """The Axiom link the "Open" buttons use for a coin the bot called (its pair when we know it)."""
+    row = monitor.tracker.db.execute(
+        "SELECT pair FROM callouts WHERE address=? ORDER BY id DESC LIMIT 1", (mint,)).fetchone()
+    url = axiom_link(monitor.cfg.terminal_url, row[0] if row else None, mint)
+    return url if url.startswith("https://") else axiom_link(None, row[0] if row else None, mint)
+
+
 def _wallet_gain(trades: list[dict], price: float | None) -> float | None:
     """Dollar profit on one coin from your trades: realised on closed trades, marked to market on open ones."""
     if not trades:
@@ -165,14 +201,13 @@ def feed(monitor, store: ExtStore, now: float | None = None) -> dict:
             "icon": monitor.card_meta(pair)["image"] if pair else "",
             "mcap": float(pair.get("marketCap") or pair.get("fdv") or 0) or None,
             "risky": bool(c["risky"]),
-            "axiom": (monitor.cfg.terminal_url or "https://axiom.trade/meme/{pair}")
-                     .replace("{pair}", c["pair"] or mint).replace("{address}", mint),
+            "axiom": axiom_link(monitor.cfg.terminal_url, c["pair"], mint),
             "wallet_gain_usd": _wallet_gain(trades.get(mint, []), price) if is_taken else None,
             "reason": "" if side == "BUY" else c["status"],
         }
         (buys if side == "BUY" else sells).append(item)
     items = sells + buys   # sells first: they are the urgent ones
-    return {"items": items, "count": len(items), "at": now,
+    return {"items": items, "count": len(items), "at": now, "open": store.pending_opens(now),
             "wallets_watched": len(monitor.cfg.wallets), "holdings_known": held is not None}
 
 

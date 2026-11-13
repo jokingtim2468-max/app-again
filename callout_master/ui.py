@@ -598,6 +598,9 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .codebox code{display:block;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font:14px var(--mono);color:var(--text);letter-spacing:.05em}
 .srow{padding:8px 0;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
 .steps{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.7;color:var(--muted)}
+dialog{position:fixed}
+.dlgx{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--muted);font:400 20px/1 var(--sans);display:grid;place-items:center;z-index:2}
+.dlgx:hover{color:var(--text);background:var(--surface2);border-color:var(--border-strong)}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="22" height="22" viewBox="0 0 128 128" aria-hidden="true" fill="none" stroke="#bdbdbd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 38 C34 47 94 47 116 38"/>
@@ -709,6 +712,9 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
         <li>Open the extension's options and paste the pairing code from step 2.</li>
       </ol>
     </section>
+    <section class="extcard"><h3 data-help="ext.hud">5. The panel on Axiom</h3>
+      <div class="m">On Axiom the extension shows the calls that need a click in a sidebar on the right. The X collapses it into a logo next to Axiom's search bar; the logo shows how many coins need a click.</div>
+    </section>
   </div>
 </div>
 <div id="swingView" class="pview">
@@ -771,7 +777,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
   <table class="trades"><thead><tr><th>Opened</th><th>Coin</th><th>Setup</th><th>Size</th><th>Entry → exit</th><th>P&amp;L</th><th>Plan</th><th>Mistakes</th><th>Feeling</th><th>Notes</th></tr></thead><tbody id="tradeRows"></tbody></table>
 </div>
 </div></div>
-<dialog id="tdlg"><h2 id="tTitle">Trade</h2>
+<dialog id="tdlg"><button type="button" class="dlgx" aria-label="Close" title="Close" onclick="this.closest('dialog').close()">&times;</button><h2 id="tTitle">Trade</h2>
   <form id="tform" method="dialog">
     <input type="hidden" name="id">
     <div class="grid2">
@@ -791,7 +797,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <div class="actions"><button type="button" id="tDelete" class="danger" style="margin-right:auto">Delete</button><button type="button" id="tCancel">Cancel</button><button class="primary" id="tSave" type="button">Save</button></div>
   </form>
 </dialog>
-<dialog id="hdlg" style="width:760px"><h2 data-help="sec.health">Health &amp; improvements</h2>
+<dialog id="hdlg" style="width:760px"><button type="button" class="dlgx" aria-label="Close" title="Close" onclick="this.closest('dialog').close()">&times;</button><h2 data-help="sec.health">Health &amp; improvements</h2>
   <div class="m" id="hsum" style="font-size:12px;margin-bottom:10px"></div>
   <h3 style="padding:6px 0" data-help="topic.learners">Auto-improve <span class="m">(daily backtest of the swing rules; a change is kept only if it wins on charts it was not chosen on)</span></h3>
   <pre id="hauto" class="m" style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;margin:0"></pre>
@@ -808,7 +814,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <button id="hclose" type="button" style="margin-left:auto">Close</button></div>
 </dialog>
 <dialog id="coinDlg" onclose="stopReplay()"><div id="cvBody"></div></dialog>
-<dialog id="dlg"><h2>Settings</h2>
+<dialog id="dlg"><h2>Settings</h2><button type="button" class="dlgx" aria-label="Close" title="Close" onclick="this.closest('dialog').close()">&times;</button>
   <div class="more">
     <div class="morelbl" data-help="sec.updates">Updates</div>
     <div class="moretools"><span class="m" id="updState" style="flex:1"></span><button id="updCheck" type="button">Check for updates now</button></div>
@@ -1238,6 +1244,12 @@ function calloutRow(c) {
   }
   if (c.status === "open" && c.focus === 0) badges.push(badge("TRACKED QUIETLY", "chain"));
   const card = coinCard({...c, mcap: c.mcap}, {ring: c.status === "open" ? "hold" : now >= 0 ? "call" : "risk", badges, chips, right: [pnl], plan, votes: votesLine(c.votes), trade: c.status === "open" ? "buy" : "sell"});
+  if (c.chain === "solana" && c.address) {
+    const ob = el("button", "pill ghost", "Open"); ob.type = "button";
+    ob.title = "Open this coin on Axiom (in Chrome when the extension is running)";
+    ob.onclick = ev => { ev.stopPropagation(); openOnAxiom(c.address); };
+    card.querySelector(".act").prepend(ob);
+  }
   if (c.status === "open" && c.focus === 0) card.classList.add("quietcall");
   if (c.category !== "MY BAG" && !taken.has(c.id)) {
     const b = el("button", "pill", "I took this"); b.classList.add("ghost");
@@ -1247,6 +1259,15 @@ function calloutRow(c) {
   return card;
 }
 function plan_default() { return plan; }
+// "Open" on a call: the coin on Axiom in your Chrome tab (the extension opens or reuses it). When the extension
+// is not running, the app opens the same link in your browser instead.
+async function openOnAxiom(mint) {
+  try {
+    const r = await post("/api/ext/open", {mint});
+    if (r.queued) say("Opening it on Axiom in Chrome.");
+    else { openExternal(r.url); say("The extension is not running, so the Axiom link opened in your browser."); }
+  } catch (e) { say(e.message); }
+}
 
 // ---------------- coin overview + replay ----------------
 let cv = null, cvTimer = null;
