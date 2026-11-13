@@ -45,7 +45,7 @@ pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32, Option<String>) {
     let mut events = Vec::new();
     let mut skipped = 0u32;
     let mut first_bad: Option<String> = None;
-    let mut bad = |bytes: &[u8], first: &mut Option<String>| {
+    let bad = |bytes: &[u8], first: &mut Option<String>| {
         if first.is_none() {
             let hex: String = bytes.iter().take(8).map(|b| format!("{b:02x}")).collect();
             *first = Some(format!("disc={hex} len={}", bytes.len()));
