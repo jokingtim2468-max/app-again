@@ -1532,7 +1532,7 @@ class TraderTests(unittest.TestCase):
 
     def test_default_trader_reaches_old_installs_once(self):
         import json
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             (Path(d) / "config.json").write_text(json.dumps({"traders": ["me:ABC"]}))
             cfg = Config.load(Path(d))
             self.assertEqual(cfg.traders, ["me:ABC", *_config.DEFAULT_TRADERS])
@@ -1544,7 +1544,7 @@ class TraderTests(unittest.TestCase):
 
     def test_old_exit_defaults_move_up_but_user_choices_stay(self):
         import json
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             (Path(d) / "config.json").write_text(json.dumps({"take_profit_pct": 20, "trims": ["20:50", "50:25"],
                                                              "track_hours": 6, "trail_drop_pct": 10}))
             cfg = RealConfig.load(Path(d))
@@ -1668,7 +1668,7 @@ class DecisionLogTests(unittest.TestCase):
     def test_logs_changes_not_repeats_and_finds_missed_runners(self):
         from callout_master import decisions
         from callout_master.signals import Evaluation
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             log, T = decisions.DecisionLog(Path(d)), 1_794_400_000
             snap = {"mcap": 1e5, "liq": 2e4, "price": 1.0, "age_h": 3.0, "c5": 1.0, "c1h": 2.0, "c6h": 3.0, "v1h": 5e3}
             ev = Evaluation(score=42.0, category="NEW PAIR")
@@ -1723,7 +1723,7 @@ class AutoImproveTests(unittest.TestCase):
             coins.append({"symbol": f"R{k}", "candles": cs, "supply": 1e6, "price": cs[-1][4], "liq": 3e6, "gem": False})
             flat = [[c[0], 1.0, 1.01, 0.99, 1.0, 1000.0] for c in cs]
             coins.append({"symbol": f"F{k}", "candles": flat, "supply": 1e6, "price": 1.0, "liq": 3e6, "gem": False})
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             cfg = RealConfig()
             before = (dict(cfg.swing_entry), list(cfg.swing_trims), cfg.swing_stop_loss_pct)
             res = autotune.run(cfg, Path(d), coins=coins, now=1_794_400_000)
@@ -1818,7 +1818,7 @@ class ReportFixTests(unittest.TestCase):
         import json
         danger = {"risks": [{"name": "Creator history of rugged tokens", "level": "danger"}]}
         self.assertIn("rugcheck danger", signals.evaluate(pair(), None, danger, RealConfig()).rejected)
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             (Path(d) / "config.json").write_text(json.dumps({"rug_mode": "flag", "celeb_channels": ["tweetsofelon", "WatcherGuru"]}))
             cfg = RealConfig.load(Path(d))
             self.assertEqual(cfg.rug_mode, "reject")
@@ -1863,7 +1863,7 @@ class WindowsRunFixTests(unittest.TestCase):
     def test_decision_log_keeps_tiny_prices(self):
         from callout_master import decisions
         from callout_master.signals import Evaluation
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             log = decisions.DecisionLog(Path(d))
             snap = {"mcap": 5e4, "liq": 2e4, "price": 0.0000374, "age_h": 1.0, "c5": 0, "c1h": 0, "c6h": 0, "v1h": 1.0}
             log.scored("solana", "A", "A", Evaluation(score=40.0), "", snap, [], 1_794_400_000)
@@ -2071,7 +2071,7 @@ class LinuxUpdateTests(unittest.TestCase):
     def test_unpack_replaces_a_running_engine(self):
         import io, shutil, subprocess, tarfile
         from callout_master import updater
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             engine = Path(d) / "app" / "engine" / "callout-engine"
             engine.parent.mkdir(parents=True)
             shutil.copy(shutil.which("sleep"), engine)
@@ -3470,7 +3470,7 @@ class OnChainSignalsTests(unittest.TestCase):
 
     def test_old_dev_sell_default_moves_to_30_percent_and_own_choice_stays(self):
         import json
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             (Path(d) / "config.json").write_text(json.dumps({"dev_sell_drop": 0.5}))
             cfg = RealConfig.load(Path(d))
             self.assertEqual((cfg.dev_sell_drop, cfg.dev_version), (0.3, 2))
@@ -4716,7 +4716,7 @@ class PerfTests(unittest.TestCase):
 
     def test_decision_log_filters_match_a_full_load(self):
         from callout_master import decisions
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             folder = Path(d)
             lines = [json.dumps({"t": 1.0 + i, "kind": k, "addr": f"A{i % 3}", "text": f"A{i % 3} note"}, ensure_ascii=False)
                      for i, k in enumerate(["eval", "price", "skip", "pos", "alert", "eval"] * 5)]
@@ -4727,7 +4727,7 @@ class PerfTests(unittest.TestCase):
             self.assertEqual(decisions.load(folder, days=5, contains="A1"), [r for r in full if "A1" in json.dumps(r, ensure_ascii=False)])
 
     def test_tracker_has_the_lookup_indexes_and_wal(self):
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             t = Tracker(Path(d) / "c.db")
             names = {r[1] for r in t.db.execute("PRAGMA index_list(callouts)")}
             for want in ("idx_callouts_token", "idx_callouts_status", "idx_callouts_called"):
@@ -4735,7 +4735,7 @@ class PerfTests(unittest.TestCase):
             self.assertEqual(t.db.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
 
     def test_stats_cache_follows_every_write(self):
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             t = Tracker(Path(d) / "c.db")
             cfg = Config()
             self.assertEqual(t.stats()["all"]["total"], 0)
@@ -4759,7 +4759,7 @@ class PerfTests(unittest.TestCase):
 
     def test_pending_count_matches_the_report(self):
         from callout_master.paper import PaperAccount
-        with TemporaryDirectory() as d:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
             acct = PaperAccount(Path(d) / "p.db", 1000.0)
             sig = {"id": 1, "chain": "solana", "address": "A", "symbol": "A"}
             acct.on_buy(sig, Config(), 100.0)
