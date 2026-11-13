@@ -1179,7 +1179,10 @@ class Monitor:
         if time.localtime(now).tm_hour < morning.MORNING_HOUR or self._morning_day() == day:
             return []
         try:
-            text = morning.phone_text(morning.build(self, now))
+            summary = morning.build(self, now)
+            if not summary["paper"].get("trades") and not summary.get("learners"):
+                return []                       # nothing happened yesterday: no message
+            text = morning.phone_text(summary)
         except Exception:
             diagnostics.log.exception("morning summary failed")
             return []

@@ -4064,11 +4064,22 @@ class Round3UiTests(unittest.TestCase):
         self.assertIn("rolled back", out[1]["text"])
         self.assertIn("140 closed calls", out[0]["text"])
 
+    def test_morning_push_silent_on_an_empty_day(self):
+        import time as _t
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(use_rugcheck=False, trims=[]), Path(d), src=FakeSource())
+            self.assertEqual(m._morning_push(_t.mktime((2026, 11, 13, 7, 0, 0, 0, 0, -1))), [])
+
     def test_morning_push_once_per_day_after_six(self):
         import time as _t
         from unittest import mock
         local = lambda y, mo, d, h, mi=0: _t.mktime((y, mo, d, h, mi, 0, 0, 0, -1))
-        with TemporaryDirectory(ignore_cleanup_errors=True) as d, mock.patch("callout_master.alerts.send") as send:
+        from callout_master import morning as _mo
+        real_build = _mo.build
+        def busy_day(mon, now):                       # a day with one closed trade, so there is news
+            s = real_build(mon, now); s["paper"]["trades"] = 1; return s
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d, mock.patch("callout_master.alerts.send") as send, \
+                mock.patch.object(_mo, "build", busy_day):
             m = Monitor(Config(use_rugcheck=False, trims=[], mode="real"), Path(d), src=FakeSource())
             m._say = lambda text, **kw: text
             self.assertEqual(m._morning_push(local(2026, 11, 13, 5, 30)), [])     # before 06:00: nothing
