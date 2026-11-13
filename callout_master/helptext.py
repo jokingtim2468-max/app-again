@@ -397,3 +397,75 @@ HELP = {
     "btn.overnight_stop": {"title": "Stop overnight",
                            "short": "Stops overnight mode now. The settings it changed are put back and the night's report is kept.", "steps": None},
 }
+
+# Layout keys: Bot calls (7-day strip, checklist, Whales & tweets feed), Extension tab, Settings sections,
+# the Phantom wallet link. Read by the "?" icons in ui.py.
+HELP.update({
+    "sec.week": {"title": "Last 7 days",
+                 "short": "Bot paper profit: the unlimited paper book's realised profit over the last 7 days. Wallet profit: "
+                          "your linked wallets' profit over the same 7 days, with deposits and withdrawals taken out.",
+                 "steps": None},
+    "sec.feed": {"title": "Whales & tweets",
+                 "short": "One feed in time order: celebrity posts that point at a new coin (whales), VIP account tweets, "
+                          "and your callers' posts. The chips show one kind at a time.",
+                 "steps": None},
+    "sec.checklist": {"title": "Setup checklist",
+                      "short": "The steps to get everything working. Each tick is read from the app itself. The optional steps "
+                               "can be skipped. Hide it here; Settings brings it back.",
+                      "steps": None},
+    "btn.checklist_show": {"title": "Setup checklist",
+                           "short": "Shows the setup checklist on Bot calls again after you hid it.", "steps": None},
+    "sec.extension": {"title": "Browser extension",
+                      "short": "Download, the pairing code, your own alert sounds and the install steps. The extension talks "
+                               "to this app while the app is running on this computer.",
+                      "steps": None},
+    "ext.download": {"title": "1. Download",
+                     "short": "Get the extension as a zip, or load the folder the app already has. Chrome and Edge load it the same way.",
+                     "steps": None},
+    "ext.pairing": {"title": "2. Pairing code",
+                    "short": "A code only this app and your extension know. Paste it into the extension's options once. "
+                             "Reset it if it leaked: the old code stops working at once.",
+                    "steps": None},
+    "ext.sounds": {"title": "3. Alert sounds",
+                   "short": "Upload an mp3, wav or ogg up to 1 MB for the buy, sell or VIP alarm slot. Play checks it. "
+                            "Without one, the app's built-in sound is used.",
+                   "steps": None},
+    "ext.install": {"title": "4. Install step by step",
+                    "short": "Load the unpacked extension once, then paste the pairing code.",
+                    "steps": ["Download the zip and unzip it into a folder you keep.",
+                              "In Chrome or Edge, open the extensions page and switch on Developer mode.",
+                              "Press Load unpacked and choose that folder.",
+                              "Open the extension's options and paste the pairing code."]},
+    "sec.wallet": {"title": "Wallet",
+                   "short": "Linked wallets are read-only public addresses. The app never asks for a private key or a seed phrase.",
+                   "steps": None},
+    "btn.connect": {"title": "Connect Phantom",
+                    "short": "Opens a local page in your browser. Phantom asks you to sign one harmless message, and only your "
+                             "public address is stored. Never paste a key or seed phrase anywhere.",
+                    "steps": ["Press Connect Phantom.", "Approve the connection in Phantom.",
+                              "Approve the signature. It moves no money."]},
+    "sec.stake": {"title": "Stake", "short": "How much each trade is worth, and whether one coin is taken at a time.", "steps": None},
+    "sec.alerts_s": {"title": "Alerts", "short": "Where alerts go (Discord, Telegram), the sounds and the daily summary hour.", "steps": None},
+    "sec.keys": {"title": "Keys", "short": "API keys and tokens. They stay in this app's local config and are only sent to the service they belong to.",
+                 "steps": None},
+    "sec.overnight_s": {"title": "Overnight", "short": "Paper-only mode that stops by itself at the wake time.", "steps": None},
+    "sec.watcher": {"title": "Watcher",
+                    "short": "The optional chain watcher, a Solana websocket. Paste a provider URL with its key here. It is kept in "
+                             "local config only, and the app works without it.",
+                    "steps": None},
+    "set.watcher_rpc_ws": {"title": "Chain watcher websocket",
+                           "short": "A Solana websocket URL, usually a provider link with its key. Optional. Shown as a password: press Show to read it.",
+                           "steps": None},
+    "sec.callers_s": {"title": "Callers & alerts",
+                      "short": "Which caller channels, celebrity mirrors, VIP accounts and traders to follow, plus the leaderboards and the alert log.",
+                      "steps": None},
+    "sec.advanced": {"title": "Advanced",
+                     "short": "Settings the learners adjust themselves (call lines, buy filters, sell rules, weights), the loss guard "
+                              "and the paper account. Change them only if you know why.",
+                     "steps": None},
+    "sec.guards": {"title": "Loss guard", "short": "Pauses buy alerts after a losing streak or a bad day.", "steps": None},
+    "sec.paper_account": {"title": "Paper account",
+                          "short": "The paper balance, and the reaction times and fees used to simulate fills.", "steps": None},
+})
+for _dead in ("sec.newpairs", "sec.finalstretch", "sec.migrated", "sec.whale", "sec.settings_views", "sec.caller_posts", "sec.money"):
+    HELP.pop(_dead, None)   # the Scanner, Whale watch and Views tabs are gone

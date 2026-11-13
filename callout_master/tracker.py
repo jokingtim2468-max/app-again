@@ -15,10 +15,23 @@ from pathlib import Path
 from .config import Config
 
 
+_LADDERS: dict[tuple, list] = {}
+
+
 def trim_ladder(cfg: Config) -> list[tuple[float, float]]:
-    """[(gain %, share of the original position)] from cfg.trims like ["20:50", "50:25"]."""
+    """[(gain %, share of the original position)] from cfg.trims like ["20:50", "50:25"]. Cached by its inputs
+    (the same few ladders come back on every price tick)."""
+    key = tuple(str(x) for x in (cfg.trims or []))
+    if key not in _LADDERS:
+        if len(_LADDERS) > 256:
+            _LADDERS.clear()
+        _LADDERS[key] = _trim_ladder(key)
+    return list(_LADDERS[key])   # a copy: callers may keep or change their own list
+
+
+def _trim_ladder(items: tuple) -> list[tuple[float, float]]:
     steps = []
-    for item in cfg.trims or []:
+    for item in items:
         try:
             gain, sell = (float(x) for x in str(item).split(":"))
         except ValueError:
@@ -54,6 +67,18 @@ CREATE TABLE IF NOT EXISTS callouts (
 );
 CREATE INDEX IF NOT EXISTS idx_callouts_token ON callouts(chain, address, called_at);
 """
+
+
+def tune(con: sqlite3.Connection) -> sqlite3.Connection:
+    """Speed settings for every SQLite file the bot writes: WAL (readers never block the writer) and
+    synchronous=NORMAL (safe against a crash of the app; at worst the last commit is lost on power cut)."""
+    try:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.DatabaseError:
+        pass
+    return con
+
 
 
 def sellers_outnumber(cfg: Config, pop: dict | None, pct: float) -> bool:
@@ -95,9 +120,65 @@ def _summarise(rows) -> dict:
     return out
 
 
+INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_callouts_status ON callouts(status, closed_at);
+CREATE INDEX IF NOT EXISTS idx_callouts_called ON callouts(called_at);
+"""
+
+
+def advance(row, price, ladder, rc, cfg, now, dev_sold=False, pop=None, force_sell=False):
+    """ONE set of sell rules: the next state of an open callout after a price. Pure (no database), so the live
+    Tracker and the replay lab run exactly the same code. row is any mapping with the callouts columns.
+    Returns (updates, new_trims, pct_at_close): updates = the new column values; new_trims = [(share, pct)] of
+    trim steps taken now (share of the original position, gain at the trim)."""
+    last = price if price and price > 0 else row["last_price"]
+    pct = (last / row["entry_price"] - 1) * 100
+    peak = max(row["peak_price"], last)
+    peak_pct = (peak / row["entry_price"] - 1) * 100
+    remaining = row["remaining"] if row["remaining"] is not None else 1.0
+    realized = row["realized_pct"] or 0.0
+    done = row["trims"] or 0
+    new_trims = []
+    while ladder and done < len(ladder) and remaining > 1e-9 and pct >= ladder[done][0]:
+        share = min(ladder[done][1], remaining)
+        realized += share * pct
+        remaining -= share
+        done += 1
+        new_trims.append((share, pct))
+    stop = max(rc.stop_loss_pct, 0.0) if done and cfg.breakeven_after_trim else rc.stop_loss_pct
+    status = "open"
+    if remaining <= 1e-9:
+        status = "tp"
+    elif not ladder and pct >= cfg.take_profit_pct:
+        status, pct = "tp", cfg.take_profit_pct
+    elif pct <= stop:
+        status = "sl"  # keep the real pct: gaps through the stop are real losses
+    elif peak_pct >= getattr(rc, "lock_after_pct", 1e9) and pct <= peak_pct * getattr(rc, "lock_share", 0):
+        status = "trail"  # profit lock: a big winner never gives back more than half its gain
+    elif peak_pct >= cfg.trail_arm_pct and last <= peak * (1 - rc.trail_drop_pct / 100):
+        status = "trail"
+    elif dev_sold:
+        status = "dev"
+    elif force_sell:
+        status = "safety"
+    elif sellers_outnumber(rc, pop, pct):
+        status = "sellers"   # in profit and the sellers have taken over: take the rest
+    elif now - row["called_at"] >= cfg.track_hours * 3600:
+        status = "expired"
+    result = None
+    if status != "open":
+        realized += remaining * pct
+        remaining = 0.0
+        result = realized - cfg.round_trip_cost_pct
+    updates = {"last_price": last, "peak_price": peak, "status": status, "result_pct": result,
+               "closed_at": now if status != "open" else None, "remaining": remaining,
+               "realized_pct": realized, "trims": done}
+    return updates, new_trims
+
+
 class Tracker:
     def __init__(self, path: Path | str):
-        self.db = sqlite3.connect(str(path), check_same_thread=False)  # one writer: the monitor thread
+        self.db = tune(sqlite3.connect(str(path), check_same_thread=False))  # one writer: the monitor thread
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         have = {r[1] for r in self.db.execute("PRAGMA table_info(callouts)")}
@@ -107,10 +188,14 @@ class Tracker:
                              ("focus", "INTEGER DEFAULT 1")):  # databases from older versions
             if column not in have:
                 self.db.execute(f"ALTER TABLE callouts ADD COLUMN {column} {kind}")
+        self.db.executescript(INDEXES)
+        self.gen = 0            # bumped on every write: lets callers cache stats() and summaries
+        self._stats_gen = None
+        self._stats = None
 
     def last_callout(self, chain: str, address: str):
         return self.db.execute(
-            "SELECT * FROM callouts WHERE chain=? AND address=? ORDER BY called_at DESC LIMIT 1", (chain, address)
+            "SELECT * FROM callouts WHERE chain=? AND address=? ORDER BY called_at DESC, id DESC LIMIT 1", (chain, address)
         ).fetchone()
 
     def record(self, chain, address, symbol, url, score, price, now=None,
@@ -123,9 +208,10 @@ class Tracker:
              dev_balance, creator, pair, size_usd, ",".join(callers), price, price),
         )
         self.db.commit()
+        self.gen += 1
 
     def recent(self, limit: int = 100) -> list[dict]:
-        rows = self.db.execute("SELECT * FROM callouts ORDER BY called_at DESC LIMIT ?", (limit,))
+        rows = self.db.execute("SELECT * FROM callouts ORDER BY called_at DESC, id LIMIT ?", (limit,))
         return [dict(r) for r in rows]
 
     def open_rows(self) -> list[sqlite3.Row]:
@@ -149,60 +235,29 @@ class Tracker:
         now = now or time.time()
         trims_out, closed = [], []
         ladder = trim_ladder(cfg)
+        rules = {}   # category -> that call type's sell settings (one copy of cfg per category per step)
         rows = self.db.execute(
-            "SELECT * FROM callouts WHERE chain=? AND address=? AND status='open'", (chain, address)
+            "SELECT * FROM callouts WHERE chain=? AND address=? AND status='open' ORDER BY called_at, id", (chain, address)
         ).fetchall()
         for row in rows:
-            rc = exits_for(cfg, row["category"])   # this call type's own sell settings (else the global ones)
-            last = price if price and price > 0 else row["last_price"]
-            pct = (last / row["entry_price"] - 1) * 100
-            peak = max(row["peak_price"], last)
-            peak_pct = (peak / row["entry_price"] - 1) * 100
-            remaining = row["remaining"] if row["remaining"] is not None else 1.0
-            realized = row["realized_pct"] or 0.0
-            done = row["trims"] or 0
-            new_trims = []
-            while ladder and done < len(ladder) and remaining > 1e-9 and pct >= ladder[done][0]:
-                share = min(ladder[done][1], remaining)
-                realized += share * pct
-                remaining -= share
-                done += 1
-                new_trims.append((share, pct))
-            stop = max(rc.stop_loss_pct, 0.0) if done and cfg.breakeven_after_trim else rc.stop_loss_pct
-            status = "open"
-            if remaining <= 1e-9:
-                status = "tp"
-            elif not ladder and pct >= cfg.take_profit_pct:
-                status, pct = "tp", cfg.take_profit_pct
-            elif pct <= stop:
-                status = "sl"  # keep the real pct: gaps through the stop are real losses
-            elif peak_pct >= getattr(rc, "lock_after_pct", 1e9) and pct <= peak_pct * getattr(rc, "lock_share", 0):
-                status = "trail"  # profit lock: a big winner never gives back more than half its gain
-            elif peak_pct >= cfg.trail_arm_pct and last <= peak * (1 - rc.trail_drop_pct / 100):
-                status = "trail"
-            elif dev_sold:
-                status = "dev"
-            elif force_sell:
-                status = "safety"
-            elif sellers_outnumber(rc, pop, pct):
-                status = "sellers"   # in profit and the sellers have taken over: take the rest
-            elif now - row["called_at"] >= cfg.track_hours * 3600:
-                status = "expired"
-            result = None
-            if status != "open":
-                realized += remaining * pct
-                remaining = 0.0
-                result = realized - cfg.round_trip_cost_pct
+            cat = row["category"]
+            if cat not in rules:
+                rules[cat] = exits_for(cfg, cat)
+            updates, new_trims = advance(row, price, ladder, rules[cat], cfg, now, dev_sold, pop, force_sell)
             self.db.execute(
                 "UPDATE callouts SET last_price=?, peak_price=?, status=?, result_pct=?, closed_at=?, remaining=?,"
                 " realized_pct=?, trims=? WHERE id=?",
-                (last, peak, status, result, now if status != "open" else None, remaining, realized, done, row["id"]),
+                (updates["last_price"], updates["peak_price"], updates["status"], updates["result_pct"],
+                 updates["closed_at"], updates["remaining"], updates["realized_pct"], updates["trims"], row["id"]),
             )
-            fresh = self.db.execute("SELECT * FROM callouts WHERE id=?", (row["id"],)).fetchone()
-            trims_out += [{"row": fresh, "fraction": share, "pct": at} for share, at in new_trims]
-            if status != "open":
-                closed.append(fresh)
+            if new_trims or updates["status"] != "open":
+                fresh = self.db.execute("SELECT * FROM callouts WHERE id=?", (row["id"],)).fetchone()
+                trims_out += [{"row": fresh, "fraction": share, "pct": at} for share, at in new_trims]
+                if updates["status"] != "open":
+                    closed.append(fresh)
         self.db.commit()
+        if rows:
+            self.gen += 1
         return trims_out, closed
 
     def close_bag(self, chain: str, address: str, cfg: Config, now=None) -> list[sqlite3.Row]:
@@ -216,13 +271,24 @@ class Tracker:
             self.db.execute("UPDATE callouts SET status='you', result_pct=?, closed_at=?, remaining=0 WHERE id=?",
                             (pct, now, row["id"]))
         self.db.commit()
+        if rows:
+            self.gen += 1
         return [self.db.execute("SELECT * FROM callouts WHERE id=?", (r["id"],)).fetchone() for r in rows]
 
     def closed_since(self, since: float) -> list[sqlite3.Row]:
-        return self.db.execute("SELECT * FROM callouts WHERE status!='open' AND closed_at>=? ORDER BY closed_at",
+        return self.db.execute("SELECT * FROM callouts WHERE status!='open' AND closed_at>=? ORDER BY closed_at, id",
                                (since,)).fetchall()
 
     def stats(self) -> dict:
+        """Summary of every callout. Cached until the next write (self.gen), so a poll that changed nothing
+        does not reread the whole table. Treat the result as read-only."""
+        if self._stats is not None and self._stats_gen == self.gen:
+            return self._stats
+        self._stats = self._compute_stats()
+        self._stats_gen = self.gen
+        return self._stats
+
+    def _compute_stats(self) -> dict:
         rows = self.db.execute("SELECT * FROM callouts").fetchall()
         out = {"all": _summarise(rows), "by_type": {}, "by_risk": {}}
         for cat in sorted({r["category"] for r in rows}):

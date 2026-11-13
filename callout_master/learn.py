@@ -188,29 +188,77 @@ def paths(calls: list[dict], decision_rows: list[dict], max_points: int = 400) -
     return sorted(out, key=lambda x: x["t"])
 
 
+def _kernel(entry: float, called_at: float, path: list, rc, ladder: list, cfg, round_cost: float,
+            expire_s: float, take_pct: float, trail_arm: float) -> tuple[float | None, float, float, float, float]:
+    """The sell rules of tracker.advance run on one recorded path, inlined for speed (the exit search runs it
+    hundreds of thousands of times). Same arithmetic, same order, same results: PerfTests pins it to advance.
+    Returns (result % if the call closed on the path, else None, realized, remaining, last price)."""
+    lock_after = getattr(rc, "lock_after_pct", 1e9)
+    lock_share = getattr(rc, "lock_share", 0)
+    stop_base = rc.stop_loss_pct
+    breakeven = cfg.breakeven_after_trim
+    drop_mult = 1 - rc.trail_drop_pct / 100
+    ratio = getattr(rc, "exit_on_sellers_ratio", None)
+    last_price, peak, remaining, realized, done = entry, entry, 1.0, 0.0, 0
+    n_ladder = len(ladder)
+    for point in path:
+        when, price = point[0], point[1]
+        last = price if price and price > 0 else last_price
+        pct = (last / entry - 1) * 100
+        peak = max(peak, last)
+        peak_pct = (peak / entry - 1) * 100
+        while n_ladder and done < n_ladder and remaining > 1e-9 and pct >= ladder[done][0]:
+            share = min(ladder[done][1], remaining)
+            realized += share * pct
+            remaining -= share
+            done += 1
+        stop = max(stop_base, 0.0) if done and breakeven else stop_base
+        if remaining <= 1e-9:
+            status = "tp"
+        elif not n_ladder and pct >= take_pct:
+            status, pct = "tp", take_pct
+        elif pct <= stop:
+            status = "sl"
+        elif peak_pct >= lock_after and pct <= peak_pct * lock_share:
+            status = "trail"
+        elif peak_pct >= trail_arm and last <= peak * drop_mult:
+            status = "trail"
+        elif ratio and len(point) > 3 and point[2] is not None and point[3] is not None \
+                and pct > 0 and point[2] + point[3] > 0 and point[3] > ratio * point[2]:
+            status = "sellers"
+        elif when - called_at >= expire_s:
+            status = "expired"
+        else:
+            status = "open"
+        last_price = last
+        if status != "open":
+            realized += remaining * pct
+            remaining = 0.0
+            return realized - round_cost, realized, remaining, last, peak
+    return None, realized, remaining, last_price, peak
+
+
 def replay(trades: list[dict], cfg, category: str | None = None) -> list[float]:
-    """Result % of each trade if sold by cfg's rules: runs the bot's own Tracker on the path. Each trade is
-    recorded as its call category (trade["category"], or `category` when given), so Tracker.step applies that
-    category's own sell settings from cfg.exit_by_category, the same as live."""
-    from .tracker import Tracker
-    t = Tracker(":memory:")
+    """Result % of each trade if sold by cfg's rules: the bot's own sell rules (the same arithmetic as
+    tracker.advance, which the live Tracker runs) applied to the recorded path. Each trade is recorded as its call
+    category (trade["category"], or `category` when given), so that category's own sell settings from
+    cfg.exit_by_category apply, the same as live."""
+    from .tracker import exits_for, trim_ladder
+    ladder = trim_ladder(cfg)
+    take_pct, trail_arm = cfg.take_profit_pct, cfg.trail_arm_pct
+    round_cost, expire_s = cfg.round_trip_cost_pct, cfg.track_hours * 3600
+    rules: dict[str, object] = {}
     results = []
-    for k, tr in enumerate(trades):
-        addr = f"R{k}"
+    for tr in trades:
         cat = category if category is not None else (tr.get("category") or "")
-        t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"], category=cat)
-        res = None
-        for point in tr["path"]:
-            when, price = point[0], point[1]
-            pop = {"buyers_5m": point[2], "sellers_5m": point[3]} if len(point) > 3 else None
-            _, closed = t.step("solana", addr, price, cfg, now=when, pop=pop)
-            if closed:
-                res = closed[0]["result_pct"]
-                break
+        if cat not in rules:
+            rules[cat] = exits_for(cfg, cat)
+        entry = tr["entry"]
+        res, realized, remaining, last, _ = _kernel(entry, tr["t"], tr["path"], rules[cat], ladder, cfg, round_cost,
+                                                    expire_s, take_pct, trail_arm)
         if res is None:   # path ended with the call still open: mark it at the last price
-            row = t.db.execute("SELECT * FROM callouts WHERE address=?", (addr,)).fetchone()
-            last = tr["path"][-1][1]
-            res = (row["realized_pct"] or 0) + row["remaining"] * (last / tr["entry"] * 100 - 100) - cfg.round_trip_cost_pct
+            last_p = tr["path"][-1][1]
+            res = realized + remaining * (last_p / entry * 100 - 100) - round_cost
         results.append(res)
     return results
 
@@ -226,11 +274,17 @@ def _exit_search(trades: list[dict], cfg, current: dict, category: str | None) -
     cut = int(len(trades) * TRAIN_SHARE)
     train, test = trades[:cut], trades[cut:]
 
+    memo: dict = {}   # (older/newer, settings) -> results: the same settings are replayed once
+
     def sim(rows: list[dict], settings: dict) -> list[float]:
-        if category is None:
-            return replay(rows, dataclasses.replace(cfg, **settings))
-        own = {**(cfg.exit_by_category or {}), category: settings}
-        return replay(rows, dataclasses.replace(cfg, exit_by_category=own), category)
+        key = (rows is train, tuple(settings[k] for k in EXIT_KEYS))
+        if key not in memo:
+            if category is None:
+                memo[key] = replay(rows, dataclasses.replace(cfg, **settings))
+            else:
+                own = {**(cfg.exit_by_category or {}), category: settings}
+                memo[key] = replay(rows, dataclasses.replace(cfg, exit_by_category=own), category)
+        return memo[key]
 
     tried = []
     for vals in itertools.product(*EXIT_GRID.values()):

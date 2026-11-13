@@ -14,7 +14,8 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import diagnostics, extension, morning, overnight
+from . import diagnostics, extension, morning, overnight, walletlink
+from .connect import CONNECT_HTML
 from .helptext import HELP
 from .monitor import Monitor
 from .ui import PAGE
@@ -27,6 +28,7 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
     token = secrets.token_hex(16)
     store = extension.ExtStore(monitor.data_dir / "callouts.db")   # extension dismiss / sold marks
     pairing = {"token": extension.pairing_token(monitor.data_dir)}   # the code the extension is paired with
+    links = walletlink.NonceStore()   # one-time nonces for the Phantom link page (walletlink.py)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # quiet
@@ -93,6 +95,7 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 if not self._ext_authed():
                     return self._send(403, {"error": "forbidden"})
                 if self.path == "/api/ext/feed":
+                    pairing["seen"] = time.time()   # the setup checklist ticks "extension installed" from this
                     return self._send(200, extension.feed(monitor, store))
                 if self.path == "/api/sounds":
                     return self._send(200, {"sounds": extension.list_sounds(monitor.data_dir)})
@@ -102,8 +105,19 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._bytes(found[0].read_bytes(), found[1])
             if self.path == "/":
                 return self._send(200, PAGE.replace("__TOKEN__", token), "text/html")
+            if self.path == "/connect":   # the wallet-link page; opened in your browser by "Connect Phantom"
+                if not walletlink.is_local(self.client_address[0]):
+                    return self._send(403, {"error": "forbidden"})
+                return self._send(200, CONNECT_HTML.replace("__TOKEN__", token), "text/html")
+            if self.path == "/api/wallet/nonce":
+                if not (self._authed() and walletlink.is_local(self.client_address[0])):
+                    return self._send(403, {"error": "forbidden"})
+                nonce = links.issue()
+                return self._send(200, {"nonce": nonce, "message": walletlink.message_for(nonce).decode(),
+                                        "expires_in": walletlink.NONCE_SECONDS})
             if self.path == "/api/state":
-                return self._send(200, {**monitor.state, "overnight": monitor.night.view(monitor.cfg)})
+                return self._send(200, {**monitor.state, "overnight": monitor.night.view(monitor.cfg),
+                                        "ext_seen": pairing.get("seen")})
             if self.path == "/api/help":          # the "?" texts (helptext.py); no secrets in them
                 return self._send(200, HELP)
             if self.path == "/api/overnight" and self._authed():
@@ -193,6 +207,17 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 elif self.path == "/api/ext/pairing/reset":
                     pairing["token"] = extension.pairing_token(monitor.data_dir, reset=True)
                     return self._send(200, {"token": pairing["token"]})
+                elif self.path == "/api/wallet/link":
+                    if not walletlink.is_local(self.client_address[0]):
+                        return self._send(403, {"error": "forbidden"})
+                    address = walletlink.verify_link(body.get("address", ""), body.get("signature", ""),
+                                                     body.get("nonce", ""), links)
+                    # Only the PUBLIC address is stored; the signature proved ownership and is dropped.
+                    monitor.apply_settings({"wallets": walletlink.add_address(monitor.cfg.wallets, address)})
+                    return self._send(200, {"address": address, "wallets": monitor.cfg.wallets})
+                elif self.path == "/api/wallet/unlink":
+                    address = str(body.get("address", "")).strip()
+                    monitor.apply_settings({"wallets": walletlink.remove_address(monitor.cfg.wallets, address)})
                 elif self.path == "/api/sounds":
                     data = body.get("data") or body.get("data_b64") or ""
                     return self._send(200, extension.save_sound(monitor.data_dir, body.get("slot"), body.get("name"), data))

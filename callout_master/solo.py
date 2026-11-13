@@ -34,6 +34,8 @@ class SoloBook:
         self.tracker = Tracker(path)
         self.db = self.tracker.db
         self.db.executescript(SCHEMA)
+        self.gen = 0                 # bumped on every solo write (with the tracker's gen: the key of rows() caching)
+        self._rows_key, self._rows = None, []
 
     def open_tokens(self) -> list[tuple[str, str]]:
         return self.tracker.open_tokens()
@@ -45,6 +47,7 @@ class SoloBook:
         self.db.execute("INSERT INTO solo_trades (callout_id, stake_usd, liq_usd) VALUES (?,?,?)",
                         (row["id"], stake, liq))
         self.db.commit()
+        self.gen += 1
 
     def _meta(self, callout_id: int):
         return self.db.execute("SELECT * FROM solo_trades WHERE callout_id=?", (callout_id,)).fetchone()
@@ -65,7 +68,7 @@ class SoloBook:
             pnl = replaylab.pnl_usd(legs, row["entry_price"], meta["stake_usd"], meta["liq_usd"], cfg, closed=True)
             self.db.execute("UPDATE solo_trades SET pnl_usd=?, closed=1, closed_at=? WHERE callout_id=?",
                             (pnl, now, row["id"]))
-        for row in self.db.execute("SELECT * FROM callouts WHERE chain=? AND address=? AND status='open'", (chain, addr)).fetchall():
+        for row in self.db.execute("SELECT * FROM callouts WHERE chain=? AND address=? AND status='open' ORDER BY called_at, id", (chain, addr)).fetchall():
             meta = self._meta(row["id"])
             if meta is None:
                 continue
@@ -74,8 +77,17 @@ class SoloBook:
             pnl = replaylab.pnl_usd(legs, row["entry_price"], meta["stake_usd"], meta["liq_usd"], cfg, closed=False)
             self.db.execute("UPDATE solo_trades SET pnl_usd=? WHERE callout_id=?", (pnl, row["id"]))
         self.db.commit()
+        self.gen += 1
 
     def rows(self) -> list[dict]:
+        key = (self.tracker.gen, self.gen)   # cached until a trade or a price changed
+        if key == self._rows_key:
+            return self._rows
+        self._rows = self._read_rows()
+        self._rows_key = key
+        return self._rows
+
+    def _read_rows(self) -> list[dict]:
         out = []
         for r in self.db.execute("SELECT s.*, c.category, c.called_at FROM solo_trades s "
                                  "JOIN callouts c ON c.id = s.callout_id"):
@@ -102,6 +114,8 @@ class SoloBank:
         if not ev.votes or ev.rejected:
             return
         line = cfg.migration_min_score if fresh else cfg.callout_score
+        if not any(v is not None and v >= line for v in ev.votes.values()):
+            return   # no specialist clears the line: nothing to size (the stake is only worked out when needed)
         stake = replaylab.stake_for(cfg, snap["liq"])
         if stake <= 0 or snap["price"] <= 0:
             return

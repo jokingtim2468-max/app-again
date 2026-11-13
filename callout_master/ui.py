@@ -142,11 +142,7 @@ header label{color:var(--muted);display:flex;align-items:center;gap:6px}
 #side .nav.on svg{color:var(--info)}
 #side .nav.on::before{content:"";position:absolute;left:-6px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--info);box-shadow:0 0 10px rgba(34,211,238,.55)}
 #side .sgrow{flex:1}
-#side .moreg{display:none;flex-direction:column;gap:3px}
-#side .moreg.open{display:flex}
-#side #moreGroup button{padding-left:22px}
 #side .chev{margin-left:auto;opacity:.7;transition:transform .18s}
-#side #navMore.open .chev{transform:rotate(180deg)}
 #side:not(.open) .chev{display:none}
 .burger{position:relative;width:18px;height:14px;flex:none;opacity:1!important;transform:none!important}
 .burger i{position:absolute;left:0;width:18px;height:2px;border-radius:1px;background:currentColor;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .18s,top .24s}
@@ -163,16 +159,15 @@ section h2 span{color:var(--dim);font:500 12px var(--mono)}
 section h2 span:not(.ct):not(:empty){color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:1px 8px}
 .list{overflow:auto;flex:1;min-height:0;padding:10px}
 h3{font:600 11px/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0;padding:12px 14px 6px}
-#pulse{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:12px}
-#pulse section h2,#scanner section h2{padding:10px 12px 10px 16px}
-#pulse section h2 .ct,#scanner section h2 .ct{font:600 14px var(--display);color:var(--text);letter-spacing:-.01em}
-#pulse section h2 span:not(.ct),#scanner section h2 span:not(.ct){margin-right:auto}
-#pulse section h2 span:not(.ct):not(:empty)+input.colq,#scanner section h2 span:not(.ct):not(:empty)+input.colq{margin-left:0}
-#scanner{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);background:var(--bg);gap:12px;padding:12px}
-#scanner.off{display:none}
+#pulse{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:start;padding:12px}
+#pulse:not(.off){display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+#pulse section{flex:none}
+#pulse .list{overflow:visible;flex:none}
+#pulse section h2{padding:10px 12px 10px 16px}
+#pulse section h2 .ct{font:600 14px var(--display);color:var(--text);letter-spacing:-.01em}
+#pulse section h2 span:not(.ct){margin-right:auto}
+#pulse section h2 span:not(.ct):not(:empty)+input.colq{margin-left:0}
 main.off{display:none}
-#scanner .coin{margin:0 0 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow),var(--hl)}
-#scanner .coin:hover{background:var(--surface2);border-color:var(--border-strong)}
 .pview{flex:1;min-height:0;overflow:auto;padding:16px;display:none}.pview.on{display:block}
 #journal{flex:1;min-height:0;overflow:auto;padding:16px;display:none}
 #journal.on{display:block}
@@ -416,13 +411,11 @@ textarea.log{font:11px/1.5 var(--mono)}
 @media(max-width:1100px){
   main{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;overflow:auto}
   section{min-height:420px}
-  #scanner{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;overflow:auto}
   #pulse{grid-template-rows:auto}
   #pulse section{min-height:0}
   #pulse .list{overflow:visible}
 }
 @media(max-width:900px){
-  #scanner{grid-template-columns:minmax(0,1fr)}
   .cgrid{grid-template-columns:minmax(0,1fr)}
   .cv-stats{grid-template-columns:repeat(3,1fr)}
   .cv-cols{grid-template-columns:minmax(0,1fr)}
@@ -469,7 +462,7 @@ dialog{border:1px solid var(--glass-edge)!important;border-radius:16px!important
 dialog::backdrop{background:rgba(4,6,9,.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 /* elevation by hierarchy, not one shadow for everything */
 section,.card,.period,.break,.btrun,.scorecard,.charts>div{box-shadow:var(--e1)!important;border-radius:12px}
-.coin,#pulse #callouts .coin,#scanner .coin{box-shadow:var(--e1)!important;border-radius:8px}
+.coin,#pulse #callouts .coin{box-shadow:var(--e1)!important;border-radius:8px}
 .coin:hover,#pulse #callouts .coin:hover{border-color:var(--border-strong);transform:none;box-shadow:var(--e1)!important;background:var(--surface2)}
 #pulse #callouts .focuswrap{border-radius:16px;box-shadow:var(--e2)!important;
   background:linear-gradient(180deg,rgba(34,211,238,.06),rgba(34,211,238,0) 40%),var(--surface)}
@@ -564,6 +557,46 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 #vipBox:empty{display:none}
 .nightwrap[hidden]{display:none}
 .mnight{border-left:2px solid var(--info);padding:2px 0 2px 10px;margin:6px 0 10px}
+.navicon span{display:none}
+.navicon{justify-content:center}
+.extico{display:inline-flex;align-items:center;gap:2px;width:auto}
+.srow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.srow > div:first-child{flex-basis:100%}
+.extico svg{width:17px;height:17px}
+.extico .detect{stroke:#bdbdbd}
+.weekstrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 14px 0}
+.weekstrip:empty{display:none}
+.weekstrip .wk{border:1px solid var(--border);border-radius:var(--r);background:var(--surface);padding:10px 14px;box-shadow:var(--shadow)}
+.weekstrip .wk b{display:block;font:500 12px var(--sans);color:var(--muted)}
+.weekstrip .wk span{display:block;font:600 20px var(--display);color:var(--text)}
+.weekstrip .wk small{font-size:11px}
+.setup{margin:12px 14px 0;border:1px solid var(--border-strong);border-radius:var(--r);background:var(--surface);padding:12px 14px;box-shadow:var(--shadow)}
+.setup:empty{display:none}
+.setuphead{display:flex;align-items:center;gap:10px;font:600 13px var(--display);color:var(--text)}
+.setuphead button{margin-left:auto}
+.setup ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:7px}
+.setup li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--text)}
+.setup li .tick{width:16px;text-align:center;color:var(--muted)}
+.setup li.done{color:var(--muted)} .setup li.done .tick{color:var(--ok, var(--text))}
+.setup li small{color:var(--muted);font-size:11px}
+.setup li button{margin-left:auto}
+.feedfilter{display:inline-flex;gap:4px;margin-left:auto}
+.feedfilter button{font:500 11px var(--sans);padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--muted);box-shadow:none}
+.feedfilter button.on{color:var(--text);border-color:var(--border-strong);background:var(--surface2)}
+.advanced{margin:12px 0;border:1px solid var(--border);border-radius:var(--r);padding:8px 12px}
+.advanced summary{cursor:pointer;font:600 13px var(--display);color:var(--text);padding:4px 0}
+.walletbox,.watchbox{margin:6px 0 12px}
+.walletbtns{margin:6px 0}
+.walletlist .wrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font:12px var(--mono);color:var(--muted)}
+.pwrow{display:flex;gap:6px}.pwrow input{flex:1}
+.extgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:12px 0}
+.extcard{border:1px solid var(--border);border-radius:var(--r);background:var(--surface);padding:12px 14px;box-shadow:var(--shadow)}
+.extcard h3{margin:0 0 6px;font:600 14px var(--display);color:var(--text)}
+.extbtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btnlike{display:inline-block;padding:7px 12px;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);text-decoration:none;font:500 13px var(--sans)}
+.codebox code{display:block;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font:14px var(--mono);color:var(--text);letter-spacing:.05em}
+.srow{padding:8px 0;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+.steps{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.7;color:var(--muted)}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="22" height="22" viewBox="0 0 128 128" aria-hidden="true" fill="none" stroke="#bdbdbd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 38 C34 47 94 47 116 38"/>
@@ -599,9 +632,29 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 <div id="shell">
 <nav id="side">
   <button id="sideToggle" class="stog" title="Show / hide the menu"><span class="burger"><i></i><i></i><i></i></span><span class="slbl">Menu</span></button>
-  <button class="nav on" data-view="dash" title="Bot Calls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Bot Calls</span></button><button class="nav" data-view="journal" title="P&L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>P&amp;L / Journal</span></button><button class="nav" data-view="paper" title="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Paper</span></button><button class="nav" id="navMore" aria-expanded="false" title="More: Scanner, Backtests, Swing, Whale watch, Callers &amp; alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg><span>More</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="moreg" id="moreGroup"><button class="nav" data-view="scanner" title="Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg><span>Scanner</span></button><button class="nav" data-view="backtest" title="Backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M17 3h4v4"/></svg><span>Backtests</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="whale" title="Whale watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c3 5 13 5 17-1-2 0-3-1-3-3 2-1 3-3 3-5-3 2-6 2-8 4-4-1-8 0-9 5z"/></svg><span>Whale watch</span></button><button class="nav" data-view="callers" title="Callers & alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Callers &amp; alerts</span></button></div>
-  <div class="sgrow"></div>
-  <button class="nav" id="navHealth" title="Health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span>Health</span></button>
+  <button class="nav on" data-view="dash" title="Bot calls, whales and tweets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Bot calls</span></button><button class="nav" data-view="swing" title="Swing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Swing</span></button><button class="nav" data-view="paper" title="Paper trading and backtests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span id="tabPaper">Paper &amp; Backtests</span></button><button class="nav" data-view="journal" title="P&amp;L / Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span id="tabJournal">P&amp;L / Journal</span></button><div class="sgrow"></div>
+<button class="nav" data-view="ext" title="Extension: download, pairing code, alert sounds, install steps"><i class="extico"><svg class="detect" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#bdbdbd" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Callout Master: detective outline - hat, glasses, suit and tie. No face, no body. -->
+  <!-- fedora: soft brim, rounded crown with a pinched top, curved band -->
+  <path d="M12 38 C34 47 94 47 116 38"/>
+  <path d="M31 40 C31 30 32 20 37 15 C45 9 55 10 64 14 C73 10 83 9 91 15 C96 20 97 30 97 40"/>
+  <path d="M33 30 C50 36 78 36 95 30"/>
+  <!-- sunglasses: two smooth, slightly tapered lenses (filled), bridge and arms -->
+  <path d="M33 50 C40 48.5 52 48.5 58.5 50.5 C58.5 57 55.5 63.5 47.5 63.5 C39.5 63.5 34.5 58 33 50 Z" fill="#bdbdbd"/>
+  <path d="M95 50 C88 48.5 76 48.5 69.5 50.5 C69.5 57 72.5 63.5 80.5 63.5 C88.5 63.5 93.5 58 95 50 Z" fill="#bdbdbd"/>
+  <path d="M58.5 50.5 C61.5 48.6 66.5 48.6 69.5 50.5"/>
+  <path d="M33 50 C31 49.4 29 49.2 27 49.4"/><path d="M95 50 C97 49.4 99 49.2 101 49.4"/>
+  <!-- shoulders -->
+  <path d="M8 128 C9 110 20 100 36 97.5 C41 96.7 45 95.8 48 95"/>
+  <path d="M120 128 C119 110 108 100 92 97.5 C87 96.7 83 95.8 80 95"/>
+  <!-- tie: rounded knot, slightly flared blade tucked under the blazer -->
+  <path d="M60.5 96 C62.5 95 65.5 95 67.5 96 C67 98.5 66.5 100.5 65.8 102 L62.2 102 C61.5 100.5 61 98.5 60.5 96 Z"/>
+  <path d="M62.2 102 C61.4 106 60.6 110 59.7 114"/>
+  <path d="M65.8 102 C66.6 106 67.4 110 68.3 114"/>
+  <!-- lapels: gently curved V closing over the tie -->
+  <path d="M48 95 C53 104 58.5 113 64 122 C69.5 113 75 104 80 95"/>
+</svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4.5a2.2 2.2 0 1 1 4.6 0H17v4.4a2.2 2.2 0 1 1 0 4.6V21H4z"/></svg></i><span>Extension</span></button>
+  <button class="nav navicon" id="navHealth" title="Health: errors, warnings and suggestions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span>Health</span></button>
   <button class="nav" id="navSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 </nav>
 <div id="content">
@@ -624,29 +677,38 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 </div>
 <main id="pulse">
   <div id="vipBox"></div>
-  <section><h2 data-help="sec.calls"><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="morning" id="morning" hidden></div><div class="list" id="callouts"></div></section>
+  <div class="weekstrip" id="weekStrip" data-help="sec.week"></div>
+  <div id="setupBox"></div>
+  <section><h2 data-help="sec.calls"><span class="ct">Bot calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="morning" id="morning" hidden></div><div class="list" id="callouts"></div></section>
+  <section id="feedSec"><h2 data-help="sec.feed"><span class="ct">Whales &amp; tweets</span><span id="feedN"></span><span class="feedfilter" id="feedFilter"><button type="button" data-kind="all" class="on">All</button><button type="button" data-kind="whales">Whales</button><button type="button" data-kind="vip">VIP tweets</button><button type="button" data-kind="callers">Callers</button></span></h2><div class="list" id="feedList"></div></section>
 </main>
-<main id="scanner" class="off">
-  <section><h2 data-help="sec.newpairs"><span class="ct">New Pairs</span><span id="radarN"></span><input class="colq" data-col="new" placeholder="Search by ticker or name"></h2><div class="list" id="pnew"></div></section>
-  <section><h2 data-help="sec.finalstretch"><span class="ct">Final Stretch</span><span id="nearN"></span><input class="colq" data-col="near" placeholder="Search by ticker or name"></h2><div class="list" id="pnear"></div></section>
-  <section><h2 data-help="sec.migrated"><span class="ct">Migrated</span><span id="migN"></span><input class="colq" data-col="mig" placeholder="Search by ticker or name"></h2><div class="list" id="pmig"></div></section>
-</main>
-<div id="callersView" class="pview">
-  <div class="jbar"><h2 data-help="sec.callers">Callers &amp; alerts</h2><span class="m" id="xN"></span></div>
-  <div class="cgrid"><div><h3 data-help="sec.leaders">Leaderboards</h3><div id="board"></div><h3 data-help="sec.caller_posts">Caller posts</h3><div class="list" id="tweets"></div></div>
-  <div><h3 data-help="sec.alerts_log">Every alert the bot sent</h3><div class="list" id="log"></div></div></div>
-</div>
-<div id="backtestView" class="pview">
-  <div class="jbar"><h2 data-help="topic.backtests">Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
-    <button id="btRun" type="button">Run a backtest now</button><button id="btUndo" type="button">Undo the last change</button></div>
-  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Every 6 hours the bot also trains on its own closed calls (which calls to skip, when to sell, missed coins) and then backtests the whole bot - old settings vs new together, on the newest calls. If the new settings do worse together they are rolled back automatically. Each change is announced and can be undone here.</div>
-  <div class="scorecard" id="scoreBox"><h3 data-help="sec.scorecard">Is the bot getting better?</h3><svg id="scoreChart" style="display:none" viewBox="0 0 900 240" role="img" aria-label="Average result of the bot calls after each training run"></svg><div class="m" id="scoreNote"></div></div>
-  <div id="btRuns"></div>
-</div>
-<div id="whaleView" class="pview">
-  <div class="jbar"><h2 data-help="sec.whale">Whale watch: celebrity posts → new coins</h2><span class="m" id="whaleNote"></span></div>
-  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every new post from the accounts below is read for words a coin could be named after. For 30 minutes the app hunts DexScreener for coins with those names created after the post, and alerts the first one with real trading — with the post attached, to your phone even in Paper mode. The paper account buys it at half size with its own exit plan: sell 50% at +100%, 25% at +300%, the rest rides a 25% trailing stop; stop −35%; max 3 hours. Bots buy these within seconds and most of these coins die within the hour — the Paper tab shows whether the runners pay for the rest.</div>
-  <div class="list" id="whaleList" style="overflow:visible"></div>
+<div id="extView" class="pview">
+  <div class="jbar"><h2 data-help="sec.extension">Browser extension</h2><span class="m" id="extNote"></span></div>
+  <div class="extgrid">
+    <section class="extcard"><h3 data-help="ext.download">1. Download</h3>
+      <div class="m">The extension shows the bot's calls next to the charts and lets you mark a call dismissed or sold.</div>
+      <div class="extbtns"><a id="extZip" class="btnlike" download="callout-master-extension.zip" href="#">Download extension (.zip)</a></div>
+      <div class="m">Or load it unpacked from: <code id="extPath">…</code></div>
+    </section>
+    <section class="extcard"><h3 data-help="ext.pairing">2. Pairing code</h3>
+      <div class="m">Paste this code into the extension's options once. Reset it if it leaked: the old code stops working.</div>
+      <div class="codebox"><code id="extCode">••••••••••••</code></div>
+      <div class="extbtns"><button id="extShow" type="button">Show</button><button id="extReset" type="button">Reset code</button></div>
+      <div class="m" id="extPaired"></div>
+    </section>
+    <section class="extcard"><h3 data-help="ext.sounds">3. Alert sounds (optional)</h3>
+      <div class="m">Your own sound for each slot: mp3, wav or ogg, up to 1 MB. Without one, the built-in sound plays.</div>
+      <div id="soundRows"></div>
+    </section>
+    <section class="extcard"><h3 data-help="ext.install">4. Install step by step</h3>
+      <ol class="steps">
+        <li>Download the zip above and unzip it into a folder you keep (or use the folder path shown).</li>
+        <li>In Chrome or Edge, open the extensions page and switch on Developer mode.</li>
+        <li>Press "Load unpacked" and choose that folder.</li>
+        <li>Open the extension's options and paste the pairing code from step 2.</li>
+      </ol>
+    </section>
+  </div>
 </div>
 <div id="swingView" class="pview">
   <div class="jbar"><h2 data-help="sec.swing">Swing trades: coins to hold for hours to days</h2></div>
@@ -678,6 +740,13 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
   <table class="trades"><thead><tr><th>Coin</th><th>Bought</th><th>Cost</th><th>Held</th><th>Value now</th><th>P&amp;L</th></tr></thead><tbody id="paperOpen"></tbody></table>
   <h3 style="padding:14px 0 4px" data-help="sec.fills">Every fill</h3>
   <table class="trades"><thead><tr><th>Time</th><th>Coin</th><th>Side</th><th>Why</th><th>Market price</th><th>Moved while reacting</th><th>USD</th><th>Fees</th><th>Impact</th></tr></thead><tbody id="paperFills"></tbody></table>
+<div id="backtestView" class="btsec" style="margin-top:22px">
+  <div class="jbar"><h2 data-help="topic.backtests">Backtests &amp; auto-improve</h2><span class="m" id="btNote"></span>
+    <button id="btRun" type="button">Run a backtest now</button><button id="btUndo" type="button">Undo the last change</button></div>
+  <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every day the app downloads fresh 15-minute charts and tests the swing rules against variations in a $100 account at $25 a trade, fees included. Variations are chosen on the older part of the charts; one is only adopted if it then beats the current rules on the newer part it never saw. Every 6 hours the bot also trains on its own closed calls (which calls to skip, when to sell, missed coins) and then backtests the whole bot - old settings vs new together, on the newest calls. If the new settings do worse together they are rolled back automatically. Each change is announced and can be undone here.</div>
+  <div class="scorecard" id="scoreBox"><h3 data-help="sec.scorecard">Is the bot getting better?</h3><svg id="scoreChart" style="display:none" viewBox="0 0 900 240" role="img" aria-label="Average result of the bot calls after each training run"></svg><div class="m" id="scoreNote"></div></div>
+  <div id="btRuns"></div>
+</div>
 </div>
 <div id="journal">
   <div class="pnl">
@@ -740,8 +809,6 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 <dialog id="coinDlg" onclose="stopReplay()"><div id="cvBody"></div></dialog>
 <dialog id="dlg"><h2>Settings</h2>
   <div class="more">
-    <div class="morelbl views" data-help="sec.settings_views">Views</div>
-  <div class="tabs viewtabs"><button id="tabDash" class="on">Dashboard</button><button id="tabJournal">Journal</button><button id="tabPaper">Paper</button><button id="tabWhale">🐋 Whale</button><button id="tabSwing">📈 Swing</button></div>
     <div class="morelbl" data-help="sec.updates">Updates</div>
     <div class="moretools"><span class="m" id="updState" style="flex:1"></span><button id="updCheck" type="button">Check for updates now</button></div>
     <div class="morelbl" data-help="sec.tools">Tools</div>
@@ -749,66 +816,98 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
       <input id="add" data-help="tool.watch" placeholder="Paste a contract address to watch">
       <button id="addBtn">Watch</button>
       <label data-help="tool.sound"><input type="checkbox" id="sound" checked> Sound</label>
+      <button id="showChecklist" type="button" data-help="btn.checklist_show">Setup checklist</button>
       <button id="healthBtn" title="Health, suggestions and the report for Claude"><span id="hdot">●</span> Health</button>
     </div>
   </div>
   <form id="form" method="dialog">
-    <label data-help="set.discord_webhook_url">Discord webhook URL<input name="discord_webhook_url"></label>
-    <div class="grid2">
-      <label data-help="set.telegram_bot_token">Telegram bot token<input name="telegram_bot_token"></label>
-      <label data-help="set.telegram_chat_id">Telegram chat ID<input name="telegram_chat_id"></label>
+    <h2 data-help="sec.wallet">Wallet</h2>
+    <div class="walletbox">
+<label data-help="set.wallets">Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
+      <div class="walletbtns"><button type="button" id="connectPhantom" data-help="btn.connect">Connect Phantom</button></div>
+      <div class="walletlist" id="walletList"></div>
     </div>
-    <label data-help="set.tg_channels">Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
-    <label data-help="set.celeb_channels">Celebrity channels for Whale watch (public Telegram mirrors, comma separated)<input name="celeb_channels"></label>
-    <label data-help="set.celeb_alerts_always"><input type="checkbox" name="celeb_alerts_always" style="width:auto"> Send Whale alerts to my phone even in Paper mode</label>
-    <label data-help="set.vip_alarm"><input type="checkbox" name="vip_alarm" style="width:auto"> VIP tweet alarm: siren, spoken line and a red banner for any new post from the VIP accounts (to your phone too in Real mode)</label>
-    <label data-help="set.vip_accounts">VIP accounts (comma separated, no @; any new post from them alarms; needs the X token below)<input name="vip_accounts"></label>
-    <label data-help="set.x_accounts">X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
-    <label data-help="set.x_bearer_token">X API bearer token (optional)<input name="x_bearer_token"></label>
+    <h2 data-help="sec.stake">Stake</h2>
+<div class="grid2">
+<label data-help="set.trade_usd">Size per trade in USD — paper buys and the SIZE on alerts (0 = size by bankroll and risk below)<input name="trade_usd" type="number" min="0" step="1"></label>
+<label data-help="set.bankroll_usd">Bankroll in USD (only used when size per trade is 0)<input name="bankroll_usd" type="number" min="0"></label>
+<label data-help="set.risk_per_trade_pct">Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
+<label data-help="set.one_coin_at_a_time"><input type="checkbox" name="one_coin_at_a_time" style="width:auto"> One coin at a time: while you are in a trade, other calls are tracked quietly (no alerts, no sound)</label>
+</div>
+    <h2 data-help="sec.alerts_s">Alerts</h2>
+<label data-help="set.discord_webhook_url">Discord webhook URL<input name="discord_webhook_url"></label>
+<div class="grid2">
+<label data-help="set.telegram_chat_id">Telegram chat ID<input name="telegram_chat_id"></label>
+<label data-help="set.speak_alerts"><input type="checkbox" name="speak_alerts" style="width:auto"> Say "Buy &lt;coin&gt;" / "Sell &lt;coin&gt;" out loud</label>
+<label data-help="set.celeb_alerts_always"><input type="checkbox" name="celeb_alerts_always" style="width:auto"> Send Whale alerts to my phone even in Paper mode</label>
+<label data-help="set.vip_alarm"><input type="checkbox" name="vip_alarm" style="width:auto"> VIP tweet alarm: siren, spoken line and a red banner for any new post from the VIP accounts (to your phone too in Real mode)</label>
+<label data-help="set.summary_hour">Daily summary at hour (0–23, -1 = off)<input name="summary_hour" type="number" min="-1" max="23"></label>
+<label data-help="set.terminal_url">Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
+</div>
+    <h2 data-help="sec.keys">Keys</h2>
+<div class="grid2">
+<label data-help="set.telegram_bot_token">Telegram bot token<input name="telegram_bot_token"></label>
+<label data-help="set.x_bearer_token">X API bearer token (optional)<input name="x_bearer_token"></label>
+<label data-help="set.solana_rpc">Solana RPC URL (a free Helius URL is faster than the public one)<input name="solana_rpc"></label>
+</div>
+    <h2 data-help="sec.overnight_s">Overnight</h2>
     <div class="grid2">
-      <label data-help="set.x_min_mentions">Callers needed before a coin is watched<input name="x_min_mentions" type="number" min="1"></label>
-      <label data-help="set.callout_score">Callout score (0–100)<input name="callout_score" type="number" min="0" max="100"></label>
-      <label data-help="set.migration_min_score">Fresh-migration callout score<input name="migration_min_score" type="number" min="0" max="100"></label>
-      <label data-help="set.near_migration_pct">About-to-migrate alert at (% of curve)<input name="near_migration_pct" type="number" min="50" max="100"></label>
-      <label data-help="set.min_liquidity_usd">Minimum liquidity (USD)<input name="min_liquidity_usd" type="number" min="0"></label>
-      <label data-help="set.rug_mode">Coins RugCheck marks dangerous<select name="rug_mode"><option value="flag">Call out as HIGH RISK</option><option value="reject">Never call out</option></select></label>
-      <label data-help="set.take_profit_pct">Sell target (%)<input name="take_profit_pct" type="number" min="1"></label>
-      <label data-help="set.stop_loss_pct">Stop loss (%)<input name="stop_loss_pct" type="number" max="-1"></label>
-      <label data-help="set.trail_arm_pct">Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
-      <label data-help="set.trail_drop_pct">Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
-      <label data-help="set.trims">Trims (gain%:sell% of position, comma separated; empty = sell all at target)<input name="trims"></label>
-      <label data-help="set.paper_unlimited"><input type="checkbox" name="paper_unlimited" style="width:auto"> Unlimited paper balance (take every call, see total profit)</label>
-      <label data-help="set.paper_start_usd">Paper: starting balance (USD, used on reset)<input name="paper_start_usd" type="number" min="1"></label>
-      <label data-help="set.paper_buy_delay_s">Paper: your reaction time to buy (seconds)<input name="paper_buy_delay_s" type="number" min="0"></label>
-      <label data-help="set.paper_sell_delay_s">Paper: your reaction time to sell (seconds)<input name="paper_sell_delay_s" type="number" min="0"></label>
-      <label data-help="set.paper_fee_pct">Paper: platform fee per side (%)<input name="paper_fee_pct" type="number" min="0" step="0.1"></label>
-      <label data-help="set.paper_tx_fee_usd">Paper: network fee per transaction (USD)<input name="paper_tx_fee_usd" type="number" min="0" step="0.01"></label>
-      <label data-help="set.track_hours">Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
+<label data-help="topic.overnight"><input type="checkbox" id="nightToggle" style="width:auto"> Overnight mode now: paper only, stops at the wake time</label>
+<label data-help="set.overnight_wake">Overnight wake time (stops by itself)<input name="overnight_wake" type="time"></label>
+<label data-help="set.overnight_mute"><input type="checkbox" name="overnight_mute" style="width:auto"> Mute sounds during overnight mode (the VIP siren still sounds)</label>
     </div>
-    <h2 style="margin-top:16px" data-help="sec.money">Your money</h2>
-    <div class="grid2">
-      <label data-help="topic.overnight"><input type="checkbox" id="nightToggle" style="width:auto"> Overnight mode now: paper only, stops at the wake time</label>
-      <label data-help="set.overnight_wake">Overnight wake time (stops by itself)<input name="overnight_wake" type="time"></label>
-      <label data-help="set.overnight_mute"><input type="checkbox" name="overnight_mute" style="width:auto"> Mute sounds during overnight mode (the VIP siren still sounds)</label>
-      <label data-help="set.one_coin_at_a_time"><input type="checkbox" name="one_coin_at_a_time" style="width:auto"> One coin at a time: while you are in a trade, other calls are tracked quietly (no alerts, no sound)</label>
-      <label data-help="set.speak_alerts"><input type="checkbox" name="speak_alerts" style="width:auto"> Say "Buy &lt;coin&gt;" / "Sell &lt;coin&gt;" out loud</label>
-      <label data-help="set.autotune_on"><input type="checkbox" name="autotune_on" style="width:auto"> Auto-improve: backtest the swing rules every day and keep a better set when it proves itself</label>
-      <label data-help="set.trade_usd">Size per trade in USD — paper buys and the SIZE on alerts (0 = size by bankroll and risk below)<input name="trade_usd" type="number" min="0" step="1"></label>
-      <label data-help="set.bankroll_usd">Bankroll in USD (only used when size per trade is 0)<input name="bankroll_usd" type="number" min="0"></label>
-      <label data-help="set.risk_per_trade_pct">Risk per trade (% of bankroll lost at the stop)<input name="risk_per_trade_pct" type="number" min="0.1" step="0.5"></label>
-      <label data-help="set.guard_losses_in_row">Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
-      <label data-help="set.guard_day_loss_pct">Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
-      <label data-help="set.guard_on"><input type="checkbox" name="guard_on" style="width:auto"> Loss guard in Real mode (pauses BUY alerts after a losing streak)</label>
-      <label data-help="set.guard_in_paper"><input type="checkbox" name="guard_in_paper" style="width:auto"> Loss guard in Paper mode too (off = paper tests every signal)</label>
-      <label data-help="set.summary_hour">Daily summary at hour (0–23, -1 = off)<input name="summary_hour" type="number" min="-1" max="23"></label>
-      <label data-help="set.max_top10_pct">Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
+    <h2 data-help="sec.watcher">Watcher</h2>
+    <div class="watchbox">
+<label data-help="set.watcher_rpc_ws">Chain watcher websocket (a Helius URL with your key; kept on this computer only)<span class="pwrow"><input name="watcher_rpc_ws" type="password" autocomplete="off"><button type="button" id="watchShow">Show</button></span></label>
+      <div class="m" id="watchStatus"></div>
     </div>
-    <label data-help="set.wallets">Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
-    <label data-help="set.traders">Traders to follow (e.g. FOMO traders) — Name:WalletAddress, comma separated. Public address only. Their buys alert you once they are proven winners<input name="traders"></label>
-    <label data-help="set.trader_min_trades">Trader needs this many closed trades before alerting<input name="trader_min_trades" type="number" min="1"></label>
-    <label data-help="set.trader_min_win_rate">…and at least this win rate (%)<input name="trader_min_win_rate" type="number" min="0" max="100"></label>
-    <label data-help="set.solana_rpc">Solana RPC URL (a free Helius URL is faster than the public one)<input name="solana_rpc"></label>
-    <label data-help="set.terminal_url">Trade link for Solana coins ({pair} or {address})<input name="terminal_url"></label>
+    <h2 data-help="sec.callers_s">Callers &amp; alerts <span class="m" id="xN"></span></h2>
+<div class="grid2">
+<label data-help="set.tg_channels">Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
+<label data-help="set.celeb_channels">Celebrity channels for Whale watch (public Telegram mirrors, comma separated)<input name="celeb_channels"></label>
+<label data-help="set.vip_accounts">VIP accounts (comma separated, no @; any new post from them alarms; needs the X token below)<input name="vip_accounts"></label>
+<label data-help="set.x_accounts">X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
+<label data-help="set.traders">Traders to follow (e.g. FOMO traders) — Name:WalletAddress, comma separated. Public address only. Their buys alert you once they are proven winners<input name="traders"></label>
+</div>
+    <div class="cgrid"><div><h3 data-help="sec.leaders">Leaderboards</h3><div id="board"></div></div>
+    <div><h3 data-help="sec.alerts_log">Every alert the bot sent</h3><div class="list" id="log"></div></div></div>
+    <details class="advanced" id="advanced">
+      <summary data-help="sec.advanced">Advanced: the settings the learners tune, the paper rules and the sell rules</summary>
+<div class="grid2">
+<label data-help="set.callout_score">Callout score (0–100)<input name="callout_score" type="number" min="0" max="100"></label>
+<label data-help="set.migration_min_score">Fresh-migration callout score<input name="migration_min_score" type="number" min="0" max="100"></label>
+<label data-help="set.near_migration_pct">About-to-migrate alert at (% of curve)<input name="near_migration_pct" type="number" min="50" max="100"></label>
+<label data-help="set.min_liquidity_usd">Minimum liquidity (USD)<input name="min_liquidity_usd" type="number" min="0"></label>
+<label data-help="set.rug_mode">Coins RugCheck marks dangerous<select name="rug_mode"><option value="flag">Call out as HIGH RISK</option><option value="reject">Never call out</option></select></label>
+<label data-help="set.take_profit_pct">Sell target (%)<input name="take_profit_pct" type="number" min="1"></label>
+<label data-help="set.stop_loss_pct">Stop loss (%)<input name="stop_loss_pct" type="number" max="-1"></label>
+<label data-help="set.trail_arm_pct">Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
+<label data-help="set.trail_drop_pct">Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
+<label data-help="set.trims">Trims (gain%:sell% of position, comma separated; empty = sell all at target)<input name="trims"></label>
+<label data-help="set.track_hours">Max hold (hours)<input name="track_hours" type="number" min="0.1" step="0.25"></label>
+<label data-help="set.x_min_mentions">Callers needed before a coin is watched<input name="x_min_mentions" type="number" min="1"></label>
+<label data-help="set.max_top10_pct">Flag HIGH RISK when top 10 wallets hold (%)<input name="max_top10_pct" type="number" min="10" max="100"></label>
+<label data-help="set.trader_min_trades">Trader needs this many closed trades before alerting<input name="trader_min_trades" type="number" min="1"></label>
+<label data-help="set.trader_min_win_rate">…and at least this win rate (%)<input name="trader_min_win_rate" type="number" min="0" max="100"></label>
+<label data-help="set.autotune_on"><input type="checkbox" name="autotune_on" style="width:auto"> Auto-improve: backtest the swing rules every day and keep a better set when it proves itself</label>
+</div>
+      <h3 data-help="sec.guards">Loss guard</h3>
+<div class="grid2">
+<label data-help="set.guard_losses_in_row">Loss guard: pause after this many losses in a row (0 = off)<input name="guard_losses_in_row" type="number" min="0"></label>
+<label data-help="set.guard_day_loss_pct">Loss guard: pause if signals lose this % in 24h (0 = off)<input name="guard_day_loss_pct" type="number" min="0"></label>
+<label data-help="set.guard_on"><input type="checkbox" name="guard_on" style="width:auto"> Loss guard in Real mode (pauses BUY alerts after a losing streak)</label>
+<label data-help="set.guard_in_paper"><input type="checkbox" name="guard_in_paper" style="width:auto"> Loss guard in Paper mode too (off = paper tests every signal)</label>
+</div>
+      <h3 data-help="sec.paper_account">Paper account</h3>
+<div class="grid2">
+<label data-help="set.paper_unlimited"><input type="checkbox" name="paper_unlimited" style="width:auto"> Unlimited paper balance (take every call, see total profit)</label>
+<label data-help="set.paper_start_usd">Paper: starting balance (USD, used on reset)<input name="paper_start_usd" type="number" min="1"></label>
+<label data-help="set.paper_buy_delay_s">Paper: your reaction time to buy (seconds)<input name="paper_buy_delay_s" type="number" min="0"></label>
+<label data-help="set.paper_sell_delay_s">Paper: your reaction time to sell (seconds)<input name="paper_sell_delay_s" type="number" min="0"></label>
+<label data-help="set.paper_fee_pct">Paper: platform fee per side (%)<input name="paper_fee_pct" type="number" min="0" step="0.1"></label>
+<label data-help="set.paper_tx_fee_usd">Paper: network fee per transaction (USD)<input name="paper_tx_fee_usd" type="number" min="0" step="0.01"></label>
+</div>
+    </details>
     <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
   </form>
 </dialog>
@@ -973,7 +1072,14 @@ function links(row, o) {
   const copy = el("button", "", "Copy CA"); copy.onclick = ev => { ev.stopPropagation(); navigator.clipboard.writeText(o.address); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy CA", 1200); };
   box.append(copy); row.append(box);
 }
+// Each list is redrawn only when what it shows changed (the page asks for the state every 3 seconds).
+// The signature holds the rows plus the globals the rows are drawn from.
+const drawn = {};
+function viewSig() { return JSON.stringify([[...taken], plan, termUrl, lastFocus, seenCoins ? seenCoins.size : 0]); }
 function fill(id, items, make, emptyText) {
+  const sig = JSON.stringify([items, emptyText]) + "|" + viewSig();
+  if (drawn[id] === sig) return;
+  drawn[id] = sig;
   const box = $(id), top = box.scrollTop; box.replaceChildren();
   if (!items.length) box.append(el("div", "empty", emptyText));
   for (const it of items) box.append(make(it));
@@ -1111,18 +1217,6 @@ function mvLines(o) {
     tx.title = buys + " buys / " + sells + " sells"; out.push(tx);
   }
   return out;
-}
-function radarRow(r) {
-  const badges = [catBadge(r.category)];
-  if (r.risky) badges.push(badge("HIGH RISK", "risk"));
-  if (r.level) badges.push(badge(r.level.replace("HIGH RISK ", ""), "call"));
-  const chips = [chip((r.c5 >= 0 ? "+" : "") + r.c5.toFixed(0) + "%", r.c5 > 0 ? "g" : r.c5 < 0 ? "r" : "", "price change, 5 minutes", "clock"),
-                 chip((r.c1h >= 0 ? "+" : "") + r.c1h.toFixed(0) + "%", r.c1h > 0 ? "g" : r.c1h < 0 ? "r" : "", "price change, 1 hour", "swap"),
-                 chip(money(r.liq), r.mcap && r.liq / r.mcap < 0.05 ? "r" : "", "pool liquidity", "drop")];
-  if (r.top10_pct != null) chips.push(chip(Math.round(r.top10_pct) + "%", r.top10_pct >= 30 ? "r" : "g", "share held by the 10 biggest wallets", "crown"));
-  if (r.mentions) chips.push(chip("×" + r.mentions, "a", "callers who posted it", "people"));
-  chips.push(chip(String(Math.round(r.score)), r.score >= 65 ? "g" : r.score >= 45 ? "a" : "", "bot score (calls at 65)", "target"));
-  return coinCard(r, {ring: r.level ? "call" : r.risky ? "risk" : "", badges, chips, right: mvLines(r)});
 }
 function calloutRow(c) {
   const now = c.status === "open" ? (c.last_price / c.entry_price - 1) * 100 : c.result_pct;
@@ -1285,18 +1379,6 @@ function drawCoinChart(cvs, o, trades, k) {
   g.fillText(new Date(win[0][0] * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}), x0, H - 6);
   for (const r of document.querySelectorAll(".cv-cols .ev")) r.classList.toggle("lit", +r.dataset.t <= tNow && +r.dataset.t > tNow - 3600);
 }
-function nearRow(p) {
-  const o = {...p, address: p.address, pair: p.pool, chain: "solana", age_h: null};
-  const chips = [chip("curve ~" + p.progress.toFixed(0) + "%", p.progress >= 85 ? "g" : "a", "estimated bonding-curve progress"),
-                 chip("1h vol " + money(p.v1h)), chip("▲" + p.buys1h + " ▼" + p.sells1h, p.buys1h >= p.sells1h ? "g" : "r")];
-  return coinCard(o, {ring: p.progress >= 85 ? "call" : "", badges: [badge("pump.fun", "BONDING")], chips, right: mvLines(o)});
-}
-function migRow(m) {
-  const o = {...m, age_h: m.age_min != null ? m.age_min / 60 : null};
-  const chips = [chip("seen " + ago(m.time)), chip("liq " + money(m.liq), m.mcap && m.liq / m.mcap < 0.05 ? "r" : "")];
-  if (m.note) chips.push(chip(m.note, m.note.startsWith("score") ? "a" : "r"));
-  return coinCard(o, {badges: [badge(m.dex, "MIGRATED")], chips, right: mvLines(o)});
-}
 function tweetRow(t) {
   const row = el("div", "row"), top = el("div", "top");
   top.append(el("span", "sym", (t.source === "telegram" ? "" : "@") + t.user), badge(t.source === "telegram" ? "Telegram" : "X", "chain"), el("span", "score", t.time ? new Date(t.time).toLocaleTimeString() : ""));
@@ -1361,37 +1443,40 @@ function render(s) {
   if (s.whale) {
     whale = s.whale;
     const found = whale.reduce((n, p) => n + p.matches.length, 0);
-    $("tabWhale").textContent = "🐋 Whale" + (found ? " (" + found + ")" : "");
     if (whaleSeen !== null && found > whaleSeen && $("sound").checked && !(night && night.on && night.mute)) beep();
     whaleSeen = found;
-    if (view === "whale") renderWhale();
   }
   if (s.health) {
     const hd = $("hdot"); hd.className = s.health.errors_1h ? "bad" : s.health.problems_1h > 20 ? "warn" : "";
     $("healthBtn").title = s.health.errors_1h + " errors and " + s.health.problems_1h + " warnings in the last hour" + (s.health.suggestions ? " · " + s.health.suggestions + " suggestion(s)" : "");
     $("healthBtn").lastChild.textContent = " Health" + (s.health.suggestions ? " (" + s.health.suggestions + ")" : "");
   }
-  if (s.paper) $("tabPaper").textContent = "Paper " + usd(s.paper.equity_usd) + (s.paper.pending ? " · " + s.paper.pending + " pending" : "");
   $("tabJournal").textContent = "P&L / Journal" + (s.pnl_to_check ? " (" + s.pnl_to_check + " to check)" : "");
   $("ver").textContent = "v" + s.version;
   const stale = s.updated && Date.now()/1000 - s.updated > 120;
   $("status").className = stale ? "stale" : "";
   $("status").textContent = !s.updated ? "First scan running…" : (stale ? "No update for " + ago(s.updated).replace(" ago", "") + " — check your connection · " : "Updated " + ago(s.updated) + " · ") + "watching " + s.watching + " coins";
   if (s.mood && s.mood.label) { const mc = $("moodChip"); mc.style.display = ""; mc.textContent = "Market: " + s.mood.label; mc.className = "chip" + (s.mood.label === "risk-off" ? " on" : ""); }
-  const stats = $("stats"); stats.replaceChildren(statChip("ALL SIGNALS", s.stats.all));
-  for (const [k, v] of Object.entries(s.stats.by_type)) stats.append(statChip(k, v));
-  if (s.stats.by_risk.high_risk) stats.append(statChip("HIGH RISK", s.stats.by_risk.high_risk));
+  if (JSON.stringify(s.stats) !== drawn.stats) {
+    drawn.stats = JSON.stringify(s.stats);
+    const stats = $("stats"); stats.replaceChildren(statChip("ALL SIGNALS", s.stats.all));
+    for (const [k, v] of Object.entries(s.stats.by_type)) stats.append(statChip(k, v));
+    if (s.stats.by_risk.high_risk) stats.append(statChip("HIGH RISK", s.stats.by_risk.high_risk));
+  }
   const ban = $("banner"), g = s.guard || {}, w = s.wallets || {};
   if (g.paused_until) { ban.className = "on guard"; ban.textContent = "⛔ Loss guard: " + g.reason + ". BUY alerts paused until " + new Date(g.paused_until * 1000).toLocaleTimeString() + ". Sell alerts keep running."; }
   else if (w.error) { ban.className = "on warn"; ban.textContent = "Wallet watch: " + w.error; }
   else { ban.className = ""; ban.textContent = ""; }
-  const board = $("board"); board.replaceChildren();
-  const callers = Object.entries(s.stats.by_caller || {}).filter(([, v]) => v.closed).sort((a, b) => b[1].avg_result_pct - a[1].avg_result_pct);
+  const boardSig = JSON.stringify([s.stats.by_caller, s.traders]);
+  const redrawBoard = boardSig !== drawn.board;
+  drawn.board = boardSig;
+  const board = $("board"); if (redrawBoard) board.replaceChildren();
+  const callers = redrawBoard ? Object.entries(s.stats.by_caller || {}).filter(([, v]) => v.closed).sort((a, b) => b[1].avg_result_pct - a[1].avg_result_pct) : [];
   if (callers.length) {
     board.append(el("h3", "", "Caller leaderboard"));
     for (const [name, v] of callers.slice(0, 8)) { const r = el("div", "board"); r.append(el("span", "", name.replace("tg:", "") + " · " + v.closed + " closed · " + v.win_rate_pct + "% win"), pctSpan(v.avg_result_pct)); board.append(r); }
   }
-  if ((s.traders || []).length) {
+  if (redrawBoard && (s.traders || []).length) {
     board.append(el("h3", "", "Traders you follow"));
     for (const t of s.traders) {
       const r = el("div", "board");
@@ -1407,16 +1492,7 @@ function render(s) {
   else ub.style.display = "none";
   const us = $("updState");
   if (us) us.textContent = "You have v" + (u.current || "?") + ". " + (u.ready ? "Update " + u.latest + " is downloaded and ready." : u.latest && u.latest.replace(/^v/, "") !== u.current ? "Newest release: " + u.latest + (u.installable ? " (downloading…)" : "") : u.checked_at ? "Up to date (checked " + ago(u.checked_at) + ")." : "Checking soon…") + (u.error ? " " + u.error : "");
-  const fresh = s.radar.filter(r => r.category !== "MIGRATED").sort((a, b) => a.age_h - b.age_h);
-  const migRadar = s.radar.filter(r => r.category === "MIGRATED");
-  const inRadar = new Set(migRadar.map(r => r.address));
-  const migrated = [...migRadar.map(r => ({kind: "radar", o: r})), ...s.migrations.filter(m => !inRadar.has(m.address)).map(m => ({kind: "mig", o: m}))]
-    .sort((a, b) => (a.o.age_h ?? (a.o.age_min || 0) / 60) - (b.o.age_h ?? (b.o.age_min || 0) / 60));
-  $("radarN").textContent = fresh.length; $("nearN").textContent = s.near.length; $("migN").textContent = migrated.length;
   $("calloutN").textContent = s.callouts.length;
-  fill("pnew", fresh.filter(o => matches("new", o)), radarRow, "No new pair passes the safety filters right now. New pools are scanned every minute.");
-  fill("pnear", s.near.filter(o => matches("near", o)), nearRow, "No pump.fun coin is past half of its bonding curve right now.");
-  fill("pmig", migrated.filter(x => matches("mig", x.o)), x => x.kind === "radar" ? radarRow(x.o) : migRow(x.o), "No fresh migrations yet.");
   fill("callouts", s.callouts.filter(o => matches("calls", o) && !(s.focus && o.id === s.focus.id)), calloutRow, "No calls yet. Each one shows its sell plan, and you get a SELL alert when it is time to get out.");
   const box = $("callouts");
   if (s.focus) {
@@ -1427,7 +1503,8 @@ function render(s) {
   }
   seenCoins = seenCoins === null ? nextSeen : new Set([...seenCoins, ...nextSeen]);
   const x = s.twitter; $("xN").textContent = x.enabled ? x.accounts + " followed" : "";
-  fill("tweets", s.tweets, tweetRow, x.error || (x.enabled ? "No new posts from your callers yet." : "Add the Telegram caller channels you follow in Settings (free). X accounts work too with an X API token."));
+  lastTweets = s.tweets || [];
+  renderFeed();
   fill("log", s.log, l => { const r = el("div", "row"); r.append(el("div", "sub", ago(l.time)), el("div", "log", l.text)); return r; }, "Alerts will be listed here.");
   const newest = s.log.length ? s.log[0].time : 0;
   if (seenAlerts !== null && newest > seenAlerts) {
@@ -1457,6 +1534,7 @@ $("add").onkeydown = e => { if (e.key === "Enter") $("addBtn").click(); };
 $("settingsBtn").onclick = async () => {
   const cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
   for (const f of $("form").elements) if (f.name) { if (f.type === "checkbox") f.checked = !!cfg[f.name]; else f.value = Array.isArray(cfg[f.name]) ? cfg[f.name].join(", ") : cfg[f.name]; }
+  appCfg = cfg; renderWallets(cfg.wallets || []); renderWatch(); renderChecklist();
   $("dlg").showModal();
 };
 $("cancel").onclick = () => $("dlg").close();
@@ -1467,34 +1545,29 @@ $("save").onclick = async () => {
 
 // ---------------- journal ----------------
 let jdata = null, view = "dash";
-const MORE_VIEWS = ["scanner", "backtest", "swing", "whale", "callers"];   // behind the sidebar's More toggle
-let setMoreOpen = () => {};
 const usd = n => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const cls = n => n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : "";
 function card(label, value, c, note) { const d = el("div", "card"); d.append(el("b", "", label), el("span", c || "", value)); if (note) d.append(el("small", "", note)); return d; }
 function showView(v) {
   $("backBtn").className = "back" + (v === "dash" ? "" : " on");
   if ($("dlg").open && v !== view) $("dlg").close();
-  view = v; $("tabDash").className = v === "dash" ? "on" : ""; $("tabJournal").className = v === "journal" ? "on" : "";
-  $("tabPaper").className = v === "paper" ? "on" : ""; $("paperView").className = "pview" + (v === "paper" ? " on" : "");
-  $("tabWhale").className = v === "whale" ? "on" : ""; $("whaleView").className = "pview" + (v === "whale" ? " on" : "");
-  $("tabSwing").className = v === "swing" ? "on" : ""; $("swingView").className = "pview" + (v === "swing" ? " on" : "");
-  if (MORE_VIEWS.includes(v)) setMoreOpen(true);   // a view behind More is never hidden from the user
+  view = v;
+  $("paperView").className = "pview" + (v === "paper" ? " on" : "");
+  $("swingView").className = "pview" + (v === "swing" ? " on" : "");
+  $("extView").className = "pview" + (v === "ext" ? " on" : "");
   if (v === "swing") renderSwing();
-  if (v === "whale") renderWhale();
-  if (v === "paper") loadPaper();
+  if (v === "paper") { loadPaper(); loadBacktests(); }
+  if (v === "ext") loadExt();
   $("nightWrap").hidden = v !== "dash";
-  $("pulse").className = v === "dash" ? "" : "off"; $("scanner").className = v === "scanner" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
-  $("callersView").className = "pview" + (v === "callers" ? " on" : "");
-  $("backtestView").className = "pview" + (v === "backtest" ? " on" : "");
-  if (v === "backtest") loadBacktests();
+  $("pulse").className = v === "dash" ? "" : "off";
+  $("journal").className = v === "journal" ? "on" : "";
   for (const b of document.querySelectorAll("#side .nav[data-view]")) b.classList.toggle("on", b.dataset.view === v);
   $("stats").style.display = "none";   // main screen = Paper/Real + callouts; results live in Paper and P&L
   if (v === "journal") loadJournal();
   if (v === "journal") loadPnl();
 }
 $("tabJournal").textContent = "P&L / Journal";
-$("backBtn").onclick = () => showView("dash"); $("tabDash").onclick = () => showView("dash"); $("tabJournal").onclick = () => showView("journal"); $("tabPaper").onclick = () => showView("paper"); $("tabWhale").onclick = () => showView("whale"); $("tabSwing").onclick = () => showView("swing");
+$("backBtn").onclick = () => showView("dash");
 let mode = "paper";
 function showMode(m) { mode = m; document.querySelectorAll("#modeSwitch button").forEach(b => b.className = b.dataset.mode === m ? (m === "real" ? "on real" : "on") : ""); }
 document.querySelectorAll("#modeSwitch button").forEach(b => b.onclick = async () => {
@@ -1604,7 +1677,7 @@ async function loadPnl() {
   if (!r.now) {
     $("pnlNow").textContent = "";
     const d = el("div", "period"); d.append(el("b", "", "Not tracking yet"),
-      el("small", "", "Add your wallet's public address in Settings → Your money. The app values it every 5 minutes; profit shows from then on."));
+      el("small", "", "Connect Phantom in Settings → Wallet (or add a public address there). The app values it every 5 minutes; profit shows from then on."));
     periods.append(d);
   } else {
     $("pnlNow").textContent = "Worth " + usd(r.now.total_usd) + " now · " + r.now.sol.toFixed(3) + " SOL @ " + usd(r.now.sol_price) + " + coins " + usd(r.now.tokens_usd) + " · tracking since " + new Date(r.now.since * 1000).toLocaleDateString();
@@ -1660,7 +1733,7 @@ function drawDays(days) {
     const r = mk("rect", {x: i * w + w * .15, width: w * .7, y: d.pnl_usd >= 0 ? mid - h : mid, height: Math.max(h, .5), fill: d.pnl_usd >= 0 ? "#10b981" : "#f43f5e"});
     const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = d.day + ": " + usd(d.pnl_usd); r.append(t); });
 }
-setInterval(() => { if (view === "journal" && !$("tdlg").open) { loadJournal(); loadPnl(); } }, 15000);
+setInterval(() => { if (!document.hidden && view === "journal" && !$("tdlg").open) { loadJournal(); loadPnl(); } }, 15000);
 
 // ---------------- paper trading ----------------
 async function loadPaper() {
@@ -1764,7 +1837,7 @@ async function loadSims() {
     body.append(tr);
   }
 }
-setInterval(() => { if (view === "paper") loadPaper(); }, 5000);
+setInterval(() => { if (!document.hidden && view === "paper") loadPaper(); }, 5000);
 
 // ---------------- health ----------------
 let report = "";
@@ -1832,10 +1905,8 @@ function renderVip(posts) {
 
 // ---------------- whale watch ----------------
 let whale = [], whaleSeen = null;
-function renderWhale() {
-  const box = $("whaleList"); box.replaceChildren();
-  $("whaleNote").textContent = whale.length ? "watching " + [...new Set(whale.map(p => p.user))].join(", ") : "";
-  if (!whale.length) { box.append(el("div", "empty", "Waiting for the first posts from the celebrity channels (Settings → Celebrity channels).")); return; }
+function whaleNodes() {
+  const out = [];
   for (const p of whale) {
     const row = el("div", "row" + (p.matches.length ? " openrow" : "")), top = el("div", "top");
     const hunting = Date.now() / 1000 - p.seen_at < 1800;
@@ -1849,8 +1920,9 @@ function renderWhale() {
       row.append(line); links(row, {url: m.url, address: m.address, pair: m.pair, chain: m.chain});
     }
     if (p.url && p.url.startsWith("https://")) { const a = el("a", "", "Open post"); a.href = p.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.fontSize = "11px"; row.append(a); }
-    box.append(row);
+    out.push({t: (p.seen_at || 0) * 1000, node: row});
   }
+  return out;
 }
 
 // ---------------- swing ----------------
@@ -1887,13 +1959,6 @@ if (window.__CALLOUT_SHELL__ && window.ipc) {
   side.classList.toggle("open", open);
   $("sideToggle").onclick = () => { open = !open; side.classList.toggle("open", open); try { localStorage.setItem("cm.side", open ? "1" : "0"); } catch (e) {} };
   for (const b of document.querySelectorAll("#side .nav[data-view]")) b.onclick = () => showView(b.dataset.view);
-  // More: Scanner, Backtests, Swing, Whale watch, Callers & alerts. Collapsed by default; the choice is remembered.
-  const more = $("moreGroup"), moreBtn = $("navMore");
-  const paintMore = o => { more.classList.toggle("open", o); moreBtn.classList.toggle("open", o); moreBtn.setAttribute("aria-expanded", o ? "true" : "false"); };
-  let moreOpen = false; try { moreOpen = localStorage.getItem("cm.more") === "1"; } catch (e) {}
-  paintMore(moreOpen);
-  setMoreOpen = o => { moreOpen = o; paintMore(o); try { localStorage.setItem("cm.more", o ? "1" : "0"); } catch (e) {} };
-  moreBtn.onclick = () => setMoreOpen(!moreOpen);
   $("navHealth").onclick = () => $("healthBtn").click();
   $("navSettings").onclick = () => $("settingsBtn").click();
 })();
@@ -1932,6 +1997,7 @@ function renderMorning(s, day) {
       " · worst ", el("b", "", "$" + w.symbol), " " + signed(w.pnl_usd));
     box.append(line);
   }
+  if (s.week && s.week.keep_or_cut_line) box.append(el("div", "mline", s.week.keep_or_cut_line));
   if (s.best_sim) box.append(el("div", "mline", "Best of the ten sims: " + s.best_sim.name + " " + signed(s.best_sim.profit_usd) + " over " + s.best_sim.trades + " trades (all time)."));
   if (s.learners && s.learners.length) {
     box.append(el("div", "mline", "What the learners changed in the last 24h:"));
@@ -1993,9 +2059,177 @@ $("btRun").onclick = async () => { try { await post("/api/autotune/run", {}); sa
 $("btUndo").onclick = async () => { try { await post("/api/autotune/undo", {}); say("Undone."); loadBacktests(); } catch (e) { say(e.message); } };
 
 // ---------------- pulse column search ----------------
-const colQuery = {new: "", near: "", mig: "", calls: ""};
+const colQuery = {calls: ""};
 for (const q of document.querySelectorAll(".colq")) q.oninput = () => { colQuery[q.dataset.col] = q.value.trim().toLowerCase(); if (lastState) render(lastState); };
 function matches(col, o) { const q = colQuery[col]; return !q || [o.symbol, o.name, o.address].some(x => (x || "").toLowerCase().includes(q)); }
-refresh(); setInterval(refresh, 3000);
+// The page only asks for the state while it is on screen: a hidden window costs no requests.
+refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---------------- Bot calls: whales & tweets feed, 7-day strip, setup checklist ----------------
+var lastTweets = [], feedKind = "all", appCfg = null, extCode = "", codeShown = false, checklistSig = "";
+function vipRow(p) {
+  const card = el("div", "vipcard"), head = el("div", "viphead");
+  head.append(el("span", "", "🚨 VIP tweet from @" + p.user), el("span", "m", ago(p.seen_at)));
+  card.append(head, el("div", "vipbody", p.text));
+  if (p.coins && p.coins.length) card.append(el("div", "vipcoins", "Coins: " + p.coins.map(c => "$" + c.symbol).join(" · ") + " (on the watch list; nothing is bought)"));
+  return card;
+}
+function feedItems() {
+  const out = [];
+  if (feedKind === "all" || feedKind === "whales") out.push(...whaleNodes());
+  if (feedKind === "all" || feedKind === "vip") for (const p of vipPosts.filter(p => !vipGone.has(p.id))) out.push({t: (p.seen_at || 0) * 1000, node: vipRow(p)});
+  if (feedKind === "all" || feedKind === "callers") for (const t of lastTweets) out.push({t: t.time || 0, node: tweetRow(t)});
+  return out.sort((a, b) => b.t - a.t).slice(0, 80);
+}
+function renderFeed() {
+  const box = $("feedList"), items = feedItems();
+  box.replaceChildren();
+  $("feedN").textContent = items.length ? String(items.length) : "";
+  if (!items.length) box.append(el("div", "empty", feedKind === "all" ? "Nothing yet. Whale posts, VIP tweets and your callers' posts show up here, newest first." : "Nothing in this filter yet."));
+  for (const it of items) box.append(it.node);
+  for (const b of document.querySelectorAll("#feedFilter button")) b.className = b.dataset.kind === feedKind ? "on" : "";
+}
+for (const b of document.querySelectorAll("#feedFilter button")) b.addEventListener("click", () => { feedKind = b.dataset.kind; renderFeed(); });
+
+async function loadWeek() {
+  try {
+    const s = await (await fetch("/api/summary", {headers: {"X-Token": TOKEN}})).json();
+    const w = s.week || {};
+    const cell = (label, value, note) => { const d = el("div", "wk"); d.append(el("b", "", label), el("span", "", value), el("small", "m", note)); return d; };
+    $("weekStrip").replaceChildren(
+      cell("Bot paper profit, 7 days", signed(w.bot_profit_usd || 0), (w.bot_trades || 0) + " closed call(s), unlimited paper book"),
+      cell("Your wallet profit, 7 days", w.wallet_profit_usd == null ? "—" : signed(w.wallet_profit_usd),
+           w.wallet_profit_usd == null ? "link a wallet in Settings to see it" : "your linked wallets at market price"));
+  } catch (e) {}
+}
+
+function setupHidden() { try { return localStorage.getItem("cm.checklist") === "hidden"; } catch (e) { return false; } }
+function setSetupHidden(on) { try { if (on) localStorage.setItem("cm.checklist", "hidden"); else localStorage.removeItem("cm.checklist"); } catch (e) {} }
+function renderChecklist() {
+  const wallets = (appCfg && appCfg.wallets) || [];
+  const custom = !!(appCfg && appCfg.watcher_rpc_ws && appCfg.watcher_rpc_ws !== "wss://api.mainnet-beta.solana.com");
+  const paired = !!(lastState && lastState.ext_seen), hidden = setupHidden();
+  const sig = [hidden, wallets.length, custom, !!(appCfg && appCfg.x_bearer_token), paired].join("|");
+  if (sig === checklistSig) return;   // rebuild only when a tick changes
+  checklistSig = sig;
+  const box = $("setupBox");
+  box.replaceChildren();
+  if (hidden) return;
+  const items = [
+    {done: wallets.length > 0, text: "Connect your Phantom wallet", note: "one harmless signature; public address only", btn: "Connect", act: () => openExternal(location.origin + "/connect")},
+    {done: !!(appCfg && appCfg.x_bearer_token), text: "X key", note: "optional: caller tweets and the VIP alarm", btn: "X developer portal", act: () => openExternal("https://developer.x.com/en/portal/dashboard")},
+    {done: custom, text: "Helius watcher URL", note: "optional: a faster chain watcher", btn: "Helius dashboard", act: () => openExternal("https://dashboard.helius.dev/")},
+    {done: paired, text: "Install the browser extension", note: "ticks itself once the extension talks to the app", btn: "Open Extension", act: () => showView("ext")},
+  ];
+  const card = el("div", "setup"), head = el("div", "setuphead"), hide = el("button", "", "Hide");
+  hide.type = "button";
+  hide.onclick = () => { setSetupHidden(true); checklistSig = ""; renderChecklist(); };
+  head.append(el("span", "", "Setup checklist"), helpBtn("sec.checklist"), hide);
+  const ul = el("ul");
+  for (const it of items) {
+    const li = el("li", it.done ? "done" : ""), b = el("button", "", it.btn);
+    b.type = "button"; b.onclick = it.act;
+    li.append(el("span", "tick", it.done ? "✓" : "○"), el("span", "", it.text), el("small", "", it.note), b);
+    ul.append(li);
+  }
+  card.append(head, ul);
+  box.append(card);
+}
+
+async function loadAppCfg() {
+  try {
+    appCfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
+    renderWallets(appCfg.wallets || []);
+    renderChecklist();
+  } catch (e) {}
+}
+function renderWallets(list) {
+  const box = $("walletList");
+  if (!box) return;
+  box.replaceChildren();
+  if (!list.length) { box.append(el("div", "m", "No wallet linked yet. Press Connect Phantom: Phantom signs one harmless message and only the public address is stored.")); return; }
+  for (const addr of list) {
+    const row = el("div", "wrow"), un = el("button", "", "Unlink");
+    un.type = "button";
+    un.onclick = async () => { try { await post("/api/wallet/unlink", {address: addr}); await loadAppCfg(); say("Wallet unlinked."); } catch (e) { say(e.message); } };
+    row.append(el("code", "", addr.slice(0, 6) + "…" + addr.slice(-4)), un);
+    box.append(row);
+  }
+}
+$("connectPhantom").onclick = () => openExternal(location.origin + "/connect");
+function renderWatch() {
+  const box = $("watchStatus");
+  if (!box) return;
+  const w = lastState && lastState.health && lastState.health.watcher;
+  box.textContent = !w ? "The chain watcher has not reported yet."
+    : w.up ? "Watcher is answering" + (w.coins != null ? " · " + w.coins + " coins seen" : "") + "."
+    : "Watcher is not answering" + (w.error ? " (" + w.error + ")" : "") + ". The app keeps working without it.";
+}
+$("watchShow").onclick = () => {
+  const f = $("form").elements.watcher_rpc_ws, show = f.type === "password";
+  f.type = show ? "text" : "password";
+  $("watchShow").textContent = show ? "Hide" : "Show";
+};
+$("showChecklist").onclick = () => { setSetupHidden(false); checklistSig = ""; $("dlg").close(); renderChecklist(); showView("dash"); say("Setup checklist is back on Bot calls."); };
+
+// ---------------- Extension tab: download, pairing code, alert sounds ----------------
+function showCode(on) {
+  codeShown = on;
+  $("extCode").textContent = on && extCode ? extCode : "••••••••••••";
+  $("extShow").textContent = on ? "Hide" : "Show";
+}
+$("extShow").onclick = () => showCode(!codeShown);
+$("extReset").onclick = async () => {
+  try { extCode = (await post("/api/ext/pairing/reset", {})).token || ""; showCode(true); say("New pairing code. Paste it into the extension options."); }
+  catch (e) { say(e.message); }
+};
+const SOUND_SLOTS = [["buy", "Buy alert"], ["sell", "Sell alert"], ["vip", "VIP tweet alarm"]];
+function readDataUrl(f) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("could not read that file")); r.readAsDataURL(f); });
+}
+function renderSounds(list) {
+  const box = $("soundRows");
+  box.replaceChildren();
+  for (const [slot, label] of SOUND_SLOTS) {
+    const info = list.find(x => x.slot === slot) || {set: false}, row = el("div", "srow");
+    const file = el("input"), up = el("button", "", "Upload"), pv = el("button", "", "Play");
+    file.type = "file"; file.accept = ".mp3,.wav,.ogg,audio/*"; file.setAttribute("aria-label", label + " sound file");
+    up.type = "button"; pv.type = "button";
+    row.append(el("div", "", label + " · " + (info.set ? "your sound: " + info.file : "using the app's built-in sound")));
+    up.onclick = async () => {
+      const f = file.files && file.files[0];
+      if (!f) return say("Pick a sound file first.");
+      if (f.size > 1000000) return say("That file is over 1 MB. Pick a shorter one.");
+      try { await post("/api/sounds", {slot, name: f.name, data: await readDataUrl(f)}); say(label + " sound saved."); loadExt(); }
+      catch (e) { say(e.message); }
+    };
+    pv.onclick = async () => {
+      try {
+        const r = await fetch("/api/sounds/" + slot, {headers: {"X-Token": TOKEN}});
+        if (!r.ok) return say("No custom sound for the " + label.toLowerCase() + " yet.");
+        await new Audio(URL.createObjectURL(await r.blob())).play();
+      } catch (e) { say("The browser blocked the sound preview."); }
+    };
+    row.append(file, up, pv);
+    box.append(row);
+  }
+}
+async function loadExt() {
+  const hdr = {headers: {"X-Token": TOKEN}};
+  $("extZip").href = "/api/ext/download?fmt=zip&t=" + encodeURIComponent(TOKEN);
+  try { const info = await (await fetch("/api/ext/download?fmt=folder-info", hdr)).json(); $("extPath").textContent = info.found ? info.path : "not in this install: use the zip"; } catch (e) {}
+  try { extCode = (await (await fetch("/api/ext/pairing", hdr)).json()).token || ""; } catch (e) {}
+  showCode(codeShown);
+  try { renderSounds((await (await fetch("/api/sounds", hdr)).json()).sounds || []); } catch (e) {}
+  $("extPaired").textContent = lastState && lastState.ext_seen
+    ? "Paired: the extension last talked to the app " + ago(lastState.ext_seen) + "."
+    : "Not paired yet. Paste the code once in the extension, then it talks to the app.";
+}
+
+// ---------------- start: strip, checklist and feed fill in; the checklist and wallets refresh themselves ----------------
+loadWeek(); setInterval(loadWeek, 300000);
+loadAppCfg(); setInterval(loadAppCfg, 20000);
+renderFeed();
 </script></body></html>
 """

@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS journal (
 CREATE INDEX IF NOT EXISTS idx_journal_signal ON journal(signal_id);
 """
 
+WALLET_CALL_WINDOW = 2 * 3600   # a wallet buy within 2 h of our call on the same coin is "bot call"
+
 MISTAKES = ["FOMO", "chased a pump", "ignored stop", "sold too early", "held too long",
             "oversized", "revenge trade", "no plan", "ignored warning"]
 EMOTIONS = ["calm", "confident", "excited", "anxious", "greedy", "fearful", "bored", "tilted"]
@@ -127,6 +129,31 @@ class Journal:
                 (signal.get("id"), source, signal.get("chain", "solana"), signal.get("address", ""),
                  signal.get("symbol", ""), signal.get("category", ""), signal.get("callers", "") or "", now,
                  signal.get("entry_price"), size_usd, round((size_usd or 0) * fee_pct / 100, 2)))
+            self.db.commit()
+            return cur.lastrowid
+
+    def open_wallet(self, bag: dict, size_usd: float | None, fee_pct: float, now: float,
+                    window: int = WALLET_CALL_WINDOW) -> int | None:
+        """A coin your linked wallet just bought (bag = its MY BAG row, so the wallet sell closes it).
+        Source is 'bot call' when one of our calls on the same coin was made within `window` seconds
+        of the buy, else 'own trade'. One open entry per coin, so a rescan never duplicates it."""
+        chain, address = bag.get("chain", "solana"), bag.get("address", "")
+        with self.lock:
+            if self.db.execute("SELECT 1 FROM journal WHERE chain=? AND address=? AND closed_at IS NULL "
+                               "AND source IN ('bot call','own trade')", (chain, address)).fetchone():
+                return None
+            call = self.db.execute(
+                "SELECT category, callers FROM callouts WHERE chain=? AND address=? AND category!='MY BAG' "
+                "AND ABS(called_at-?) <= ? ORDER BY ABS(called_at-?) LIMIT 1",
+                (chain, address, now, window, now)).fetchone()
+            source = "bot call" if call else "own trade"
+            setup = call["category"] if call else bag.get("category", "")
+            callers = (call["callers"] if call else bag.get("callers", "")) or ""
+            cur = self.db.execute(
+                "INSERT INTO journal (signal_id,source,chain,address,symbol,setup,callers,opened_at,entry_price,"
+                "size_usd,fees_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (bag.get("id"), source, chain, address, bag.get("symbol", ""), setup, callers, now,
+                 bag.get("entry_price"), size_usd, round((size_usd or 0) * fee_pct / 100, 2)))
             self.db.commit()
             return cur.lastrowid
 

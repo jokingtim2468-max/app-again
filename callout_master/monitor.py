@@ -17,6 +17,7 @@ from pathlib import Path
 from . import __version__, alerts, diagnostics, morning, signals, smart, sources, specialists, watcherfeed
 from .config import Config
 from .tracker import Tracker
+LEARN_KINDS = ("eval", "pos")   # the decision-log lines the learners read (decisions.load kinds=)
 from .celebs import CelebWatch, format_celeb
 from .journal import Journal
 from .paper import PaperAccount
@@ -53,6 +54,9 @@ class Monitor:
         self.last_update_check = started - cfg.update_check_minutes * 60 + 45   # first check 45s after start
         self.last_autotune = started - cfg.learn_hours * 3600 + 600      # first training 10 minutes after start
         self.last_swing_tune = 0.0
+        self._morning_retry_at = 0.0               # morning summary: earliest next look when there is nothing to send
+        self._morning_done: str | None = None      # the day the morning summary was last sent (morning.json)
+        self._suggest_key, self._suggest_n = None, 0   # health suggestions, recomputed only when inputs change
         self.book = WalletBook(data_dir / "callouts.db")
         self.paper = PaperAccount(data_dir / "callouts.db", cfg.paper_start_usd)
         self.shadow = Tracker(data_dir / "shadow.db")   # calls the bot did not make, traded silently
@@ -508,10 +512,9 @@ class Monitor:
             "swing": self.swing_view,
             "health": {"problems_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600)),
                        "errors_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600) if p["level"] in ("ERROR", "CRITICAL")),
-                       "suggestions": len(diagnostics.suggest(cfg, self.tracker.db.execute(
-                           "SELECT * FROM callouts WHERE status!='open'").fetchall()))},
+                       "suggestions": self._suggestion_count(cfg)},
             "mode": cfg.mode,
-            "paper": {"equity_usd": round(self.paper.equity(), 2), "pending": len(self.paper.report()["pending"])},
+            "paper": {"equity_usd": round(self.paper.equity(), 2), "pending": self.paper.pending_count()},
             "pnl_to_check": self.book.pending(),
             "guard": {"paused_until": self.paused_until if self.paused_until > now else 0, "reason": self.pause_reason},
             "wallets": {"count": len(cfg.wallets), "error": self.wallet_error,
@@ -519,7 +522,39 @@ class Monitor:
         }
         for c in self.state["callouts"]:
             c["votes"] = self.votes_seen.get(c.get("address"))
+        self._trim_memory(now)
         return sent
+
+    # Caps for the caches that grow with every coin the bot ever saw. Entries still in use (watched, open calls)
+    # are never dropped; the caps only bite on a long run. The decision log's dedupe dicts are simply restarted
+    # when they get this big: the worst effect is one repeated log line per coin.
+    LAST_PAIR_CAP, RUG_CAP, DEDUPE_CAP, CANDLE_TTL_S = 5000, 4000, 50_000, 3600
+
+    def _trim_memory(self, now: float) -> None:
+        in_use = {a for _, a in set(self.watch) | set(self.tracker.open_tokens())}
+        if len(self.last_pair) > self.LAST_PAIR_CAP:
+            for addr in [a for a in self.last_pair if a not in in_use][: len(self.last_pair) - self.LAST_PAIR_CAP]:
+                del self.last_pair[addr]
+        if len(self.rug) > self.RUG_CAP:
+            for addr in [a for a in self.rug if a not in in_use][: len(self.rug) - self.RUG_CAP]:
+                for d in (self.rug, self.rug_base, self.rug_at):
+                    d.pop(addr, None)
+        for pool in [p for p, (when, _) in self.candle_cache.items() if now - when > self.CANDLE_TTL_S]:
+            del self.candle_cache[pool]
+        for name in ("last_eval", "last_price", "last_skip"):
+            d = getattr(self.decisions, name)
+            if len(d) > self.DEDUPE_CAP:
+                d.clear()
+
+    def _suggestion_count(self, cfg) -> int:
+        """How many setting suggestions the closed calls argue for. Recomputed only when a callout changed or a
+        setting did (the same answer as recomputing it every poll)."""
+        key = (self.tracker.gen, dataclasses.astuple(cfg))
+        if key != self._suggest_key:
+            rows = self.tracker.db.execute("SELECT * FROM callouts WHERE status!='open'").fetchall()
+            self._suggest_n = len(diagnostics.suggest(cfg, rows))
+            self._suggest_key = key
+        return self._suggest_n
 
     @staticmethod
     def card_meta(pair: dict) -> dict:
@@ -576,12 +611,12 @@ class Monitor:
             out["candles"] = cached[1] if cached else []
         out["votes"] = self.votes_seen.get(addr)
         out["signals"] = [dict(r) for r in self.tracker.db.execute(
-            "SELECT * FROM callouts WHERE address=? ORDER BY called_at", (addr,))]
+            "SELECT * FROM callouts WHERE address=? ORDER BY called_at, id", (addr,))]
         ids = [r["id"] for r in out["signals"]]
         out["fills"] = [dict(r) for r in self.paper.db.execute(
             f"SELECT * FROM paper_fills WHERE signal_id IN ({','.join('?' * len(ids))}) ORDER BY t", ids)] if ids else []
         try:
-            rows = decision_log.load(self.data_dir / "logs", days=14)
+            rows = decision_log.load(self.data_dir / "logs", days=14, contains=addr)
             out["decisions"] = [r for r in rows if r.get("addr") == addr or
                                 (r["kind"] == "alert" and addr in r.get("text", ""))][-200:]
         except Exception:
@@ -705,8 +740,9 @@ class Monitor:
                 # Then learn from the bot's own closed calls which ones to skip.
                 from . import decisions as decision_log, learn
                 calls = [dict(r) for r in self.tracker.db.execute("SELECT * FROM callouts")]
-                lr = learn.run(calls, decision_log.load(self.data_dir / "logs", days=14), self.cfg.entry_filters,
-                               self.data_dir)
+                # the learners read only eval and pos lines: load those once for the whole training run
+                rows14 = decision_log.load(self.data_dir / "logs", days=14, kinds=LEARN_KINDS)
+                lr = learn.run(calls, rows14, self.cfg.entry_filters, self.data_dir)
                 self.decisions.write("learn", adopted=lr["adopted"], filters=lr.get("filters"), samples=lr.get("samples"))
                 if lr["adopted"]:
                     prev_all["entry_filters"] = dict(self.cfg.entry_filters)
@@ -716,7 +752,6 @@ class Monitor:
                     self._say(f"🧠 LEARNED: calls now skip coins that fail this - {lr['describe']}. On {bt['kept']} newer "
                               f"calls it kept: {bt['avg']:+.1f}% avg vs {at['avg']:+.1f}% for all of them. Undo in Health.")
                 # Learn when to sell, from the real 10-second price paths of closed calls.
-                rows14 = decision_log.load(self.data_dir / "logs", days=14)
                 er = learn.run_exits(calls, rows14, self.cfg, self.data_dir)
                 self.decisions.write("learn_exits", adopted=er["adopted"], exits=er.get("exits"), samples=er.get("samples"))
                 if er["adopted"]:
@@ -1204,7 +1239,7 @@ class Monitor:
                             dev_bal, creator, pair.get("pairAddress"), None, self.callers(addr, now))
         bag = dict(self.tracker.last_callout(chain, addr))
         bag["category"] = self._setup_of(chain, addr)
-        self.journal.open_auto("wallet", bag, round(amount * snap["price"], 2) or None, cfg.round_trip_cost_pct, now)
+        self.journal.open_wallet(bag, round(amount * snap["price"], 2) or None, cfg.round_trip_cost_pct, now)
         return self._say(f"👜 You bought ${sym} - exit plan:\n" + alerts.exit_plan(cfg, snap["price"]).replace("BUY near", "bought near")
                          + ("" if creator else " | dev wallet unknown") + f"\nCA: {addr}")
 
@@ -1248,14 +1283,18 @@ class Monitor:
         day = time.strftime("%Y-%m-%d", time.localtime(now))
         if time.localtime(now).tm_hour < morning.MORNING_HOUR or self._morning_day() == day:
             return []
+        if now < self._morning_retry_at:       # built and found nothing: look again in 5 minutes, not every poll
+            return []
         try:
             summary = morning.build(self, now)
             if not summary["paper"].get("trades") and not summary.get("learners"):
+                self._morning_retry_at = now + 300
                 return []                       # nothing happened yesterday: no message
             text = morning.phone_text(summary)
         except Exception:
             diagnostics.log.exception("morning summary failed")
             return []
+        self._morning_done = day
         try:
             (self.data_dir / "morning.json").write_text(json.dumps({"day": day}), encoding="utf-8")
         except OSError:
@@ -1266,10 +1305,12 @@ class Monitor:
         return [text]
 
     def _morning_day(self) -> str:
-        try:
-            return json.loads((self.data_dir / "morning.json").read_text(encoding="utf-8")).get("day", "")
-        except (OSError, ValueError, AttributeError):
-            return ""
+        if self._morning_done is None:   # read the marker file once; _morning_push keeps it current
+            try:
+                self._morning_done = json.loads((self.data_dir / "morning.json").read_text(encoding="utf-8")).get("day", "")
+            except (OSError, ValueError, AttributeError):
+                self._morning_done = ""
+        return self._morning_done
 
     def _daily_summary(self, now: float) -> list[str]:
         cfg, local = self.cfg, time.localtime(now)
@@ -1354,7 +1395,7 @@ class Monitor:
                 sym = ((pair or {}).get("baseToken") or {}).get("symbol") or ""
                 if sym.lower() in wanted:
                     known.setdefault(sym.lower(), (chain, addr, sym))
-            for row in self.tracker.db.execute("SELECT chain, address, symbol FROM callouts ORDER BY called_at DESC LIMIT 2000"):
+            for row in self.tracker.db.execute("SELECT chain, address, symbol FROM callouts ORDER BY called_at DESC, id LIMIT 2000"):
                 if (row[2] or "").lower() in wanted:
                     known.setdefault(row[2].lower(), (row[0], row[1], row[2]))
             for chain, addr, sym in known.values():
@@ -1479,6 +1520,7 @@ class Monitor:
         if busy:
             self.tracker.db.execute("UPDATE callouts SET focus=0 WHERE id=?", (row["id"],))
             self.tracker.db.commit()
+            self.tracker.gen += 1
             return self._note("🔕 Tracked quietly (you are in another trade): " + text.splitlines()[0])
         return self._say(text, speak=("buy", speak_symbol))
 

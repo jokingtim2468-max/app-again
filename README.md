@@ -177,7 +177,7 @@ gaps from −10% to −80% between checks counts as −80%.
   the 10 biggest wallets hold, leaving out pools and lockers. 30%+ is a warning; 50%+ marks it
   HIGH RISK. Linked insider wallets (funded from the same source) holding 5%+ is a warning, 20%+
   is HIGH RISK. The radar shows each coin's top-10 share.
-- **Position size.** Enter your bankroll in Settings → Your money. Every BUY then says how much
+- **Position size.** Enter your bankroll in Settings → Stake. Every BUY then says how much
   to put in: enough that hitting the stop loses 2% of your bankroll, never more than 25% of it,
   and never more than 1% of the pool's liquidity, so you can still get out.
 - **Loss guard.** After 3 losing signals in a row, or signals down 40% combined in 24 hours,
@@ -197,7 +197,7 @@ The **P&L / Journal** tab opens with what you actually made, from your wallet ba
 **Today**, **This week** (from Monday), **This month** and **All time**, in dollars and percent,
 plus a wallet-value chart and a bar for each of the last 30 days.
 
-- Add your wallet's public address in Settings → Your money (several, comma separated, are
+- Connect Phantom in Settings → Wallet, or add public addresses there (several, comma separated, are
   added together). Trading on Axiom? Axiom's wallet is a normal Solana wallet: copy its address
   from Axiom's wallet menu and paste that. No Phantom needed, and never a private key. Every 5 minutes the app values them: SOL plus every coin held, at market
   price. Coins whose pool has under $500 of liquidity count as $0, so airdropped spam can't

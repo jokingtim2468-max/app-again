@@ -93,14 +93,26 @@ class DecisionLog:
                        b1h=snap.get("b1h", 0), s1h=snap.get("s1h", 0), age_h=round(snap["age_h"], 2))
 
 
-def load(folder: Path, days: int = 30) -> list[dict]:
+def load(folder: Path, days: int = 30, kinds=None, contains: str | None = None) -> list[dict]:
+    """Rows of the last `days` log files. kinds = only these kinds; contains = only lines holding this text (an
+    address). Both are checked on the raw line first, so the other lines are never parsed: the learners read only
+    eval and pos lines, a coin's page reads only its own. Each file is read one at a time."""
+    wanted = None if kinds is None else set(kinds)
+    needles = None if wanted is None else tuple(f'"kind": "{k}"' for k in wanted)
     rows = []
     for path in sorted(Path(folder).glob("decisions-*.jsonl"))[-days:]:
         for line in path.read_text(encoding="utf-8").splitlines():
+            if contains is not None and contains not in line:
+                continue
+            if needles is not None and not any(n in line for n in needles):
+                continue
             try:
-                rows.append(json.loads(line))
+                row = json.loads(line)
             except ValueError:
                 continue
+            if wanted is not None and row.get("kind") not in wanted:
+                continue
+            rows.append(row)
     return rows
 
 

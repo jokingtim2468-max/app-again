@@ -60,6 +60,7 @@ class SimBook:
             return
         self.tracker = Tracker(path)
         self.paper = PaperAccount(path, cfg.paper_start_usd)
+        self._view_key, self._view = None, None   # this book's summary row, rebuilt only when its data changed
 
 
 class SimBank:
@@ -86,10 +87,11 @@ class SimBank:
         """Each sim decides on this coin with its own settings. live_ev is the live bot's evaluation,
         reused by any sim that has no overrides."""
         symbol = (pair.get("baseToken") or {}).get("symbol", "?")
+        memo: dict = {}   # one coin, one poll: the books with their own settings share the parts that do not depend on them
         for book in self.working():
             cfg = book.cfg
             if book.overrides:
-                ev = signals.evaluate(pair, prev, rug, cfg, was_bonding, mentions)
+                ev = signals.evaluate(pair, prev, rug, cfg, was_bonding, mentions, memo=memo)
                 if launch and ev.category == "BONDING":
                     ev.category = "LAUNCH"
             else:
@@ -136,17 +138,21 @@ class SimBank:
                 rows.append({"name": book.name, "overrides": book.overrides, "index": i + 1, "error": book.error,
                              "profit_usd": None})
                 continue
-            cats = {r[0]: r[1] for r in book.tracker.db.execute("SELECT id, category FROM callouts")}
-            s = mode_summary(_positions(book.paper), cats, "unlimited")
-            rows.append({
-                "name": book.name, "overrides": book.overrides, "index": i + 1,
-                "trades": s["trades"], "open": s["open_trades"], "profit_usd": s["profit_usd"],
-                "profit_pct_of_staked": s["profit_pct_of_staked"], "staked_usd": s["staked_usd"],
-                "win_rate_pct": s["win_rate_pct"], "avg_per_trade_usd": s["avg_per_trade_usd"],
-                "best_usd": s["best_usd"], "worst_usd": s["worst_usd"],
-                "peak_money_usd": s["peak_capital_usd"], "max_drawdown_usd": s["max_drawdown_usd"],
-                "max_drawdown_pct": s["max_drawdown_pct"],
-            })
+            key = (book.tracker.gen, book.paper.gen)   # the book's data changes only through these two
+            if key != book._view_key:
+                cats = {r[0]: r[1] for r in book.tracker.db.execute("SELECT id, category FROM callouts")}
+                s = mode_summary(_positions(book.paper), cats, "unlimited")
+                book._view = {
+                    "name": book.name, "overrides": book.overrides, "index": i + 1,
+                    "trades": s["trades"], "open": s["open_trades"], "profit_usd": s["profit_usd"],
+                    "profit_pct_of_staked": s["profit_pct_of_staked"], "staked_usd": s["staked_usd"],
+                    "win_rate_pct": s["win_rate_pct"], "avg_per_trade_usd": s["avg_per_trade_usd"],
+                    "best_usd": s["best_usd"], "worst_usd": s["worst_usd"],
+                    "peak_money_usd": s["peak_capital_usd"], "max_drawdown_usd": s["max_drawdown_usd"],
+                    "max_drawdown_pct": s["max_drawdown_pct"],
+                }
+                book._view_key = key
+            rows.append(dict(book._view))
         rows.sort(key=lambda r: (r["profit_usd"] is not None, r["profit_usd"] or 0), reverse=True)
         for rank, row in enumerate(rows, 1):
             row["rank"] = rank

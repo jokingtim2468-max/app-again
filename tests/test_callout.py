@@ -835,7 +835,7 @@ class JournalWiringTests(unittest.TestCase):
             src.wallet, m.last_wallet = {"NewCoin": 50_000}, 0
             m.poll()
             t = m.journal.trades()[0]
-            self.assertEqual((t["source"], t["symbol"], t["size_usd"], t["setup"], t["status"]), ("wallet", "BAG", 50.0, "own pick", "open"))
+            self.assertEqual((t["source"], t["symbol"], t["size_usd"], t["setup"], t["status"]), ("own trade", "BAG", 50.0, "own pick", "open"))
             src.wallet, m.last_wallet = {}, 0
             m.poll()
             self.assertEqual(m.journal.trades()[0]["status"], "closed")
@@ -3931,25 +3931,18 @@ class Round3UiTests(unittest.TestCase):
         return PAGE
 
     def test_more_toggle_markup_and_old_views_reachable(self):
-        import re
+        # The sidebar "More" toggle is gone (LayoutWalletTests checks the new nav); the morning card and the
+        # smart vote chip this test also guarded are still there.
         page = self.page()
-        self.assertIn('id="navMore"', page)
-        start = page.index('id="moreGroup"')
-        group = page[start:page.index("</div>", start)]
-        for view in ("scanner", "backtest", "swing", "whale", "callers"):
-            self.assertIn(f'data-view="{view}"', group, view)
-        for view in ("dash", "journal", "paper"):
-            self.assertNotIn(f'data-view="{view}"', group, view)
-        for block in ("scanner", "backtestView", "swingView", "whaleView", "callersView"):
-            self.assertIn(f'id="{block}"', page, block)
-        self.assertIn('"cm.more"', page)                  # state remembered
+        self.assertNotIn('id="navMore"', page)
+        self.assertNotIn('id="moreGroup"', page)
         self.assertIn('id="morning"', page)
         self.assertIn('["smart", "Smart"]', page)         # the Smart vote chip
 
     def test_more_group_collapsed_by_default(self):
         page = self.page()
-        self.assertIn('class="moreg" id="moreGroup"', page)
-        self.assertIn("#side .moreg{display:none", page)  # hidden until .open is added
+        self.assertNotIn('class="moreg"', page)           # the More group was removed with the Scanner
+        self.assertNotIn("#side .moreg", page)
 
     def _links(self, side, pair=None, template=None):
         import re
@@ -4041,7 +4034,7 @@ class Round3UiTests(unittest.TestCase):
                 req = urllib.request.Request(base + "/api/summary", headers={"X-Token": srv.token})
                 with urllib.request.urlopen(req) as r:
                     body = json.loads(r.read().decode())
-                self.assertEqual(set(body), {"generated_at", "day", "window", "paper", "best_sim", "learners"})
+                self.assertEqual(set(body), {"generated_at", "day", "window", "paper", "best_sim", "learners", "week"})
                 self.assertEqual(set(body["paper"]), {"trades", "wins", "profit_usd", "by_type", "best_call", "worst_call"})
                 self.assertEqual(body["paper"]["trades"], 2)
                 self.assertEqual(body["learners"], [])
@@ -4639,6 +4632,386 @@ class ExtensionTests(unittest.TestCase):
         for size in ("16", "32", "48", "128"):
             self.assertTrue((Path(extension.extension_dir()) / manifest["icons"][size]).is_file())
             self.assertEqual(manifest["action"]["default_icon"][size], manifest["icons"][size])
+
+class PerfTests(unittest.TestCase):
+    """Guards for the performance pass: every fast path must give the same answer as the code it replaced."""
+
+    @staticmethod
+    def _reference_replay(trades, cfg, category=None):
+        """The original learn.replay: the live Tracker takes one step per recorded price."""
+        t = Tracker(":memory:")
+        out = []
+        for k, tr in enumerate(trades):
+            addr = f"R{k}"
+            cat = category if category is not None else (tr.get("category") or "")
+            t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"], category=cat)
+            res = None
+            for point in tr["path"]:
+                pop = {"buyers_5m": point[2], "sellers_5m": point[3]} if len(point) > 3 else None
+                _, closed = t.step("solana", addr, point[1], cfg, now=point[0], pop=pop)
+                if closed:
+                    res = closed[0]["result_pct"]
+                    break
+            if res is None:
+                row = t.db.execute("SELECT * FROM callouts WHERE address=?", (addr,)).fetchone()
+                res = (row["realized_pct"] or 0) + row["remaining"] * (tr["path"][-1][1] / tr["entry"] * 100 - 100) \
+                    - cfg.round_trip_cost_pct
+            out.append(res)
+        return out
+
+    @staticmethod
+    def _random_trades(seed, n=150):
+        import random
+        rng = random.Random(seed)
+        trades = []
+        for k in range(n):
+            entry, t0, path, p = 0.00001 * (1 + rng.random() * 5), 1.8e9 + k * 100, [], 0.0
+            p = entry
+            for j in range(rng.randint(20, 90)):
+                p *= 1 + rng.uniform(-0.08, 0.1)
+                point = (t0 + j * 10, p, rng.randint(0, 80), rng.randint(0, 80))
+                path.append(point if j % 3 else point[:2])
+            trades.append({"t": t0, "symbol": f"X{k}", "entry": entry, "path": path,
+                           "category": rng.choice(["LAUNCH", "MIGRATED", "NEW PAIR", ""])})
+        return trades
+
+    def test_fast_replay_matches_the_live_tracker(self):
+        from callout_master import learn
+        trades = self._random_trades(7)
+        cfgs = [Config(), Config(lock_after_pct=25, trail_drop_pct=20, stop_loss_pct=-15, exit_on_sellers_ratio=2.0),
+                Config(exit_by_category={"LAUNCH": {"lock_after_pct": 40, "lock_share": 0.5, "trail_drop_pct": 25,
+                                                    "stop_loss_pct": -25, "exit_on_sellers_ratio": 3.0}}),
+                Config(trims=["20:50", "50:25"], breakeven_after_trim=True, take_profit_pct=60)]
+        for cfg in cfgs:
+            self.assertEqual(learn.replay(trades, cfg), self._reference_replay(trades, cfg))
+            self.assertEqual(learn.replay(trades, cfg, "MIGRATED"), self._reference_replay(trades, cfg, "MIGRATED"))
+
+    def test_pair_batches_merge_in_the_same_order_as_one_by_one(self):
+        addrs = [f"T{i}" for i in range(65)]
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            if url.endswith("T30,T31,T32,T33,T34,T35,T36,T37,T38,T39,T40,T41,T42,T43,T44,T45,T46,T47,T48,T49,T50,T51,T52,T53,T54,T55,T56,T57,T58,T59"):
+                raise urllib.error.URLError("batch down")
+            ids = url.rsplit("/", 1)[1].split(",")
+            return [{"baseToken": {"address": a}, "liquidity": {"usd": (int(a[1:]) * 7) % 5}, "n": a + url[-4:]}
+                    for a in ids for _ in range(2)]
+
+        got = sources.fetch_pairs("solana", addrs, fetch=fetch)
+        made = len(calls)
+        best = {}   # the original one-batch-at-a-time loop, for the same answers
+        for i in range(0, len(addrs), 30):
+            try:
+                pairs = fetch(f"{sources.DEX}/tokens/v1/solana/{','.join(addrs[i:i + 30])}")
+            except urllib.error.URLError:
+                continue
+            for pair in pairs or []:
+                a = pair["baseToken"]["address"]
+                if a not in best or pair["liquidity"]["usd"] > best[a]["liquidity"]["usd"]:
+                    best[a] = pair
+        self.assertEqual(got, best)
+        self.assertEqual(made, 3)
+        self.assertTrue(all(len(u.rsplit("/", 1)[1].split(",")) <= 30 for u in calls[:3]))
+
+    def test_decision_log_filters_match_a_full_load(self):
+        from callout_master import decisions
+        with TemporaryDirectory() as d:
+            folder = Path(d)
+            lines = [json.dumps({"t": 1.0 + i, "kind": k, "addr": f"A{i % 3}", "text": f"A{i % 3} note"}, ensure_ascii=False)
+                     for i, k in enumerate(["eval", "price", "skip", "pos", "alert", "eval"] * 5)]
+            (folder / "decisions-2026-01-01.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            full = decisions.load(folder, days=5)
+            self.assertEqual(decisions.load(folder, days=5, kinds=("eval", "pos")),
+                             [r for r in full if r["kind"] in ("eval", "pos")])
+            self.assertEqual(decisions.load(folder, days=5, contains="A1"), [r for r in full if "A1" in json.dumps(r, ensure_ascii=False)])
+
+    def test_tracker_has_the_lookup_indexes_and_wal(self):
+        with TemporaryDirectory() as d:
+            t = Tracker(Path(d) / "c.db")
+            names = {r[1] for r in t.db.execute("PRAGMA index_list(callouts)")}
+            for want in ("idx_callouts_token", "idx_callouts_status", "idx_callouts_called"):
+                self.assertIn(want, names)
+            self.assertEqual(t.db.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
+
+    def test_stats_cache_follows_every_write(self):
+        with TemporaryDirectory() as d:
+            t = Tracker(Path(d) / "c.db")
+            cfg = Config()
+            self.assertEqual(t.stats()["all"]["total"], 0)
+            t.record("solana", "A", "A", "", 80, 1.0, now=100.0)
+            self.assertEqual(t.stats()["all"]["total"], 1)
+            t.step("solana", "A", 2.0, cfg, now=200.0)          # the price doubles: a trim or a close lands
+            self.assertEqual(t.stats()["all"]["total"], 1)
+            self.assertEqual(t.stats()["all"]["open"] + t.stats()["all"]["closed"], 1)
+            t.record("solana", "B", "B", "", 80, 1.0, now=300.0)
+            self.assertEqual(t.stats()["all"]["total"], 2)
+
+    def test_shared_evaluation_equals_a_fresh_one(self):
+        from callout_master import signals
+        p, memo = pair(), {}
+        prev = signals.snapshot(pair(volume={"m5": 1, "h1": 2, "h6": 3, "h24": 4}))
+        for cfg in (Config(), Config(callout_score=40.0), Config(max_top10_pct=20.0)):
+            fresh = signals.evaluate(p, prev, None, cfg, False, 3)
+            shared = signals.evaluate(p, prev, None, cfg, False, 3, memo=memo)
+            self.assertEqual(dataclasses.asdict(fresh)["score"], dataclasses.asdict(shared)["score"])
+            self.assertEqual(dataclasses.asdict(fresh), dataclasses.asdict(shared))
+
+    def test_pending_count_matches_the_report(self):
+        from callout_master.paper import PaperAccount
+        with TemporaryDirectory() as d:
+            acct = PaperAccount(Path(d) / "p.db", 1000.0)
+            sig = {"id": 1, "chain": "solana", "address": "A", "symbol": "A"}
+            acct.on_buy(sig, Config(), 100.0)
+            acct.on_buy(sig, Config(), 100.0)
+            self.assertEqual(acct.pending_count(), len(acct.report(100.0)["pending"]))
+            self.assertEqual(acct.pending_count(), 2)
+
+
+class LayoutWalletTests(unittest.TestCase):
+    """Bot calls / Extension / Settings layout, the Phantom wallet link, wallet journal entries, 7-day numbers."""
+
+    RFC = [   # RFC 8032 section 7.1, TEST 1-3: secret key, public key, message, signature
+        ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+         "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+         "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+        ("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+         "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+         "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"),
+        ("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7",
+         "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025", "af82",
+         "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a"),
+    ]
+
+    @staticmethod
+    def _rfc_sign(seed: bytes, msg: bytes) -> bytes:
+        """RFC 8032 signing (the reference algorithm), used only to build test signatures."""
+        import hashlib
+        from callout_master import ed25519 as e
+        h = hashlib.sha512(seed).digest()
+        a = 2 ** 254 + sum(2 ** i * ((h[i // 8] >> (i % 8)) & 1) for i in range(3, 254))
+        pub = e._encodepoint(e._scalarmult(e.BASE, a))
+        r = int.from_bytes(hashlib.sha512(h[32:] + msg).digest(), "little")
+        big_r = e._encodepoint(e._scalarmult(e.BASE, r))
+        s = (r + int.from_bytes(hashlib.sha512(big_r + pub + msg).digest(), "little") * a) % e.L
+        return big_r + s.to_bytes(32, "little")
+
+    def test_rfc8032_vectors_sign_and_verify(self):
+        from callout_master import ed25519
+        for sk, pk, msg, sig in self.RFC:
+            sk, pk, msg, sig = (bytes.fromhex(x) for x in (sk, pk, msg, sig))
+            self.assertEqual(self._rfc_sign(sk, msg), sig)
+            self.assertTrue(ed25519.verify(pk, msg, sig))
+            self.assertFalse(ed25519.verify(pk, msg + b"x", sig))          # changed message
+            flipped = bytearray(sig)
+            flipped[0] ^= 1
+            self.assertFalse(ed25519.verify(pk, msg, bytes(flipped)))      # changed signature
+            other = bytes.fromhex(self.RFC[0][1])
+            if other != pk:
+                self.assertFalse(ed25519.verify(other, msg, sig))          # another key
+
+    def test_ed25519_rejects_malformed_input(self):
+        from callout_master import ed25519
+        pk, msg, sig = (bytes.fromhex(x) for x in (self.RFC[1][1], self.RFC[1][2], self.RFC[1][3]))
+        self.assertFalse(ed25519.verify(pk, msg, sig[:63]))                 # short signature
+        self.assertFalse(ed25519.verify(pk[:31], msg, sig))                 # short key
+        big_s = sig[:32] + (ed25519.L + 1).to_bytes(32, "little")           # S must be below the group order
+        self.assertFalse(ed25519.verify(pk, msg, big_s))
+        not_on_curve = (2).to_bytes(32, "little")                           # y = 2 has no valid x
+        self.assertFalse(ed25519.verify(not_on_curve, msg, sig))
+
+    def test_base58_roundtrip(self):
+        from callout_master import ed25519
+        key = bytes.fromhex(self.RFC[0][1])
+        text = ed25519.b58encode(key)
+        self.assertEqual(ed25519.b58decode(text), key)
+        self.assertEqual(ed25519.b58decode("11"), b"\x00\x00")
+        with self.assertRaises(ValueError):
+            ed25519.b58decode("0OIl")   # characters outside the alphabet
+
+    def test_nonce_single_use_and_expiry(self):
+        from callout_master import walletlink
+        store = walletlink.NonceStore()
+        nonce = store.issue(now=1000)
+        self.assertTrue(store.consume(nonce, now=1001))
+        self.assertFalse(store.consume(nonce, now=1002))                    # single use
+        late = store.issue(now=1000)
+        self.assertFalse(store.consume(late, now=1000 + walletlink.NONCE_SECONDS + 1))   # five minutes at most
+        self.assertFalse(store.consume(late, now=1001))                     # and gone after the failed try
+        self.assertFalse(store.consume("never-issued", now=1001))
+
+    def test_nonce_store_is_bounded(self):
+        from callout_master import walletlink
+        store = walletlink.NonceStore()
+        for i in range(walletlink.MAX_PENDING * 2):
+            store.issue(now=1000 + i)
+        self.assertLessEqual(len(store._pending), walletlink.MAX_PENDING)
+
+    def test_only_this_computer_may_link(self):
+        from callout_master import walletlink
+        self.assertTrue(walletlink.is_local("127.0.0.1"))
+        for ip in ("192.168.1.20", "10.0.0.5", "0.0.0.0", "::1"):
+            self.assertFalse(walletlink.is_local(ip))
+
+    def test_link_stores_only_the_public_address(self):
+        from callout_master import ed25519, walletlink
+        seed, pk = (bytes.fromhex(x) for x in self.RFC[1][:2])
+        store = walletlink.NonceStore()
+        nonce = store.issue(now=1000)
+        sig = self._rfc_sign(seed, walletlink.message_for(nonce))
+        address = walletlink.verify_link(ed25519.b58encode(pk), ed25519.b58encode(sig), nonce, store, now=1001)
+        self.assertEqual(address, ed25519.b58encode(pk))
+        self.assertEqual(walletlink.add_address([], address), [address])
+        self.assertEqual(walletlink.add_address([address], address), [address])     # no duplicates
+        self.assertEqual(walletlink.remove_address([address, "Other"], address), ["Other"])
+
+    def test_link_refuses_bad_or_reused_proofs(self):
+        from callout_master import ed25519, walletlink
+        seed, pk = (bytes.fromhex(x) for x in self.RFC[1][:2])
+        addr_text = ed25519.b58encode(pk)
+        store = walletlink.NonceStore()
+        nonce = store.issue(now=1000)
+        sig_text = ed25519.b58encode(self._rfc_sign(seed, walletlink.message_for("other-nonce")))
+        with self.assertRaises(ValueError):                                 # signed a different message
+            walletlink.verify_link(addr_text, sig_text, nonce, store, now=1001)
+        with self.assertRaises(ValueError):                                 # the nonce is spent even on a failed proof
+            walletlink.verify_link(addr_text, sig_text, nonce, store, now=1002)
+        nonce2 = store.issue(now=1000)
+        expired = ed25519.b58encode(self._rfc_sign(seed, walletlink.message_for(nonce2)))
+        with self.assertRaises(ValueError):
+            walletlink.verify_link(addr_text, expired, nonce2, store, now=1000 + walletlink.NONCE_SECONDS + 5)
+        with self.assertRaises(ValueError):
+            walletlink.verify_link("not-a-wallet-0OIl", expired, nonce2, store, now=1001)
+
+    def test_wallet_link_endpoints_store_address_only(self):
+        from callout_master import ed25519, walletlink
+        from callout_master.server import make_server
+        seed, pk = (bytes.fromhex(x) for x in self.RFC[1][:2])
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            m.poll()
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+            def call(path, body=None, token=True):
+                req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                             headers={"X-Token": srv.token} if token else {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, r.read().decode("utf-8-sig")
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read().decode()
+            try:
+                status, page = call("/connect", token=False)
+                self.assertEqual(status, 200)
+                self.assertIn("Connect your Phantom wallet", page)
+                self.assertIn(srv.token, page)                              # the page carries the app's token
+                self.assertNotIn("__TOKEN__", page)
+                self.assertIn("seed phrase", page)                          # the never-share warning is shown
+                self.assertEqual(call("/api/wallet/nonce", token=False)[0], 403)
+                status, body = call("/api/wallet/nonce")
+                nonce = json.loads(body)["nonce"]
+                self.assertEqual(json.loads(body)["message"], f"Callout Master wallet link: {nonce}")
+                address = ed25519.b58encode(pk)
+                sig = ed25519.b58encode(self._rfc_sign(seed, walletlink.message_for(nonce)))
+                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce}, token=False)[0], 403)
+                status, body = call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce})
+                self.assertEqual(status, 200, body)
+                self.assertEqual(m.cfg.wallets, [address])
+                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce})[0], 400)  # single use
+                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig[:-2] + "11", "nonce": "x"})[0], 400)
+                saved = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in Path(d).rglob("*.json"))
+                self.assertIn(address, saved)
+                self.assertNotIn(sig, saved)                                # the proof itself is never stored
+                self.assertEqual(call("/api/wallet/unlink", {"address": address})[0], 200)
+                self.assertEqual(m.cfg.wallets, [])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_wallet_buys_match_bot_calls_within_two_hours(self):
+        import sqlite3
+        from callout_master.journal import Journal
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            path = Path(d) / "callouts.db"
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE callouts (id INTEGER PRIMARY KEY, chain TEXT, address TEXT, symbol TEXT, "
+                       "category TEXT, callers TEXT, called_at REAL, status TEXT, closed_at REAL, last_price REAL)")
+            db.execute("INSERT INTO callouts (id, chain, address, symbol, category, callers, called_at) "
+                       "VALUES (1,'solana','MINT','ABC','MIGRATED','tg:alpha',10000), "
+                       "(2,'solana','FAR','FAR','NEW PAIR','tg:beta',10000)")
+            db.commit()
+            db.close()
+            j = Journal(path)
+            now = 10000 + 3600
+            bag = lambda sig, addr, sym: {"id": sig, "chain": "solana", "address": addr, "symbol": sym,
+                                          "category": "own pick", "callers": ""}
+            self.assertIsNotNone(j.open_wallet(bag(7, "MINT", "ABC"), 50, 1.0, now))
+            self.assertIsNotNone(j.open_wallet(bag(8, "LONE", "LONE"), 20, 1.0, now))
+            self.assertIsNotNone(j.open_wallet(bag(9, "FAR", "FAR"), 20, 1.0, 10000 + 3 * 3600))   # call 3 h away
+            self.assertIsNone(j.open_wallet(bag(10, "MINT", "ABC"), 50, 1.0, now + 60))           # one open entry per coin
+            by = {t["address"]: t for t in j.trades()}
+            self.assertEqual((by["MINT"]["source"], by["MINT"]["setup"], by["MINT"]["callers"]), ("bot call", "MIGRATED", "tg:alpha"))
+            self.assertEqual(by["LONE"]["source"], "own trade")
+            self.assertEqual(by["FAR"]["source"], "own trade")
+            self.assertEqual(by["MINT"]["signal_id"], 7)                    # the wallet sell still closes it
+            j.close_for_signal(7, 0.5, now + 100)
+            self.assertIsNotNone(j.open_wallet(bag(11, "MINT", "ABC"), 50, 1.0, now + 200))       # a new buy after a sell
+            j.db.close()
+
+    def test_scanner_is_gone_and_every_view_has_a_nav_button(self):
+        import re
+        from callout_master.ui import PAGE
+        for gone in ('id="scanner"', 'data-view="scanner"', 'id="navMore"', 'id="moreGroup"', 'data-view="whale"',
+                     'id="whaleView"', 'id="callersView"', 'Scanner</span>'):
+            self.assertNotIn(gone, PAGE)
+        nav = set(re.findall(r'<button class="nav[^"]*" data-view="([^"]+)"', PAGE))
+        self.assertEqual(nav, {"dash", "swing", "paper", "journal", "ext"})
+        for view_id in ("pulse", "swingView", "paperView", "journal", "extView"):
+            self.assertIn(f'id="{view_id}"', PAGE)
+        self.assertLess(PAGE.index('data-view="ext"'), PAGE.index('id="navSettings"'))   # Extension sits at the bottom
+        self.assertNotIn("setMoreOpen", PAGE)
+        self.assertNotIn("renderWhale", PAGE)
+
+    def test_every_data_help_key_exists(self):
+        import re
+        from callout_master.helptext import HELP
+        from callout_master.ui import PAGE
+        keys = set(re.findall(r'data-help="([^"]+)"', PAGE)) | set(re.findall(r'helpBtn\("([^"]+)"\)', PAGE))
+        self.assertEqual(sorted(k for k in keys if k not in HELP), [])
+        for key, entry in HELP.items():
+            self.assertTrue(entry.get("title") and entry.get("short"), key)
+
+    def test_seven_day_numbers_and_monday_keep_or_cut(self):
+        from callout_master import morning
+        books = lambda cut: {"books": [], "cut": cut}
+        quiet = {"sims": books([]), "specialists": books([])}
+        self.assertIn("every sim and specialist book", morning.keep_or_cut_line(quiet))
+        losing = {"sims": books([{"name": "Sim 3", "profit_usd": -12.5, "trades": 4}]),
+                  "specialists": books([{"name": "Tight", "profit_usd": -3.0, "trades": 2}])}
+        line = morning.keep_or_cut_line(losing)
+        self.assertIn("2 book(s)", line)
+        self.assertIn("Sim 3 (-12.50 USD)", line)
+        monday, friday = time.mktime((2026, 11, 16, 10, 0, 0, 0, 0, -1)), time.mktime((2026, 11, 13, 10, 0, 0, 0, 0, -1))
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            m.poll()
+            self.assertTrue(morning.week_review(m, monday)["monday"])
+            self.assertIsNotNone(morning.week_review(m, monday)["keep_or_cut_line"])
+            self.assertIsNone(morning.week_review(m, friday)["keep_or_cut_line"])
+            self.assertIn("bot_profit_usd", morning.week_review(m, friday))
+        from callout_master.pnl import WalletBook
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            book = WalletBook(Path(d) / "pnl.db")
+            now = time.time()
+            book.record(now - 3 * 86400, 2.0, 100.0, 0.0, set())
+            book.record(now - 3600, 2.0, 110.0, 0.0, set())
+            self.assertIn("d7", book.report(now)["periods"])
+            book.db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

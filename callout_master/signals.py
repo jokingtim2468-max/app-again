@@ -127,12 +127,20 @@ def fake_volume(v24h: float, mcap: float, age_h: float, min_pct: float) -> bool:
 
 def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
              was_bonding: bool = False, mentions: int = 0, smart_buyers: int | None = None,
-             sniper_share: float | None = None) -> Evaluation:
+             sniper_share: float | None = None, memo: dict | None = None) -> Evaluation:
     """prev = snapshot() of this token from the previous poll, if any. smart_buyers = how many top smart
-    wallets bought this coin lately (smart.recent_buyers), None when there is no smart list."""
-    s, ev = snapshot(pair), Evaluation()
+    wallets bought this coin lately (smart.recent_buyers), None when there is no smart list.
+    memo = a dict shared by every evaluation of the same coin in one poll (the paper sims): it holds the snapshot,
+    the news match and the votes that do not depend on the settings, so they are computed once."""
+    memo = {} if memo is None else memo
+    if "snap" not in memo:
+        memo["snap"] = snapshot(pair)
+    s, ev = memo["snap"], Evaluation()
     ev.category = categorize(pair, s["age_h"], was_bonding)
-    theme = news_theme(pair, cfg.news_keywords)
+    tkey = ("theme", tuple(cfg.news_keywords))
+    if tkey not in memo:
+        memo[tkey] = news_theme(pair, cfg.news_keywords)
+    theme = memo[tkey]
     if theme:
         if ev.category in ("NEW PAIR", "ESTABLISHED"):  # launchpad categories keep their own logic
             ev.category = "NEWS"
@@ -175,8 +183,11 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     # ---- the specialists: each one votes on one side of the coin (specialists.py) ----
     # Missing data is not zero: a specialist whose inputs cannot be measured yet votes None and is left
     # out of the average (the points it could not earn are not counted against the coin).
-    parts = {"order_flow": specialists.order_flow(s), "chart": specialists.chart(s),
-             "crowd": specialists.crowd(s, prev), "smart": specialists.smart(smart_buyers)}
+    pkey = ("parts", id(prev), smart_buyers)   # the votes read only the snapshot, prev and smart_buyers
+    if pkey not in memo:
+        memo[pkey] = {"order_flow": specialists.order_flow(s), "chart": specialists.chart(s),
+                      "crowd": specialists.crowd(s, prev), "smart": specialists.smart(smart_buyers)}
+    parts = memo[pkey]
     sf = specialists.safety(s, rug, cfg, pair_addr=pair.get("pairAddress", ""),
                             dev_pct=specialists.dev_share(rug), sniper_share=sniper_share)
     if cfg.specialists_on and sf["veto"]:

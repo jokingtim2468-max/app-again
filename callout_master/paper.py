@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .config import Config
 from .pnl import period_starts
+from .tracker import tune
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS paper_account (key TEXT PRIMARY KEY, value REAL);
@@ -42,6 +43,8 @@ CREATE TABLE IF NOT EXISTS paper_fills (
     qty REAL, price REAL, alert_price REAL, usd REAL, fees_usd REAL, impact_pct REAL
 );
 CREATE TABLE IF NOT EXISTS paper_snapshots (t REAL PRIMARY KEY, equity REAL);
+CREATE INDEX IF NOT EXISTS idx_paper_positions_addr ON paper_positions(address);
+CREATE INDEX IF NOT EXISTS idx_paper_orders_status ON paper_orders(status, due_at);
 """
 
 
@@ -123,9 +126,10 @@ def mode_summary(positions: list[dict], categories: dict, mode: str) -> dict:
 
 class PaperAccount:
     def __init__(self, path: Path | str, start_usd: float):
-        self.db = sqlite3.connect(str(path), check_same_thread=False, timeout=10)
+        self.db = tune(sqlite3.connect(str(path), check_same_thread=False, timeout=10))
         self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
+        self.gen = 0   # bumped on every commit: lets callers cache what they read from this account
         with self.lock:
             self.db.executescript(SCHEMA)
             for table in ("paper_positions", "paper_fills"):   # older databases: trades before the mode flag
@@ -152,6 +156,7 @@ class PaperAccount:
         self._set("started_at", now)
         self.db.execute("INSERT INTO paper_snapshots VALUES (?,?)", (now, float(start_usd)))
         self.db.commit()
+        self.gen += 1
 
     def reset(self, start_usd: float, now: float | None = None) -> None:
         if not float(start_usd) > 0:
@@ -171,6 +176,7 @@ class PaperAccount:
             " VALUES (?,?,?,?,?,?,?,?,?)",
             (sig["id"], sig["chain"], sig["address"], sig["symbol"], side, share, reason, now, now + delay))
         self.db.commit()
+        self.gen += 1
 
     def on_buy(self, sig, cfg: Config, now: float, mult: float = 1.0) -> None:
         """mult scales the normal size (celebrity coins trade at half size). Stored in `share`."""
@@ -200,7 +206,7 @@ class PaperAccount:
         size_usd(equity, liq) gives the buy size. Returns a line per fill or skip."""
         out = []
         with self.lock:
-            orders = self.db.execute("SELECT * FROM paper_orders WHERE status='pending' AND due_at<=? ORDER BY due_at",
+            orders = self.db.execute("SELECT * FROM paper_orders WHERE status='pending' AND due_at<=? ORDER BY due_at, id",
                                      (now,)).fetchall()
             for o in orders:
                 quote = quotes.get(o["address"])
@@ -221,6 +227,7 @@ class PaperAccount:
                 else:
                     out.append(self._sell(o, pos, price, liq, cfg, now))
             self.db.commit()
+            self.gen += 1
         return [line for line in out if line]
 
     def _skip(self, o, why: str) -> None:
@@ -283,11 +290,18 @@ class PaperAccount:
                 self.db.execute("UPDATE paper_positions SET last_price=?, liq_usd=? WHERE address=? AND qty>0",
                                 (price, liq, addr))
             self.db.commit()
+            self.gen += 1
 
     def snapshot(self, now: float) -> None:
         with self.lock:
             self.db.execute("INSERT OR REPLACE INTO paper_snapshots VALUES (?,?)", (now, self.equity()))
             self.db.commit()
+            self.gen += 1
+
+    def pending_count(self) -> int:
+        """How many orders wait to fill (same as len(report()["pending"]) without reading the whole account)."""
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM paper_orders WHERE status='pending'").fetchone()[0]
 
     # ---- reading ----
     def report(self, now: float | None = None) -> dict:
@@ -296,7 +310,7 @@ class PaperAccount:
             cash, start, started = self._get("cash"), self._get("start"), self._get("started_at")
             positions = [dict(r) for r in self.db.execute("SELECT * FROM paper_positions ORDER BY opened_at DESC")]
             fills = [dict(r) for r in self.db.execute("SELECT * FROM paper_fills ORDER BY t DESC LIMIT 200")]
-            pending = [dict(r) for r in self.db.execute("SELECT * FROM paper_orders WHERE status='pending' ORDER BY due_at")]
+            pending = [dict(r) for r in self.db.execute("SELECT * FROM paper_orders WHERE status='pending' ORDER BY due_at, id")]
             snaps = self.db.execute("SELECT * FROM paper_snapshots ORDER BY t").fetchall()
         open_pos = [p for p in positions if p["qty"] > 0]
         for p in positions:

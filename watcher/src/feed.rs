@@ -71,9 +71,10 @@ pub fn handle_text(text: &str, shared: &Arc<Mutex<Shared>>) -> usize {
     if !value["err"].is_null() {
         return 0; // failed transactions emit no pump.fun events we trust
     }
-    let lines: Vec<String> = value["logs"]
+    // borrowed straight from the parsed message: no copy of each log line
+    let lines: Vec<&str> = value["logs"]
         .as_array()
-        .map(|a| a.iter().filter_map(|l| l.as_str().map(str::to_owned)).collect())
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
     let (events, skipped, first_bad) = codec::parse_logs(&lines);
     let now = now_secs();

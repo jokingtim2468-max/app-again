@@ -135,6 +135,7 @@ class WalletBook:
         for name, start in period_starts(now).items():
             out["periods"][name] = pnl(start)
         out["periods"]["all"] = pnl(first_t)
+        out["periods"]["d7"] = pnl(now - 7 * 86400)   # rolling 7 days, for the Bot Calls strip
 
         today = period_starts(now)["today"]
         for i in range(days - 1, -1, -1):

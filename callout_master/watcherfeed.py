@@ -53,7 +53,9 @@ class WatcherFeed:
         self.up = False
         self.failures += 1
         reason = getattr(e, "reason", e)   # urllib wraps the socket error in URLError
-        self.error = "not running" if isinstance(reason, ConnectionRefusedError) else type(reason).__name__
+        # a closed local port is refused on Linux but can time out on Windows: both mean "not running"
+        self.error = ("not running" if isinstance(reason, (ConnectionRefusedError, TimeoutError, ConnectionResetError))
+                      else type(reason).__name__)
 
     def status(self) -> dict:
         """One line for the health view: whether the watcher is answering and what it last saw."""

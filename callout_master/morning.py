@@ -119,11 +119,53 @@ def build(monitor, now: float | None = None) -> dict:
     except sqlite3.OperationalError:
         categories = {}
     paper = yesterday_paper(monitor.paper, categories, start, end)
-    rows = decisions.load(monitor.data_dir / "logs", days=2)
+    rows = decisions.load(monitor.data_dir / "logs", days=2, kinds=LEARN_KINDS)
     return {"generated_at": now, "day": time.strftime("%Y-%m-%d", time.localtime(start)),
             "window": {"start": start, "end": end}, "paper": paper,
             "best_sim": best_sim(getattr(getattr(monitor, "sims", None), "view", [])),
-            "learners": learner_changes(rows, now - 86400)}
+            "learners": learner_changes(rows, now - 86400),
+            "week": week_review(monitor, now)}
+
+
+WEEK = 7 * 86400
+
+
+def _book_profit(books: list[dict]) -> dict:
+    """Keep-or-cut input: any book with trades and a negative profit is a cut."""
+    return {"books": books, "cut": [b for b in books if b["trades"] and b["profit_usd"] < 0]}
+
+
+def week_review(monitor, now: float) -> dict:
+    """The 7-day numbers for the Bot Calls strip, and the Monday keep-or-cut check.
+
+    Bot paper profit: the unlimited paper book over the last 7 days. Wallet profit: your linked
+    wallets' P&L over the same 7 days. Keep-or-cut: every sim and every specialist book (each one
+    alone) with its 7-day profit; only books that lost money are listed as cuts."""
+    start = now - WEEK
+    bot = yesterday_paper(monitor.paper, {}, start, now + 1)
+    wallet = (monitor.book.report(now).get("periods") or {}).get("d7") or {}
+    sims = []
+    for book in getattr(getattr(monitor, "sims", None), "working", lambda: [])():
+        p = yesterday_paper(book.paper, {}, start, now + 1)
+        sims.append({"name": book.name, "trades": p["trades"], "profit_usd": p["profit_usd"]})
+    solo = []
+    for name, book in getattr(getattr(monitor, "solo", None), "books", {}).items():
+        rows = [r for r in book.rows() if r["closed"] and start <= (r["decided_at"] or 0) < now + 1]
+        solo.append({"name": name, "trades": len(rows), "profit_usd": round(sum(r["pnl_usd"] for r in rows), 2)})
+    keep = {"sims": _book_profit(sims), "specialists": _book_profit(solo)}
+    monday = time.localtime(now).tm_wday == 0
+    return {"days": 7, "bot_profit_usd": bot["profit_usd"], "bot_trades": bot["trades"],
+            "wallet_profit_usd": wallet.get("pnl_usd"), "keep_or_cut": keep, "monday": monday,
+            "keep_or_cut_line": keep_or_cut_line(keep) if monday else None}
+
+
+def keep_or_cut_line(keep: dict) -> str:
+    """One line for Mondays: which sims and specialist books lost money over the last 7 days."""
+    cuts = keep["sims"]["cut"] + keep["specialists"]["cut"]
+    if not cuts:
+        return "Keep or cut (7 days): every sim and specialist book is at or above zero. Keep them all."
+    names = ", ".join(f"{c['name']} ({c['profit_usd']:+,.2f} USD)" for c in cuts[:8])
+    return f"Keep or cut (7 days): cut or review {len(cuts)} book(s) with a loss: {names}."
 
 
 def phone_text(s: dict) -> str:
@@ -141,6 +183,8 @@ def phone_text(s: dict) -> str:
     if s["best_sim"]:
         bs = s["best_sim"]
         lines.append(f"Best of the ten sims: {bs['name']} {bs['profit_usd']:+,.2f} USD over {bs['trades']} trades")
+    if (s.get("week") or {}).get("keep_or_cut_line"):
+        lines.append(s["week"]["keep_or_cut_line"])
     if s["learners"]:
         lines.append("Learners, last 24h:")
         lines += [f"  - {c['text']}" for c in s["learners"][:6]]

@@ -16,17 +16,17 @@ Paper only: nothing in the app trades real money. Real mode only sends alerts to
 
 | View | Where | What it does | Need |
 |---|---|---|---|
-| Bot Calls | sidebar "Bot Calls" (`data-view="dash"`) | Every call with its status, exit plan and paper result; overnight bar; morning summary; "Your coin now" card | core |
+| Bot calls | sidebar "Bot calls" (`data-view="dash"`) | Top section: overnight bar, VIP alarm, 7-day strip (bot paper profit and your wallet profit), setup checklist, every call with its status, exit plan and paper result, morning summary (with the Monday keep-or-cut line), "Your coin now" card. Bottom section "Whales & tweets": one time-ordered feed of celebrity posts, VIP tweets and caller posts, with All / Whales / VIP tweets / Callers chips | core |
 | Overnight bar | top of Bot Calls (`#nightBox`) | Run overnight / Stop, wake time, mute toggle, learner log | useful |
-| P&L / Journal | sidebar (`journal`) | Wallet P&L charts, profit by day, trading journal with notes and CSV export | core (Journal) |
-| Paper | sidebar (`paper`) | Paper balance, unlimited book, sims, specialists alone, open positions, every fill | useful |
-| More > Scanner | `scanner` | New Pairs, Final Stretch, Migrated lists | useful |
-| More > Backtests | `backtest` | Every backtest, learner and replay report, the scorecard chart, Undo | useful |
-| More > Swing | `swing` | Swing coins and their chart checks | core (swing calls appear on Bot Calls) |
-| More > Whale watch | `whale` | Celebrity posts mirrored from public Telegram, and the coins they launch | optional |
-| More > Callers & alerts | `callers` | Caller leaderboard, caller posts, full alert log | useful |
-| Health (dialog) | sidebar Health, or Tools in Settings | Errors, warnings, suggestions, auto-improve with Undo, problems, report for Claude | useful |
-| Settings (dialog) | sidebar Settings, or header button | Every setting below | core |
+| P&L / Journal | sidebar (`journal`) | Wallet P&L charts, profit by day, trading journal with notes and CSV export. Wallet buys and sells are logged by themselves: source "bot call" when one of our calls on the same coin is within 2 h of the buy, "own trade" otherwise | core (Journal) |
+| Paper & Backtests | sidebar (`paper`) | Paper section on top: balance, unlimited book, sims leaderboard, each specialist alone, open positions, every fill. Backtests section below: every backtest, learner and replay report, the scorecard chart, Undo | useful |
+| Extension | sidebar, bottom (`ext`) | Download the extension (zip or the folder), the pairing code (show, reset), your own alert sounds for buy / sell / VIP (upload, play), step-by-step install | useful |
+| Swing | sidebar (`swing`) | Swing coins and their chart checks | core (swing calls appear on Bot calls) |
+| Callers & alerts (in Settings) | Settings, section "Callers & alerts" | Caller leaderboard, every alert the bot sent (caller posts are in the Whales & tweets feed) | useful |
+| Health (dialog) | small Health icon in the sidebar, or Tools in Settings | Errors, warnings, suggestions, auto-improve with Undo, problems, report for Claude | useful |
+| Settings (dialog) | sidebar Settings, or header button | Sections: Wallet (with Connect Phantom and Unlink), Stake, Alerts, Keys, Overnight, Watcher, Callers & alerts, and a collapsed Advanced section for everything the learners tune | core |
+| Wallet link page | `GET /connect` (opened by Connect Phantom in your browser) | Phantom signs one harmless message; only the public address is stored. Local computer only | useful |
+| Setup checklist | top of Bot calls (dismissable; back from Settings or Tools) | Connect the wallet, X key (optional), Helius watcher URL (optional), install the extension (ticks when it first talks to the app) | useful |
 | Trade dialog | Journal "Add trade" / take a call | Enter a trade by hand with plan rating, mistakes, notes | core (Journal) |
 | Mode switch | header Paper / Real | Paper trades every signal; Real sends signals to the user. Real is disabled during overnight | core |
 | Header status and mood chip | header | Last update, watching count, market mood | useful |
@@ -53,16 +53,14 @@ Hotkeys: Ctrl+Shift+B opens the Axiom buy page for the focus coin, Ctrl+Shift+S 
 
 ## Settings (grouped as in the window)
 
-Telegram and Discord (`discord_webhook_url`, `telegram_bot_token`, `telegram_chat_id`): phone alerts in Real mode. useful.
-Sources and callers (`tg_channels`, `x_accounts`, `x_bearer_token`, `x_min_mentions`): caller feeds. useful.
-Whale and VIP (`celeb_channels`, `celeb_alerts_always`, `vip_alarm`, `vip_accounts`): optional.
-Call line (`callout_score`, `migration_min_score`, `near_migration_pct`, `min_liquidity_usd`, `rug_mode`): core.
-Exits (`take_profit_pct`, `stop_loss_pct`, `trail_arm_pct`, `trail_drop_pct`, `trims`, `track_hours`): core.
-Paper (`paper_unlimited`, `paper_start_usd`, `paper_buy_delay_s`, `paper_sell_delay_s`, `paper_fee_pct`, `paper_tx_fee_usd`): useful.
-Your money (`one_coin_at_a_time`, `speak_alerts`, `autotune_on`, `trade_usd`, `bankroll_usd`, `risk_per_trade_pct`, loss guard fields, `summary_hour`, `max_top10_pct`): core for sizing and guard; speak_alerts and summary_hour optional.
+Wallet (`wallets`): read-only public addresses; Connect Phantom links one, Unlink removes it. Never a private key or seed phrase. core.
+Stake (`trade_usd`, `bankroll_usd`, `risk_per_trade_pct`, `one_coin_at_a_time`): size of each trade and whether one coin is taken at a time. core.
+Alerts (`discord_webhook_url`, `telegram_chat_id`, `speak_alerts`, `celeb_alerts_always`, `vip_alarm`, `summary_hour`, `terminal_url`): where alerts go and how loud. useful.
+Keys (`telegram_bot_token`, `x_bearer_token`, `solana_rpc`): API keys and the RPC URL. Local config only. core.
 Overnight (`overnight_wake`, `overnight_mute`, and the "Overnight mode now" toggle): optional.
-Wallets and traders (`wallets`, `traders`, `trader_min_trades`, `trader_min_win_rate`): useful.
-RPC and trade link (`solana_rpc`, `terminal_url`): core (data and the Trade button).
+Watcher (`watcher_rpc_ws`): the optional chain watcher websocket, shown as a password field with Show. Status comes from the health view. optional.
+Callers & alerts (`tg_channels`, `celeb_channels`, `vip_accounts`, `x_accounts`, `traders`): which feeds to follow, plus leaderboards and the alert log. useful.
+Advanced (collapsed; the learners tune these themselves): call line (`callout_score`, `migration_min_score`, `near_migration_pct`, `min_liquidity_usd`, `rug_mode`, `x_min_mentions`), exits (`take_profit_pct`, `stop_loss_pct`, `trail_arm_pct`, `trail_drop_pct`, `trims`, `track_hours`), filters (`max_top10_pct`, `trader_min_trades`, `trader_min_win_rate`, `autotune_on`), loss guard (`guard_*`), paper account (`paper_unlimited`, `paper_start_usd`, `paper_buy_delay_s`, `paper_sell_delay_s`, `paper_fee_pct`, `paper_tx_fee_usd`), RPC and trade link (`solana_rpc`, `terminal_url`).
 
 Config-only (in `config.json`, not in the window): `chains`, poll and scan intervals, `paper_sims`
 (the ten sim overrides), `specialists_on`, `specialist_weights`, `watcher_*` (chain watcher),
@@ -110,9 +108,11 @@ Config-only (in `config.json`, not in the window): `chains`, poll and scan inter
 | Auto-update | `updater.py` | Checks GitHub releases about every 30 min; verifies SHA-256; installs | useful |
 | Help texts | `helptext.py`, `GET /api/help` | The "?" popovers, one dict | useful |
 | Local server | `server.py` | 127.0.0.1 only; reads open, writes need the per-launch token | core |
+| Wallet link | `walletlink.py`, `ed25519.py`, `connect.py` | One-time nonce (5 min, used once, local computer only); the Ed25519 signature is checked in pure Python (RFC 8032); only the public address is stored | useful |
 
 ## Endpoints (local server, token needed for writes and most reads)
 
+`/connect` (local wallet-link page), `/api/wallet/nonce`, `/api/wallet/link`, `/api/wallet/unlink`, `/api/ext/download`, `/api/ext/pairing`, `/api/ext/pairing/reset`, `/api/sounds` (list, upload, `/api/sounds/<slot>` to play),
 `/api/state`, `/api/config`, `/api/help` (open), `/api/overnight` (GET status, POST start or stop),
 `/api/summary`, `/api/paper`, `/api/sims`, `/api/solo`, `/api/pnl`, `/api/journal`, `/api/journal.csv`,
 `/api/backtests`, `/api/scores`, `/api/diagnostics`, `/api/coin`, `/api/watch`, `/api/suggestion`,

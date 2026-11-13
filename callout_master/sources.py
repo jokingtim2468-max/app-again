@@ -98,14 +98,31 @@ def discover(chains: list[str], fetch=get_json) -> dict[tuple[str, str], int]:
     return found
 
 
+PAIR_BATCH = 30        # the most addresses one DexScreener call takes
+PAIR_THREADS = 4       # batches of one chain are fetched this many at a time
+
+
+def _pair_batch(url: str, fetch):
+    try:
+        return fetch(url)
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
+
 def fetch_pairs(chain: str, addresses: list[str], fetch=get_json) -> dict[str, dict]:
-    """Best (deepest-liquidity) pair per token address. API takes 30 addresses per call."""
+    """Best (deepest-liquidity) pair per token address. API takes 30 addresses per call. The batches run a few
+    at a time; their answers are merged in batch order, so the same pair wins as when they ran one by one."""
+    urls = [f"{DEX}/tokens/v1/{chain}/{','.join(addresses[i : i + PAIR_BATCH])}"
+            for i in range(0, len(addresses), PAIR_BATCH)]
+    if len(urls) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(PAIR_THREADS, len(urls))) as pool:
+            answers = list(pool.map(lambda u: _pair_batch(u, fetch), urls))
+    else:
+        answers = [_pair_batch(u, fetch) for u in urls]
     best: dict[str, dict] = {}
-    for i in range(0, len(addresses), 30):
-        batch = addresses[i : i + 30]
-        try:
-            pairs = fetch(f"{DEX}/tokens/v1/{chain}/{','.join(batch)}")
-        except (urllib.error.URLError, TimeoutError, ValueError):
+    for pairs in answers:
+        if pairs is None:   # a failed batch adds nothing, as before
             continue
         for pair in pairs or []:
             addr = (pair.get("baseToken") or {}).get("address")

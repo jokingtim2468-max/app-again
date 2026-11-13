@@ -41,7 +41,7 @@ pub enum Event {
 /// Parse all pump.fun events in one transaction's log lines.
 /// Returns (events, undecodable_count, a description of the first undecodable one: discriminator
 /// hex and length only, for the log; never the payload).
-pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32, Option<String>) {
+pub fn parse_logs<S: AsRef<str>>(lines: &[S]) -> (Vec<Event>, u32, Option<String>) {
     let mut events = Vec::new();
     let mut skipped = 0u32;
     let mut first_bad: Option<String> = None;
@@ -52,7 +52,7 @@ pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32, Option<String>) {
         }
     };
     for line in lines {
-        let Some(b64) = line.strip_prefix(LOG_PREFIX) else { continue };
+        let Some(b64) = line.as_ref().strip_prefix(LOG_PREFIX) else { continue };
         // Not base64 means another program's log text in the same transaction (pump.fun's own events
         // are always valid base64), so it is not a pump.fun event and is not counted as one.
         let Some(bytes) = base64_decode(b64.trim()) else { continue };
