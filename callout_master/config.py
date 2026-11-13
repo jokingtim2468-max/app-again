@@ -140,6 +140,7 @@ class Config:
 
     # Your wallets (read-only, public addresses). New coins you buy get the same sell signals.
     wallets: list[str] = field(default_factory=list)
+    wallet_kind: str = ""            # "phantom" or "jupiter" for the linked wallet; "" (older configs) reads as phantom
     solana_rpc: str = "https://api.mainnet-beta.solana.com"
     wallet_seconds: int = 30
     # Traders you follow (e.g. FOMO traders) by their PUBLIC wallet: "Name:Address", comma

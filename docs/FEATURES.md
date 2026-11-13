@@ -25,8 +25,8 @@ Paper only: nothing in the app trades real money. Real mode only sends alerts to
 | Multi-day traction (Swing tab) | sidebar (`swing`), second table | Coins that spike in the same 2-4 h UTC window on 3+ of the last 5 days, with score, days hit and next window; `active` when the window is open | optional |
 | Callers & alerts (in Settings) | Settings, section "Callers & alerts" | Caller leaderboard, every alert the bot sent (caller posts are in the Whales & tweets feed) | useful |
 | Health (dialog) | small Health icon in the sidebar, or Tools in Settings | Errors, warnings, suggestions, auto-improve with Undo, problems, report for Claude | useful |
-| Settings (dialog) | sidebar Settings, or header button | Sections: Wallet (with Connect Phantom and Unlink), Stake, Alerts, Keys, Overnight, Watcher, Callers & alerts, and a collapsed Advanced section for everything the learners tune | core |
-| Wallet link page | `GET /connect` (opened by Connect Phantom in your browser) | Phantom signs one harmless message; only the public address is stored. Local computer only | useful |
+| Settings (dialog) | sidebar Settings, or header button | Sections: Wallet (with Connect a wallet and Disconnect; shows Phantom or Jupiter), Stake, Alerts, Keys, Overnight, Watcher, Callers & alerts, and a collapsed Advanced section for everything the learners tune | core |
+| Wallet link page | `GET /connect` (opened by Connect a wallet in your browser) | Phantom or Jupiter Wallet (browser extensions) signs one harmless message; only the public address and the wallet kind are stored. One wallet at a time: linking the other replaces it. Local computer only | useful |
 | Setup checklist | top of Bot calls (dismissable; back from Settings or Tools) | Connect the wallet, X key (optional), Helius watcher URL (optional), install the extension (ticks when it first talks to the app) | useful |
 | Trade dialog | Journal "Add trade" / take a call | Enter a trade by hand with plan rating, mistakes, notes | core (Journal) |
 | Mode switch | header Paper / Real | Paper trades every signal; Real sends signals to the user. Real is disabled during overnight | core |
@@ -56,7 +56,7 @@ Hotkeys: Ctrl+Shift+B opens the Axiom buy page for the focus coin, Ctrl+Shift+S 
 
 ## Settings (grouped as in the window)
 
-Wallet (`wallets`): read-only public addresses; Connect Phantom links one, Unlink removes it. Never a private key or seed phrase. core.
+Wallet (`wallets`, `wallet_kind`): read-only public address of one linked wallet, Phantom or Jupiter (a stored kind that is missing reads as Phantom); Connect a wallet links one and replaces the other, Disconnect removes it. Never a private key or seed phrase. core.
 Stake (`trade_usd`, `bankroll_usd`, `risk_per_trade_pct`, `one_coin_at_a_time`): size of each trade and whether one coin is taken at a time. core.
 Alerts (`discord_webhook_url`, `telegram_chat_id`, `speak_alerts`, `celeb_alerts_always`, `vip_alarm`, `summary_hour`, `terminal_url`): where alerts go and how loud. useful.
 Keys (`telegram_bot_token`, `x_bearer_token`, `solana_rpc`): API keys and the RPC URL. Local config only. core.
@@ -113,7 +113,7 @@ Config-only (in `config.json`, not in the window): `chains`, poll and scan inter
 | Auto-update | `updater.py` | Checks GitHub releases about every 30 min; verifies SHA-256; installs | useful |
 | Help texts | `helptext.py`, `GET /api/help` | The "?" popovers, one dict | useful |
 | Local server | `server.py` | 127.0.0.1 only; reads open, writes need the per-launch token | core |
-| Wallet link | `walletlink.py`, `ed25519.py`, `connect.py` | One-time nonce (5 min, used once, local computer only); the Ed25519 signature is checked in pure Python (RFC 8032); only the public address is stored | useful |
+| Wallet link | `walletlink.py`, `ed25519.py`, `connect.py` | One-time nonce (5 min, used once, local computer only); the Ed25519 signature is checked in pure Python (RFC 8032); only the public address and the wallet kind (phantom or jupiter) are stored. Jupiter is found through Wallet Standard or `window.jupiter.solana` | useful |
 
 ## Endpoints (local server, token needed for writes and most reads)
 

@@ -4906,7 +4906,8 @@ class LayoutWalletTests(unittest.TestCase):
             try:
                 status, page = call("/connect", token=False)
                 self.assertEqual(status, 200)
-                self.assertIn("Connect your Phantom wallet", page)
+                self.assertIn("Connect your wallet", page)
+                self.assertIn("Connect with Jupiter", page)                 # both wallets are offered
                 self.assertIn(srv.token, page)                              # the page carries the app's token
                 self.assertNotIn("__TOKEN__", page)
                 self.assertIn("seed phrase", page)                          # the never-share warning is shown
@@ -4916,12 +4917,13 @@ class LayoutWalletTests(unittest.TestCase):
                 self.assertEqual(json.loads(body)["message"], f"Callout Master wallet link: {nonce}")
                 address = ed25519.b58encode(pk)
                 sig = ed25519.b58encode(self._rfc_sign(seed, walletlink.message_for(nonce)))
-                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce}, token=False)[0], 403)
-                status, body = call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce})
+                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce, "kind": "phantom"}, token=False)[0], 403)
+                status, body = call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce, "kind": "phantom"})
                 self.assertEqual(status, 200, body)
                 self.assertEqual(m.cfg.wallets, [address])
-                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce})[0], 400)  # single use
-                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig[:-2] + "11", "nonce": "x"})[0], 400)
+                self.assertEqual(m.cfg.wallet_kind, "phantom")
+                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig, "nonce": nonce, "kind": "phantom"})[0], 400)  # single use
+                self.assertEqual(call("/api/wallet/link", {"address": address, "signature": sig[:-2] + "11", "nonce": "x", "kind": "phantom"})[0], 400)
                 saved = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in Path(d).rglob("*.json"))
                 self.assertIn(address, saved)
                 self.assertNotIn(sig, saved)                                # the proof itself is never stored
@@ -5336,6 +5338,131 @@ class TractionInuTests(unittest.TestCase):
         b = signals.evaluate(inu, None, None, Config())
         self.assertEqual(a.score, b.score)
         self.assertEqual(a.reasons, b.reasons)
+
+
+class JupiterWalletTests(unittest.TestCase):
+    """Phantom and Jupiter share one link flow: one linked wallet at a time, kind stored, proof checked."""
+
+    def setUp(self):
+        from callout_master.server import make_server
+        self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
+        self.d = Path(self.dir.name)
+        self.m = Monitor(Config(), self.d, src=FakeSource())
+        self.m._say = lambda text, **kw: text
+        self.m.poll()
+        self.srv = make_server(self.m, 0)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        # RFC 8032 test keys: two different wallets (a Phantom one and a Jupiter one)
+        self.phantom_seed, self.phantom_pk = (bytes.fromhex(x) for x in LayoutWalletTests.RFC[0][:2])
+        self.jup_seed, self.jup_pk = (bytes.fromhex(x) for x in LayoutWalletTests.RFC[1][:2])
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.dir.cleanup()
+
+    def call(self, path, body=None):
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"X-Token": self.srv.token})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read().decode("utf-8-sig") or "{}")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read().decode() or "{}")
+
+    def fresh_nonce(self):
+        return self.call("/api/wallet/nonce")[1]["nonce"]
+
+    def link(self, seed, pk, kind, nonce=None, sig_override=None):
+        from callout_master import ed25519, walletlink
+        nonce = nonce or self.fresh_nonce()
+        sig = sig_override or ed25519.b58encode(LayoutWalletTests._rfc_sign(seed, walletlink.message_for(nonce)))
+        return self.call("/api/wallet/link", {"address": ed25519.b58encode(pk), "signature": sig,
+                                              "nonce": nonce, "kind": kind})
+
+    def test_jupiter_replaces_phantom_and_phantom_replaces_jupiter(self):
+        from callout_master import ed25519
+        status, _ = self.link(self.phantom_seed, self.phantom_pk, "phantom")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.m.cfg.wallets, [ed25519.b58encode(self.phantom_pk)])
+        self.assertEqual(self.m.cfg.wallet_kind, "phantom")
+
+        status, body = self.link(self.jup_seed, self.jup_pk, "jupiter")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.m.cfg.wallets, [ed25519.b58encode(self.jup_pk)])   # Phantom link is gone
+        self.assertEqual(self.m.cfg.wallet_kind, "jupiter")
+        self.assertEqual(body["kind"], "jupiter")
+
+        status, _ = self.link(self.phantom_seed, self.phantom_pk, "phantom")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.m.cfg.wallets, [ed25519.b58encode(self.phantom_pk)])   # and back again
+        self.assertEqual(self.m.cfg.wallet_kind, "phantom")
+
+    def test_kind_is_stored_with_the_public_address_only(self):
+        from callout_master import ed25519
+        self.assertEqual(self.link(self.jup_seed, self.jup_pk, "jupiter")[0], 200)
+        saved = json.loads((self.d / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["wallet_kind"], "jupiter")
+        self.assertEqual(saved["wallets"], [ed25519.b58encode(self.jup_pk)])
+        self.assertNotIn("signature", (self.d / "config.json").read_text(encoding="utf-8"))
+
+    def test_old_record_without_kind_reads_as_phantom(self):
+        from callout_master import ed25519, walletlink
+        from callout_master.config import Config as LoadConfig
+        address = ed25519.b58encode(self.phantom_pk)
+        (self.d / "config.json").write_text(json.dumps({"wallets": [address]}), encoding="utf-8")   # saved before kinds
+        cfg = LoadConfig.load(self.d)
+        self.assertEqual(cfg.wallets, [address])
+        self.assertEqual(walletlink.kind_of(cfg.wallet_kind), "phantom")
+        self.assertEqual(walletlink.kind_of(""), "phantom")
+        self.assertEqual(walletlink.kind_of(None), "phantom")
+        self.assertEqual(walletlink.kind_of("metamask"), "phantom")       # an unknown stored value is not trusted
+        self.assertEqual(walletlink.kind_of("jupiter"), "jupiter")
+
+    def test_server_rejects_unknown_kind_and_keeps_the_nonce(self):
+        from callout_master import ed25519, walletlink
+        before = ed25519.b58encode(self.phantom_pk)
+        self.assertEqual(self.link(self.phantom_seed, self.phantom_pk, "phantom")[0], 200)
+        nonce = self.fresh_nonce()
+        for bad in ("metamask", "", None, "Jupiter ", "PHANTOM"):
+            status, body = self.link(self.jup_seed, self.jup_pk, bad, nonce=nonce)
+            self.assertEqual(status, 400, bad)
+            self.assertIn("unknown wallet kind", body["error"])
+        self.assertEqual(self.m.cfg.wallets, [before])                       # nothing changed
+        self.assertEqual(self.m.cfg.wallet_kind, "phantom")
+        # the nonce was not spent by the rejected kinds, so the same proof still links
+        status, body = self.link(self.jup_seed, self.jup_pk, "jupiter", nonce=nonce)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.m.cfg.wallet_kind, "jupiter")
+        self.assertEqual(walletlink.check_kind("jupiter"), "jupiter")
+
+    def test_signature_is_still_verified_for_jupiter(self):
+        from callout_master import ed25519, walletlink
+        self.assertEqual(self.link(self.phantom_seed, self.phantom_pk, "phantom")[0], 200)
+        before = list(self.m.cfg.wallets)
+        # signed by the Phantom key but claimed as the Jupiter address: must be refused
+        nonce = self.fresh_nonce()
+        sig = ed25519.b58encode(LayoutWalletTests._rfc_sign(self.phantom_seed, walletlink.message_for(nonce)))
+        status, body = self.call("/api/wallet/link", {"address": ed25519.b58encode(self.jup_pk), "signature": sig,
+                                                       "nonce": nonce, "kind": "jupiter"})
+        self.assertEqual(status, 400)
+        self.assertIn("did not match", body["error"])
+        self.assertEqual(self.m.cfg.wallets, before)                         # the Phantom link is kept
+        self.assertEqual(self.m.cfg.wallet_kind, "phantom")
+        # a signature over some other message is refused too
+        nonce = self.fresh_nonce()
+        wrong = ed25519.b58encode(LayoutWalletTests._rfc_sign(self.jup_seed, b"some other message"))
+        self.assertEqual(self.link(self.jup_seed, self.jup_pk, "jupiter", nonce=nonce, sig_override=wrong)[0], 400)
+        self.assertEqual(self.m.cfg.wallet_kind, "phantom")
+
+    def test_disconnect_clears_the_kind(self):
+        from callout_master import ed25519
+        address = ed25519.b58encode(self.jup_pk)
+        self.assertEqual(self.link(self.jup_seed, self.jup_pk, "jupiter")[0], 200)
+        self.assertEqual(self.call("/api/wallet/unlink", {"address": address})[0], 200)
+        self.assertEqual(self.m.cfg.wallets, [])
+        self.assertEqual(self.m.cfg.wallet_kind, "")
 
 
 if __name__ == "__main__":

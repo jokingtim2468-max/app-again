@@ -835,7 +835,7 @@ dialog{position:fixed}
     <h2 data-help="sec.wallet">Wallet</h2>
     <div class="walletbox">
 <label data-help="set.wallets">Your Solana wallet addresses — read-only, public address only, NEVER a private key or seed phrase (comma separated)<input name="wallets"></label>
-      <div class="walletbtns"><button type="button" id="connectPhantom" data-help="btn.connect">Connect Phantom</button></div>
+      <div class="walletbtns"><button type="button" id="connectWallet" data-help="btn.connect">Connect a wallet</button></div>
       <div class="walletlist" id="walletList"></div>
     </div>
     <h2 data-help="sec.stake">Stake</h2>
@@ -1573,7 +1573,7 @@ $("add").onkeydown = e => { if (e.key === "Enter") $("addBtn").click(); };
 $("settingsBtn").onclick = async () => {
   const cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
   for (const f of $("form").elements) if (f.name) { if (f.type === "checkbox") f.checked = !!cfg[f.name]; else f.value = Array.isArray(cfg[f.name]) ? cfg[f.name].join(", ") : cfg[f.name]; }
-  appCfg = cfg; renderWallets(cfg.wallets || []); renderWatch(); renderChecklist();
+  appCfg = cfg; renderWallets(cfg.wallets || [], cfg.wallet_kind); renderWatch(); renderChecklist();
   markChanged(cfg);
   $("dlg").showModal();
 };
@@ -1717,7 +1717,7 @@ async function loadPnl() {
   if (!r.now) {
     $("pnlNow").textContent = "";
     const d = el("div", "period"); d.append(el("b", "", "Not tracking yet"),
-      el("small", "", "Connect Phantom in Settings → Wallet (or add a public address there). The app values it every 5 minutes; profit shows from then on."));
+      el("small", "", "Connect a wallet (Phantom or Jupiter) in Settings → Wallet, or add a public address there. The app values it every 5 minutes; profit shows from then on."));
     periods.append(d);
   } else {
     $("pnlNow").textContent = "Worth " + usd(r.now.total_usd) + " now · " + r.now.sol.toFixed(3) + " SOL @ " + usd(r.now.sol_price) + " + coins " + usd(r.now.tokens_usd) + " · tracking since " + new Date(r.now.since * 1000).toLocaleDateString();
@@ -2158,16 +2158,17 @@ function setupHidden() { try { return localStorage.getItem("cm.checklist") === "
 function setSetupHidden(on) { try { if (on) localStorage.setItem("cm.checklist", "hidden"); else localStorage.removeItem("cm.checklist"); } catch (e) {} }
 function renderChecklist() {
   const wallets = (appCfg && appCfg.wallets) || [];
+  const kind = walletKindName(appCfg && appCfg.wallet_kind);
   const custom = !!(appCfg && appCfg.watcher_rpc_ws && appCfg.watcher_rpc_ws !== "wss://api.mainnet-beta.solana.com");
   const paired = !!(lastState && lastState.ext_seen), hidden = setupHidden();
-  const sig = [hidden, wallets.length, custom, !!(appCfg && appCfg.x_bearer_token), paired].join("|");
+  const sig = [hidden, wallets.length, kind, custom, !!(appCfg && appCfg.x_bearer_token), paired].join("|");
   if (sig === checklistSig) return;   // rebuild only when a tick changes
   checklistSig = sig;
   const box = $("setupBox");
   box.replaceChildren();
   if (hidden) return;
   const items = [
-    {done: wallets.length > 0, text: "Connect your Phantom wallet", note: "one harmless signature; public address only", btn: "Connect", act: () => openExternal(location.origin + "/connect")},
+    {done: wallets.length > 0, text: wallets.length ? "Wallet linked: " + kind : "Connect your Phantom or Jupiter wallet", note: "one harmless signature; public address only", btn: wallets.length ? "Change" : "Connect", act: () => openExternal(location.origin + "/connect")},
     {done: !!(appCfg && appCfg.x_bearer_token), text: "X key", note: "optional: caller tweets and the VIP alarm", btn: "X developer portal", act: () => openExternal("https://developer.x.com/en/portal/dashboard")},
     {done: custom, text: "Helius watcher URL", note: "optional: a faster chain watcher", btn: "Helius dashboard", act: () => openExternal("https://dashboard.helius.dev/")},
     {done: paired, text: "Install the browser extension", note: "ticks itself once the extension talks to the app", btn: "Open Extension", act: () => showView("ext")},
@@ -2190,24 +2191,25 @@ function renderChecklist() {
 async function loadAppCfg() {
   try {
     appCfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
-    renderWallets(appCfg.wallets || []);
+    renderWallets(appCfg.wallets || [], appCfg.wallet_kind);
     renderChecklist();
   } catch (e) {}
 }
-function renderWallets(list) {
+function walletKindName(kind) { return kind === "jupiter" ? "Jupiter" : "Phantom"; }   // a missing kind is a Phantom link
+function renderWallets(list, kind) {
   const box = $("walletList");
   if (!box) return;
   box.replaceChildren();
-  if (!list.length) { box.append(el("div", "m", "No wallet linked yet. Press Connect Phantom: Phantom signs one harmless message and only the public address is stored.")); return; }
+  if (!list.length) { box.append(el("div", "m", "No wallet linked yet. Press Connect a wallet and pick Phantom or Jupiter: your wallet signs one harmless message and only the public address is stored.")); return; }
   for (const addr of list) {
-    const row = el("div", "wrow"), un = el("button", "", "Unlink");
+    const row = el("div", "wrow"), un = el("button", "", "Disconnect");
     un.type = "button";
-    un.onclick = async () => { try { await post("/api/wallet/unlink", {address: addr}); await loadAppCfg(); say("Wallet unlinked."); } catch (e) { say(e.message); } };
-    row.append(el("code", "", addr.slice(0, 6) + "…" + addr.slice(-4)), un);
+    un.onclick = async () => { try { await post("/api/wallet/unlink", {address: addr}); await loadAppCfg(); say("Wallet disconnected."); } catch (e) { say(e.message); } };
+    row.append(el("span", "", "Linked: " + walletKindName(kind) + " " + addr.slice(0, 6) + "…" + addr.slice(-4)), un);
     box.append(row);
   }
 }
-$("connectPhantom").onclick = () => openExternal(location.origin + "/connect");
+$("connectWallet").onclick = () => openExternal(location.origin + "/connect");
 function renderWatch() {
   const box = $("watchStatus");
   if (!box) return;

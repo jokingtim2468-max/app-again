@@ -408,7 +408,7 @@ HELP = {
 }
 
 # Layout keys: Bot calls (7-day strip, checklist, Whales & tweets feed), Extension tab, Settings sections,
-# the Phantom wallet link. Read by the "?" icons in ui.py.
+# the wallet link (Phantom or Jupiter). Read by the "?" icons in ui.py.
 HELP.update({
     "sec.week": {"title": "Last 7 days",
                  "short": "Bot paper profit: the unlimited paper book's realised profit over the last 7 days. Wallet profit: "
@@ -459,11 +459,14 @@ HELP.update({
     "sec.wallet": {"title": "Wallet",
                    "short": "Linked wallets are read-only public addresses. The app never asks for a private key or a seed phrase.",
                    "steps": None},
-    "btn.connect": {"title": "Connect Phantom",
-                    "short": "Opens a local page in your browser. Phantom asks you to sign one harmless message, and only your "
-                             "public address is stored. Never paste a key or seed phrase anywhere.",
-                    "steps": ["Press Connect Phantom.", "Approve the connection in Phantom.",
-                              "Approve the signature. It moves no money."]},
+    "btn.connect": {"title": "Connect a wallet",
+                    "short": "Opens a local page in your browser with two options: Phantom or Jupiter Wallet (both browser "
+                             "extensions). Your wallet signs one harmless message, and only your public address is stored. "
+                             "Only one wallet is linked at a time: linking another one replaces it. Never paste a key or seed phrase anywhere.",
+                    "steps": ["Press Connect a wallet, then Connect with Phantom or Connect with Jupiter.",
+                              "Approve the connection in that wallet.",
+                              "Approve the signature. It moves no money.",
+                              "To remove the link, press Disconnect under Wallet in Settings."]},
     "sec.stake": {"title": "Stake", "short": "How much each trade is worth, and whether one coin is taken at a time.", "steps": None},
     "sec.alerts_s": {"title": "Alerts", "short": "Where alerts go (Discord, Telegram), the sounds and the daily summary hour.", "steps": None},
     "sec.keys": {"title": "Keys", "short": "API keys and tokens. They stay in this app's local config and are only sent to the service they belong to.",

@@ -35,7 +35,7 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
     token = secrets.token_hex(16)
     store = extension.ExtStore(monitor.data_dir / "callouts.db")   # extension dismiss / sold marks
     pairing = {"token": extension.pairing_token(monitor.data_dir)}   # the code the extension is paired with
-    links = walletlink.NonceStore()   # one-time nonces for the Phantom link page (walletlink.py)
+    links = walletlink.NonceStore()   # one-time nonces for the wallet link page (walletlink.py)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # quiet
@@ -112,7 +112,7 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._bytes(found[0].read_bytes(), found[1])
             if self.path == "/":
                 return self._send(200, PAGE.replace("__TOKEN__", token), "text/html")
-            if self.path == "/connect":   # the wallet-link page; opened in your browser by "Connect Phantom"
+            if self.path == "/connect":   # the wallet-link page; opened in your browser by "Connect a wallet"
                 if not walletlink.is_local(self.client_address[0]):
                     return self._send(403, {"error": "forbidden"})
                 return self._send(200, CONNECT_HTML.replace("__TOKEN__", token), "text/html")
@@ -250,14 +250,20 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 elif self.path == "/api/wallet/link":
                     if not walletlink.is_local(self.client_address[0]):
                         return self._send(403, {"error": "forbidden"})
+                    try:
+                        kind = walletlink.check_kind(body.get("kind"))
+                    except ValueError as e:
+                        return self._send(400, {"error": str(e)})
                     address = walletlink.verify_link(body.get("address", ""), body.get("signature", ""),
                                                      body.get("nonce", ""), links)
-                    # Only the PUBLIC address is stored; the signature proved ownership and is dropped.
-                    monitor.apply_settings({"wallets": walletlink.add_address(monitor.cfg.wallets, address)})
-                    return self._send(200, {"address": address, "wallets": monitor.cfg.wallets})
+                    # Only the PUBLIC address and its kind are stored; the signature proved ownership and is dropped.
+                    # One linked wallet at a time: this replaces any Phantom or Jupiter link.
+                    monitor.apply_settings({"wallets": walletlink.only_linked(address), "wallet_kind": kind})
+                    return self._send(200, {"address": address, "kind": kind, "wallets": monitor.cfg.wallets})
                 elif self.path == "/api/wallet/unlink":
                     address = str(body.get("address", "")).strip()
-                    monitor.apply_settings({"wallets": walletlink.remove_address(monitor.cfg.wallets, address)})
+                    rest = walletlink.remove_address(monitor.cfg.wallets, address)
+                    monitor.apply_settings({"wallets": rest, "wallet_kind": monitor.cfg.wallet_kind if rest else ""})
                 elif self.path == "/api/sounds":
                     data = body.get("data") or body.get("data_b64") or ""
                     return self._send(200, extension.save_sound(monitor.data_dir, body.get("slot"), body.get("name"), data))
