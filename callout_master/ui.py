@@ -550,6 +550,12 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 </div>
 <div id="paperView" class="pview">
   <div class="jbar"><h2>Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
+  <div id="unlBox" style="display:none">
+    <h3 style="padding:0 0 6px">Unlimited balance</h3>
+    <div class="m" id="unlNote" style="font-size:11px;margin-bottom:8px"></div>
+    <div class="cards" id="unlCards"></div>
+    <table class="trades"><thead><tr><th>Category</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Staked</th><th>Profit</th></tr></thead><tbody id="unlCats"></tbody></table>
+  </div>
   <div class="periods" id="paperCards"></div>
   <div class="charts"><div><h3>Paper balance</h3><svg id="paperChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
     <div><h3>How it trades</h3><div class="m" id="paperRules" style="font-size:11px;line-height:1.7"></div></div></div>
@@ -654,6 +660,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
       <label>Trailing stop arms at (%)<input name="trail_arm_pct" type="number" min="1"></label>
       <label>Trailing stop drop from high (%)<input name="trail_drop_pct" type="number" min="1"></label>
       <label>Trims (gain%:sell% of position, comma separated; empty = sell all at target)<input name="trims"></label>
+      <label><input type="checkbox" name="paper_unlimited" style="width:auto"> Unlimited paper balance (take every call, see total profit)</label>
       <label>Paper: starting balance (USD, used on reset)<input name="paper_start_usd" type="number" min="1"></label>
       <label>Paper: your reaction time to buy (seconds)<input name="paper_buy_delay_s" type="number" min="0"></label>
       <label>Paper: your reaction time to sell (seconds)<input name="paper_sell_delay_s" type="number" min="0"></label>
@@ -1294,7 +1301,11 @@ setInterval(() => { if (view === "journal" && !$("tdlg").open) { loadJournal(); 
 async function loadPaper() {
   let r, cfg;
   try { r = await (await fetch("/api/paper", {headers: {"X-Token": TOKEN}})).json(); cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
-  $("paperNote").textContent = "Started with " + usd(r.start_usd) + " on " + new Date(r.started_at * 1000).toLocaleDateString() + " · runs automatically in both modes";
+  $("paperNote").textContent = "Started with " + usd(r.start_usd) + " on " + new Date(r.started_at * 1000).toLocaleDateString() + " · runs automatically in both modes" + (cfg.paper_unlimited ? " · unlimited balance: every call is taken" : "");
+  const unl = !!cfg.paper_unlimited, U = (r.mode_stats || {}).unlimited;
+  $("paperCards").style.display = unl ? "none" : "";
+  $("unlBox").style.display = unl ? "" : "none";
+  if (unl && U) renderUnlimited(U, cfg);
   const cards = $("paperCards"); cards.replaceChildren();
   const box = (label, big, c, small) => { const d = el("div", "period"); d.append(el("b", "", label), el("span", "big " + (c || ""), big)); if (small) d.append(el("small", "", small)); cards.append(d); };
   box("Paper balance", usd(r.equity_usd), cls(r.equity_usd - r.start_usd), "cash " + usd(r.cash_usd) + " · " + r.open.length + " open");
@@ -1319,6 +1330,25 @@ async function loadPaper() {
     const moved = f.alert_price ? pct((f.price / f.alert_price - 1) * 100) : "—";
     [new Date(f.t * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"}), "$" + f.symbol, f.side.toUpperCase(), f.reason, price(f.price), moved, usd(f.usd), usd(f.fees_usd), f.impact_pct.toFixed(2) + "%"].forEach(t => tr.append(el("td", "", t)));
     fills.append(tr); }
+}
+function renderUnlimited(U, cfg) {
+  const stake = cfg.trade_usd > 0 ? "a fixed " + usd(cfg.trade_usd) + " stake per call" : "a stake sized by bankroll and risk";
+  $("unlNote").textContent = "Every BUY signal is taken at " + stake + " (less only when the pool is too small). Only trades opened in this mode count" +
+    (U.first_trade_at ? ", since " + new Date(U.first_trade_at * 1000).toLocaleDateString() : "") + ".";
+  const cards = $("unlCards"); cards.replaceChildren();
+  const card = (label, value, c, small) => { const d = el("div", "card"); d.append(el("b", "", label), el("span", c || "", value)); if (small) d.append(el("small", "", small)); cards.append(d); };
+  card("Total profit", usd(U.profit_usd), cls(U.profit_usd), U.profit_pct_of_staked == null ? "no trades yet" : pct(U.profit_pct_of_staked) + " of " + usd(U.staked_usd) + " staked" + (U.open_trades ? " · incl. " + U.open_trades + " open" : ""));
+  card("Trades", String(U.trades), "", U.open_trades + " still open");
+  card("Win rate", U.win_rate_pct == null ? "—" : U.win_rate_pct + "%", "", U.trades ? U.trades + " closed" : "none closed yet");
+  card("Avg / trade", usd(U.avg_per_trade_usd), cls(U.avg_per_trade_usd), U.best_usd == null ? "" : "best " + usd(U.best_usd) + " · worst " + usd(U.worst_usd));
+  card("Peak money needed", usd(U.peak_capital_usd), "", "most stakes open at once");
+  card("Max drawdown", U.max_drawdown_usd ? usd(-U.max_drawdown_usd) : "$0.00", U.max_drawdown_usd ? "down" : "", U.max_drawdown_pct == null ? "of cumulative realized P&L" : U.max_drawdown_pct + "% of peak money");
+  const body = $("unlCats"); body.replaceChildren();
+  const names = Object.keys(U.by_category || {});
+  if (!names.length) { const tr = el("tr"), td = el("td", "note", "No trades opened in this mode yet."); td.colSpan = 6; tr.append(td); body.append(tr); }
+  for (const name of names) { const g = U.by_category[name], tr = el("tr");
+    [name, g.trades + (g.open_trades ? " (+" + g.open_trades + " open)" : ""), g.win_rate_pct == null ? "—" : g.win_rate_pct + "%", usd(g.avg_per_trade_usd), usd(g.staked_usd)].forEach(t => tr.append(el("td", "", t)));
+    const pl = el("td"); pl.append(el("span", cls(g.profit_usd), usd(g.profit_usd) + (g.profit_pct_of_staked == null ? "" : " (" + pct(g.profit_pct_of_staked) + ")"))); tr.append(pl); body.append(tr); }
 }
 function drawSeries(id, pts) {
   const mk = svgIn(id);

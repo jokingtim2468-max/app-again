@@ -1136,7 +1136,7 @@ class PaperTests(unittest.TestCase):
 
     def test_skips_when_out_of_cash_and_reset(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as d:
-            m, _ = self.run_paper(d, paper_start_usd=0.5)
+            m, _ = self.run_paper(d, paper_start_usd=0.5, paper_unlimited=False)   # the cash cap is the limit here
             m.poll()
             lines = m.paper.process(time.time() + 30, {"TOKEN": (0.001, 60_000)}, m.cfg, m._paper_size)
             self.assertIn("not enough cash", lines[0])
@@ -2701,6 +2701,154 @@ class LaunchSource(FakeSource):
 
     def rugcheck_report(self, addr):
         return {}
+
+
+class UnlimitedPaperTests(unittest.TestCase):
+    """Unlimited paper balance: every call is taken at the fixed stake, and the numbers are split by mode."""
+
+    def account(self, d):
+        from callout_master.paper import PaperAccount
+        acc = PaperAccount(Path(d) / "callouts.db", 100.0)            # a $100 start
+        acc.db.execute("CREATE TABLE IF NOT EXISTS callouts (id INTEGER PRIMARY KEY, entry_price REAL, category TEXT)")
+        acc.db.commit()
+        return acc
+
+    @staticmethod
+    def signals(acc, cats, first=1):
+        for i, cat in enumerate(cats, start=first):
+            acc.db.execute("INSERT INTO callouts VALUES (?,?,?)", (i, 0.001, cat))
+        acc.db.commit()
+        return [{"id": i, "chain": "solana", "address": f"T{i}", "symbol": f"S{i}"} for i in range(first, first + len(cats))]
+
+    @staticmethod
+    def sizer(cfg):
+        import dataclasses
+        from callout_master import alerts
+        return lambda equity, liq: (alerts.position_size(dataclasses.replace(cfg, bankroll_usd=equity), liq) or (0.0,))[0]
+
+    def test_every_signal_is_taken_at_the_stake(self):
+        cfg = Config(trade_usd=25, paper_unlimited=True, paper_buy_delay_s=0, paper_sell_delay_s=0)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            acc = self.account(d)
+            now = time.time()
+            for s in self.signals(acc, ["LAUNCH"] * 12):              # $300 of calls on a $100 balance
+                acc.on_buy(s, cfg, now)
+            lines = acc.process(now + 1, {f"T{i}": (0.001, 60_000) for i in range(1, 13)}, cfg, self.sizer(cfg))
+            r = acc.report(now + 1)
+            self.assertEqual(len(r["open"]), 12)
+            self.assertTrue(all(abs(p["cost_usd"] - 25) < 1e-9 for p in r["open"]))
+            self.assertFalse(any("skipped" in line for line in lines))
+            self.assertEqual(acc.db.execute("SELECT COUNT(*) FROM paper_orders WHERE status='skipped'").fetchone()[0], 0)
+            self.assertAlmostEqual(r["cash_usd"], 100 - 300)           # cash goes negative; nothing is refused
+            self.assertTrue(all(f["fees_usd"] > 0 and f["impact_pct"] > 0 and f["mode"] == "unlimited" for f in r["fills"]))
+            self.assertEqual(r["mode_stats"]["unlimited"]["open_trades"], 12)
+
+    def test_limited_mode_keeps_the_cash_cap_and_history_survives_a_switch(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            acc = self.account(d)
+            now = time.time()
+            limited = Config(trade_usd=25, paper_unlimited=False, paper_buy_delay_s=0, paper_sell_delay_s=0)
+            for s in self.signals(acc, ["LAUNCH"] * 12):
+                acc.on_buy(s, limited, now)
+            lines = acc.process(now + 1, {f"T{i}": (0.001, 60_000) for i in range(1, 13)}, limited, self.sizer(limited))
+            r = acc.report(now + 1)
+            self.assertEqual(len(r["open"]), 4)                        # $100 / $25
+            self.assertEqual(sum("not enough cash" in line for line in lines), 8)
+            self.assertAlmostEqual(r["cash_usd"], 0.0)
+            unlimited = Config(trade_usd=25, paper_unlimited=True, paper_buy_delay_s=0, paper_sell_delay_s=0)
+            for s in self.signals(acc, ["SWING"] * 3, first=100):      # switch the mode: new trades only
+                acc.on_buy(s, unlimited, now + 2)
+            acc.process(now + 3, {f"T{i}": (0.001, 60_000) for i in (100, 101, 102)}, unlimited, self.sizer(unlimited))
+            r = acc.report(now + 3)
+            self.assertEqual(r["mode_stats"]["limited"]["open_trades"], 4)     # the old trades are still there
+            self.assertEqual(r["mode_stats"]["unlimited"]["open_trades"], 3)
+            self.assertEqual(r["mode_stats"]["unlimited"]["by_category"]["SWING"]["open_trades"], 3)
+
+    def test_summary_of_a_known_set(self):
+        from callout_master.paper import mode_summary
+        def pos(sig, mode, cost, pnl, opened, closed, qty=0.0, cat=None):
+            return {"signal_id": sig, "mode": mode, "cost_usd": cost, "pnl_usd": pnl, "opened_at": opened,
+                    "closed_at": closed, "qty": qty}
+        positions = [
+            pos(1, "unlimited", 25, 10, 0, 10),          # LAUNCH, win
+            pos(2, "unlimited", 25, -5, 2, 20),          # SWING, loss
+            pos(3, "unlimited", 25, 15, 5, 30),          # LAUNCH, win
+            pos(4, "unlimited", 25, 3, 25, None, qty=1), # SWING, still open at +3
+            pos(5, "limited", 1000, 500, 0, 40),         # the old mode: not counted here
+        ]
+        cats = {1: "LAUNCH", 2: "SWING", 3: "LAUNCH", 4: "SWING", 5: "MIGRATED"}
+        s = mode_summary(positions, cats, "unlimited")
+        self.assertEqual((s["trades"], s["open_trades"]), (3, 1))
+        self.assertEqual(s["profit_usd"], 23.0)                  # realized 20 + open 3
+        self.assertEqual(s["staked_usd"], 100.0)
+        self.assertEqual(s["profit_pct_of_staked"], 23.0)
+        self.assertEqual(s["win_rate_pct"], 66.7)
+        self.assertEqual(s["avg_per_trade_usd"], 6.67)           # 20 realized over 3 closed
+        self.assertEqual((s["best_usd"], s["worst_usd"]), (15, -5))
+        self.assertEqual(s["peak_capital_usd"], 75.0)            # three stakes open at t=5..10
+        self.assertEqual(s["max_drawdown_usd"], 5.0)             # 20 -> 5 after the loss
+        self.assertEqual(s["max_drawdown_pct"], 6.67)
+        self.assertEqual(s["by_category"]["LAUNCH"]["profit_usd"], 25.0)
+        self.assertEqual(s["by_category"]["LAUNCH"]["win_rate_pct"], 100.0)
+        self.assertEqual(s["by_category"]["SWING"]["profit_usd"], -2.0)
+        self.assertEqual(s["by_category"]["SWING"]["win_rate_pct"], 0.0)
+        self.assertNotIn("MIGRATED", s["by_category"])
+        lim = mode_summary(positions, cats, "limited")
+        self.assertEqual((lim["trades"], lim["profit_usd"], lim["by_category"]["MIGRATED"]["trades"]), (1, 500.0, 1))
+        empty = mode_summary([], {}, "unlimited")
+        self.assertEqual((empty["trades"], empty["profit_usd"], empty["peak_capital_usd"], empty["win_rate_pct"]), (0, 0.0, 0.0, None))
+
+    def test_old_rows_migrate_as_limited(self):
+        import sqlite3
+        from callout_master.paper import PaperAccount
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            path = Path(d) / "callouts.db"
+            db = sqlite3.connect(str(path))                        # the schema before the mode flag
+            db.executescript("""
+                CREATE TABLE paper_account (key TEXT PRIMARY KEY, value REAL);
+                CREATE TABLE paper_positions (signal_id INTEGER PRIMARY KEY, chain TEXT, address TEXT, symbol TEXT,
+                    qty REAL, original_qty REAL, cost_usd REAL, proceeds_usd REAL DEFAULT 0,
+                    opened_at REAL, closed_at REAL, last_price REAL, liq_usd REAL);
+                CREATE TABLE paper_fills (id INTEGER PRIMARY KEY, t REAL, signal_id INTEGER, symbol TEXT, side TEXT,
+                    reason TEXT, qty REAL, price REAL, alert_price REAL, usd REAL, fees_usd REAL, impact_pct REAL);
+                INSERT INTO paper_account VALUES ('cash', 105), ('start', 100), ('started_at', 1);
+                INSERT INTO paper_positions VALUES (7, 'solana', 'T7', 'OLD', 0, 10, 25, 30, 1, 2, 1, 1000);
+            """)
+            db.commit()
+            db.close()
+            acc = PaperAccount(path, 100.0)
+            self.assertEqual(acc.db.execute("SELECT mode FROM paper_positions").fetchone()[0], "limited")
+            r = acc.report(3)
+            self.assertEqual((r["mode_stats"]["limited"]["trades"], r["mode_stats"]["limited"]["profit_usd"]), (1, 5.0))
+            self.assertEqual(r["mode_stats"]["unlimited"]["trades"], 0)
+            self.assertEqual(r["cash_usd"], 105.0)                   # the old account is kept as it was
+
+    def test_settings_default_and_api_fields(self):
+        from callout_master.config import Config as RealConfig
+        from callout_master.server import make_server
+        self.assertIs(RealConfig().paper_unlimited, True)                   # the default
+        cfg = RealConfig()
+        cfg.apply({"paper_unlimited": "false"})
+        self.assertIs(cfg.paper_unlimited, False)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+            try:
+                req = urllib.request.Request(base + "/api/paper", headers={"X-Token": srv.token})
+                with urllib.request.urlopen(req) as resp:
+                    body = json.loads(resp.read())
+            finally:
+                srv.shutdown(); srv.server_close()
+        self.assertEqual((body["equity_usd"], body["start_usd"]), (1000.0, 1000.0))   # existing fields unchanged
+        self.assertIn("stats", body)
+        for mode in ("unlimited", "limited"):
+            block = body["mode_stats"][mode]
+            for key in ("trades", "open_trades", "profit_usd", "staked_usd", "profit_pct_of_staked", "win_rate_pct",
+                        "avg_per_trade_usd", "best_usd", "worst_usd", "peak_capital_usd", "max_drawdown_usd",
+                        "max_drawdown_pct", "by_category"):
+                self.assertIn(key, block)
 
 
 if __name__ == "__main__":

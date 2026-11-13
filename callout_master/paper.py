@@ -7,6 +7,11 @@ price at that moment, not the alert price. Fills pay:
 - the trading-platform fee (about 1% a side), and
 - a network/priority fee per transaction.
 Sizes follow the same risk rules as the BUY alerts, applied to the paper account's own balance.
+
+Unlimited mode (Config.paper_unlimited): the balance is not a limit. Every trade is taken at the
+fixed stake (sized from the start balance, so it does not shrink as P&L moves), still capped by pool
+liquidity, and the cash line may go negative. Each trade stores the mode it was opened in, so the
+report can show each mode's numbers separately; rows from before the switch count as 'limited'.
 """
 from __future__ import annotations
 
@@ -58,6 +63,64 @@ def sell_fill(qty: float, price: float, liq_usd: float, cfg: Config) -> tuple[fl
     return max(out - fee, 0.0), fee, (1 - out / value) * 100 if value else 0.0
 
 
+def _figures(positions: list[dict]) -> dict:
+    """Core numbers for a group of trades. Trades = closed ones; open ones count at their last price."""
+    closed = [p for p in positions if p["qty"] <= 1e-12 and p["closed_at"]]
+    open_ = [p for p in positions if p["qty"] > 1e-12]
+    realized = sum(p["pnl_usd"] for p in closed)
+    open_pnl = sum(p["pnl_usd"] for p in open_)
+    staked = sum(p["cost_usd"] for p in positions)
+    wins = sum(1 for p in closed if p["pnl_usd"] > 0)
+    profit = realized + open_pnl
+    return {
+        "trades": len(closed), "open_trades": len(open_),
+        "profit_usd": round(profit, 2), "realized_usd": round(realized, 2), "open_pnl_usd": round(open_pnl, 2),
+        "staked_usd": round(staked, 2),
+        "profit_pct_of_staked": round(100 * profit / staked, 2) if staked else None,
+        "win_rate_pct": round(100 * wins / len(closed), 1) if closed else None,
+        "avg_per_trade_usd": round(realized / len(closed), 2) if closed else None,
+    }
+
+
+def mode_summary(positions: list[dict], categories: dict, mode: str) -> dict:
+    """Results of the trades opened in one sizing mode ('unlimited' or 'limited').
+    positions: paper_positions rows with pnl_usd filled in. categories: {signal_id: category}."""
+    trades = [p for p in positions if (p.get("mode") or "limited") == mode]
+    out = _figures(trades)
+    closed = [p for p in trades if p["qty"] <= 1e-12 and p["closed_at"]]
+    # Money needed: a stake is tied up from its buy until its last sell (or now, if still open)
+    events = []
+    for p in trades:
+        events.append((p["opened_at"], 1, p["cost_usd"]))
+        if p["qty"] <= 1e-12 and p["closed_at"]:
+            events.append((p["closed_at"], 0, -p["cost_usd"]))
+    running = peak_capital = 0.0
+    for _, _, delta in sorted(events, key=lambda e: (e[0], e[1])):   # a sell frees money before a buy at the same time
+        running += delta
+        peak_capital = max(peak_capital, running)
+    # Drawdown of cumulative realized P&L, closed trades in the order they closed
+    cum = high = drawdown = 0.0
+    for p in sorted(closed, key=lambda p: p["closed_at"]):
+        cum += p["pnl_usd"]
+        high = max(high, cum)
+        drawdown = max(drawdown, high - cum)
+    pnls = [p["pnl_usd"] for p in closed]
+    out.update({
+        "best_usd": round(max(pnls), 2) if pnls else None,
+        "worst_usd": round(min(pnls), 2) if pnls else None,
+        "peak_capital_usd": round(peak_capital, 2),
+        "max_drawdown_usd": round(drawdown, 2),
+        "max_drawdown_pct": round(100 * drawdown / peak_capital, 2) if peak_capital else None,
+        "first_trade_at": min((p["opened_at"] for p in trades), default=None),
+        "by_category": {},
+    })
+    groups: dict[str, list[dict]] = {}
+    for p in trades:
+        groups.setdefault(categories.get(p["signal_id"]) or "OTHER", []).append(p)
+    out["by_category"] = {name: _figures(group) for name, group in sorted(groups.items())}
+    return out
+
+
 class PaperAccount:
     def __init__(self, path: Path | str, start_usd: float):
         self.db = sqlite3.connect(str(path), check_same_thread=False, timeout=10)
@@ -65,6 +128,11 @@ class PaperAccount:
         self.lock = threading.RLock()
         with self.lock:
             self.db.executescript(SCHEMA)
+            for table in ("paper_positions", "paper_fills"):   # older databases: trades before the mode flag
+                cols = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
+                if "mode" not in cols:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN mode TEXT DEFAULT 'limited'")
+            self.db.commit()
             if self._get("cash") is None:
                 self._reset(start_usd, time.time())
 
@@ -163,23 +231,31 @@ class PaperAccount:
         return row[0] if row else None
 
     def _buy(self, o, price, liq, cfg, size_usd, now) -> str:
+        unlimited = bool(cfg.paper_unlimited)
+        mode = "unlimited" if unlimited else "limited"
         cash = self._get("cash")
         held = self.db.execute("SELECT COALESCE(SUM(qty*last_price),0) FROM paper_positions WHERE qty>0").fetchone()[0]
-        usd = min(size_usd(cash + held, liq) * (o["share"] or 1.0), cash)
-        if usd < 1:
-            self._skip(o, "not enough paper cash")
-            return f"📝 Paper: skipped ${o['symbol']} - not enough cash (${cash:,.2f})"
+        if unlimited:   # the stake is fixed by the start balance, not by what is left; only the pool caps it
+            usd = size_usd(self._get("start"), liq) * (o["share"] or 1.0)
+            if usd < 1:
+                self._skip(o, "no stake for this pool")
+                return f"📝 Paper: skipped ${o['symbol']} - pool too small for a stake"
+        else:
+            usd = min(size_usd(cash + held, liq) * (o["share"] or 1.0), cash)
+            if usd < 1:
+                self._skip(o, "not enough paper cash")
+                return f"📝 Paper: skipped ${o['symbol']} - not enough cash (${cash:,.2f})"
         qty, fee, impact = buy_fill(usd, price, liq, cfg)
         self._set("cash", cash - usd)
         self.db.execute(
             "INSERT OR REPLACE INTO paper_positions (signal_id,chain,address,symbol,qty,original_qty,cost_usd,opened_at,"
-            "last_price,liq_usd) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (o["signal_id"], o["chain"], o["address"], o["symbol"], qty, qty, usd, now, price, liq))
+            "last_price,liq_usd,mode) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (o["signal_id"], o["chain"], o["address"], o["symbol"], qty, qty, usd, now, price, liq, mode))
         alert = self._alert_price(o)
         self.db.execute(
-            "INSERT INTO paper_fills (t,signal_id,symbol,side,reason,qty,price,alert_price,usd,fees_usd,impact_pct)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (now, o["signal_id"], o["symbol"], "buy", o["reason"], qty, price, alert, usd, fee, impact))
+            "INSERT INTO paper_fills (t,signal_id,symbol,side,reason,qty,price,alert_price,usd,fees_usd,impact_pct,mode)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (now, o["signal_id"], o["symbol"], "buy", o["reason"], qty, price, alert, usd, fee, impact, mode))
         self.db.execute("UPDATE paper_orders SET status='filled' WHERE id=?", (o["id"],))
         moved = f", {((price / alert) - 1) * 100:+.1f}% from the alert price while you reacted" if alert else ""
         return f"📝 Paper BUY ${o['symbol']}: ${usd:,.2f} at ${price:.6g}{moved} (fees ${fee:.2f}, impact {impact:.1f}%)"
@@ -193,9 +269,9 @@ class PaperAccount:
                         " closed_at=? WHERE signal_id=?",
                         (left if left > 1e-12 else 0, usd, price, liq, now if left <= 1e-12 else None, o["signal_id"]))
         self.db.execute(
-            "INSERT INTO paper_fills (t,signal_id,symbol,side,reason,qty,price,alert_price,usd,fees_usd,impact_pct)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (now, o["signal_id"], o["symbol"], "sell", o["reason"], qty, price, None, usd, fee, impact))
+            "INSERT INTO paper_fills (t,signal_id,symbol,side,reason,qty,price,alert_price,usd,fees_usd,impact_pct,mode)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (now, o["signal_id"], o["symbol"], "sell", o["reason"], qty, price, None, usd, fee, impact, pos["mode"]))
         self.db.execute("UPDATE paper_orders SET status='filled' WHERE id=?", (o["id"],))
         done = "" if left > 1e-12 else f" - closed {(pos['proceeds_usd'] + usd) - pos['cost_usd']:+,.2f} USD"
         return f"📝 Paper SELL ${o['symbol']} ({o['reason']}): got ${usd:,.2f} at ${price:.6g}{done}"
@@ -229,6 +305,11 @@ class PaperAccount:
             p["pnl_usd"] = round(p["proceeds_usd"] + value - p["cost_usd"], 2)
             p["pnl_pct"] = round(100 * p["pnl_usd"] / p["cost_usd"], 1) if p["cost_usd"] else None
         equity = cash + sum(p["value_usd"] for p in open_pos)
+        with self.lock:
+            try:
+                categories = {r[0]: r[1] for r in self.db.execute("SELECT id, category FROM callouts")}
+            except sqlite3.OperationalError:   # no callouts table (bare account): categories unknown
+                categories = {}
 
         def value_at(t):
             before = [s["equity"] for s in snaps if s["t"] <= t]
@@ -250,6 +331,8 @@ class PaperAccount:
             "start_usd": start, "started_at": started, "cash_usd": round(cash, 2), "equity_usd": round(equity, 2),
             "periods": out_periods, "open": open_pos, "closed": closed[:100], "fills": fills, "pending": pending,
             "curve": curve,
+            # the same trades split by how they were sized; the UI shows the one for the current mode
+            "mode_stats": {m: mode_summary(positions, categories, m) for m in ("unlimited", "limited")},
             "stats": {"trades": len(closed), "win_rate_pct": round(100 * len(wins) / len(closed), 1) if closed else None,
                       "fees_usd": round(sum(f["fees_usd"] for f in fills), 2),
                       "avg_reaction_move_pct": round(sum((f["price"] / f["alert_price"] - 1) * 100 for f in fills

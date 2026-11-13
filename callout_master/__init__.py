@@ -1,4 +1,4 @@
 """Meme Coin Callout Master - momentum monitor and callout tracker."""
 
-__version__ = "0.38.0"
+__version__ = "0.39.0"
 GITHUB_REPO = "jokingtim2468-max/app-again"

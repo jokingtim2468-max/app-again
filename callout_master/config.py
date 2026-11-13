@@ -132,7 +132,11 @@ class Config:
     # Paper trading: a pretend account that buys every BUY signal and sells/trims on every exit,
     # with a human reaction delay, the price after the delay, pool price impact and fees.
     paper_start_usd: float = 100
-    paper_reset_to: float = 0        # set once by an upgrade: the engine resets paper to this, then clears it
+    # True = unlimited: every call the paper account would take is taken at the fixed stake (trade_usd
+    # or the pool cap), ignoring the cash left; the report shows total profit. False = the $100 balance
+    # is the limit: a buy the cash can't cover is skipped.
+    paper_unlimited: bool = True
+    paper_reset_to: float = 0       # set once by an upgrade: the engine resets paper to this, then clears it
     paper_buy_delay_s: float = 20     # seeing the alert, opening Axiom, clicking buy
     paper_sell_delay_s: float = 10
     paper_fee_pct: float = 1.0        # trading-platform fee per side
