@@ -562,7 +562,23 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .mnight{border-left:2px solid var(--info);padding:2px 0 2px 10px;margin:6px 0 10px}
 </style></head><body>
 <header>
-  <h1><svg class="mark" width="18" height="18" viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0b0c10" stroke="#23262e" stroke-width="3"/><path d="M18 58 L32 46 L41 52 L56 32" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 L60 28 L58 39" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="58" r="5" fill="#526fff"/></svg>Callout Master<small id="ver"></small></h1>
+  <h1><svg class="mark" width="22" height="22" viewBox="0 0 128 128" aria-hidden="true" fill="none" stroke="#bdbdbd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 38 C34 47 94 47 116 38"/>
+  <path d="M31 40 C31 30 32 20 37 15 C45 9 55 10 64 14 C73 10 83 9 91 15 C96 20 97 30 97 40"/>
+  <path d="M33 30 C50 36 78 36 95 30"/>
+  
+  <path d="M33 50 C40 48.5 52 48.5 58.5 50.5 C58.5 57 55.5 63.5 47.5 63.5 C39.5 63.5 34.5 58 33 50 Z" fill="#bdbdbd"/>
+  <path d="M95 50 C88 48.5 76 48.5 69.5 50.5 C69.5 57 72.5 63.5 80.5 63.5 C88.5 63.5 93.5 58 95 50 Z" fill="#bdbdbd"/>
+  <path d="M58.5 50.5 C61.5 48.6 66.5 48.6 69.5 50.5"/>
+  <path d="M33 50 C31 49.4 29 49.2 27 49.4"/><path d="M95 50 C97 49.4 99 49.2 101 49.4"/>
+  
+  <path d="M8 128 C9 110 20 100 36 97.5 C41 96.7 45 95.8 48 95"/>
+  <path d="M120 128 C119 110 108 100 92 97.5 C87 96.7 83 95.8 80 95"/>
+  
+  <path d="M60.5 96 C62.5 95 65.5 95 67.5 96 C67 98.5 66.5 100.5 65.8 102 L62.2 102 C61.5 100.5 61 98.5 60.5 96 Z"/>
+  <path d="M62.2 102 C61.4 106 60.6 110 59.7 114"/>
+  <path d="M65.8 102 C66.6 106 67.4 110 68.3 114"/>
+  
+  <path d="M48 95 C53 104 58.5 113 64 122 C69.5 113 75 104 80 95"/></svg>Callout Master<small id="ver"></small></h1>
   <button id="backBtn" class="back">&larr; Callouts</button>
   <div class="tabs" id="modeSwitch" data-help="topic.mode_switch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
