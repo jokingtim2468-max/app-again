@@ -50,6 +50,36 @@ fn engine(args: &[&str]) -> Command {
     cmd
 }
 
+/// The chain watcher (engine/watcher.exe, next to the engine). Optional: when it is missing or fails
+/// to start, the app works as before. Its stdin pipe closes with this app, which stops it too.
+fn start_watcher() -> Option<Child> {
+    let mut exe = std::env::current_exe().ok()?;
+    exe.pop();
+    exe.push("engine");
+    exe.push(if cfg!(windows) { "watcher.exe" } else { "watcher" });
+    if !exe.exists() {
+        return None;
+    }
+    let mut cmd = Command::new(exe);
+    // stdout and stderr are not read here, so they go nowhere (the watcher logs to its own file)
+    cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    match cmd.spawn() {
+        Ok(child) => {
+            log_line("chain watcher started");
+            Some(child)
+        }
+        Err(e) => {
+            log_line(&format!("chain watcher not started: {e}"));
+            None
+        }
+    }
+}
+
 /// The browser extension looks for the app on 8765, so use it when it is free.
 fn free_port() -> u16 {
     if TcpListener::bind("127.0.0.1:8765").is_ok() {
@@ -175,9 +205,11 @@ fn main() -> wry::Result<()> {
     // Start-up work runs off the window's thread and reports back as "progress:<0-1>:<text>",
     // "ready:<port>", "failed" or "updating".
     let child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
+    let watch_child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
     {
         let proxy = event_loop.create_proxy();
         let child = Arc::clone(&child);
+        let watch_child = Arc::clone(&watch_child);
         std::thread::spawn(move || {
             let say = |p: f64, text: &str| {
                 let _ = proxy.send_event(format!("progress:{p:.3}:{text}"));
@@ -199,6 +231,9 @@ fn main() -> wry::Result<()> {
             let port = free_port();
             log_line(&format!("app opened, engine on port {port}"));
             let started = start_engine(port, &|f| say(0.15 + 0.75 * f.min(1.0), "Starting the engine"));
+            if started.is_some() {
+                *watch_child.lock().unwrap() = start_watcher();
+            }
             let ok = started.is_some();
             *child.lock().unwrap() = started;
             if ok {
@@ -276,6 +311,11 @@ fn main() -> wry::Result<()> {
                 drop(engine_proc.stdin.take());
                 let _ = engine_proc.kill();
                 let _ = engine_proc.wait();
+            }
+            if let Some(mut watch_proc) = watch_child.lock().ok().and_then(|mut c| c.take()) {
+                drop(watch_proc.stdin.take());
+                let _ = watch_proc.kill();
+                let _ = watch_proc.wait();
             }
             // Update on close: install quietly in the background, do not reopen the app.
             if !updating {

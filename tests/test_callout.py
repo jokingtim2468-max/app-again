@@ -4233,5 +4233,222 @@ class VerifyGapTests(unittest.TestCase):
             self.assertEqual(m.cfg.exit_by_category, {})
 
 
+class WatcherFeedTests(unittest.TestCase):
+    """The chain watcher (watcher/, a Rust sidecar): its coins merge into discovery as source 'chain',
+    sniper_share reaches the safety veto, and a watcher that is not running changes nothing."""
+
+    def _watcher(self, coins):
+        """A fake watcher on 127.0.0.1 that answers /coins with `coins`. Returns (port, hits)."""
+        import json as _json
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        hits = {"coins": 0}
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/coins"):
+                    hits["coins"] += 1
+                    body = {"now": 0, "active_since": 600, "coins": coins}
+                else:
+                    body = {"error": "unknown route"}
+                data = _json.dumps(body).encode()
+                self.send_response(200 if self.path.startswith("/coins") else 404)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return srv.server_address[1], hits
+
+    @staticmethod
+    def _closed_port():
+        import socket as _socket
+        with _socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]   # nothing listens here once the socket closes
+
+    def test_coins_merge_into_discovery_as_chain_source_one_request_per_scan(self):
+        from callout_master import watcherfeed
+        port, hits = self._watcher([{
+            "mint": "CHAINMINT", "symbol": "CH", "buys_5m": 12, "sells_5m": 3, "unique_buyers_5m": 9,
+            "sniper_share": 0.12}])
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(RealConfig(watcher_port=port), Path(d), src=FakeSource())
+            now = time.time()
+            m._discover(now)
+            key = ("solana", "CHAINMINT")
+            self.assertIn(key, m.watch)
+            self.assertIn("chain", m.tags[key])
+            self.assertEqual(hits["coins"], 1)
+            row = m.chain_rows["CHAINMINT"][1]
+            self.assertEqual((row["buys_5m"], row["unique_buyers_5m"]), (12, 9))
+            self.assertEqual(m.health["watcher"]["up"], True)
+            m._discover(now + 5)
+            self.assertEqual(hits["coins"], 2)   # one request per scan, no more
+            self.assertIsInstance(watcherfeed.WatcherFeed(port).coins(), list)
+
+    def test_sniper_share_flows_to_the_safety_veto(self):
+        port, _ = self._watcher([{"mint": "SNIPED", "sniper_share": 0.45}, {"mint": "LIGHT", "sniper_share": 0.05}])
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(RealConfig(watcher_port=port), Path(d), src=FakeSource())
+            now = time.time()
+            m._discover(now)
+            self.assertEqual(m._sniper_share("SNIPED", now), 0.45)
+            ev = signals.evaluate(pair(), None, None, m.cfg, sniper_share=m._sniper_share("SNIPED", now))
+            self.assertTrue(ev.rejected.startswith("safety: snipers hold 45%"), ev.rejected)
+            ev = signals.evaluate(pair(), None, None, m.cfg, sniper_share=m._sniper_share("LIGHT", now))
+            self.assertEqual(ev.rejected, "")
+            self.assertEqual(ev.sniper_share, 0.05)
+            # a row older than two scans is no longer trusted
+            self.assertIsNone(m._sniper_share("SNIPED", now + 3600))
+
+    def test_watcher_down_is_harmless(self):
+        from callout_master import watcherfeed
+        port = self._closed_port()
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(RealConfig(watcher_port=port), Path(d), src=FakeSource())
+            now = time.time()
+            m._discover(now)   # must not raise
+            self.assertFalse(any("chain" in t for t in m.tags.values()))
+            self.assertEqual(m.health["watcher"]["up"], False)
+            self.assertEqual(m.health["watcher"]["error"], "not running")
+            self.assertIsNone(m._sniper_share("SNIPED", now))
+            ev = signals.evaluate(pair(), None, None, m.cfg, sniper_share=m._sniper_share("SNIPED", now))
+            self.assertEqual(ev.rejected, "")   # same answer as before the watcher existed
+            self.assertIsNone(watcherfeed.WatcherFeed(port).coins())
+
+    def test_watcher_off_in_settings_is_never_asked(self):
+        port, hits = self._watcher([{"mint": "X"}])
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(RealConfig(watcher_port=port, watcher_on=False), Path(d), src=FakeSource())
+            m._discover(time.time())
+            self.assertEqual(hits["coins"], 0)
+            self.assertNotIn("watcher", m.health)
+
+    def test_watcher_rpc_url_with_a_key_is_redacted_in_diagnostics(self):
+        from callout_master import diagnostics
+        cfg = RealConfig(watcher_rpc_ws="wss://mainnet.provider.example/?api-key=SECRETKEY123")
+        out = diagnostics.redact(cfg)
+        self.assertNotIn("SECRETKEY123", json.dumps(out))
+        self.assertEqual(out["watcher_rpc_ws"], "mainnet.provider.example")
+
+
+class OvernightHelpTests(unittest.TestCase):
+    """Overnight mode (overnight.py, monitor night_* methods, /api/overnight) and the "?" help (helptext.py, /api/help)."""
+
+    def _monitor(self, d, **over):
+        cfg = Config(use_rugcheck=False, trims=[], **over)
+        return Monitor(cfg, Path(d), src=FakeSource())
+
+    def test_overnight_forces_paper_and_cadence_then_restores(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self._monitor(d, mode="real", paper_unlimited=False, learn_hours=6.0, autotune_hours=24.0)
+            t0 = time.mktime((2026, 11, 13, 22, 0, 0, 0, 0, -1))
+            view = m.night_start("07:00", True, now=t0)
+            self.assertTrue(view["on"])
+            self.assertTrue(view["paper_only"])
+            self.assertEqual((m.cfg.mode, m.cfg.paper_unlimited), ("paper", True))
+            self.assertEqual(m.cfg.learn_hours, 2.0)                       # learners every 2 h, not 6
+            self.assertEqual(m.cfg.autotune_hours, 12.0)                   # swing rules + coin model every 12 h
+            self.assertEqual(m.last_swing_tune, 0.0)                       # ...and once at the start
+            self.assertTrue(m.autotune_due(t0))                            # the first training starts right away
+            self.assertEqual(m.night.state["wake_at"], time.mktime((2026, 11, 14, 7, 0, 0, 0, 0, -1)))
+            # Real is refused while the night is on: the settings window cannot switch it either
+            m.apply_settings({"mode": "real", "paper_unlimited": False, "callout_score": 70})
+            self.assertEqual((m.cfg.mode, m.cfg.paper_unlimited, m.cfg.callout_score), ("paper", True, 70))
+            # Before the wake time: still on. At the wake time: stopped and the old settings are back.
+            m.night_tick(m.night.state["wake_at"] - 60)
+            self.assertTrue(m.night.on)
+            m.night_tick(m.night.state["wake_at"] + 1)
+            self.assertFalse(m.night.on)
+            self.assertEqual((m.cfg.mode, m.cfg.paper_unlimited, m.cfg.learn_hours, m.cfg.autotune_hours),
+                             ("real", False, 6.0, 24.0))
+            self.assertIsNotNone(m.night.state["last_night"])              # the report waits for the morning
+            self.assertIsNotNone(m.night.last_report(m.night.state["last_night"]["ended_at"] + 60))
+
+    def test_night_survives_restart_and_reports_learner_lines(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self._monitor(d)
+            t0 = time.mktime((2026, 11, 13, 23, 0, 0, 0, 0, -1))
+            m.night_start("07:00", True, now=t0)
+            m._say("🧠 LEARNED (weights): specialist votes now count as chart 1.4x. On 12 newer calls it kept: +6.1% avg vs +2.3%.")
+            m._say("🔁 BACKTEST AFTER TRAINING: the new settings together did worse on the newest 40 calls - rolled back.")
+            m._say("🔔 an ordinary alert that is not a learner line")   # not kept for the report
+            m2 = self._monitor(d)                                      # a restart in the middle of the night
+            self.assertTrue(m2.night.on)
+            self.assertEqual(m2.night.state["wake_at"], m.night.state["wake_at"])
+            m2.night_stop(time.mktime((2026, 11, 14, 6, 0, 0, 0, 0, -1)))
+            rep = m2.night.state["last_night"]
+            self.assertEqual(len(rep["learners"]), 2)
+            self.assertEqual(rep["rollbacks"], 1)
+            self.assertEqual(set(rep["paper"]), {"trades", "wins", "profit_usd", "by_type", "best_call", "worst_call"})
+
+    def test_overnight_endpoints_and_summary(self):
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self._monitor(d)
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+                def call(path, body=None):
+                    req = urllib.request.Request(base + path, headers={"X-Token": srv.token, "Content-Type": "application/json"},
+                                                 data=None if body is None else json.dumps(body).encode(),
+                                                 method="POST" if body is not None else "GET")
+                    with urllib.request.urlopen(req) as r:
+                        return json.loads(r.read().decode())
+
+                self.assertFalse(call("/api/overnight")["on"])
+                on = call("/api/overnight", {"on": True, "wake": "06:30", "mute": True})
+                self.assertTrue(on["on"])
+                self.assertEqual(on["wake"], "06:30")
+                self.assertTrue(call("/api/state")["overnight"]["on"])     # the page reads it with the state
+                with self.assertRaises(urllib.error.HTTPError) as ctx:     # Real is refused while overnight is on
+                    call("/api/config", {"mode": "real"})
+                self.assertEqual(ctx.exception.code, 400)
+                with self.assertRaises(urllib.error.HTTPError) as ctx:     # a bad wake time changes nothing
+                    call("/api/overnight", {"on": True, "wake": "25:00"})
+                self.assertEqual(ctx.exception.code, 400)
+                self.assertNotIn("night", call("/api/summary"))           # no night has ended yet
+                self.assertFalse(call("/api/overnight", {"on": False})["on"])
+                self.assertEqual(m.cfg.mode, "paper")
+                summary = call("/api/summary")                            # the morning summary now carries the night
+                self.assertEqual(summary["night"]["wake_at"], m.night.state["last_night"]["wake_at"])
+                self.assertEqual(set(summary["night"]["paper"]), {"trades", "wins", "profit_usd", "by_type", "best_call", "worst_call"})
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_api_help_serves_every_key_the_page_uses(self):
+        import re
+        from callout_master.helptext import HELP
+        from callout_master.server import make_server
+        from callout_master.ui import PAGE
+        used = set(re.findall(r'data-help="([^"]+)"', PAGE)) | set(re.findall(r'helpBtn\("([^"]+)"\)', PAGE))
+        used |= {"card." + c for c in ("NEW PAIR", "LAUNCH", "MIGRATED", "ESTABLISHED", "NEWS", "BONDING", "SWING", "CELEB", "MY BAG")}
+        missing = sorted(k for k in used if k not in HELP)
+        self.assertEqual(missing, [], "keys the page uses but HELP lacks")
+        for key, entry in HELP.items():                                 # every text has a title and a tooltip line
+            self.assertTrue(entry.get("title") and entry.get("short"), key)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = self._monitor(d)
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/api/help") as r:
+                    served = json.loads(r.read().decode())
+                self.assertTrue(set(used) <= set(served))
+                self.assertEqual(served["btn.overnight"]["title"], HELP["btn.overnight"]["title"])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 if __name__ == "__main__":
     unittest.main()

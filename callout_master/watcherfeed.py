@@ -52,7 +52,8 @@ class WatcherFeed:
     def _down(self, e: Exception) -> None:
         self.up = False
         self.failures += 1
-        self.error = "not running" if isinstance(e, ConnectionRefusedError) else (type(e).__name__)
+        reason = getattr(e, "reason", e)   # urllib wraps the socket error in URLError
+        self.error = "not running" if isinstance(reason, ConnectionRefusedError) else type(reason).__name__
 
     def status(self) -> dict:
         """One line for the health view: whether the watcher is answering and what it last saw."""

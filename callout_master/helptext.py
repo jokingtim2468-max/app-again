@@ -50,8 +50,8 @@ HELIUS = {
         "Go to dashboard.helius.dev and sign up (free). Create a project. The free plan includes monthly credits and a few requests per second; check the current limits on helius.dev/pricing.",
         "Copy the API key shown for the project.",
         "Build the address: https://mainnet.helius-rpc.com/?api-key=YOUR_KEY for the normal RPC URL in 'Solana RPC URL'.",
-        "For the watcher's websocket (wss), use wss://mainnet.helius-rpc.com/?api-key=YOUR_KEY. Websocket traffic is metered by Helius; check the current rate on the site.",
-        "Paste the URL into 'Solana RPC URL' and press Save. The key is a secret: do not share it or post it.",
+        "For a websocket feed (the watcher, when it is on), use wss://mainnet.helius-rpc.com/?api-key=YOUR_KEY as watcher_rpc_ws in config.json (the Settings window does not have that box yet, so edit the file in the app's data folder while the app is closed). Websocket traffic is metered by Helius; check the current rate on the site.",
+        "Paste the https URL into 'Solana RPC URL' and press Save. The key is a secret: do not share it or post it.",
     ],
 }
 

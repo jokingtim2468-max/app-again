@@ -538,7 +538,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .hq[aria-expanded="true"]{color:var(--info);border-color:var(--info)}
 .bh{display:inline-flex;align-items:center}
 .bh .hq{margin-left:2px}
-.hpop{position:fixed;z-index:400;max-width:340px;background:var(--raised);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px 12px;font-size:12px;line-height:1.5;text-align:left;font-weight:400;text-transform:none;letter-spacing:0}
+.hpop{position:fixed;z-index:400;width:max-content;max-width:340px;background:var(--raised);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px 12px;font-size:12px;line-height:1.5;text-align:left;font-weight:400;text-transform:none;letter-spacing:0}
 .hpop[hidden]{display:none}
 .hpop.tip{max-width:260px;padding:7px 10px;pointer-events:none;background:#0f141b;color:var(--text);box-shadow:var(--shadow)}
 .hpop h4{margin:0 22px 6px 0;font:600 13px/1.3 var(--display)}
@@ -552,6 +552,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .nightbox .nb-main{flex:1 1 300px;min-width:0}
 .nightbox .nb-state{font:700 15px/1.3 var(--display);margin:2px 0 2px}
 .nightbox .nb-tag{display:inline-block;margin:0 0 4px;padding:2px 9px;border-radius:999px;border:1px solid rgba(34,211,238,.35);color:var(--info);font-size:11px;font-weight:600}
+.nightbox .nb-tag[hidden]{display:none}
 .nightbox .nb-sleep{display:inline-block;margin-top:4px;color:var(--muted);font-size:11px;text-decoration:underline dotted;text-underline-offset:3px}
 .nightbox .nb-ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .nightbox button.nb-big{font-size:15px;padding:12px 22px;border-radius:var(--r)}
@@ -559,6 +560,9 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .nightbox .nb-small input{width:auto}
 .nightbox .nb-log{flex-basis:100%;font-size:11px;color:var(--muted);margin-top:0}
 .nightbox .nb-log div{padding:1px 0}
+.nightwrap{padding:12px 12px 0}
+#vipBox:empty{display:none}
+.nightwrap[hidden]{display:none}
 .mnight{border-left:2px solid var(--info);padding:2px 0 2px 10px;margin:6px 0 10px}
 </style></head><body>
 <header>
@@ -601,7 +605,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
   <button class="nav" id="navSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 </nav>
 <div id="content">
-<main id="pulse">
+<div id="nightWrap" class="nightwrap">
   <div class="nightbox" id="nightBox">
     <div class="nb-main">
       <b data-help="sec.overnight">Overnight mode</b>
@@ -617,6 +621,8 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     </div>
     <div class="nb-log" id="nightLog"></div>
   </div>
+</div>
+<main id="pulse">
   <div id="vipBox"></div>
   <section><h2 data-help="sec.calls"><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="morning" id="morning" hidden></div><div class="list" id="callouts"></div></section>
 </main>
@@ -1477,6 +1483,7 @@ function showView(v) {
   if (v === "swing") renderSwing();
   if (v === "whale") renderWhale();
   if (v === "paper") loadPaper();
+  $("nightWrap").hidden = v !== "dash";
   $("pulse").className = v === "dash" ? "" : "off"; $("scanner").className = v === "scanner" ? "" : "off"; $("journal").className = v === "journal" ? "on" : "";
   $("callersView").className = "pview" + (v === "callers" ? " on" : "");
   $("backtestView").className = "pview" + (v === "backtest" ? " on" : "");

@@ -27,6 +27,7 @@ jobs:
           bash /tmp/cm/CalloutMaster/install.sh
           ~/.local/share/CalloutMaster/engine/callout-engine --version
           ~/.local/share/CalloutMaster/engine/callout-engine once --data-dir /tmp/cm-smoke
+          ~/.local/share/CalloutMaster/engine/watcher --version
       - uses: actions/upload-artifact@v4
         with:
           name: CalloutMasterLinux
@@ -60,6 +61,12 @@ jobs:
           # windowless program: start it and wait for its exit code instead of reading output
           $p = Start-Process dist\callout-engine\callout-engine.exe -ArgumentList "--version" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "engine --version failed: $($p.ExitCode)" }
+      - name: Build chain watcher
+        run: |
+          cargo build --release --locked --manifest-path watcher/Cargo.toml
+          Copy-Item watcher\target\release\watcher.exe dist\callout-engine\watcher.exe
+          $p = Start-Process dist\callout-engine\watcher.exe -ArgumentList "--version" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "watcher --version failed: $($p.ExitCode)" }
       - name: Build app window
         run: cargo build --release --locked --manifest-path shell/Cargo.toml
       - name: Build installer
