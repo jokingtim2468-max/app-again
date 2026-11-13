@@ -9,3 +9,4 @@ dist/
 shell/target/
 
 watcher/target/
+.playwright-mcp/
