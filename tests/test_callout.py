@@ -3006,7 +3006,7 @@ class SpecialistTests(unittest.TestCase):
             self.assertTrue(any("BUY" in t for t in out), out)
             from callout_master import decisions
             evals = [r for r in decisions.load(Path(d) / "logs") if r["kind"] == "eval" and r.get("level")]
-            self.assertEqual(set(evals[-1]["votes"]), {"order_flow", "chart", "crowd", "coinmodel"})
+            self.assertEqual(set(evals[-1]["votes"]), {"order_flow", "chart", "crowd", "coinmodel", "smart"})
             self.assertIsNotNone(evals[-1]["votes"]["order_flow"])
             call = m.state["callouts"][0]
             self.assertEqual(call["votes"]["safety"], "risk")   # RugCheck danger flag: HIGH RISK, not a veto

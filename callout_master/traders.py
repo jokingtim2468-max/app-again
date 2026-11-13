@@ -14,11 +14,16 @@ import time
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS trader_trades (
     id INTEGER PRIMARY KEY, wallet TEXT, mint TEXT, symbol TEXT,
-    opened_at REAL, entry_price REAL, closed_at REAL, exit_price REAL, result_pct REAL
+    opened_at REAL, entry_price REAL, closed_at REAL, exit_price REAL, result_pct REAL,
+    pool TEXT, created_ms REAL, early INTEGER
 );
 CREATE INDEX IF NOT EXISTS trader_open ON trader_trades(wallet, mint, closed_at);
+CREATE INDEX IF NOT EXISTS trader_mint ON trader_trades(mint, opened_at);
 """
+# Columns added after the first release: older databases get them on open (NULL = not known).
+NEW_COLUMNS = (("pool", "TEXT"), ("created_ms", "REAL"), ("early", "INTEGER"))
 MIN_POSITION_USD = 20.0  # ignore airdropped dust and spam tokens
+EARLY_MIN = 15           # a buy this many minutes after the pair was created or less is an EARLY buy (smart.py)
 
 
 def parse(entries: list[str]) -> dict[str, str]:
@@ -36,13 +41,20 @@ class TraderBook:
     def __init__(self, db: sqlite3.Connection):
         self.db = db
         self.db.executescript(SCHEMA)
+        have = {row[1] for row in self.db.execute("PRAGMA table_info(trader_trades)")}
+        for name, kind in NEW_COLUMNS:
+            if name not in have:
+                self.db.execute(f"ALTER TABLE trader_trades ADD COLUMN {name} {kind}")
+        self.db.commit()
         self.held: dict[str, set[str]] = {}   # wallet -> mints of their open (tracked) trades
         self.known: dict[str, set[str]] = {}  # wallet -> every mint seen in it last scan
 
     # ---------- record keeping ----------
-    def open(self, wallet: str, mint: str, symbol: str, price: float, now: float) -> None:
-        self.db.execute("INSERT INTO trader_trades (wallet,mint,symbol,opened_at,entry_price) VALUES (?,?,?,?,?)",
-                        (wallet, mint, symbol, now, price))
+    def open(self, wallet: str, mint: str, symbol: str, price: float, now: float,
+             pool: str = "", created_ms: float = 0) -> None:
+        early = 1 if created_ms and now - created_ms / 1000 <= EARLY_MIN * 60 else 0
+        self.db.execute("INSERT INTO trader_trades (wallet,mint,symbol,opened_at,entry_price,pool,created_ms,early) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (wallet, mint, symbol, now, price, pool, created_ms, early))
         self.db.commit()
 
     def close(self, wallet: str, mint: str, price: float | None, now: float) -> dict | None:
@@ -100,7 +112,8 @@ class TraderBook:
             if usd < MIN_POSITION_USD:
                 continue  # airdropped dust / spam
             sym = (p.get("baseToken") or {}).get("symbol", "?")
-            self.open(wallet, mint, sym, float(p.get("priceUsd") or 0), now)
+            self.open(wallet, mint, sym, float(p.get("priceUsd") or 0), now,
+                      pool=p.get("pairAddress") or "", created_ms=float(p.get("pairCreatedAt") or 0))
             held.add(mint)
             buys.append({"wallet": wallet, "mint": mint, "symbol": sym, "pair": p, "usd": usd})
         for mint in before_held - set(tokens):  # fully sold (a partial sell keeps the trade open)

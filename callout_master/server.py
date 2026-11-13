@@ -88,6 +88,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, {"scores": rows[-60:]})
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
+            if self.path == "/api/sims" and self._authed():
+                return self._send(200, {"sims": monitor.sims.view})   # ranked by profit, built each scan
             if self.path == "/api/pnl" and self._authed():
                 return self._send(200, monitor.book.report())
             if self.path == "/api/journal" and self._authed():

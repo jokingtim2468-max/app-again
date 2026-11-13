@@ -13,7 +13,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__, alerts, diagnostics, signals, sources, specialists
+from . import __version__, alerts, diagnostics, signals, smart, sources, specialists
 from .config import Config
 from .tracker import Tracker
 from .celebs import CelebWatch, format_celeb
@@ -24,6 +24,8 @@ from .telegram import TelegramFeed
 from .decisions import DecisionLog
 from .traders import TraderBook, parse as trader_parse
 from .twitter import XFeed
+from .vip import VipWatch
+from .sims import SimBank
 
 
 # Calls that never take or wait for the one-coin focus: your own bags, swing trades, whale coins.
@@ -65,6 +67,8 @@ class Monitor:
         self.last_celeb = 0.0
         self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
+        self.vip = VipWatch(started=time.time())   # VIP tweet alarm (vip.py)
+        self.sims = SimBank(cfg, data_dir)          # ten paper sims beside the live book (sims.py)
         self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
         self.tags: dict[tuple[str, str], set[str]] = {}     # token -> how we found it
@@ -76,6 +80,7 @@ class Monitor:
         self.rug_base: dict[str, dict | None] = {}          # solana address -> rugcheck summary at the call
         self.rug_at: dict[str, float] = {}                  # solana address -> when its rugcheck summary was read
         self.votes_seen: dict[str, dict] = {}               # address -> latest specialist votes and reasons (bounded)
+        self.dev_held: dict[str, float] = {}                # open call address -> creator wallet's % of its holding at the call (dev watch)
         self.was_bonding: set[tuple[str, str]] = set()      # seen on a launchpad curve
         self.launch_since: dict[tuple[str, str], float] = {}  # pump.fun coin -> when its launch watch began
         self.migrated_seen: set[tuple[str, str]] = set()
@@ -207,6 +212,7 @@ class Monitor:
         if x_due:
             self.last_x = now
             self.tweets.extendleft(reversed(got.get("x") or []))
+            sent += self._vip_alarms(got.get("x") or [], now)
         if tg_due:
             self.last_tg = now
             self.tweets.extendleft(reversed(got.get("tg") or []))
@@ -283,10 +289,12 @@ class Monitor:
         dev_sold = self._dev_sellers(now)
         open_tokens = set(self.tracker.open_tokens())
         shadow_open = set(self.shadow.open_tokens())
+        sim_open = self.sims.open_tokens()
+        self.sims.prepare(cfg)
         radar, quotes, pairs_seen = [], {}, {}
 
         by_chain: dict[str, list[str]] = {}
-        for chain, addr in set(self.watch) | open_tokens | shadow_open:
+        for chain, addr in set(self.watch) | open_tokens | shadow_open | sim_open:
             by_chain.setdefault(chain, []).append(addr)
 
         prices = self._parallel({c: (lambda c=c, a=a: self.src.fetch_pairs(c, a)) for c, a in by_chain.items()})
@@ -306,6 +314,8 @@ class Monitor:
                                          safety=rug_reason)
                 if key in shadow_open:
                     self.shadow.step(chain, addr, snap and snap["price"], cfg, now)   # silent: no alerts
+                if key in sim_open:
+                    self._sims_settle(chain, addr, snap, now)   # sims exit on their own settings, silently
                 if key not in self.watch:
                     continue
                 if not pair:
@@ -313,7 +323,8 @@ class Monitor:
                     continue
 
                 mentions = self.mentions(addr, now)
-                args = (pair, self.prev.get(key), None, cfg, key in self.was_bonding, mentions)
+                args = (pair, self.prev.get(key), None, cfg, key in self.was_bonding, mentions,
+                        self._smart_buyers(addr, now))
                 ev = signals.evaluate(*args)
                 if ev.category == "BONDING":
                     self.was_bonding.add(key)
@@ -346,6 +357,9 @@ class Monitor:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
                 if key in self.launch_since and ev.category == "BONDING":
                     ev.category = "LAUNCH"   # a pump.fun curve coin watched from its launch
+                self._sims_decide(chain, addr, pair, snap, ev, fresh=fresh, rug=self.rug.get(addr),
+                                  prev=self.prev.get(key), mentions=mentions, was_bonding=args[4],
+                                  launch=key in self.launch_since, now=now)
                 self.prev[key] = snap
                 level = level_of(ev)
                 shadow = None
@@ -416,6 +430,7 @@ class Monitor:
             diagnostics.log.exception("swing scan failed")
         self.paper.mark(quotes)
         self._paper_fills(now, quotes)
+        self._sims_step(quotes, now)
         if now - self.last_paper_snap >= 300:
             self.last_paper_snap = now
             self.paper.snapshot(now)
@@ -439,6 +454,7 @@ class Monitor:
                       for cat, c in (("SWING", self.swing_cfg()), ("CELEB", self.celeb_cfg()))},
             "taken": self.journal.taken_ids(),
             "whale": self.celeb.view(),
+            "vip": self.vip.view(),
             "swing": self.swing_view,
             "health": {"problems_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600)),
                        "errors_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600) if p["level"] in ("ERROR", "CRITICAL")),
@@ -627,6 +643,8 @@ class Monitor:
                     self.cfg.save(self.data_dir)
                     self._say("🧠 LEARNED (misses): coins it was skipping kept doing better than its calls - "
                               + ", ".join(f"{k} now {v}" for k, v in sr["changes"].items()) + ". Undo in Health.")
+                if do_swing:
+                    self._smart_step(now)   # smart-wallet list: refreshed once a day, before the weights are learned
                 # Learn how much each specialist counts, from the votes logged on the closed calls.
                 wr = learn.run_weights(calls, rows14, self.cfg, self.data_dir)
                 self.decisions.write("learn_weights", adopted=wr["adopted"], weights=wr.get("weights"), samples=wr.get("samples"))
@@ -830,7 +848,8 @@ class Monitor:
         if safety:
             sent.append(self._say(f"🚨 SAFETY: rug signs appeared on {addr} ({safety}) - exit now"))
         if price and price > 0:
-            self.decisions.write("pos", now, addr=addr, price=price, **(pop or {}))   # every open-position price, for exit tuning
+            self.decisions.write("pos", now, addr=addr, price=price, dev_held_pct=self.dev_held.get(addr),
+                                 **(pop or {}))   # every open-position price, for exit tuning
         trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold, pop=pop,
                                           force_sell=bool(safety))
         loud = lambda row: not cfg.one_coin_at_a_time or row["focus"] or row["category"] == "MY BAG"
@@ -1120,19 +1139,121 @@ class Monitor:
         return {"enabled": self.x.enabled or self.tg.enabled, "error": " · ".join(errors),
                 "accounts": len(self.cfg.x_accounts) * self.x.enabled + len(self.cfg.tg_channels)}
 
+    # ---------------- VIP tweet alarm ----------------
+    def _vip_alarms(self, tweets: list[dict], now: float) -> list[str]:
+        """New posts from VIP accounts (vip.py). Every one goes on the banner; an alarm (siren, spoken line,
+        and the phone in Real mode) only when the account's rate limit allows. Never buys anything."""
+        cfg = self.cfg
+        if not (cfg.vip_alarm and cfg.vip_accounts):
+            return []
+        sent = []
+        try:
+            for post in self.vip.observe(tweets, cfg.vip_accounts, now):
+                post["coins"] = self._vip_coins(post, now)
+                names = " · ".join("$" + c["symbol"] for c in post["coins"])
+                body = post["text"].replace("\n", " ")[:220]
+                text = f"🚨 VIP tweet from {post['user']}: \"{body}\"" + (f"\nCoins: {names}" if names else "") + f"\n{post['url']}"
+                if not post["alarm"]:
+                    self._note(text)              # rate-limited: on the banner and in the log only
+                    continue
+                entry = {"time": now, "text": text, "vip": True}
+                if cfg.speak_alerts:
+                    entry["speak"] = {"side": "vip", "symbol": post["user"]}
+                self.log.appendleft(entry)
+                self.decisions.write("alert", text=text)
+                if cfg.mode == "real":
+                    alerts.send(text, cfg)
+                sent.append(text)
+        except Exception:
+            diagnostics.log.exception("VIP alarm failed")
+        return sent
+
+    def _vip_coins(self, post: dict, now: float) -> list[dict]:
+        """Coins a VIP post names: contract addresses in it, and $TICKERS matching a coin already known.
+        They join the watch list (tagged vip); the normal signal rules decide, never the post."""
+        cfg, found = self.cfg, []
+        for addr in post.get("addresses") or []:
+            chain = "solana" if not addr.startswith("0x") else self.src.resolve_chain(addr)
+            if chain in cfg.chains:
+                self._watch(chain, addr, cfg.watch_hours * 3600, "vip", now)
+                found.append({"symbol": addr[:6], "address": addr, "chain": chain})
+        wanted = {t.lower() for t in post.get("tickers") or []}
+        if wanted:
+            known: dict[str, tuple] = {}
+            for addr, (chain, pair, _) in self.last_pair.items():
+                sym = ((pair or {}).get("baseToken") or {}).get("symbol") or ""
+                if sym.lower() in wanted:
+                    known.setdefault(sym.lower(), (chain, addr, sym))
+            for row in self.tracker.db.execute("SELECT chain, address, symbol FROM callouts ORDER BY called_at DESC LIMIT 2000"):
+                if (row[2] or "").lower() in wanted:
+                    known.setdefault(row[2].lower(), (row[0], row[1], row[2]))
+            for chain, addr, sym in known.values():
+                self._watch(chain, addr, cfg.watch_hours * 3600, "vip", now)
+                found.append({"symbol": sym, "address": addr, "chain": chain})
+        return found
+
+    # ---------------- paper sims ----------------
+    def _sims_decide(self, chain: str, addr: str, pair: dict, snap: dict, ev, **kw) -> None:
+        try:
+            self.sims.decide(chain, addr, pair, snap, ev, **kw)
+        except Exception:
+            diagnostics.log.exception("paper sims could not decide on %s", addr)
+
+    def _sims_settle(self, chain: str, addr: str, snap: dict | None, now: float) -> None:
+        try:
+            self.sims.settle(chain, addr, snap, now)
+        except Exception:
+            diagnostics.log.exception("paper sims could not settle %s", addr)
+
+    def _sims_step(self, quotes: dict, now: float) -> None:
+        try:
+            self.sims.pay(quotes, now)
+            self.sims.refresh_view()
+        except Exception:
+            diagnostics.log.exception("paper sims failed")
+
     def _dev_sellers(self, now: float) -> set[str]:
         """Addresses of open callouts whose creator wallet dumped since we called them."""
         cfg, sold = self.cfg, set()
         if not cfg.dev_sell_alerts or now - self.last_dev_check < cfg.dev_check_seconds:
             return sold
         self.last_dev_check = now
+        self.dev_held = {}
         for row in self.tracker.open_rows():
             if row["chain"] != "solana" or not row["dev_balance"]:
                 continue
             bal = self.src.creator_balance(row["address"])
+            if bal is not None:
+                self.dev_held[row["address"]] = round(100 * bal / row["dev_balance"], 1)   # logged on the pos lines
             if bal is not None and bal <= row["dev_balance"] * (1 - cfg.dev_sell_drop):
                 sold.add(row["address"])
         return sold
+
+    def _smart_buyers(self, addr: str, now: float) -> int | None:
+        """How many top smart wallets bought this coin lately (smart.py). None when there is no list yet."""
+        top = getattr(self, "smart_top", None)
+        if top is None:
+            top = self.smart_top = smart.top_wallets(self.data_dir)
+        return smart.recent_buyers(self.traders.db, addr, top, now) if top else None
+
+    def _coin_books(self) -> dict:
+        """{mint: peak / entry} from the bot's own calls and shadow book: the fallback outcome for smart labels."""
+        books: dict[str, float] = {}
+        for db in (self.tracker.db, self.shadow.db):
+            for addr, entry, peak in db.execute("SELECT address, entry_price, peak_price FROM callouts WHERE entry_price > 0"):
+                books[addr] = max(books.get(addr, 0.0), (peak or 0.0) / entry)
+        return books
+
+    def _smart_step(self, now: float) -> None:
+        """Daily (with the swing training): rebuild the smart-wallet list from the followed traders' early buys."""
+        try:
+            doc = smart.build(self.traders.db, now, books=self._coin_books())
+            smart.save(self.data_dir, doc)
+            self.smart_top = list(doc["wallets"])
+            self.decisions.write("smart", now, early_buys=doc["early_buys"], labelled=doc["labelled"],
+                                 wallets=len(doc["wallets"]))
+        except Exception:
+            diagnostics.log.exception("smart wallet refresh failed")
 
     def _should_alert(self, chain: str, addr: str, score: float, now: float) -> bool:
         last = self.tracker.last_callout(chain, addr)

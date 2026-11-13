@@ -8,7 +8,10 @@ Pure functions, no I/O (each coin costs microseconds; the speed test in tests/te
   trend since the last poll (price and trade count both up).
 - coinmodel_vote(p, threshold): the swing coin model's chance, when a model and a bar exist.
 - safety(snap, rug, cfg): NOT a vote. It can veto a call outright, carries the soft risk penalties,
-  and on an open position reports force_sell when rug signs appear.
+  and on an open position reports force_sell when rug signs appear. It also takes the dev share
+  (dev_share), the bundle share (bundle_risk) and the sniper share (None until a timing source exists).
+- smart(buyers): the smart-wallet vote, from how many top smart wallets bought the coin lately
+  (smart.recent_buyers). None when there is no smart list or nobody smart bought it.
 
 The points are the ones the bot always used (see signals.evaluate before 0.38). Each specialist owns
 some components, and its vote is its points over the weight that could be measured, scaled to 100.
@@ -17,7 +20,7 @@ missing data was left out of the total). combine() is the weighted average of th
 """
 from __future__ import annotations
 
-SPECIALISTS = ("order_flow", "chart", "crowd", "coinmodel")
+SPECIALISTS = ("order_flow", "chart", "crowd", "coinmodel", "smart")
 DEFAULT_WEIGHTS = {name: 1 for name in SPECIALISTS}
 
 MAX_DEV_PCT = 25.0        # veto: the creator wallet holds more than this % of supply
@@ -27,6 +30,16 @@ VETO_TOP10_PCT = 80.0     # the 10 biggest non-pool wallets hold this % of suppl
 VETO_INSIDER_PCT = 50.0   # linked insider wallets hold this % of supply: veto
 INSIDER_RISKY_PCT = 20.0  # linked insiders at this % = HIGH RISK (penalty), and a sell-veto trigger on open calls
 INSIDER_WARN_PCT = 5.0    # ... and a smaller penalty from this much
+
+# Bundles and snipers. HAND-SET SAFETY FLOORS (not learned, not tuned on results). The bundle signal is
+# RugCheck's funding link: insiderNetworks are wallets it ties to one common source; a bundle is a
+# network of BUNDLE_MIN_WALLETS or more. Same-slot / seconds-after-launch timing is not in any source
+# the bot reads, so the sniper share is never measured yet: it stays None and its veto cannot fire.
+BUNDLE_MIN_WALLETS = 3
+BUNDLE_VETO = 0.5         # veto: linked bundles hold this share of supply (fraction, 0-1)
+BUNDLE_WARN = 0.10        # warning chip from this share
+SNIPER_VETO = 0.4         # veto: early buyers hold this share of supply (fraction) - needs a timing source
+SNIPER_WARN = 0.25
 
 
 def _num(d: dict | None, key: str) -> float:
@@ -51,19 +64,50 @@ def _dangers(rug: dict | None) -> set[str]:
     return {r.get("name", "?") for r in (rug or {}).get("risks") or [] if r.get("level") == "danger"}
 
 
-def insider_risk(rug: dict) -> tuple[int, float]:
-    """(linked insider wallets, % of supply they hold now). Networks that cannot be real - more
-    wallets than the coin has holders, or more than the whole supply - are pool noise and skipped."""
+def _linked_networks(rug: dict):
+    """(wallets in a linked network, % of supply it holds now) per RugCheck insider network. Networks
+    that cannot be real - more wallets than the coin has holders, or more than the whole supply - are
+    pool noise and skipped."""
     supply = float(((rug.get("token") or {}).get("supply")) or 0)
     holders = int(rug.get("totalHolders") or 0)
-    count, pct = 0, 0.0
     for net in rug.get("insiderNetworks") or []:
         size = int(net.get("size") or 0)
         share = 100 * float(net.get("currentHolding") or 0) / supply if supply else 0.0
         if (holders and size > holders) or share > 100:
             continue
+        yield size, share
+
+
+def insider_risk(rug: dict) -> tuple[int, float]:
+    """(linked insider wallets, % of supply they hold now)."""
+    count, pct = 0, 0.0
+    for size, share in _linked_networks(rug):
         count, pct = count + size, pct + share
     return count, round(pct, 1)
+
+
+def bundle_risk(rug: dict | None) -> tuple[float | None, int]:
+    """(share of supply, 0-1, held by bundles: linked networks of BUNDLE_MIN_WALLETS+ wallets funded from
+    one source; wallets in them). None when there is no RugCheck report."""
+    if not rug:
+        return None, 0
+    count, pct = 0, 0.0
+    for size, share in _linked_networks(rug):
+        if size >= BUNDLE_MIN_WALLETS:
+            count, pct = count + size, pct + share
+    return round(pct / 100, 4), count
+
+
+def dev_share(rug: dict | None) -> float | None:
+    """The creator wallet's share of supply, in %: its balance over the token supply (both raw amounts
+    in the RugCheck report). None when the report does not carry them."""
+    if not rug:
+        return None
+    bal = rug.get("creatorBalance")
+    supply = float((rug.get("token") or {}).get("supply") or 0)
+    if bal is None or supply <= 0:
+        return None
+    return round(100 * float(bal) / supply, 2)
 
 
 def holder_risk(rug: dict, pair_address: str = "") -> tuple[float | None, int, float]:
@@ -169,19 +213,37 @@ def coinmodel_vote(p: float | None, threshold: float | None) -> dict:
     return {"score": round(score, 1), "why": f"{p:.0%} chance of doubling before -40% (bar {bar:.0%})"}
 
 
+def smart(buyers: int | None) -> dict:
+    """Smart-wallet vote: how many of the top smart wallets bought this coin lately (smart.recent_buyers).
+    1 buyer = 50, 2 = 75, 3 or more = 100. None (no vote) when there is no smart list or none of them
+    bought it: a coin nobody smart touched is not a bad coin, so it is left out of the average.
+    pts/max stay 0 so the legacy point sum (specialists_on False) is unchanged."""
+    if not buyers:
+        return {"score": None, "pts": 0.0, "max": 0.0, "why": "no smart wallet bought it",
+                "reasons": [], "warnings": []}
+    n = int(buyers)
+    return {"score": float(50 + 25 * (min(n, 3) - 1)), "pts": 0.0, "max": 0.0,
+            "why": f"{n} smart wallet{'s' if n != 1 else ''} bought it lately",
+            "reasons": [f"{n} smart wallet{'s' if n != 1 else ''} bought it lately"], "warnings": []}
+
+
 def safety(s: dict, rug: dict | None, cfg, *, pair_addr: str = "", base: dict | None = None,
-           position: bool = False, dev_pct: float | None = None) -> dict:
+           position: bool = False, dev_pct: float | None = None, sniper_share: float | None = None) -> dict:
     """Safety checks. Returns:
       veto        - block the call (only when the coin fails a hard check: holder or insider
-                    concentration at the HIGH RISK level, a liquidity floor, a dev wallet too big)
+                    concentration at the HIGH RISK level, a liquidity floor, a dev wallet too big,
+                    a bundle or sniper share at its floor)
       reason      - why it is vetoed
       penalty     - points taken off the score (soft risk: thin liquidity, rug warnings, concentration)
       warnings    - texts for the card; risky - the HIGH RISK flag
       holders     - (top10 %, insiders, insider %) when RugCheck data exists
+      bundle_share, sniper_share, dev_pct - the numbers behind the bundle/sniper/dev checks, for the log
       force_sell  - position mode only: rug signs appeared since the call (base = the report at the call)
-    dev_pct is the creator's share of supply when the caller knows it; None = not measured, no check."""
+    dev_pct is the creator's share of supply (%) when the caller knows it; None = not measured, no check.
+    sniper_share (0-1) is None until a timing source exists, so its veto cannot fire yet."""
     out = {"veto": False, "reason": "", "penalty": 0.0, "warnings": [], "risky": False,
-           "holders": None, "force_sell": False, "status": "ok"}
+           "holders": None, "force_sell": False, "status": "ok", "bundle_share": None,
+           "sniper_share": sniper_share, "dev_pct": dev_pct}
     veto, penalty = [], 0.0
     if s["mcap"] > 0 and s["liq"] / s["mcap"] < 0.03:
         penalty += 5
@@ -190,8 +252,19 @@ def safety(s: dict, rug: dict | None, cfg, *, pair_addr: str = "", base: dict | 
         veto.append(f"liquidity ${s['liq']:,.0f} too low")
     if dev_pct is not None and dev_pct >= MAX_DEV_PCT:
         veto.append(f"dev wallet holds {dev_pct:.0f}% of supply")
+    if sniper_share is not None:
+        if sniper_share >= SNIPER_VETO:
+            veto.append(f"snipers hold {sniper_share:.0%} of supply")
+        elif sniper_share >= SNIPER_WARN:
+            out["warnings"].append(f"snipers hold {sniper_share:.0%} of supply")
     top10 = insiders = insider_pct = None
     if rug:
+        bundle, bwallets = bundle_risk(rug)
+        out["bundle_share"] = bundle
+        if bundle >= BUNDLE_VETO:
+            veto.append(f"bundle: {bwallets} linked wallets funded together hold {bundle:.0%} of supply")
+        elif bundle >= BUNDLE_WARN:
+            out["warnings"].append(f"bundle: {bwallets} linked wallets funded together hold {bundle:.0%} of supply")
         warns = [r.get("name", "?") for r in rug.get("risks") or [] if r.get("level") == "warn"]
         if warns:
             penalty += min(9, 3 * len(warns))

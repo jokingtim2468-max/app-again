@@ -32,6 +32,10 @@ class Evaluation:
     why: dict = field(default_factory=dict)     # specialist name -> short text (specialists on only)
     vote_adj: float = 0.0                       # points added or taken off after the vote (bonuses, penalties)
     safety: str = "ok"                          # ok | risk (HIGH RISK flags) | veto
+    bundle_share: float | None = None           # share of supply in linked bundles (0-1), None = no RugCheck
+    sniper_share: float | None = None           # share held by early snipers (0-1); None = not measurable yet
+    dev_pct: float | None = None                # creator wallet's share of supply, % (None = not measured)
+    smart_buyers: int | None = None             # top smart wallets that bought it lately (None = no list)
 
     def level(self, cfg: Config) -> str:
         if self.rejected or self.score < cfg.callout_score:
@@ -122,8 +126,9 @@ def fake_volume(v24h: float, mcap: float, age_h: float, min_pct: float) -> bool:
 
 
 def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
-             was_bonding: bool = False, mentions: int = 0) -> Evaluation:
-    """prev = snapshot() of this token from the previous poll, if any."""
+             was_bonding: bool = False, mentions: int = 0, smart_buyers: int | None = None) -> Evaluation:
+    """prev = snapshot() of this token from the previous poll, if any. smart_buyers = how many top smart
+    wallets bought this coin lately (smart.recent_buyers), None when there is no smart list."""
     s, ev = snapshot(pair), Evaluation()
     ev.category = categorize(pair, s["age_h"], was_bonding)
     theme = news_theme(pair, cfg.news_keywords)
@@ -170,8 +175,9 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     # Missing data is not zero: a specialist whose inputs cannot be measured yet votes None and is left
     # out of the average (the points it could not earn are not counted against the coin).
     parts = {"order_flow": specialists.order_flow(s), "chart": specialists.chart(s),
-             "crowd": specialists.crowd(s, prev)}
-    sf = specialists.safety(s, rug, cfg, pair_addr=pair.get("pairAddress", ""))
+             "crowd": specialists.crowd(s, prev), "smart": specialists.smart(smart_buyers)}
+    sf = specialists.safety(s, rug, cfg, pair_addr=pair.get("pairAddress", ""),
+                            dev_pct=specialists.dev_share(rug))
     if cfg.specialists_on and sf["veto"]:
         ev.rejected = "safety: " + sf["reason"]
         return ev
@@ -183,6 +189,8 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     ev.safety = "risk" if ev.risky else "ok"   # the card's safety chip shows the HIGH RISK flag (RugCheck danger or holders)
     if sf["holders"]:
         ev.top10_pct, ev.insiders, ev.insider_pct = sf["holders"]
+    ev.bundle_share, ev.sniper_share, ev.dev_pct = sf["bundle_share"], sf["sniper_share"], sf["dev_pct"]
+    ev.smart_buyers = smart_buyers
 
     # ---- bonuses and penalties that sit on top of the vote (unchanged from before the specialists) ----
     adj = 0.0

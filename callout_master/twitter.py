@@ -33,12 +33,25 @@ class XFeed:
 
     @property
     def enabled(self) -> bool:
-        return bool(self.cfg.x_bearer_token and self.cfg.x_accounts)
+        return bool(self.cfg.x_bearer_token and (self.cfg.x_accounts or self._vip_follow()))
+
+    def _vip_follow(self) -> list[str]:
+        """VIP accounts are read too (for the VIP alarm) when the alarm is on."""
+        return list(self.cfg.vip_accounts or []) if getattr(self.cfg, "vip_alarm", False) else []
+
+    def _follow(self) -> list[str]:
+        """Every account in the search: callers first, then VIP accounts not already in the list."""
+        seen, out = set(), []
+        for acct in [*self.cfg.x_accounts, *self._vip_follow()]:
+            if acct.lower() not in seen:
+                seen.add(acct.lower())
+                out.append(acct)
+        return out
 
     def _queries(self) -> list[str]:
-        """Split the caller list so each query fits X's 512-character limit."""
+        """Split the account list so each query fits X's 512-character limit."""
         queries, current = [], []
-        for acct in self.cfg.x_accounts:
+        for acct in self._follow():
             if len(" OR ".join(current + [f"from:{acct}"])) > 440:
                 queries.append(current)
                 current = []
@@ -74,7 +87,8 @@ class XFeed:
                 user = users.get(t.get("author_id"), "?")
                 urls = " ".join(u.get("expanded_url", "") for u in (t.get("entities") or {}).get("urls") or [])
                 addresses = extract_addresses(t.get("text", "") + " " + urls)
-                for addr in addresses:
+                is_caller = user.lower() in {a.lower() for a in self.cfg.x_accounts}
+                for addr in (addresses if is_caller else []):   # VIP-only accounts are not callers
                     self.mentions.setdefault(addr, {})[user] = now
                 tweets.append({"id": t["id"], "time": t.get("created_at", ""), "user": user, "source": "x",
                                "text": t.get("text", ""), "url": f"https://x.com/{user}/status/{t['id']}",

@@ -83,6 +83,8 @@ class DecisionLog:
                        buyers_1h=snap.get("b1h"), sellers_1h=snap.get("s1h"), holders=holders,
                        votes=votes, vote_adj=getattr(ev, "vote_adj", 0.0) if votes else None,
                        safety=getattr(ev, "safety", "ok") if votes else None,
+                       bundle_share=getattr(ev, "bundle_share", None), sniper_share=getattr(ev, "sniper_share", None),
+                       dev_pct=getattr(ev, "dev_pct", None), smart_buyers=getattr(ev, "smart_buyers", None),
                        reasons=ev.reasons, warnings=ev.warnings)
         if now - self.last_price.get(addr, 0) >= PRICE_EVERY_S:
             self.last_price[addr] = now

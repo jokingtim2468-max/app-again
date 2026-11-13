@@ -342,6 +342,14 @@ table.trades{width:100%;border-collapse:separate;border-spacing:0;font-size:12px
 .trades th{text-align:left;color:var(--dim);font:600 10px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface2);z-index:1}
 .trades td{padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--mono);vertical-align:middle;color:var(--text)}
 .trades tr:last-child td{border-bottom:0}
+.trades tr.best td{box-shadow:inset 0 1px #fff,inset 0 -1px #fff}
+.trades tr.best td:first-child{box-shadow:inset 1px 0 #fff,inset 0 1px #fff,inset 0 -1px #fff}
+.trades tr.best td:last-child{box-shadow:inset -1px 0 #fff,inset 0 1px #fff,inset 0 -1px #fff}
+.vipcard{background:var(--surface);border:2px solid var(--sell);border-radius:var(--r);padding:12px 14px;margin:0 0 12px;box-shadow:var(--shadow)}
+.viphead{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-weight:600}
+.vipbody{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.vipcoins{font:12px/1.5 var(--mono);color:var(--muted)}
+.vipfoot{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .trades tr:hover td{background:var(--surface2);cursor:pointer}
 .trades td.note{font-family:var(--sans);color:var(--muted);max-width:260px;overflow-wrap:anywhere}
 #journal .pnl{margin-bottom:24px}
@@ -521,6 +529,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 </nav>
 <div id="content">
 <main id="pulse">
+  <div id="vipBox"></div>
   <section><h2><span class="ct">Bot Calls</span><span id="calloutN"></span><input class="colq" data-col="calls" placeholder="Search by ticker or name"></h2><div class="list" id="callouts"></div></section>
 </main>
 <main id="scanner" class="off">
@@ -557,6 +566,11 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <div class="m" id="unlNote" style="font-size:11px;margin-bottom:8px"></div>
     <div class="cards" id="unlCards"></div>
     <table class="trades"><thead><tr><th>Category</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Staked</th><th>Profit</th></tr></thead><tbody id="unlCats"></tbody></table>
+  </div>
+  <div id="simBox" style="display:none">
+    <h3 style="padding:0 0 6px">Sims</h3>
+    <div class="m" id="simNote" style="font-size:11px;margin-bottom:8px"></div>
+    <table class="trades"><thead><tr><th>#</th><th>Sim</th><th>Trades</th><th>Profit</th><th>Profit % of staked</th><th>Win rate</th><th>Avg / trade</th><th>Peak money</th><th>Max drawdown</th></tr></thead><tbody id="simRows"></tbody></table>
   </div>
   <div class="periods" id="paperCards"></div>
   <div class="charts"><div><h3>Paper balance</h3><svg id="paperChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
@@ -648,6 +662,8 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <label>Telegram caller channels to follow — free (comma separated, public channels, no @)<input name="tg_channels"></label>
     <label>Celebrity channels for Whale watch (public Telegram mirrors, comma separated)<input name="celeb_channels"></label>
     <label><input type="checkbox" name="celeb_alerts_always" style="width:auto"> Send Whale alerts to my phone even in Paper mode</label>
+    <label><input type="checkbox" name="vip_alarm" style="width:auto"> VIP tweet alarm: siren, spoken line and a red banner for any new post from the VIP accounts (to your phone too in Real mode)</label>
+    <label>VIP accounts (comma separated, no @; any new post from them alarms; needs the X token below)<input name="vip_accounts"></label>
     <label>X accounts to follow (optional, needs a paid X API token)<input name="x_accounts"></label>
     <label>X API bearer token (optional)<input name="x_bearer_token"></label>
     <div class="grid2">
@@ -1011,6 +1027,16 @@ function statChip(name, s) {
 }
 // Spoken alerts: Windows' own voice says "Buy ROCKSTAR" / "Sell ROCKSTAR" (falls back to a beep).
 function say_out(sp) {
+  if (sp.side === "vip") {   // "VIP tweet from <name>": the siren already sounded
+    try {
+      if (!window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance("VIP tweet from " + (sp.symbol || "").replace(/[^A-Za-z0-9_ ]/g, " ").trim());
+      u.rate = 1.0; u.pitch = 1.0; u.volume = 1;
+      const v = speechSynthesis.getVoices().find(v => /en(-|_)/i.test(v.lang)); if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+    return;
+  }
   const words = {buy: "Buy", sell: "Sell", trim: "Sell part of"}[sp.side] || sp.side;
   const name = (sp.symbol || "").replace(/[^A-Za-z0-9 ]/g, " ").trim() || "the coin";
   try {
@@ -1021,6 +1047,20 @@ function say_out(sp) {
     speechSynthesis.speak(u);
   } catch (e) { beep(); }
 }
+// VIP alarm: a rising-and-falling siren, three sweeps (the buy beep is a single short tone).
+function siren() {
+  try {
+    const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.type = "sawtooth"; o.connect(g); g.connect(a.destination);
+    for (let i = 0; i < 3; i++) {
+      o.frequency.setValueAtTime(620, t + i * .5);
+      o.frequency.linearRampToValueAtTime(1240, t + i * .5 + .25);
+      o.frequency.linearRampToValueAtTime(620, t + i * .5 + .5);
+    }
+    g.gain.setValueAtTime(.07, t); g.gain.setValueAtTime(0, t + 1.5);
+    o.start(t); o.stop(t + 1.5);
+  } catch (e) {}
+}
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .18); } catch (e) {} }
 
 function render(s) {
@@ -1028,6 +1068,7 @@ function render(s) {
   termUrl = s.terminal_url || ""; if (s.plan) plan = s.plan; plans = s.plans || {}; taken = new Set(s.taken || []);
   if (s.mode) showMode(s.mode);
   if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
+  if (s.vip) renderVip(s.vip);
   if (s.whale) {
     whale = s.whale;
     const found = whale.reduce((n, p) => n + p.matches.length, 0);
@@ -1103,7 +1144,10 @@ function render(s) {
     const fresh = s.log.filter(l => l.time > seenAlerts && !l.quiet).reverse();
     if (fresh.length) {
       document.title = "● New alert — Callout Master";
-      if ($("sound").checked) { const spoken = fresh.filter(l => l.speak); spoken.length ? spoken.forEach(l => say_out(l.speak)) : beep(); }
+      if ($("sound").checked) {
+        const vip = fresh.some(l => l.vip); if (vip) siren();
+        const spoken = fresh.filter(l => l.speak); if (spoken.length) spoken.forEach(l => say_out(l.speak)); else if (!vip) beep();
+      }
     }
   }
   seenAlerts = newest;
@@ -1331,6 +1375,7 @@ async function loadPaper() {
   $("paperCards").style.display = unl ? "none" : "";
   $("unlBox").style.display = unl ? "" : "none";
   if (unl && U) renderUnlimited(U, cfg);
+  loadSims();
   const cards = $("paperCards"); cards.replaceChildren();
   const box = (label, big, c, small) => { const d = el("div", "period"); d.append(el("b", "", label), el("span", "big " + (c || ""), big)); if (small) d.append(el("small", "", small)); cards.append(d); };
   box("Paper balance", usd(r.equity_usd), cls(r.equity_usd - r.start_usd), "cash " + usd(r.cash_usd) + " · " + r.open.length + " open");
@@ -1388,6 +1433,26 @@ $("paperReset").onclick = async () => {
   if (v === null) return;
   try { await post("/api/paper/reset", {start_usd: Number(v)}); loadPaper(); say("Paper account reset."); } catch (e) { say(e.message); }
 };
+async function loadSims() {
+  let r; try { r = await (await fetch("/api/sims", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
+  const rows = r.sims || [], body = $("simRows"); body.replaceChildren();
+  $("simBox").style.display = rows.length ? "" : "none";
+  $("simNote").textContent = "Ten unlimited paper books that see every coin the bot scores, calls and near-misses alike. Each has the live settings plus its own overrides (hover a name to see them) and exits by its own rules. Same fills, fees and price impact as the paper account. Evidence only: live settings never change.";
+  const best = rows.find(x => x.profit_usd != null);
+  for (const x of rows) {
+    const tr = el("tr");
+    if (x === best) tr.className = "best";
+    const o = x.overrides || {}, keys = Object.keys(o);
+    tr.title = keys.length ? keys.map(k => k + " = " + o[k]).join(", ") : "live settings, no overrides";
+    if (x.error) { tr.append(el("td", "note", x.name + " is off: " + x.error)); tr.lastChild.colSpan = 9; body.append(tr); continue; }
+    const na = v => v == null ? "—" : v;
+    [String(x.rank), x.name, x.trades + (x.open ? " (+" + x.open + " open)" : ""), usd(x.profit_usd),
+     x.profit_pct_of_staked == null ? "—" : pct(x.profit_pct_of_staked), x.win_rate_pct == null ? "—" : x.win_rate_pct + "%",
+     usd(x.avg_per_trade_usd), usd(x.peak_money_usd), x.max_drawdown_usd ? usd(-x.max_drawdown_usd) : "$0.00"]
+      .forEach(t => tr.append(el("td", "", na(t))));
+    body.append(tr);
+  }
+}
 setInterval(() => { if (view === "paper") loadPaper(); }, 5000);
 
 // ---------------- health ----------------
@@ -1430,6 +1495,29 @@ $("hcopy").onclick = async () => {
   catch (e) { $("hpath").textContent = "Couldn't copy here - use Save report to file."; }
 };
 $("hsave").onclick = async () => { try { const r = await post("/api/report/save", {}); $("hpath").textContent = "Saved: " + r.path; } catch (e) { say(e.message); } };
+
+// ---------------- VIP tweet alarm ----------------
+let vipPosts = [], vipGone = new Set();
+try { vipGone = new Set(JSON.parse(localStorage.getItem("vipGone") || "[]")); } catch (e) {}
+function dismissVip(id) {
+  vipGone.add(id);
+  try { localStorage.setItem("vipGone", JSON.stringify([...vipGone].slice(-200))); } catch (e) {}
+  renderVip(vipPosts);
+}
+function renderVip(posts) {
+  vipPosts = posts || [];
+  const box = $("vipBox"); box.replaceChildren();
+  for (const p of vipPosts.filter(p => !vipGone.has(p.id)).slice(0, 3)) {
+    const card = el("div", "vipcard");
+    const head = el("div", "viphead"); head.append(el("span", "", "🚨 VIP tweet from @" + p.user), el("span", "m", ago(p.seen_at)));
+    card.append(head, el("div", "vipbody", p.text));
+    if (p.coins && p.coins.length) card.append(el("div", "vipcoins", "Coins: " + p.coins.map(c => "$" + c.symbol).join(" · ") + " (on the watch list; nothing is bought)"));
+    const foot = el("div", "vipfoot");
+    if (/^https:\/\//.test(p.url || "")) { const a = el("a", "", "Open the post"); a.href = p.url; a.target = "_blank"; a.rel = "noopener"; foot.append(a); }
+    const x = el("button", "", "Dismiss"); x.onclick = () => dismissVip(p.id); foot.append(x);
+    card.append(foot); box.append(card);
+  }
+}
 
 // ---------------- whale watch ----------------
 let whale = [], whaleSeen = null;

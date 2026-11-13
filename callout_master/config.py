@@ -1,6 +1,7 @@
 """Settings. Everything is overridable from config.json in the data directory."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import sys
@@ -29,6 +30,23 @@ DEFAULT_TRADERS = [
     "twam:twamwHjS9pQcaV2drMjYVyfMFRRhyXeEac2AT7jd9LU",
     "ENsk:ENskGQev2bXPjaCYPV9bUcPLv3635Y18BWzLN95x4soC",
     "8xiS:8xiSugaCSFAMd1Cfosz82wiUKvHDmzKYPTjE4sAVaftH",
+]
+# Famous accounts whose new posts fire the VIP tweet alarm (any post, not only ones with a coin).
+DEFAULT_VIP_ACCOUNTS = ["elonmusk", "cz_binance", "VitalikButerin", "saylor", "realDonaldTrump",
+                        "brian_armstrong", "aeyakovenko", "cobie"]
+# Paper sims: ten paper books that see the same scored coins as the live bot and decide and exit with
+# their own overrides on top of the live settings. Evidence only; they never change live settings.
+DEFAULT_PAPER_SIMS = [
+    {"name": "Live settings", "overrides": {}},
+    {"name": "Migrations only", "overrides": {"callout_score": 101.0}},
+    {"name": "No migrations", "overrides": {"migration_min_score": 101.0}},
+    {"name": "Strict (call line +10)", "overrides": {"callout_score": 75.0}},
+    {"name": "Loose (call line -10)", "overrides": {"callout_score": 55.0}},
+    {"name": "Quick profits (lock at +25%)", "overrides": {"lock_after_pct": 25.0}},
+    {"name": "Let winners run (lock at +80%, trail 35%)", "overrides": {"lock_after_pct": 80.0, "trail_drop_pct": 35.0}},
+    {"name": "Tight stop (-15%)", "overrides": {"stop_loss_pct": -15.0}},
+    {"name": "Strong calls only (score 80+)", "overrides": {"callout_score": 80.0}},
+    {"name": "Safety-paranoid (high-risk skipped)", "overrides": {"rug_mode": "reject", "max_top10_pct": 25.0}},
 ]
 DEFAULT_TG_CHANNELS = ["spydefi", "dexscreener_trending", "crypto_kingcall", "Maestrosdegen", "Memecoin_ChanneI"]
 
@@ -72,7 +90,7 @@ class Config:
     rug_mode: str = "reject"
     # Dev-sell exit: close the paper trade and alert when the creator wallet dumps.
     dev_sell_alerts: bool = True
-    dev_sell_drop: float = 0.5      # creator balance down 50%+ since the callout = dev sold
+    dev_sell_drop: float = 0.3      # creator balance down 30%+ since the callout = dev sold (2026-11-13; was 50%)
     dev_check_seconds: int = 120
     migrated_bonus: float = 8       # extra score for a token that just graduated its launchpad
 
@@ -90,6 +108,10 @@ class Config:
     x_window_minutes: float = 60
     x_poll_seconds: int = 120
     x_mention_bonus: float = 6
+    # VIP accounts: a NEW post from one of these fires the VIP alarm (sound, spoken, banner; phone in Real
+    # mode). Posts are read through the same X feed; a VIP post never buys anything by itself.
+    vip_alarm: bool = True
+    vip_accounts: list[str] = field(default_factory=lambda: list(DEFAULT_VIP_ACCOUNTS))
 
     # Telegram caller channels (free: reads the public t.me/s/<channel> page)
     tg_channels: list[str] = field(default_factory=lambda: list(DEFAULT_TG_CHANNELS))  # usernames, no @
@@ -141,6 +163,9 @@ class Config:
     paper_sell_delay_s: float = 10
     paper_fee_pct: float = 1.0        # trading-platform fee per side
     paper_tx_fee_usd: float = 0.05    # network + priority fee per transaction
+    # Paper sims (sims.py): each {"name", "overrides"}; overrides are Config fields applied on top of the
+    # live settings for that sim only. Set in config.json; not editable in the settings window.
+    paper_sims: list[dict] = field(default_factory=lambda: copy.deepcopy(DEFAULT_PAPER_SIMS))
 
     summary_hour: int = 22           # daily summary to Discord/Telegram at this local hour (-1 = off)
 
@@ -188,7 +213,7 @@ class Config:
     # weighted average of the votes. Weights are learned from logged votes (learn.run_weights) and
     # undone like the other learners. specialists_on False = the plain point sum from before 0.38.
     specialists_on: bool = True
-    specialist_weights: dict = field(default_factory=lambda: {"order_flow": 1, "chart": 1, "crowd": 1, "coinmodel": 1})
+    specialist_weights: dict = field(default_factory=lambda: {"order_flow": 1, "chart": 1, "crowd": 1, "coinmodel": 1, "smart": 1})
 
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
@@ -222,6 +247,7 @@ class Config:
     lock_share: float = 0.5
     position_check_seconds: float = 10
     exits_version: int = 2
+    dev_version: int = 1     # 2 = dev-sell trigger moved from 50% to 30% of the creator holding (2026-11-13)
     risk_version: int = 2    # 2 = no RugCheck-danger calls, no news-channel whale coins (2026-11-12 report)   # 2 = let winners run (2026-11-12); older installs are moved up once
     breakeven_after_trim: bool = True
     pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
@@ -270,6 +296,13 @@ class Config:
                         setattr(cfg, key, getattr(fresh, key))
                 cfg.exits_version = 2
                 changed = True
+            if raw.get("dev_version", 1) < 2:
+                # The dev-sell trigger was 50% of the creator holding; the user asked for 30%. Installs still
+                # on the old default move to 30%; a value the user set themselves is kept.
+                if raw.get("dev_sell_drop", 0.5) == 0.5:
+                    cfg.dev_sell_drop = 0.3
+                cfg.dev_version = 2
+                changed = True
             if raw.get("risk_version", 1) < 2:
                 # Report 2026-11-12: HIGH RISK signals averaged -28.9% (8 closed, 25% won) against -0.6%
                 # for clean ones; whale coins from the WatcherGuru news channel averaged -90.7% (3 of 3
@@ -300,7 +333,7 @@ class Config:
         """Apply values from the settings screen, coerced to each field's type."""
         defaults = Config()
         for key, value in changes.items():
-            if not hasattr(defaults, key):
+            if not hasattr(defaults, key) or key == "paper_sims":   # sims are set in config.json only
                 continue
             kind = type(getattr(defaults, key))
             if kind is dict:
