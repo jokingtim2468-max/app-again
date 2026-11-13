@@ -126,7 +126,8 @@ def fake_volume(v24h: float, mcap: float, age_h: float, min_pct: float) -> bool:
 
 
 def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
-             was_bonding: bool = False, mentions: int = 0, smart_buyers: int | None = None) -> Evaluation:
+             was_bonding: bool = False, mentions: int = 0, smart_buyers: int | None = None,
+             sniper_share: float | None = None) -> Evaluation:
     """prev = snapshot() of this token from the previous poll, if any. smart_buyers = how many top smart
     wallets bought this coin lately (smart.recent_buyers), None when there is no smart list."""
     s, ev = snapshot(pair), Evaluation()
@@ -177,7 +178,7 @@ def evaluate(pair: dict, prev: dict | None, rug: dict | None, cfg: Config,
     parts = {"order_flow": specialists.order_flow(s), "chart": specialists.chart(s),
              "crowd": specialists.crowd(s, prev), "smart": specialists.smart(smart_buyers)}
     sf = specialists.safety(s, rug, cfg, pair_addr=pair.get("pairAddress", ""),
-                            dev_pct=specialists.dev_share(rug))
+                            dev_pct=specialists.dev_share(rug), sniper_share=sniper_share)
     if cfg.specialists_on and sf["veto"]:
         ev.rejected = "safety: " + sf["reason"]
         return ev

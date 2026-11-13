@@ -53,13 +53,9 @@ pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32, Option<String>) {
     };
     for line in lines {
         let Some(b64) = line.strip_prefix(LOG_PREFIX) else { continue };
-        let Some(bytes) = base64_decode(b64.trim()) else {
-            skipped += 1;
-            if first_bad.is_none() {
-                first_bad = Some("bad base64".into());
-            }
-            continue;
-        };
+        // Not base64 means another program's log text in the same transaction (pump.fun's own events
+        // are always valid base64), so it is not a pump.fun event and is not counted as one.
+        let Some(bytes) = base64_decode(b64.trim()) else { continue };
         if bytes.len() < 8 {
             continue; // not an event (too short to have a discriminator)
         }
@@ -339,11 +335,11 @@ mod tests {
         // truncated trade
         let mut short = trade_bytes([1u8; 32], 1, 1, 1, [2u8; 32]);
         short.truncate(40);
-        // invalid base64 after the prefix
+        // not base64 at all: another program's text
         let broken = format!("{LOG_PREFIX}@@@@");
         let (events, skipped, _) = parse_logs(&[line(&bad_flag), line(&short), broken]);
         assert!(events.is_empty());
-        assert_eq!(skipped, 3);
+        assert_eq!(skipped, 2, "the non-base64 line is another program's text, not counted");
     }
 
     #[test]

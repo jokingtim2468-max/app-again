@@ -217,6 +217,17 @@ class Config:
 
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
+    # Chain watcher (watcher/, a Rust sidecar shipped as engine/watcher.exe; see watcherfeed.py). It follows
+    # every new pump.fun coin from creation while it still moves. Not running = the engine works as before.
+    # watcher_rpc_ws is a Solana websocket: paste a provider URL with its key here (local config only).
+    watcher_on: bool = True
+    watcher_rpc_ws: str = "wss://api.mainnet-beta.solana.com"
+    watcher_port: int = 8766
+    watcher_idle_minutes: float = 30     # a coin with no trade this long is dropped by the watcher
+    watcher_max_mb: float = 3072         # RAM cap for the watcher's coin table
+    watcher_active_minutes: float = 10   # coins with a trade this recently are merged into discovery
+    watcher_watch_minutes: float = 15    # a merged coin stays on the watch list this long after its last trade
+
     # App
     port: int = 8765
     terminal_url: str = "https://axiom.trade/meme/{pair}"  # trade link shown for Solana coins

@@ -14,7 +14,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__, alerts, diagnostics, morning, signals, smart, sources, specialists
+from . import __version__, alerts, diagnostics, morning, signals, smart, sources, specialists, watcherfeed
 from .config import Config
 from .tracker import Tracker
 from .celebs import CelebWatch, format_celeb
@@ -63,6 +63,8 @@ class Monitor:
         self.last_paper_snap = 0.0
         self.log_dir = data_dir / "logs"
         self.health = {"started": time.time(), "polls": 0, "poll_failures": 0, "last_poll_s": 0.0}
+        self.watch_feed = watcherfeed.WatcherFeed(cfg.watcher_port)   # chain watcher, one request per scan
+        self.chain_rows: dict[str, tuple[float, dict]] = {}          # mint -> (when fetched, watcher row)
         self.last_report_day = ""
         self.celeb = CelebWatch(cfg)
         self.last_swing = time.time() - cfg.swing_scan_minutes * 60 + 60   # first swing scan a minute after start
@@ -180,6 +182,9 @@ class Monitor:
         x_due = self.x.enabled and now - self.last_x >= cfg.x_poll_seconds
         tg_due = self.tg.enabled and now - self.last_tg >= cfg.tg_poll_seconds
         jobs = {"boost": lambda: self.src.discover(cfg.chains)}
+        chain_due = cfg.watcher_on and "solana" in cfg.chains
+        if chain_due:
+            jobs["chain"] = lambda: self.watch_feed.coins(cfg.watcher_active_minutes * 60)
         if gecko_due:
             for chain in cfg.chains:
                 jobs["new:" + chain] = (lambda c=chain: self.src.new_pools(c))
@@ -192,6 +197,13 @@ class Monitor:
 
         for chain, addr in got.get("boost") or {}:
             self._watch(chain, addr, cfg.watch_hours * 3600, "boost", now)
+
+        if chain_due:
+            self.health["watcher"] = self.watch_feed.status()
+            for row in got.get("chain") or []:   # None (watcher not running) adds nothing
+                addr = row["mint"]
+                self.chain_rows[addr] = (now, row)
+                self._watch("solana", addr, cfg.watcher_watch_minutes * 60, "chain", now)
 
         if gecko_due:
             self.last_gecko = now
@@ -252,10 +264,19 @@ class Monitor:
                 self.decisions.skip(key[1], f"watch list full ({cfg.max_watch} coins): not checked", now)
             self.watch = {k: self.watch[k] for k in keep}
         self.tags = {k: v for k, v in self.tags.items() if k in self.watch}
+        self.chain_rows = {a: v for a, v in self.chain_rows.items() if ("solana", a) in self.watch}
         self.prev = {k: v for k, v in self.prev.items() if k in self.watch}
         # kept for a day so a coin already given its launch look is not admitted again
         self.launch_since = {k: t for k, t in self.launch_since.items() if now - t < 86400}
         return sent
+
+    def _sniper_share(self, addr: str, now: float) -> float | None:
+        """Share of supply held by the coin's same-slot buyers, from the chain watcher. None when the
+        watcher is not running or its row is older than two scans (so a stopped watcher changes nothing)."""
+        hit = self.chain_rows.get(addr)
+        if not hit or now - hit[0] > 2 * self.cfg.poll_seconds + 5:
+            return None
+        return hit[1].get("sniper_share")
 
     def _near_migration(self, now: float) -> list[str]:
         """pump.fun tokens closing in on graduation. Refreshes the list, alerts once per token."""
@@ -343,7 +364,8 @@ class Monitor:
                 mentions = self.mentions(addr, now)
                 args = (pair, self.prev.get(key), None, cfg, key in self.was_bonding, mentions,
                         self._smart_buyers(addr, now))
-                ev = signals.evaluate(*args)
+                sniper = self._sniper_share(addr, now) if chain == "solana" else None
+                ev = signals.evaluate(*args, sniper_share=sniper)
                 if ev.category == "BONDING":
                     self.was_bonding.add(key)
 
@@ -370,7 +392,7 @@ class Monitor:
                     if addr not in self.rug:
                         self.rug[addr] = self.src.rugcheck_report(addr)
                         self.rug_base[addr], self.rug_at[addr] = self.rug[addr], now
-                    ev = signals.evaluate(pair, self.prev.get(key), self.rug[addr], *args[3:])
+                    ev = signals.evaluate(pair, self.prev.get(key), self.rug[addr], *args[3:], sniper_share=sniper)
                     if self.rug[addr] is None:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
                 if key in self.launch_since and ev.category == "BONDING":

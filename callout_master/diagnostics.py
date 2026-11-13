@@ -85,7 +85,7 @@ def redact(cfg) -> dict:
             out[k] = "[set]" if v else "[empty]"
         elif k == "wallets":
             out[k] = [f"{w[:4]}…{w[-4:]}" for w in v]
-        elif k == "solana_rpc":
+        elif k in ("solana_rpc", "watcher_rpc_ws"):   # a provider URL carries the key: host only
             out[k] = safe_url(v).split("//", 1)[-1].split("/", 1)[0]
         else:
             out[k] = v
