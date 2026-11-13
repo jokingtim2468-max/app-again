@@ -5013,5 +5013,14 @@ class LayoutWalletTests(unittest.TestCase):
             book.db.close()
 
 
+
+class FocusPanelTests(unittest.TestCase):
+    def test_focus_panel_is_cleared_before_it_is_drawn_again(self):
+        from callout_master import ui
+        page = ui.PAGE
+        clear = page.index('querySelectorAll(":scope > .focuswrap").forEach(w => w.remove())')
+        draw = page.index('box.prepend(wrap)')
+        self.assertLess(clear, draw)      # an unchanged call list is not refilled, so the old panel must go first
+
 if __name__ == "__main__":
     unittest.main()

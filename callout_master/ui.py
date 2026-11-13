@@ -1495,6 +1495,7 @@ function render(s) {
   $("calloutN").textContent = s.callouts.length;
   fill("callouts", s.callouts.filter(o => matches("calls", o) && !(s.focus && o.id === s.focus.id)), calloutRow, "No calls yet. Each one shows its sell plan, and you get a SELL alert when it is time to get out.");
   const box = $("callouts");
+  box.querySelectorAll(":scope > .focuswrap").forEach(w => w.remove());   // fill() may skip an unchanged list, so clear the old panel first
   if (s.focus) {
     const head = el("div", "focushead");
     head.append(el("b", "", "Your coin now"), el("span", "m", " — every BUY / SELL alert and sound is about this coin. Other calls are tracked quietly until it is sold."));
