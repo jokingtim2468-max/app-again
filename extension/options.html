@@ -1,0 +1,76 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Callout Master options</title><style>
+:root{color-scheme:dark;--bg:#000;--panel:#0b0b0b;--line:#222;--text:#f2f2f2;--muted:#8f8f8f;--profit:#5fd39a;--loss:#ef6b7b;
+  --ui:Bahnschrift,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--ui)}
+main{max-width:620px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+p.lede{color:var(--muted);margin:0 0 22px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+section h2{font-size:13px;font-weight:600;margin:0 0 10px;letter-spacing:.3px}
+label{display:block;margin:10px 0 4px;color:var(--muted);font-size:12px}
+label.check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px;margin:8px 0}
+input[type=text],input[type=number],select{width:100%;background:#000;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}
+input[type=range]{width:100%;accent-color:var(--text)}
+input[type=checkbox]{accent-color:var(--text)}
+.mono{font-family:var(--mono);font-size:12.5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:13px;color:var(--text);background:#000;border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:#444}
+button.primary{background:var(--text);color:#000;border-color:var(--text);font-weight:600}
+.note{color:var(--muted);font-size:12px;margin:8px 0 0}
+#msg{color:var(--muted);font-size:12px;margin-left:6px}
+#msg.ok{color:var(--profit)}#msg.bad{color:var(--loss)}
+</style></head><body><main>
+<h1>Callout Master</h1>
+<p class="lede">Alerts from the app on this PC. The extension never trades and never touches your keys.</p>
+
+<section>
+  <h2>Pairing</h2>
+  <p class="note" style="margin-top:0">In the app, open Settings and copy the pairing code, then paste it here once.</p>
+  <label for="token">Pairing code</label>
+  <input id="token" type="text" class="mono" autocomplete="off" spellcheck="false">
+  <label for="port">App port</label>
+  <input id="port" type="number" min="1" max="65535">
+  <div class="row" style="margin-top:12px">
+    <button id="test">Test connection</button>
+    <span id="conn" class="note"></span>
+  </div>
+</section>
+
+<section>
+  <h2>Alerts</h2>
+  <label for="volume">Volume: <span id="volLabel"></span></label>
+  <input id="volume" type="range" min="0" max="100" step="5">
+  <label class="check"><input id="alertBuy" type="checkbox"> BUY calls you have not taken</label>
+  <label class="check"><input id="alertSell" type="checkbox"> SELL signals on coins you took</label>
+  <label class="check"><input id="alertDevSold" type="checkbox"> Dev sold (VIP alarm)</label>
+  <label class="check"><input id="alertTrim" type="checkbox"> Trim alerts (take part of a winner)</label>
+  <div class="row" style="margin-top:12px">
+    <select id="testSlot" style="width:auto">
+      <option value="buy">buy</option><option value="sell">sell</option><option value="vip">vip</option>
+    </select>
+    <button id="testSound">Play sound</button>
+  </div>
+  <p class="note">Custom sounds are uploaded in the app. A slot with no upload plays a built-in tone.</p>
+</section>
+
+<section>
+  <h2>Dev-sell watch</h2>
+  <label for="rpcHttp">Solana RPC (https). A free Helius or QuickNode URL reacts faster than the public one.</label>
+  <input id="rpcHttp" type="text" class="mono">
+  <label for="rpcWs">Solana RPC (wss)</label>
+  <input id="rpcWs" type="text" class="mono">
+  <label for="devDropPct">Dev sold = creator balance down by (%)</label>
+  <input id="devDropPct" type="number" min="1" max="100">
+  <label class="check"><input id="openAxiomOnDevSell" type="checkbox"> Open the coin in Axiom when the dev sells</label>
+</section>
+
+<div class="row">
+  <button id="save" class="primary">Save</button>
+  <span id="msg"></span>
+</div>
+</main>
+<script type="module" src="options.js"></script>
+</body></html>

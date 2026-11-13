@@ -1,22 +1,39 @@
-<!doctype html><html><head><meta charset="utf-8"><style>
-body{margin:0;width:340px;background:#06070a;color:#e4e6eb;font:12px/1.45 Inter,"Segoe UI",system-ui,sans-serif}
-.w{padding:12px}h1{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between}
-.m{color:#6b7180}.g{color:#16c784}.d{color:#ea3943}
-.s{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #16181e;cursor:pointer}
-.s:hover{color:#fff}
-details{margin-top:10px;color:#6b7180}summary{cursor:pointer}
-label{display:block;margin-top:8px;font-size:11px}
-input{width:100%;box-sizing:border-box;margin-top:3px;background:#0b0c10;color:#e4e6eb;border:1px solid #16181e;border-radius:6px;padding:5px 7px;font:inherit}
-input[type=checkbox]{width:auto}
-button{margin-top:10px;background:#526fff;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
-</style></head><body><div class="w">
-<h1>Callout Master <span id="conn" class="m"></span></h1>
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Callout Master</title><style>
+:root{color-scheme:dark;--bg:#000;--panel:#0b0b0b;--line:#222;--text:#f2f2f2;--muted:#8f8f8f;--profit:#5fd39a;--loss:#ef6b7b;
+  --ui:Bahnschrift,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 var(--ui)}
+body{width:360px;min-height:120px}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+header h1{font-size:14px;font-weight:600;margin:0;letter-spacing:.2px}
+.status{font-size:11px;color:var(--muted)}
+.status.ok::before,.status.off::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.status.ok::before{background:var(--profit)}
+.status.off::before{background:var(--loss)}
+#list{max-height:480px;overflow:auto}
+.row{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.icon{width:36px;height:36px;border-radius:6px;border:1px solid var(--line);background:#000;object-fit:cover;display:flex;align-items:center;justify-content:center;color:var(--muted);font:600 11px var(--mono);overflow:hidden}
+.name{display:flex;align-items:baseline;gap:6px;min-width:0}
+.name b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name span{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{display:flex;align-items:center;gap:8px;margin-top:4px;font:11px var(--mono);color:var(--muted);flex-wrap:wrap}
+.tag{font:600 10px var(--mono);letter-spacing:.6px;padding:2px 6px;border-radius:4px;border:1px solid var(--line);color:var(--text)}
+.tag.sell{border-color:var(--loss);color:var(--loss)}
+.tag.buy{border-color:var(--profit);color:var(--profit)}
+.profit{color:var(--profit)}.loss{color:var(--loss)}.muted{color:var(--muted)}
+.btns{display:flex;gap:6px;margin-top:9px}
+button{font:inherit;font-size:11.5px;color:var(--text);background:#000;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover{border-color:#444}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--text);color:#000;border-color:var(--text);font-weight:600}
+.empty{padding:28px 18px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-weight:600;margin-bottom:6px;font-size:13px}
+footer{display:flex;justify-content:space-between;padding:9px 14px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
+footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--text)}
+</style></head><body>
+<header><h1>Callout Master</h1><span id="status" class="status"></span></header>
 <div id="list"></div>
-<details><summary>Settings</summary>
-  <label>App port<input id="port" type="number"></label>
-  <label>Solana RPC (https) — a free Helius or QuickNode URL reacts faster than the public one<input id="rpcHttp"></label>
-  <label>Solana RPC (wss)<input id="rpcWs"></label>
-  <label>Dev sold = creator balance down by (%)<input id="devDropPct" type="number" min="1" max="100"></label>
-  <label><input id="openAxiomOnDevSell" type="checkbox"> Open the coin in Axiom when the dev sells</label>
-  <button id="save">Save</button> <span id="saved" class="m"></span>
-</details></div><script src="popup.js"></script></body></html>
+<footer><span id="when"></span><a href="#" id="options">Options</a></footer>
+<script type="module" src="popup.js"></script>
+</body></html>
