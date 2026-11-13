@@ -24,6 +24,13 @@ from .ui import PAGE
 MAX_BODY = 2_000_000   # bytes; the largest body is a 1 MB alert sound, base64 encoded
 
 
+# The "Advanced" settings in the app: the ones a reset puts back to the base model.
+BOT_KEYS = ("autotune_on", "callout_score", "guard_day_loss_pct", "guard_in_paper", "guard_losses_in_row", "guard_on",
+            "max_top10_pct", "migration_min_score", "min_liquidity_usd", "near_migration_pct", "paper_buy_delay_s",
+            "paper_fee_pct", "paper_sell_delay_s", "paper_start_usd", "paper_tx_fee_usd", "paper_unlimited", "rug_mode",
+            "stop_loss_pct", "take_profit_pct", "track_hours", "trader_min_trades", "trader_min_win_rate",
+            "trail_arm_pct", "trail_drop_pct", "trims", "x_min_mentions")
+
 def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
     token = secrets.token_hex(16)
     store = extension.ExtStore(monitor.data_dir / "callouts.db")   # extension dismiss / sold marks
@@ -124,6 +131,9 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.night.view(monitor.cfg))
             if self.path == "/api/config" and self._authed():
                 return self._send(200, asdict(monitor.cfg))
+            if self.path == "/api/config/defaults" and self._authed():   # the base model, for "changed" tags
+                from .config import Config as _C
+                return self._send(200, {k: v for k, v in asdict(_C()).items() if k in BOT_KEYS})
             if self.path == "/api/diagnostics" and self._authed():
                 rows = monitor.tracker.db.execute("SELECT * FROM callouts").fetchall()
                 return self._send(200, {
@@ -200,6 +210,27 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                         self.rfile.read(length)   # drain it so the sender gets this reply, not a reset
                     return self._send(413, {"error": "that is too big (2 MB at most)"})
                 body = json.loads(self.rfile.read(length) or b"{}")
+                if self.path == "/api/config/reset_bot":   # put the Advanced bot settings back to the base model
+                    from .config import Config as _C
+                    base, cur = asdict(_C()), asdict(monitor.cfg)
+                    if body.get("undo"):
+                        prev = getattr(monitor, "_reset_prev", None)
+                        if not prev:
+                            return self._send(400, {"error": "nothing to undo"})
+                        monitor.apply_settings(prev); monitor._reset_prev = None
+                        return self._send(200, {"restored": sorted(prev)})
+                    changed = {k: cur[k] for k in BOT_KEYS if k in cur and cur[k] != base.get(k)}
+                    if changed:
+                        monitor._reset_prev = changed
+                        monitor.apply_settings({k: base[k] for k in changed})
+                    return self._send(200, {"reset": sorted(changed)})
+                if self.path == "/api/open":   # open a link in the user's default browser (the app window blocks popups)
+                    url = str(body.get("url") or "")
+                    if not (url.startswith("https://") or url.startswith("http://127.0.0.1") or url.startswith("http://localhost")) \
+                            or len(url) > 2000 or any(c in url for c in "\r\n\x00 "):
+                        return self._send(400, {"error": "only web links can be opened"})
+                    import webbrowser
+                    return self._send(200, {"opened": bool(webbrowser.open(url))})
                 if self.path == "/api/ext/dismiss":
                     extension.dismiss(store, body.get("mint"))
                 elif self.path == "/api/ext/sold":

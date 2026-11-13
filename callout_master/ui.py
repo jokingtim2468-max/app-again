@@ -601,6 +601,8 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 dialog{position:fixed}
 .dlgx{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--muted);font:400 20px/1 var(--sans);display:grid;place-items:center;z-index:2}
 .dlgx:hover{color:var(--text);background:var(--surface2);border-color:var(--border-strong)}
+.advreset{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 12px}
+.chg{display:inline-block;margin-right:6px;padding:0 6px;border:1px solid var(--border-strong);border-radius:4px;font:500 10px/16px var(--sans);color:var(--text);vertical-align:1px}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="22" height="22" viewBox="0 0 128 128" aria-hidden="true" fill="none" stroke="#bdbdbd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 38 C34 47 94 47 116 38"/>
@@ -721,6 +723,8 @@ dialog{position:fixed}
   <div class="jbar"><h2 data-help="sec.swing">Swing trades: coins to hold for hours to days</h2></div>
   <div class="m" style="font-size:12px;line-height:1.6;margin-bottom:12px">Every 10 minutes the app reads the 15-minute charts of trending and on-radar coins and buys (on paper, and as a 📈 SWING BUY alert) when all of these hold: 6h+ of history, market cap $250k–$50M, price above its rising 8-hour average, within 10% of its 24h high, volume in the last 4h at least 1.5x the 4h before, not up more than 150% in 4h, not more than 50% below its high. It then sells 50% at 2x and 25% at 4x, moves the stop to break-even, and lets the rest ride a 30% trailing stop for up to 7 days (stop −30%). These are exactly the rules the backtest ran.</div>
   <table class="trades"><thead><tr><th>Checked</th><th>Coin</th><th>Market cap</th><th>24h</th><th>Decision</th></tr></thead><tbody id="swingRows"></tbody></table>
+  <div class="jbar" style="margin-top:14px"><h2 data-help="sec.traction">Multi-day traction: coins that spike at the same hours most days</h2></div>
+  <table class="trades"><thead><tr><th>Coin</th><th>Pattern (UTC)</th><th>Days</th><th>Score</th><th>Next window</th></tr></thead><tbody id="tractionRows"></tbody></table>
 </div>
 <div id="paperView" class="pview">
   <div class="jbar"><h2 data-help="sec.paper">Paper trading</h2><span class="m" id="paperNote"></span><button id="paperReset">Reset…</button></div>
@@ -880,6 +884,7 @@ dialog{position:fixed}
     <div><h3 data-help="sec.alerts_log">Every alert the bot sent</h3><div class="list" id="log"></div></div></div>
     <details class="advanced" id="advanced">
       <summary data-help="sec.advanced">Advanced: the settings the learners tune, the paper rules and the sell rules</summary>
+      <div class="advreset"><button type="button" id="botReset">Reset bot settings to defaults</button><button type="button" id="botResetUndo" hidden>Undo reset</button><span class="m" id="botResetMsg">Fields marked <b>changed</b> differ from the default.</span></div>
 <div class="grid2">
 <label data-help="set.callout_score">Callout score (0–100)<input name="callout_score" type="number" min="0" max="100"></label>
 <label data-help="set.migration_min_score">Fresh-migration callout score<input name="migration_min_score" type="number" min="0" max="100"></label>
@@ -955,7 +960,13 @@ function helpPlace(box, b) {
   const r = b.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
   let y = r.bottom + 8;
   if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
-  box.style.left = Math.min(Math.max(8, r.left - 8), innerWidth - w - 8) + "px";
+  let x = Math.min(Math.max(8, r.left - 8), innerWidth - w - 8);
+  const host = box.parentNode;
+  if (host && host !== document.body) {   // a blurred dialog is the containing block for fixed children: place relative to it
+    const hr = host.getBoundingClientRect();
+    x = x - hr.left + host.scrollLeft; y = y - hr.top + host.scrollTop;
+  }
+  box.style.left = x + "px";
   box.style.top = y + "px";
 }
 function helpHost(b) {   // a dialog is in the top layer: its popover must live inside it to be seen
@@ -1165,7 +1176,11 @@ function tradeLinks(mint, pair, side, axiomTemplate) {
   return {axiom, swap, phantom};
 }
 // Opens a link in the default browser the same way the Chart buttons do (a target=_blank anchor).
-function openExternal(url) { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; document.body.append(a); a.click(); a.remove(); }
+function openExternal(url) {   // ask the engine to open it in the default browser; the app window can block window.open
+  fetch("/api/open", {method: "POST", headers: {"Content-Type": "application/json", "X-Token": TOKEN}, body: JSON.stringify({url})})
+    .then(r => { if (!r.ok) throw 0; }).catch(() => openAnchor(url));
+}
+function openAnchor(url) { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; document.body.append(a); a.click(); a.remove(); }
 function tradeMenu(o, side) {
   const wrap = el("div", "tmenu");
   const btn = el("button", "pill ghost", side === "sell" ? "Sell" : "Trade");
@@ -1461,6 +1476,7 @@ function render(s) {
   if (s.mode) showMode(s.mode);
   if (s.overnight) renderNight(s.overnight);
   if (s.swing) { swingRows = s.swing; if (view === "swing") renderSwing(); }
+  if (s.traction) { tractionRows = s.traction; if (view === "swing") renderTraction(); }
   if (s.vip) renderVip(s.vip);
   if (s.whale) {
     whale = s.whale;
@@ -1558,6 +1574,7 @@ $("settingsBtn").onclick = async () => {
   const cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
   for (const f of $("form").elements) if (f.name) { if (f.type === "checkbox") f.checked = !!cfg[f.name]; else f.value = Array.isArray(cfg[f.name]) ? cfg[f.name].join(", ") : cfg[f.name]; }
   appCfg = cfg; renderWallets(cfg.wallets || []); renderWatch(); renderChecklist();
+  markChanged(cfg);
   $("dlg").showModal();
 };
 $("cancel").onclick = () => $("dlg").close();
@@ -1578,7 +1595,7 @@ function showView(v) {
   $("paperView").className = "pview" + (v === "paper" ? " on" : "");
   $("swingView").className = "pview" + (v === "swing" ? " on" : "");
   $("extView").className = "pview" + (v === "ext" ? " on" : "");
-  if (v === "swing") renderSwing();
+  if (v === "swing") { renderSwing(); renderTraction(); }
   if (v === "paper") { loadPaper(); loadBacktests(); }
   if (v === "ext") loadExt();
   $("nightWrap").hidden = v !== "dash";
@@ -1844,7 +1861,7 @@ async function loadSims() {
   let r; try { r = await (await fetch("/api/sims", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
   const rows = r.sims || [], body = $("simRows"); body.replaceChildren();
   $("simBox").style.display = rows.length ? "" : "none";
-  $("simNote").textContent = "Ten unlimited paper books that see every coin the bot scores, calls and near-misses alike. Each has the live settings plus its own overrides (hover a name to see them) and exits by its own rules. Same fills, fees and price impact as the paper account. Evidence only: live settings never change.";
+  $("simNote").textContent = "Unlimited paper books that see every coin the bot scores, calls and near-misses alike. Each has the live settings plus its own overrides (hover a name to see them) and exits by its own rules. Same fills, fees and price impact as the paper account. Evidence only: live settings never change.";
   const best = rows.find(x => x.profit_usd != null);
   for (const x of rows) {
     const tr = el("tr");
@@ -1960,6 +1977,16 @@ function renderSwing() {
     tr.append(el("td", r.ok ? "up" : "note", (r.ok ? "📈 BUY: " : "skip: ") + r.why)); body.append(tr);
   }
 }
+let tractionRows = [];
+function renderTraction() {
+  const body = $("tractionRows"); body.replaceChildren();
+  if (!tractionRows.length) { const tr = el("tr"), td = el("td", "note", "No coin has spiked at the same hours on most of the last 5 days yet. Needs 3+ days of history."); td.colSpan = 5; tr.append(td); body.append(tr); return; }
+  for (const r of tractionRows) {
+    const tr = el("tr"); const coin = el("td"); const a = el("a", "", "$" + r.symbol); if (r.url.startsWith("https://")) { a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; } coin.append(a); tr.append(coin);
+    tr.append(el("td", "", r.pattern), el("td", "", r.hits + " of " + r.days), el("td", "", r.score.toFixed(2)), el("td", r.active ? "up" : "", r.active ? "open now" : (r.next_start || "—")));
+    body.append(tr);
+  }
+}
 // ---- custom title bar (only inside the app window; a normal browser keeps its own) ----
 if (window.__CALLOUT_SHELL__ && window.ipc) {
   document.body.classList.add("shell");
@@ -2021,7 +2048,7 @@ function renderMorning(s, day) {
     box.append(line);
   }
   if (s.week && s.week.keep_or_cut_line) box.append(el("div", "mline", s.week.keep_or_cut_line));
-  if (s.best_sim) box.append(el("div", "mline", "Best of the ten sims: " + s.best_sim.name + " " + signed(s.best_sim.profit_usd) + " over " + s.best_sim.trades + " trades (all time)."));
+  if (s.best_sim) box.append(el("div", "mline", "Best of the sims: " + s.best_sim.name + " " + signed(s.best_sim.profit_usd) + " over " + s.best_sim.trades + " trades (all time)."));
   if (s.learners && s.learners.length) {
     box.append(el("div", "mline", "What the learners changed in the last 24h:"));
     const ul = el("ul"); for (const c of s.learners.slice(0, 6)) ul.append(el("li", "", c.text)); box.append(ul);
@@ -2254,5 +2281,33 @@ async function loadExt() {
 loadWeek(); setInterval(loadWeek, 300000);
 loadAppCfg(); setInterval(loadAppCfg, 20000);
 renderFeed();
+
+// ---------------- Advanced: show what differs from the base model, reset + undo ----------------
+let botDefaults = null;
+const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+async function markChanged(cfg) {
+  try { botDefaults = botDefaults || await (await fetch("/api/config/defaults", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
+  for (const f of $("form").elements) {
+    if (!f.name || !(f.name in botDefaults)) continue;
+    const lab = f.closest("label"); if (!lab) continue;
+    let tag = lab.querySelector(".chg");
+    const changed = !sameVal(cfg[f.name], botDefaults[f.name]);
+    if (changed && !tag) { tag = el("span", "chg", "changed"); tag.title = "Default: " + JSON.stringify(botDefaults[f.name]); lab.prepend(tag); }
+    if (!changed && tag) tag.remove();
+  }
+}
+async function reloadForm() {
+  const cfg = await (await fetch("/api/config", {headers: {"X-Token": TOKEN}})).json();
+  for (const f of $("form").elements) if (f.name) { if (f.type === "checkbox") f.checked = !!cfg[f.name]; else f.value = Array.isArray(cfg[f.name]) ? cfg[f.name].join(", ") : cfg[f.name]; }
+  appCfg = cfg; markChanged(cfg);
+}
+$("botReset").onclick = async () => {
+  try { const r = await post("/api/config/reset_bot", {});
+    $("botResetMsg").textContent = r.reset.length ? "Reset " + r.reset.length + " setting(s) to the default." : "Everything was already at the default.";
+    $("botResetUndo").hidden = !r.reset.length; await reloadForm(); } catch (e) { say(e.message); }
+};
+$("botResetUndo").onclick = async () => {
+  try { await post("/api/config/reset_bot", {undo: true}); $("botResetMsg").textContent = "Your previous values are back."; $("botResetUndo").hidden = true; await reloadForm(); } catch (e) { say(e.message); }
+};
 </script></body></html>
 """

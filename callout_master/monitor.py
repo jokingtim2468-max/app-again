@@ -14,7 +14,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__, alerts, diagnostics, morning, signals, smart, sources, specialists, watcherfeed
+from . import __version__, alerts, diagnostics, morning, signals, smart, sources, specialists, traction, watcherfeed
 from .config import Config
 from .tracker import Tracker
 LEARN_KINDS = ("eval", "pos")   # the decision-log lines the learners read (decisions.load kinds=)
@@ -74,6 +74,10 @@ class Monitor:
         self.last_swing = time.time() - cfg.swing_scan_minutes * 60 + 60   # first swing scan a minute after start
         self.swing_seen: dict[str, float] = {}      # token -> last time its chart was checked
         self.swing_view: list[dict] = []            # latest scan, for the app
+        self.traction = traction.TractionBook(data_dir / "traction.db", min_volume_usd=cfg.traction_min_volume_usd,
+                                              top=cfg.traction_top)   # multi-day traction + INU (traction.py)
+        self.traction_view: list[dict] = []         # Multi-day traction list, for the Swing tab
+        self.last_traction_scan = 0.0
         self.last_celeb = 0.0
         self.last_value = 0.0
         self.x = xfeed or XFeed(cfg)
@@ -208,6 +212,8 @@ class Monitor:
                 addr = row["mint"]
                 self.chain_rows[addr] = (now, row)
                 self._watch("solana", addr, cfg.watcher_watch_minutes * 60, "chain", now)
+                if cfg.inu_on and traction.is_inu(row.get("name"), row.get("symbol")):
+                    self.traction.mark_inu("solana", addr, row.get("symbol") or "?", now, active=True)
 
         if gecko_due:
             self.last_gecko = now
@@ -259,6 +265,7 @@ class Monitor:
             self.last_value = now
             sent += self._value_wallets(now)
 
+        self._traction_watch(now)
         for key in [k for k, t in self.watch.items() if t <= now]:
             self.decisions.skip(key[1], "watch time ran out: no longer checked", now, dedupe=False)
         self.watch = {k: t for k, t in self.watch.items() if t > now}
@@ -348,6 +355,8 @@ class Monitor:
                     quotes[addr] = (snap["price"], self._liq(snap))
                     pairs_seen[key] = pair
                     self.last_pair[addr] = (chain, pair, now)
+                if pair and snap:
+                    self._observe_traction(chain, addr, pair, snap, now)
 
                 if key in open_tokens:
                     rug_reason = self._safety_exit(addr, snap, now) if snap else ""
@@ -401,9 +410,12 @@ class Monitor:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
                 if key in self.launch_since and ev.category == "BONDING":
                     ev.category = "LAUNCH"   # a pump.fun curve coin watched from its launch
+                tag = self._traction_tag(chain, addr, now)   # INU or SESSION: its own category, judged by the learners
+                if tag:
+                    ev.category = tag
                 self._sims_decide(chain, addr, pair, snap, ev, fresh=fresh, rug=self.rug.get(addr),
                                   prev=self.prev.get(key), mentions=mentions, was_bonding=args[4],
-                                  launch=key in self.launch_since, now=now)
+                                  launch=key in self.launch_since, now=now, tag=tag)
                 self.prev[key] = snap
                 level = level_of(ev)
                 shadow = None
@@ -480,6 +492,10 @@ class Monitor:
             sent += self.swing_tick(now, pairs_seen)
         except Exception:
             diagnostics.log.exception("swing scan failed")
+        try:
+            sent += self._traction_step(now)
+        except Exception:
+            diagnostics.log.exception("multi-day traction failed")
         self.paper.mark(quotes)
         self._paper_fills(now, quotes)
         self._sims_step(quotes, now)
@@ -510,6 +526,7 @@ class Monitor:
             "whale": self.celeb.view(),
             "vip": self.vip.view(),
             "swing": self.swing_view,
+            "traction": self.traction_view,
             "health": {"problems_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600)),
                        "errors_1h": sum(p["count"] for p in diagnostics.RECORDER.recent(now - 3600) if p["level"] in ("ERROR", "CRITICAL")),
                        "suggestions": self._suggestion_count(cfg)},
@@ -1402,6 +1419,44 @@ class Monitor:
                 self._watch(chain, addr, cfg.watch_hours * 3600, "vip", now)
                 found.append({"symbol": sym, "address": addr, "chain": chain})
         return found
+
+    # ---------------- multi-day traction and INU (traction.py) ----------------
+    def _traction_watch(self, now: float) -> None:
+        """Session coins are watched from 30 min before their window to an hour after it; INU coins for as
+        long as they keep trading. Both only add watch time: nothing is bought by this."""
+        cfg = self.cfg
+        if cfg.traction_on:
+            for chain, addr, until in self.traction.watch_plan(now):
+                self._watch(chain, addr, until - now, "session", now)
+        if cfg.inu_on:
+            for chain, addr, _symbol in self.traction.inu_keep(now, cfg.inu_idle_hours * 3600):
+                self._watch(chain, addr, cfg.inu_watch_minutes * 60, "inu", now)
+
+    def _observe_traction(self, chain: str, addr: str, pair: dict, snap: dict, now: float) -> None:
+        try:
+            self.traction.observe_pair(chain, addr, pair, snap, now, traction=self.cfg.traction_on, inu=self.cfg.inu_on)
+        except Exception:
+            diagnostics.log.exception("traction could not record %s", addr)
+
+    def _traction_tag(self, chain: str, addr: str, now: float) -> str:
+        if not (self.cfg.traction_on or self.cfg.inu_on):
+            return ""
+        return self.traction.tag_for(chain, addr, now, traction=self.cfg.traction_on, inu=self.cfg.inu_on)
+
+    def _traction_step(self, now: float) -> list[str]:
+        """Once per poll: write the hours, judge the patterns every traction_scan_minutes, send the heads-ups."""
+        cfg, tb = self.cfg, self.traction
+        if not (cfg.traction_on or cfg.inu_on):
+            self.traction_view = []
+            return []
+        tb.top, tb.min_volume = cfg.traction_top, cfg.traction_min_volume_usd
+        tb.flush(now)
+        if cfg.traction_on and now - self.last_traction_scan >= cfg.traction_scan_minutes * 60:
+            self.last_traction_scan = now
+            tb.scan(now)
+            tb.prune(now)
+        self.traction_view = tb.view(now) if cfg.traction_on else []
+        return [self._say(hit["text"]) for hit in tb.heads_up(now)] if cfg.traction_on else []
 
     # ---------------- paper sims ----------------
     def _sims_decide(self, chain: str, addr: str, pair: dict, snap: dict, ev, **kw) -> None:

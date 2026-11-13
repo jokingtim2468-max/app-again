@@ -93,6 +93,7 @@ def redact(cfg) -> dict:
 
 
 # ---------------- suggestions ----------------
+LIQ_SUGGEST_MAX = 150_000   # never suggest a liquidity floor above this: past it almost no meme coin qualifies
 def _avg(rows) -> float:
     return sum(r["result_pct"] for r in rows) / len(rows) if rows else 0.0
 
@@ -102,10 +103,15 @@ def suggest(cfg, rows: list, paper: dict | None = None) -> list[dict]:
     out = []
     signals = [r for r in rows if r["status"] != "open" and r["category"] not in ("MY BAG", "PRE-MIGRATION")]
 
+    dismissed = cfg.dismissed_suggestions or []
+
     def add(sid, title, why, change):
+        # A dismissed suggestion stays dismissed for that setting, whatever value it would propose next
+        # (before 0.45.4 each Dismiss/Apply produced the next step up, forever).
+        if any(d == sid or d.startswith(sid + ":") for d in dismissed):
+            return
         sid = sid + ":" + ",".join(f"{k}={v}" for k, v in change.items())
-        if sid not in (cfg.dismissed_suggestions or []):
-            out.append({"id": sid, "title": title, "why": why, "change": change})
+        out.append({"id": sid, "title": title, "why": why, "change": change})
 
     # The callout score only decides regular calls: migration calls use migration_min_score, and
     # whale / swing calls have their own rules, so judge it on regular calls alone.
@@ -125,8 +131,8 @@ def suggest(cfg, rows: list, paper: dict | None = None) -> list[dict]:
             f"({_avg(others):+.1f}%).", {"migration_min_score": new})
 
     stops = [r for r in signals if r["status"] == "sl"]
-    if len(stops) >= 10 and _avg(stops) < cfg.stop_loss_pct - 15:
-        new = round(cfg.min_liquidity_usd * 1.5 / 1000) * 1000
+    if len(stops) >= 10 and _avg(stops) < cfg.stop_loss_pct - 15 and cfg.min_liquidity_usd < LIQ_SUGGEST_MAX:
+        new = min(LIQ_SUGGEST_MAX, round(cfg.min_liquidity_usd * 1.5 / 1000) * 1000)
         add("min_liquidity_usd", f"Raise minimum liquidity from ${cfg.min_liquidity_usd:,.0f} to ${new:,.0f}",
             f"Stop-losses are set at {cfg.stop_loss_pct:g}% but {len(stops)} stopped signals averaged "
             f"{_avg(stops):+.1f}%: prices gap straight through the stop, which happens most in thin pools.",

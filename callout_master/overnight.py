@@ -6,7 +6,7 @@ While it is on (PAPER ONLY, no real money):
 - the swing rules and the coin model are tuned once at the start and then every 12 hours (autotune_hours);
 - a replay-lab run follows every training run;
 - every guard stays as it is: older/newer adoption, the backtest-after-training rollback, Undo.
-- the ten sims and the solo books always run, so nothing extra is switched on for them.
+- the sims and the solo books always run, so nothing extra is switched on for them.
 
 When it stops (wake time, or the button), the settings it changed are put back and a report of the night is
 kept for the morning summary. The state is in overnight.json, so a restart in the middle of the night keeps it.

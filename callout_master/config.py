@@ -47,6 +47,7 @@ DEFAULT_PAPER_SIMS = [
     {"name": "Tight stop (-15%)", "overrides": {"stop_loss_pct": -15.0}},
     {"name": "Strong calls only (score 80+)", "overrides": {"callout_score": 80.0}},
     {"name": "Safety-paranoid (high-risk skipped)", "overrides": {"rug_mode": "reject", "max_top10_pct": 25.0}},
+    {"name": "INU only", "overrides": {}, "only": "INU"},   # evidence: do INU coins really outperform? (traction.py)
 ]
 DEFAULT_TG_CHANNELS = ["spydefi", "dexscreener_trending", "crypto_kingcall", "Maestrosdegen", "Memecoin_ChanneI"]
 
@@ -167,6 +168,15 @@ class Config:
     # live settings for that sim only. Set in config.json; not editable in the settings window.
     paper_sims: list[dict] = field(default_factory=lambda: copy.deepcopy(DEFAULT_PAPER_SIMS))
 
+    # Multi-day traction and INU coins (traction.py): they add coins to the watch list and tag their calls
+    traction_on: bool = True           # coins that spike at the same hours most days (category SESSION)
+    traction_min_volume_usd: float = 500.0  # hourly volume a coin needs to be kept in the 14-day history
+    traction_scan_minutes: float = 15  # how often the patterns are judged again
+    traction_top: int = 10             # strongest patterns that are watched ahead of their window and shown
+    inu_on: bool = True                # every INU coin, watched while it keeps trading (category INU)
+    inu_watch_minutes: float = 30      # an INU coin stays watched this long after each trade it makes
+    inu_idle_hours: float = 24         # an INU coin with no trade this long is let go until it trades again
+
     summary_hour: int = 22           # daily summary to Discord/Telegram at this local hour (-1 = off)
 
     # Mode: "paper" = the paper account trades every signal; nothing is sent to your phone.
@@ -259,6 +269,7 @@ class Config:
     position_check_seconds: float = 10
     exits_version: int = 2
     dev_version: int = 1     # 2 = dev-sell trigger moved from 50% to 30% of the creator holding (2026-11-13)
+    liq_version: int = 2     # 2 = broken liquidity floor (> $1M) repaired (2026-11-13)
     risk_version: int = 2    # 2 = no RugCheck-danger calls, no news-channel whale coins (2026-11-12 report)   # 2 = let winners run (2026-11-12); older installs are moved up once
     breakeven_after_trim: bool = True
     pumped_5m_pct: float = 100    # already up this much in 5m at callout = likely the top
@@ -296,6 +307,8 @@ class Config:
             for key, value in raw.items():
                 if key in known:
                     setattr(cfg, key, value)
+            if cfg.paper_sims and not any(sim.get("only") == "INU" for sim in cfg.paper_sims if isinstance(sim, dict)):
+                cfg.paper_sims.append(copy.deepcopy(DEFAULT_PAPER_SIMS[-1]))   # the INU sim, for configs saved before it existed
             if cfg.mode not in ("paper", "real"):  # unknown or older value: alerts-only meant real
                 cfg.mode = "real" if cfg.mode == "alerts" else "paper"
             changed = False
@@ -317,6 +330,14 @@ class Config:
                     if raw.get(key, value) == value:
                         setattr(cfg, key, getattr(fresh, key))
                 cfg.exits_version = 2
+                changed = True
+            if raw.get("liq_version", 1) < 2:
+                # Report 2026-11-13: an escalating suggestion bug raised min_liquidity_usd to $837M, which
+                # skipped nearly every coin. Any floor above $1M is that bug; put it back to the default.
+                if float(raw.get("min_liquidity_usd", 0) or 0) > 1_000_000:
+                    __import__("logging").getLogger("callout").warning("min_liquidity_usd %s looked broken; reset to the default", raw.get("min_liquidity_usd"))
+                    cfg.min_liquidity_usd = Config().min_liquidity_usd
+                cfg.liq_version = 2
                 changed = True
             if raw.get("dev_version", 1) < 2:
                 # The dev-sell trigger was 50% of the creator holding; the user asked for 30%. Installs still

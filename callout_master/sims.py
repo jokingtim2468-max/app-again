@@ -1,4 +1,4 @@
-"""Paper sims: ten unlimited paper books that run beside the live bot.
+"""Paper sims: unlimited paper books that run beside the live bot.
 
 Each sim sees every coin the bot scores (calls and near-misses alike), decides with the live settings
 plus its own overrides (Config.paper_sims), and exits with the same Tracker code using its own
@@ -51,6 +51,7 @@ class SimBook:
     def __init__(self, index: int, spec: dict, cfg: Config, path: Path):
         self.name = str(spec.get("name") or f"Sim {index + 1}")
         self.overrides = dict(spec.get("overrides") or {}) if isinstance(spec, dict) else {}
+        self.only = str(spec.get("only") or "") if isinstance(spec, dict) else ""   # trades only calls of this category
         self.error = ""
         self.cfg: Config | None = None
         try:
@@ -83,9 +84,9 @@ class SimBank:
         return {t for book in self.working() for t in book.tracker.open_tokens()}
 
     def decide(self, chain: str, addr: str, pair: dict, snap: dict, live_ev, *, fresh: bool, rug: dict | None,
-               prev: dict | None, mentions: int, was_bonding: bool, launch: bool, now: float) -> None:
+               prev: dict | None, mentions: int, was_bonding: bool, launch: bool, now: float, tag: str = "") -> None:
         """Each sim decides on this coin with its own settings. live_ev is the live bot's evaluation,
-        reused by any sim that has no overrides."""
+        reused by any sim that has no overrides. tag = the category traction.py gives this coin (INU, SESSION)."""
         symbol = (pair.get("baseToken") or {}).get("symbol", "?")
         memo: dict = {}   # one coin, one poll: the books with their own settings share the parts that do not depend on them
         for book in self.working():
@@ -96,6 +97,10 @@ class SimBank:
                     ev.category = "LAUNCH"
             else:
                 ev = live_ev
+            if tag:
+                ev.category = tag
+            if book.only and ev.category != book.only:
+                continue
             level = ev.level(cfg) or ("MIGRATION" if fresh and not ev.rejected and ev.score >= cfg.migration_min_score else "")
             if level and cfg.entry_filters:
                 seen = {"category": ev.category, "score": ev.score, "c1h": snap["c1h"], "liq": snap["liq"],

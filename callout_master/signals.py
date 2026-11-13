@@ -96,7 +96,9 @@ def snapshot(pair: dict) -> dict:
     created = pair.get("pairCreatedAt") or 0
     liq = _num(pair.get("liquidity"), "usd")
     mcap = _num(pair, "marketCap") or _num(pair, "fdv")
-    curve = (pair.get("dexId") or "").lower() in BONDING_DEXES and liq <= 0
+    curve = (pair.get("dexId") or "").lower() in BONDING_DEXES and (liq <= 0 or (mcap > 0 and liq < mcap * 0.01))
+    # Report 2026-11-13: curve coins sometimes report a tiny nonzero liquidity ($23 on a $500k coin),
+    # which skipped them as "liquidity too low". Under 1% of market cap is not a real pool.
     return {
         "curve": curve,
         "price": _num(pair, "priceUsd"),

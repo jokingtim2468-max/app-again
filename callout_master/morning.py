@@ -3,7 +3,7 @@
 Built from the same numbers the app already keeps (no new state):
 - yesterday's realised paper profit on the unlimited book, overall and by call type,
 - the best and worst call closed yesterday,
-- the best of the ten sims (all time, from the sims view),
+- the best of the sims (all time, from the sims view),
 - what the learners changed in the last 24 hours (decisions log, learners only).
 
 `build` feeds GET /api/summary and the once-a-day phone message (Monitor._morning_push).
@@ -182,7 +182,7 @@ def phone_text(s: dict) -> str:
         lines.append(f"Best ${b['symbol']} {b['pnl_usd']:+,.2f} USD | worst ${w['symbol']} {w['pnl_usd']:+,.2f} USD")
     if s["best_sim"]:
         bs = s["best_sim"]
-        lines.append(f"Best of the ten sims: {bs['name']} {bs['profit_usd']:+,.2f} USD over {bs['trades']} trades")
+        lines.append(f"Best of the sims: {bs['name']} {bs['profit_usd']:+,.2f} USD over {bs['trades']} trades")
     if (s.get("week") or {}).get("keep_or_cut_line"):
         lines.append(s["week"]["keep_or_cut_line"])
     if s["learners"]:

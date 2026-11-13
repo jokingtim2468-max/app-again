@@ -3228,9 +3228,9 @@ class VipAndSimsTests(unittest.TestCase):
     def test_ten_sims_exist_with_valid_config_keys(self):
         from callout_master.sims import sim_config
         cfg = RealConfig()
-        self.assertEqual(len(cfg.paper_sims), 10)
+        self.assertEqual(len(cfg.paper_sims), 11)      # ten settings sims + the INU only sim (traction.py)
         names = [s["name"] for s in cfg.paper_sims]
-        self.assertEqual(len(set(names)), 10)
+        self.assertEqual(len(set(names)), 11)
         for spec in cfg.paper_sims:
             sim = sim_config(cfg, spec["overrides"])          # raises on an unknown key
             self.assertTrue(sim.paper_unlimited)
@@ -5164,5 +5164,205 @@ class AxiomHudTests(unittest.TestCase):
         self.assertEqual(manifest["host_permissions"], ["http://127.0.0.1/*", "https://axiom.trade/*"])
 
 
+class TractionInuTests(unittest.TestCase):
+    """Multi-day traction (session patterns) and INU coins (traction.py). The detector runs on synthetic hours,
+    the heads-up fires once 30 minutes before a window, INU coins stay watched while they trade, the INU sim
+    exists and only trades INU calls, and no score bonus is applied to INU coins."""
+    DAY, HOUR = 86400, 3600
+    MID = (1_800_000_000 // 86400) * 86400       # 00:00 UTC of a fixed day
+    TODAY = MID // 86400
+
+    def hours(self, spike_days, spike_hours=(1, 2, 3), days=14):
+        """Hourly buckets for the 14 complete days before today: 1000 a hour, and 5000 in spike_hours on spike_days.
+        The price climbs 1.0 -> 1.4 across the spike hours (+40% in the window)."""
+        from callout_master import traction
+        out = {}
+        for d in range(self.TODAY - days, self.TODAY):
+            for h in range(24):
+                ts = d * self.DAY + h * self.HOUR
+                if d in spike_days and h in spike_hours:
+                    price = 1.0 + 0.2 * (h - spike_hours[0])
+                    out[ts] = (5000.0, price, price)
+                else:
+                    out[ts] = (1000.0, 1.0, 1.0)
+        return out
+
+    def feed(self, book, addr, buckets, symbol="ASIA"):
+        """Push the buckets through the public path: observe_pair for each hour, then flush."""
+        for ts, (vol, price, _) in sorted(buckets.items()):
+            snap = {"price": price, "v1h": vol, "b1h": 3, "s1h": 2}
+            book.observe_pair("solana", addr, {"baseToken": {"symbol": symbol, "name": symbol}}, snap, ts + 60)
+            book.flush(ts + 60)
+
+    def asia_spike(self):
+        return self.hours({self.TODAY - k for k in (5, 4, 3, 2)})
+
+    def test_recurring_asian_spike_is_found(self):
+        from callout_master import traction as T
+        p = T.detect(self.asia_spike(), self.TODAY, "solana", "A", "ASIA")
+        self.assertIsNotNone(p)
+        self.assertEqual((p.start, p.length), (1, 3))
+        self.assertEqual((p.hits, p.days), (4, 5))
+        self.assertEqual(p.session, "Asian")
+        self.assertIn("spikes most days 01:00-04:00 UTC (Asian session), 4 of 5 days", p.text())
+        self.assertGreater(p.avg_change_pct, 30)
+
+    def test_one_off_spike_is_not_a_pattern(self):
+        from callout_master import traction as T
+        self.assertIsNone(T.detect(self.hours({self.TODAY - 2}), self.TODAY))
+        self.assertIsNone(T.detect(self.hours({self.TODAY - 5, self.TODAY - 2}), self.TODAY))   # two days: still not 3
+
+    def test_needs_three_days_of_history(self):
+        from callout_master import traction as T
+        short = {ts: v for ts, v in self.hours({self.TODAY - 1, self.TODAY - 2}).items()
+                 if ts >= (self.TODAY - 2) * self.DAY}
+        self.assertIsNone(T.detect(short, self.TODAY))
+
+    def test_scan_finds_the_pattern_through_the_book(self):
+        from callout_master import traction as T
+        book = T.TractionBook(":memory:")
+        self.feed(book, "ASIAADDR", self.asia_spike())
+        self.feed(book, "ONEOFF", self.hours({self.TODAY - 2}), symbol="ONCE")
+        book.scan(self.MID + 12 * self.HOUR)
+        self.assertEqual([p.addr for p in book.patterns], ["ASIAADDR"])
+        self.assertEqual(book.view(self.MID + 12 * self.HOUR)[0]["session"], "Asian")
+
+    def test_heads_up_fires_once_30_minutes_before_the_window(self):
+        from callout_master import traction as T
+        book = T.TractionBook(":memory:")
+        self.feed(book, "ASIAADDR", self.asia_spike())
+        book.scan(self.MID + 12 * self.HOUR)
+        self.assertEqual(book.heads_up(self.MID + 29 * 60), [])          # 31 min to go: not yet
+        alerts = book.heads_up(self.MID + 30 * 60)                        # exactly 30 min: fires
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("⏰ SESSION: ASIA usually runs during the Asian session - window opens in 30 min", alerts[0]["text"])
+        self.assertEqual(book.heads_up(self.MID + 31 * 60), [])          # once only
+        self.assertEqual(book.heads_up(self.MID + 40 * 60), [])
+
+    def test_session_coins_are_watched_and_tagged_only_in_their_window(self):
+        from callout_master import traction as T
+        book = T.TractionBook(":memory:")
+        self.feed(book, "ASIAADDR", self.asia_spike())
+        book.scan(self.MID + 12 * self.HOUR)
+        self.assertEqual(book.watch_plan(self.MID + 29 * 60), [])                 # too early to watch
+        self.assertEqual(book.watch_plan(self.MID + 30 * 60),
+                         [("solana", "ASIAADDR", self.MID + 5 * self.HOUR)])      # 01:00-04:00 window, watched to 05:00
+        self.assertEqual(book.tag_for("solana", "ASIAADDR", self.MID + 30 * 60), "SESSION")
+        self.assertEqual(book.tag_for("solana", "ASIAADDR", self.MID + 5 * self.HOUR), "")
+
+    def test_inu_matcher(self):
+        from callout_master import traction as T
+        for name, symbol in (("Akita Inu", "AKITA"), ("Shiba", "SHIBAINU"), ("Doge", "DOGINU"), ("INU", "INU"),
+                             ("Dogeinu", "DOGE"), ("Inu-Inu", "XX")):
+            self.assertTrue(T.is_inu(name, symbol), (name, symbol))
+        for name, symbol in (("Minus", "MNS"), ("Inuit", "INUIT"), ("Linux", "LNX"), ("Dog Coin", "DOGE"),
+                             ("Pinut", "NUT")):
+            self.assertFalse(T.is_inu(name, symbol), (name, symbol))
+
+    def test_inu_coins_stay_watched_while_they_trade(self):
+        from callout_master import traction as T
+        book = T.TractionBook(":memory:")
+        inu = {"baseToken": {"name": "Akita Inu", "symbol": "AKITA"}}
+        book.observe_pair("solana", "INU1", inu, {"price": 1.0, "v1h": 900, "b1h": 1, "s1h": 1}, self.MID)
+        book.flush(self.MID)
+        self.assertEqual(book.inu_keep(self.MID + 3600, 24 * 3600), [("solana", "INU1", "AKITA")])
+        self.assertEqual(book.inu_keep(self.MID + 2 * self.DAY, 24 * 3600), [])        # quiet a day: let go
+        book.observe_pair("solana", "INU1", inu, {"price": 1.0, "v1h": 0, "b1h": 0, "s1h": 0}, self.MID + 2 * self.DAY)
+        book.flush(self.MID + 2 * self.DAY)
+        self.assertEqual(book.inu_keep(self.MID + 2 * self.DAY, 24 * 3600), [])        # a quiet poll is not trading
+        book.observe_pair("solana", "INU1", inu, {"price": 1.0, "v1h": 900, "b1h": 1, "s1h": 1}, self.MID + 3 * self.DAY)
+        book.flush(self.MID + 3 * self.DAY)
+        self.assertEqual(len(book.inu_keep(self.MID + 3 * self.DAY + 60, 24 * 3600)), 1)   # trading again: back on watch
+        self.assertEqual(book.tag_for("solana", "INU1", self.MID + 3 * self.DAY), "INU")
+
+    def test_monitor_keeps_inu_coins_watched_and_tags_their_calls(self):
+        class InuSource(FakeSource):
+            quiet = False
+
+            def discover(self, chains):
+                return {} if self.quiet else {("solana", "INUADDR"): 50}
+
+            def fetch_pairs(self, chain, addrs):
+                return {a: pair(baseToken={"address": "INUADDR", "symbol": "AKITA", "name": "Akita Inu"})
+                        for a in addrs if a == "INUADDR"}
+        src = InuSource()
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text, **kw: text
+            m.poll()
+            self.assertIn(("solana", "INUADDR"), m.traction.inu)
+            src.quiet = True
+            m.watch.clear()
+            m.poll()
+            self.assertIn(("solana", "INUADDR"), m.watch)                  # no boost any more, still watched while it trades
+            self.assertEqual(m._traction_tag("solana", "INUADDR", time.time()), "INU")
+            self.assertIn("traction", m.state)
+            m.traction.inu[("solana", "INUADDR")][2] = time.time() - 3 * self.DAY   # idle for days
+            m.watch.clear()
+            m.poll()
+            self.assertNotIn(("solana", "INUADDR"), m.watch)                # let go until it trades again
+
+    def test_inu_sim_exists_with_valid_keys_and_trades_only_inu_calls(self):
+        from callout_master import sims, signals
+        from callout_master.config import DEFAULT_PAPER_SIMS
+        from callout_master.config import Config as RealConfig
+        inu = [s for s in DEFAULT_PAPER_SIMS if s.get("only") == "INU"]
+        self.assertEqual([s["name"] for s in inu], ["INU only"])
+        for spec in DEFAULT_PAPER_SIMS:
+            sims.sim_config(RealConfig(), spec["overrides"])          # every override is a real setting
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            bank = sims.SimBank(RealConfig(), Path(d))
+            book = next(b for b in bank.books if b.name == "INU only")
+            self.assertEqual((book.error, book.only), ("", "INU"))
+            snap = signals.snapshot(pair())
+            live = signals.Evaluation(score=99, category="ESTABLISHED")
+            kw = dict(fresh=False, rug=None, prev=None, mentions=0, was_bonding=False, launch=False, now=time.time())
+            bank.decide("solana", "PLAIN", pair(), snap, live, tag="", **kw)
+            self.assertEqual(set(book.tracker.open_tokens()), set())
+            bank.decide("solana", "INUADDR", pair(), snap, live, tag="INU", **kw)
+            self.assertEqual(set(book.tracker.open_tokens()), {("solana", "INUADDR")})
+
+    def test_config_gets_the_inu_sim_when_saved_without_it(self):
+        from callout_master.config import Config as RealConfig
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            (Path(d) / "config.json").write_text(json.dumps({"paper_sims": [{"name": "Live settings", "overrides": {}}]}))
+            cfg = RealConfig.load(Path(d))
+            self.assertEqual([s.get("only") for s in cfg.paper_sims], [None, "INU"])
+
+    def test_no_score_bonus_for_inu_coins(self):
+        plain = pair()
+        inu = pair(baseToken={"address": "TOKEN", "symbol": "AKITAINU", "name": "Akita Inu"})
+        a = signals.evaluate(plain, None, None, Config())
+        b = signals.evaluate(inu, None, None, Config())
+        self.assertEqual(a.score, b.score)
+        self.assertEqual(a.reasons, b.reasons)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiquidityRepairTests(unittest.TestCase):
+    def test_broken_floor_is_reset_and_suggestion_capped(self):
+        import json, tempfile
+        from pathlib import Path
+        from callout_master.config import Config
+        from callout_master import diagnostics
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            Path(d, "config.json").write_text(json.dumps({"min_liquidity_usd": 837_303_000}))
+            cfg = Config.load(Path(d))
+            self.assertEqual(cfg.min_liquidity_usd, Config().min_liquidity_usd)
+            Path(d, "config.json").write_text(json.dumps({"min_liquidity_usd": 40_000}))
+            self.assertEqual(Config.load(Path(d)).min_liquidity_usd, 40_000)
+        self.assertLessEqual(diagnostics.LIQ_SUGGEST_MAX, 150_000)
+
+
+class CurveLiquidityTests(unittest.TestCase):
+    def test_tiny_reported_liquidity_on_launchpad_counts_as_curve(self):
+        from callout_master.signals import snapshot, BONDING_DEXES
+        dex = sorted(BONDING_DEXES)[0]
+        s = snapshot({"dexId": dex, "liquidity": {"usd": 23}, "marketCap": 500_000, "priceUsd": "0.0005"})
+        self.assertTrue(s["curve"])
+        self.assertGreater(s["liq"], 100_000)
+        s = snapshot({"dexId": "raydium", "liquidity": {"usd": 23}, "marketCap": 500_000, "priceUsd": "0.0005"})
+        self.assertFalse(s["curve"])

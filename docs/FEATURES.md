@@ -22,6 +22,7 @@ Paper only: nothing in the app trades real money. Real mode only sends alerts to
 | Paper & Backtests | sidebar (`paper`) | Paper section on top: balance, unlimited book, sims leaderboard, each specialist alone, open positions, every fill. Backtests section below: every backtest, learner and replay report, the scorecard chart, Undo | useful |
 | Extension | sidebar, bottom (`ext`) | Download the extension (zip or the folder), the pairing code (show, reset), your own alert sounds for buy / sell / VIP (upload, play), step-by-step install | useful |
 | Swing | sidebar (`swing`) | Swing coins and their chart checks | core (swing calls appear on Bot calls) |
+| Multi-day traction (Swing tab) | sidebar (`swing`), second table | Coins that spike in the same 2-4 h UTC window on 3+ of the last 5 days, with score, days hit and next window; `active` when the window is open | optional |
 | Callers & alerts (in Settings) | Settings, section "Callers & alerts" | Caller leaderboard, every alert the bot sent (caller posts are in the Whales & tweets feed) | useful |
 | Health (dialog) | small Health icon in the sidebar, or Tools in Settings | Errors, warnings, suggestions, auto-improve with Undo, problems, report for Claude | useful |
 | Settings (dialog) | sidebar Settings, or header button | Sections: Wallet (with Connect Phantom and Unlink), Stake, Alerts, Keys, Overnight, Watcher, Callers & alerts, and a collapsed Advanced section for everything the learners tune | core |
@@ -45,6 +46,8 @@ Hotkeys: Ctrl+Shift+B opens the Axiom buy page for the focus coin, Ctrl+Shift+S 
 | NEWS | Coin named after a news keyword; tracked separately | optional |
 | BONDING | Still on a bonding curve; shown for watching | useful |
 | SWING | Held for hours to days by swing rules and the coin model | core |
+| SESSION | A coin in its multi-day session window (watched from 30 min before it opens); judged separately by the learners and sims | optional |
+| INU | Any coin with INU in its symbol or name; watched while it keeps trading; judged separately (no score bonus) | optional |
 | CELEB | Launched right after a famous post (Whale watch) | optional |
 | MY BAG | Coin in one of your wallets; gets sell signals only | useful |
 | HIGH RISK tag | RugCheck or holder check flagged it | core |
@@ -89,7 +92,9 @@ Config-only (in `config.json`, not in the window): `chains`, poll and scan inter
 | Simulated days | `simday.py` | Seeded normal-market days used for training only, never for judging | useful |
 | Auto-improve (swing rules) | `autotune.py`, `backtest.py` | Daily backtest of swing rules; adopted only if it wins on unseen charts | useful |
 | Swing | `swing.py`, `basebreak.py`, `monitor.swing_tick` | Swing rules on 4 h charts; base-break setup for weeks-long holds | core |
-| Sims | `sims.py` | Ten unlimited paper books, each with one setting changed; never change live settings | useful |
+| Sims | `sims.py` | Unlimited paper books, each with one setting changed (and the `INU only` book, which trades only INU calls); never change live settings | useful |
+| Multi-day traction | `traction.py`, `monitor._traction_step` | 14-day hourly history per coin; recurring 2-4 h session spikes (3+ of last 5 days, 2x median); ⏰ SESSION heads-up 30 min before a window; top patterns watched ahead of their window | optional |
+| INU coins | `traction.is_inu`, `traction.TractionBook.inu_keep` | Symbol ends in INU or name has the word Inu; watched while trading (`inu_watch_minutes`, `inu_idle_hours`); category INU | optional |
 | Solo books | `solo.py` | Each specialist's earnings if it traded alone | useful |
 | Smart wallets | `smart.py` | Wallets whose early buys went on to double; a vote, refreshed daily | useful |
 | Traders | `traders.py` | Public wallets of followed traders; alert once proven | optional |
