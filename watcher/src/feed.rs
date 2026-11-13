@@ -75,10 +75,14 @@ pub fn handle_text(text: &str, shared: &Arc<Mutex<Shared>>) -> usize {
         .as_array()
         .map(|a| a.iter().filter_map(|l| l.as_str().map(str::to_owned)).collect())
         .unwrap_or_default();
-    let (events, skipped) = codec::parse_logs(&lines);
+    let (events, skipped, first_bad) = codec::parse_logs(&lines);
     let now = now_secs();
     let Ok(mut s) = shared.lock() else { return 0 };
     s.note_event();
+    if skipped > 0 && s.store.counters.skipped < 20 {
+        // the first few only: enough to see which layout changed, not a log flood
+        crate::log(&format!("undecodable pump.fun event: {}", first_bad.unwrap_or_default()));
+    }
     s.store.counters.skipped += skipped as u64;
     let mut applied = 0;
     for e in events {

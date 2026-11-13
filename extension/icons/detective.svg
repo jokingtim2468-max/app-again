@@ -1,18 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#f2f2f2" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#f2f2f2" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
   <!-- Callout Master: detective outline - hat, glasses, suit and tie. No face, no body. -->
-  <path d="M12 38 Q64 50 116 38"/>
-  <path d="M30 39 L35 14 Q48 7 64 13 Q80 7 93 14 L98 39"/>
-  <path d="M33 29 Q64 36 95 29"/>
+  <!-- fedora: soft brim, rounded crown with a pinched top, curved band -->
+  <path d="M12 38 C34 47 94 47 116 38"/>
+  <path d="M31 40 C31 30 32 20 37 15 C45 9 55 10 64 14 C73 10 83 9 91 15 C96 20 97 30 97 40"/>
+  <path d="M33 30 C50 36 78 36 95 30"/>
+  <!-- glasses -->
   <circle cx="47" cy="56" r="10"/>
   <circle cx="81" cy="56" r="10"/>
-  <path d="M57 55 Q64 51 71 55"/>
-  <!-- shoulders, set lower -->
-  <path d="M8 128 Q10 104 36 98 L48 95"/>
-  <path d="M120 128 Q118 104 92 98 L80 95"/>
-  <!-- tie: knot, then a long blade whose tip disappears under the closed blazer -->
-  <path d="M60 96 L68 96 L66 102 L62 102 Z"/>
-  <path d="M62 102 L59.6 114"/>
-  <path d="M66 102 L68.4 114"/>
-  <!-- blazer lapels: a wide V that closes over the tie at the bottom -->
-  <path d="M48 95 L64 122 L80 95"/>
+  <path d="M57 55 C60 51.5 68 51.5 71 55"/>
+  <!-- shoulders -->
+  <path d="M8 128 C9 110 20 100 36 97.5 C41 96.7 45 95.8 48 95"/>
+  <path d="M120 128 C119 110 108 100 92 97.5 C87 96.7 83 95.8 80 95"/>
+  <!-- tie: rounded knot, slightly flared blade tucked under the blazer -->
+  <path d="M60.5 96 C62.5 95 65.5 95 67.5 96 C67 98.5 66.5 100.5 65.8 102 L62.2 102 C61.5 100.5 61 98.5 60.5 96 Z"/>
+  <path d="M62.2 102 C61.4 106 60.6 110 59.7 114"/>
+  <path d="M65.8 102 C66.6 106 67.4 110 68.3 114"/>
+  <!-- lapels: gently curved V closing over the tie -->
+  <path d="M48 95 C53 104 58.5 113 64 122 C69.5 113 75 104 80 95"/>
 </svg>

@@ -108,9 +108,10 @@ fn default_data_dir() -> PathBuf {
 }
 
 /// Appends to <data dir>/logs/watcher.log (about 1 MB, then started again). Never the RPC URL.
+static LOG_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 pub fn log(msg: &str) {
-    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    let dir = DIR.get_or_init(|| default_data_dir().join("logs"));
+    let dir = LOG_DIR.get_or_init(|| default_data_dir().join("logs"));
     let _ = std::fs::create_dir_all(dir);
     let path = dir.join("watcher.log");
     if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
@@ -189,6 +190,7 @@ fn main() {
             std::process::exit(2);
         }
     };
+    let _ = LOG_DIR.set(settings.data_dir.join("logs"));
     log(&format!(
         "starting: port {}, idle {} min, memory cap {} MB, {} bytes per coin",
         settings.port, settings.idle_minutes, settings.max_mb, state::COIN_BYTES

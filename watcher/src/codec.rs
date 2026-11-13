@@ -38,14 +38,26 @@ pub enum Event {
     },
 }
 
-/// Parse all pump.fun events in one transaction's log lines. Returns (events, undecodable_count).
-pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32) {
+/// Parse all pump.fun events in one transaction's log lines.
+/// Returns (events, undecodable_count, a description of the first undecodable one: discriminator
+/// hex and length only, for the log; never the payload).
+pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32, Option<String>) {
     let mut events = Vec::new();
     let mut skipped = 0u32;
+    let mut first_bad: Option<String> = None;
+    let mut bad = |bytes: &[u8], first: &mut Option<String>| {
+        if first.is_none() {
+            let hex: String = bytes.iter().take(8).map(|b| format!("{b:02x}")).collect();
+            *first = Some(format!("disc={hex} len={}", bytes.len()));
+        }
+    };
     for line in lines {
         let Some(b64) = line.strip_prefix(LOG_PREFIX) else { continue };
         let Some(bytes) = base64_decode(b64.trim()) else {
             skipped += 1;
+            if first_bad.is_none() {
+                first_bad = Some("bad base64".into());
+            }
             continue;
         };
         if bytes.len() < 8 {
@@ -61,10 +73,13 @@ pub fn parse_logs(lines: &[String]) -> (Vec<Event>, u32) {
         };
         match parsed {
             Some(e) => events.push(e),
-            None => skipped += 1,
+            None => {
+                skipped += 1;
+                bad(&bytes, &mut first_bad);
+            }
         }
     }
-    (events, skipped)
+    (events, skipped, first_bad)
 }
 
 struct Reader<'a> {
@@ -291,7 +306,7 @@ mod tests {
             line(&trade_bytes(mint, 500_000_000, 42_000_000, 1, user)),
             "Program 6EF8 success".to_string(),
         ];
-        let (events, skipped) = parse_logs(&logs);
+        let (events, skipped, _) = parse_logs(&logs);
         assert_eq!(skipped, 0);
         assert_eq!(
             events,
@@ -306,7 +321,7 @@ mod tests {
     fn parses_a_create_log_line() {
         let mint = [5u8; 32];
         let creator = [6u8; 32];
-        let (events, skipped) = parse_logs(&[line(&create_bytes(mint, creator))]);
+        let (events, skipped, _) = parse_logs(&[line(&create_bytes(mint, creator))]);
         assert_eq!(skipped, 0);
         assert_eq!(
             events,
@@ -326,7 +341,7 @@ mod tests {
         short.truncate(40);
         // invalid base64 after the prefix
         let broken = format!("{LOG_PREFIX}@@@@");
-        let (events, skipped) = parse_logs(&[line(&bad_flag), line(&short), broken]);
+        let (events, skipped, _) = parse_logs(&[line(&bad_flag), line(&short), broken]);
         assert!(events.is_empty());
         assert_eq!(skipped, 3);
     }
@@ -338,7 +353,7 @@ mod tests {
             v.extend_from_slice(&[1, 2, 3]);
             v
         };
-        let (events, skipped) = parse_logs(&[
+        let (events, skipped, _) = parse_logs(&[
             "Program log: Instruction: Buy".to_string(),
             line(&other),
             "Program data: AAAA".to_string(),

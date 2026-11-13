@@ -13,7 +13,8 @@ import time
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import diagnostics, morning
+from . import diagnostics, morning, overnight
+from .helptext import HELP
 from .monitor import Monitor
 from .ui import PAGE
 
@@ -47,7 +48,11 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
             if self.path == "/":
                 return self._send(200, PAGE.replace("__TOKEN__", token), "text/html")
             if self.path == "/api/state":
-                return self._send(200, monitor.state)
+                return self._send(200, {**monitor.state, "overnight": monitor.night.view(monitor.cfg)})
+            if self.path == "/api/help":          # the "?" texts (helptext.py); no secrets in them
+                return self._send(200, HELP)
+            if self.path == "/api/overnight" and self._authed():
+                return self._send(200, monitor.night.view(monitor.cfg))
             if self.path == "/api/config" and self._authed():
                 return self._send(200, asdict(monitor.cfg))
             if self.path == "/api/diagnostics" and self._authed():
@@ -88,7 +93,11 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                             rows.append(row)
                 return self._send(200, {"scores": rows[-60:]})
             if self.path == "/api/summary" and self._authed():
-                return self._send(200, morning.build(monitor, time.time()))   # yesterday only (morning.py)
+                summary = morning.build(monitor, time.time())   # yesterday only (morning.py)
+                night = monitor.night.last_report(time.time())  # the night just ended, if any (overnight.py)
+                if night:
+                    summary["night"] = night
+                return self._send(200, summary)
             if self.path == "/api/paper" and self._authed():
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/sims" and self._authed():
@@ -154,8 +163,18 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 elif self.path == "/api/journal/take":
                     return self._send(200, {"id": monitor.journal.take(int(body["signal_id"]), monitor.cfg.round_trip_cost_pct)})
                 elif self.path == "/api/config":
+                    if monitor.night.on and body.get("mode") == "real":
+                        raise ValueError("Overnight mode is paper only. Turn it off first to trade in Real.")
+                    if "overnight_wake" in body:
+                        body["overnight_wake"] = overnight.check_wake(str(body["overnight_wake"]))
                     copy.deepcopy(monitor.cfg).apply(body)  # validate first: a bad value changes nothing
                     monitor.apply_settings(body)
+                elif self.path == "/api/overnight":
+                    if body.get("on"):
+                        wake = overnight.check_wake(str(body.get("wake") or monitor.cfg.overnight_wake))
+                        mute = body.get("mute")
+                        return self._send(200, monitor.night_start(wake, None if mute is None else bool(mute)))
+                    return self._send(200, monitor.night_stop())
                 else:
                     return self._send(404, {"error": "not found"})
             except (ValueError, TypeError, AttributeError, KeyError) as exc:
