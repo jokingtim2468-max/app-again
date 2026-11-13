@@ -1,11 +1,14 @@
+import base64
 import dataclasses
+import io
 import sys
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from callout_master import signals
+from callout_master import extension, signals
 import callout_master.config as _config
 
 _PRELOADED = list(_config.DEFAULT_TG_CHANNELS)
@@ -4449,6 +4452,193 @@ class OvernightHelpTests(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+class ExtensionTests(unittest.TestCase):
+    """The Chrome extension's endpoints: feed, pairing, dismiss/sold, sounds, download, auth."""
+    MINT = "So11" + "M" * 40     # alphanumeric, 44 characters like a real coin address
+    MINT2 = "So12" + "N" * 40
+
+    def setUp(self):
+        from callout_master.server import make_server
+        self.dir = TemporaryDirectory(ignore_cleanup_errors=True)
+        self.m = Monitor(Config(), Path(self.dir.name), src=FakeSource())
+        self.m._say = lambda text, **kw: text
+        self.srv = make_server(self.m, 0)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self.app_token = self.srv.token
+        self.ext_token = self.jcall("/api/ext/pairing", token=self.app_token)[1]["token"]
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.dir.cleanup()
+
+    def call(self, path, body=None, token=None, ext=None, raw=None, query=""):
+        headers = {}
+        if token:
+            headers["X-Token"] = token
+        if ext:
+            headers["X-Ext-Token"] = ext
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(self.base + path + query, data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read(), dict(r.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), dict(e.headers)
+
+    def jcall(self, *a, **kw):
+        status, data, _ = self.call(*a, **kw)
+        return status, json.loads(data) if data[:1] in (b"{", b"[") else None
+
+    def add_call(self, mint, symbol="COIN", status="open", called_at=None, closed_at=None, category="SWING",
+                 taken=False, entry=1.0, size=200.0):
+        now = time.time()
+        self.m.tracker.record("solana", mint, symbol, "", 50, entry, called_at or now, category, False, None,
+                              None, "PAIR" + mint[:8], size, ())
+        sid = self.m.tracker.db.execute("SELECT id FROM callouts WHERE address=? ORDER BY id DESC", (mint,)).fetchone()[0]
+        if taken:
+            self.m.journal.take(sid, 0)
+        if status != "open":
+            self.m.tracker.db.execute("UPDATE callouts SET status=?, closed_at=?, last_price=?, result_pct=50 WHERE id=?",
+                                      (status, closed_at or now, entry * 1.5, sid))
+            self.m.tracker.db.commit()
+            if taken:
+                self.m.journal.close_for_signal(sid, entry * 1.5, closed_at or now)
+        return sid
+
+    def test_feed_has_only_actionable_coins(self):
+        now = time.time()
+        buy = self.add_call(self.MINT, "BUYME")                                   # open, not taken: BUY
+        self.add_call("T" * 40, "TAKEN", taken=True)                              # open, taken: already acted on
+        self.add_call("B" * 40, "BAG", category="MY BAG", taken=True)             # wallet-bought: not a BUY call
+        self.add_call("S" * 40, "SOLD", status="tp", closed_at=now, taken=True)  # sell on a coin you took: SELL
+        self.add_call("U" * 40, "UNTAKEN", status="tp", closed_at=now)           # sold, never taken: hidden
+        self.add_call("Y" * 40, "YOU", status="you", closed_at=now, taken=True)  # you sold it yourself: hidden
+        self.add_call("O" * 40, "OLD", status="tp", closed_at=now - 3 * 86400, taken=True)  # sold days ago: hidden
+        feed = extension.feed(self.m, extension.ExtStore(self.m.data_dir / "callouts.db"))
+        self.assertEqual(feed["count"], 2)
+        self.assertEqual([(i["side"], i["symbol"]) for i in feed["items"]], [("SELL", "SOLD"), ("BUY", "BUYME")])
+        self.assertEqual(feed["items"][1]["id"], buy)
+
+    def test_feed_gain_is_dollars_not_percent(self):
+        self.add_call("S" * 40, "SOLD", status="tp", closed_at=time.time(), taken=True, entry=1.0, size=200.0)
+        self.add_call(self.MINT, "BUYME")
+        self.m.tracker.db.execute("UPDATE callouts SET pair='PX' WHERE address=?", (self.MINT,))
+        self.m.last_pair[self.MINT] = ("solana", {"priceUsd": "1.5", "marketCap": 4321.0,
+                                                  "baseToken": {"name": "Buy Me Coin"},
+                                                  "info": {"imageUrl": "https://img.example/buy.png"}}, time.time())
+        items = {i["symbol"]: i for i in extension.feed(self.m, extension.ExtStore(self.m.data_dir / "callouts.db"))["items"]}
+        # the coin rose 50% (exit 1.5 on entry 1.0), but 200 USD at 50% is 100 USD of profit
+        self.assertEqual(items["SOLD"]["wallet_gain_usd"], 100.0)
+        self.assertIsNone(items["BUYME"]["wallet_gain_usd"])
+        self.assertEqual((items["BUYME"]["mcap"], items["BUYME"]["name"], items["BUYME"]["icon"]),
+                         (4321.0, "Buy Me Coin", "https://img.example/buy.png"))
+        self.assertIn("PX", items["BUYME"]["axiom"])   # the Axiom link uses the pair address
+
+    def test_dismiss_removes_coin_and_a_later_call_shows_again(self):
+        self.add_call(self.MINT, "BUYME", called_at=time.time() - 60)
+        self.assertEqual(self.jcall("/api/ext/feed", ext=self.ext_token)[1]["count"], 1)
+        self.assertEqual(self.jcall("/api/ext/dismiss", {"mint": self.MINT}, ext=self.ext_token)[0], 200)
+        self.assertEqual(self.jcall("/api/ext/feed", ext=self.ext_token)[1]["count"], 0)
+        self.add_call(self.MINT, "BUYME", called_at=time.time() + 5)   # a fresh call after the dismissal
+        self.assertEqual(self.jcall("/api/ext/feed", ext=self.ext_token)[1]["count"], 1)
+        self.assertEqual(self.jcall("/api/ext/dismiss", {"mint": "bad"}, ext=self.ext_token)[0], 400)
+
+    def test_sold_coin_disappears_when_wallet_empties(self):
+        sid = self.add_call("S" * 40, "SOLD", status="tp", closed_at=time.time(), taken=True)
+        store = extension.ExtStore(self.m.data_dir / "callouts.db")
+        self.m.wallet_held = {"W1": {"S" * 40: 500.0}}
+        self.assertEqual(extension.feed(self.m, store)["count"], 1)     # still in the wallet: the sell stays
+        self.m.wallet_held = {"W1": {"S" * 40: 0.0}}
+        self.assertEqual(extension.feed(self.m, store)["count"], 0)     # sold: it goes away on its own
+        self.m.wallet_held = {"W1": {}}
+        self.assertEqual(extension.feed(self.m, store)["count"], 0)
+        self.assertEqual(self.m.journal.taken_ids().count(sid), 1)      # the journal itself is untouched
+
+    def test_sold_button_and_auth(self):
+        self.add_call("S" * 40, "SOLD", status="tp", closed_at=time.time(), taken=True)
+        self.assertEqual(self.jcall("/api/ext/feed", ext=self.ext_token)[1]["count"], 1)
+        self.assertEqual(self.jcall("/api/ext/sold", {"mint": "S" * 40}, ext=self.ext_token)[0], 200)
+        self.assertEqual(self.jcall("/api/ext/feed", ext=self.ext_token)[1]["count"], 0)
+        # auth required everywhere the extension or the app touches the new endpoints
+        self.assertEqual(self.call("/api/ext/feed")[0], 403)
+        self.assertEqual(self.call("/api/ext/feed", ext="wrong-token")[0], 403)
+        self.assertEqual(self.call("/api/ext/dismiss", {"mint": self.MINT})[0], 403)
+        self.assertEqual(self.call("/api/ext/pairing")[0], 403)
+        self.assertEqual(self.call("/api/sounds", raw=b"{}", ext=None)[0], 403)
+        self.assertEqual(self.call("/api/ext/download")[0], 403)
+        self.assertEqual(self.call("/api/ext/feed", token=self.app_token)[0], 200)   # the app itself may read it
+        self.assertEqual(self.call("/api/ext/feed", ext=self.ext_token)[0], 200)
+        self.assertEqual(self.call("/api/ext/feed", ext="")[0], 403)
+
+    def test_pairing_code_can_be_reset(self):
+        self.assertEqual(self.call("/api/ext/feed", ext=self.ext_token)[0], 200)
+        new = self.jcall("/api/ext/pairing/reset", {}, token=self.app_token)[1]["token"]
+        self.assertNotEqual(new, self.ext_token)
+        self.assertEqual(self.call("/api/ext/feed", ext=self.ext_token)[0], 403)
+        self.assertEqual(self.call("/api/ext/feed", ext=new)[0], 200)
+        port = self.srv.server_address[1]
+        info = self.jcall("/api/ext/pairing", token=self.app_token)[1]
+        self.assertEqual((info["token"], info["port"]), (new, port))
+
+    def _mp3(self, size=2000):
+        return b"ID3" + b"\x00" * (size - 3)
+
+    def test_sound_upload_validates_size_and_type(self):
+        def up(slot, name, raw, **kw):
+            body = {"slot": slot, "name": name, "data": base64.b64encode(raw).decode()}
+            return self.jcall("/api/sounds", body, token=self.app_token)
+        self.assertEqual(up("buy", "ding.mp3", self._mp3())[0], 200)
+        self.assertEqual(up("sell", "x.exe", self._mp3())[0], 400)                 # wrong type
+        self.assertEqual(up("sell", "fake.mp3", b"not really audio at all")[0], 400)  # wrong content
+        self.assertEqual(up("sell", "big.mp3", self._mp3(1_000_001))[0], 400)       # over 1 MB
+        self.assertEqual(up("nope", "a.mp3", self._mp3())[0], 400)                 # unknown slot
+        self.assertEqual(self.call("/api/sounds", raw=b"{}")[0], 403)               # upload needs the app token
+        self.assertEqual(self.call("/api/sounds", raw=b"x" * 2_100_000, token=self.app_token)[0], 413)
+        wav = b"RIFF" + b"\x00" * 4 + b"WAVE" + b"\x00" * 100
+        self.assertEqual(up("vip", "horn.wav", wav)[0], 200)
+        status, data = self.jcall("/api/sounds", token=None, ext=self.ext_token)
+        self.assertEqual(status, 200)
+        self.assertEqual({s["slot"]: s["set"] for s in data["sounds"]}, {"buy": True, "sell": False, "vip": True})
+        # a new upload replaces the old file in its slot; the extension gets the bytes back
+        self.assertEqual(up("buy", "ding.ogg", b"OggS" + b"\x00" * 60)[0], 200)
+        status, body, headers = self.call("/api/sounds/buy", ext=self.ext_token)
+        self.assertEqual((status, headers["Content-Type"], body[:4]), (200, "audio/ogg", b"OggS"))
+        self.assertEqual(self.call("/api/sounds/sell", ext=self.ext_token)[0], 404)
+        self.assertEqual(self.call("/api/sounds/buy")[0], 403)
+
+    def test_sound_validation_direct(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            with self.assertRaises(ValueError):
+                extension.save_sound(Path(d), "buy", "a.mp3", "!!!not base64!!!")
+            with self.assertRaises(ValueError):
+                extension.save_sound(Path(d), "buy", "a.mp3", "")
+            self.assertTrue(extension.save_sound(Path(d), "buy", "a.mp3",
+                                                  "data:audio/mpeg;base64," + base64.b64encode(self._mp3()).decode())["set"])
+
+    def test_download_zip_has_manifest_and_icons(self):
+        status, data, headers = self.call("/api/ext/download", query="?t=" + self.app_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "application/zip")
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        self.assertIn("callout-master-extension/manifest.json", names)
+        for size in (16, 32, 48, 128):
+            self.assertIn(f"callout-master-extension/icons/icon{size}.png", names)
+        self.assertFalse(any("/tests/" in n or n.endswith("package.json") for n in names))
+        self.assertEqual(self.call("/api/ext/download", query="?t=wrong")[0], 403)
+        self.assertEqual(self.call("/api/ext/download", query="?fmt=tar", token=self.app_token)[0], 400)
+        status, info = self.jcall("/api/ext/download?fmt=folder-info", token=self.app_token)
+        self.assertEqual((status, info["found"]), (200, True))
+        self.assertTrue(Path(info["path"], "manifest.json").is_file())
+
+    def test_manifest_is_mv3_with_icons(self):
+        manifest = json.loads((Path(extension.extension_dir()) / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["manifest_version"], manifest["name"]), (3, "Callout Master"))
+        for size in ("16", "32", "48", "128"):
+            self.assertTrue((Path(extension.extension_dir()) / manifest["icons"][size]).is_file())
+            self.assertEqual(manifest["action"]["default_icon"][size], manifest["icons"][size])
 
 if __name__ == "__main__":
     unittest.main()

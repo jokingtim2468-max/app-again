@@ -12,15 +12,21 @@ import secrets
 import time
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
-from . import diagnostics, morning, overnight
+from . import diagnostics, extension, morning, overnight
 from .helptext import HELP
 from .monitor import Monitor
 from .ui import PAGE
 
 
+MAX_BODY = 2_000_000   # bytes; the largest body is a 1 MB alert sound, base64 encoded
+
+
 def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
     token = secrets.token_hex(16)
+    store = extension.ExtStore(monitor.data_dir / "callouts.db")   # extension dismiss / sold marks
+    pairing = {"token": extension.pairing_token(monitor.data_dir)}   # the code the extension is paired with
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # quiet
@@ -42,9 +48,58 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
         def _authed(self) -> bool:
             return secrets.compare_digest(self.headers.get("X-Token") or "", token)
 
+        def _ext_authed(self) -> bool:
+            """The extension's pairing code (X-Ext-Token or Authorization: Bearer) or the app's own token."""
+            sent = self.headers.get("X-Ext-Token") or ""
+            if not sent and (self.headers.get("Authorization") or "").startswith("Bearer "):
+                sent = self.headers["Authorization"][7:]
+            return (bool(sent) and secrets.compare_digest(sent, pairing["token"])) or self._authed()
+
+        def _bytes(self, data: bytes, ctype: str, headers: dict | None = None):
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_GET(self):
             if not self._local():
                 return self._send(403, {"error": "forbidden"})
+            route = urlsplit(self.path)
+            if route.path == "/api/ext/download":   # like the journal CSV: header or ?t= token
+                query = parse_qs(route.query)
+                if not (self._authed() or secrets.compare_digest((query.get("t") or [""])[0], token)):
+                    return self._send(403, {"error": "forbidden"})
+                fmt = (query.get("fmt") or ["zip"])[0]
+                folder = extension.extension_dir()
+                if fmt == "folder-info":
+                    return self._send(200, extension.folder_info(folder))
+                if fmt != "zip":
+                    return self._send(400, {"error": "fmt must be zip or folder-info"})
+                if folder is None:
+                    return self._send(404, {"error": "the extension folder is not in this install"})
+                return self._bytes(extension.extension_zip(folder), "application/zip",
+                                   {"Content-Disposition": 'attachment; filename="callout-master-extension.zip"'})
+            if self.path == "/api/ext/pairing":
+                if not self._authed():
+                    return self._send(403, {"error": "forbidden"})
+                port_now = self.server.server_address[1]
+                return self._send(200, {"token": pairing["token"], "port": port_now,
+                                        "url": f"http://127.0.0.1:{port_now}"})
+            if self.path in ("/api/ext/feed", "/api/sounds") or self.path.startswith("/api/sounds/"):
+                if not self._ext_authed():
+                    return self._send(403, {"error": "forbidden"})
+                if self.path == "/api/ext/feed":
+                    return self._send(200, extension.feed(monitor, store))
+                if self.path == "/api/sounds":
+                    return self._send(200, {"sounds": extension.list_sounds(monitor.data_dir)})
+                found = extension.sound_path(monitor.data_dir, self.path.rsplit("/", 1)[1])
+                if found is None:
+                    return self._send(404, {"error": "no sound set for that slot"})
+                return self._bytes(found[0].read_bytes(), found[1])
             if self.path == "/":
                 return self._send(200, PAGE.replace("__TOKEN__", token), "text/html")
             if self.path == "/api/state":
@@ -120,11 +175,28 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
             self._send(404, {"error": "not found"})
 
         def do_POST(self):
-            if not self._local() or not self._authed():
+            ext_post = self.path in ("/api/ext/dismiss", "/api/ext/sold")   # the extension's own buttons
+            allowed = self._ext_authed() if ext_post else self._authed()
+            if not self._local() or not allowed:
                 return self._send(403, {"error": "forbidden"})
             try:
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                if self.path == "/api/watch":
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > MAX_BODY:
+                    if length <= 8 * MAX_BODY:
+                        self.rfile.read(length)   # drain it so the sender gets this reply, not a reset
+                    return self._send(413, {"error": "that is too big (2 MB at most)"})
+                body = json.loads(self.rfile.read(length) or b"{}")
+                if self.path == "/api/ext/dismiss":
+                    extension.dismiss(store, body.get("mint"))
+                elif self.path == "/api/ext/sold":
+                    extension.sold(store, body.get("mint"))
+                elif self.path == "/api/ext/pairing/reset":
+                    pairing["token"] = extension.pairing_token(monitor.data_dir, reset=True)
+                    return self._send(200, {"token": pairing["token"]})
+                elif self.path == "/api/sounds":
+                    data = body.get("data") or body.get("data_b64") or ""
+                    return self._send(200, extension.save_sound(monitor.data_dir, body.get("slot"), body.get("name"), data))
+                elif self.path == "/api/watch":
                     address = str(body.get("address", "")).strip()
                     if not 32 <= len(address) <= 44:
                         raise ValueError("that does not look like a contract address")
