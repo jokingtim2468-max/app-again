@@ -7,3 +7,5 @@ dist/
 
 # Rust build output
 shell/target/
+
+watcher/target/
