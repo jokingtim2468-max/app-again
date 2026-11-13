@@ -29,6 +29,7 @@ from .vip import VipWatch
 from .sims import SimBank
 from .mood import Mood, offset as mood_offset
 from .solo import SoloBank
+from . import overnight
 
 
 # Calls that never take or wait for the one-coin focus: your own bags, swing trades, whale coins.
@@ -72,6 +73,7 @@ class Monitor:
         self.x = xfeed or XFeed(cfg)
         self.vip = VipWatch(started=time.time())   # VIP tweet alarm (vip.py)
         self.sims = SimBank(cfg, data_dir)          # ten paper sims beside the live book (sims.py)
+        self.night = overnight.Night(data_dir)      # overnight mode: paper-only night, stops at the wake time (overnight.py)
         self.mood = Mood()                          # market mood from the 1h moves of coins fetched each poll (mood.py)
         self.mood_now = self.mood.view()
         self.solo = SoloBank(cfg, data_dir)         # what each voting specialist earns alone (solo.py)
@@ -290,6 +292,7 @@ class Monitor:
     def poll(self) -> list[str]:
         """One cycle. Returns the alert messages it sent."""
         cfg, now = self.cfg, time.time()
+        self.night_tick(now)   # overnight mode stops at its wake time (overnight.py)
         sent = self._discover(now)
         sent += self._loss_guard(now)  # before scoring, so no BUY slips out the cycle it trips
         dev_sold = self._dev_sellers(now)
@@ -563,9 +566,53 @@ class Monitor:
             out["decisions"] = []
         return out
 
+    # ---------------- overnight mode (overnight.py) ----------------
+    def night_start(self, wake: str | None = None, mute: bool | None = None, now: float | None = None) -> dict:
+        """Turn overnight mode on, or move its wake time. Paper only; learners every 2 h; swing tune at once."""
+        now = now or time.time()
+        if not self.night.on:
+            self.last_swing_tune = 0.0                                      # swing rules + coin model run at start
+            self.last_autotune = now - overnight.NIGHT_LEARN_HOURS * 3600   # first training run right away
+        self.night.start(self.cfg, self.data_dir, now, wake or self.cfg.overnight_wake,
+                         self.cfg.overnight_mute if mute is None else mute)
+        self.state = {**self.state, "mode": self.cfg.mode}
+        self._note(f"🌙 Overnight mode on: paper only, until {self.cfg.overnight_wake}.")
+        return self.night.view(self.cfg, now)
+
+    def night_stop(self, now: float | None = None) -> dict:
+        """Turn overnight mode off: the settings it changed come back and the night's report is kept."""
+        now = now or time.time()
+        if self.night.on:
+            report = overnight.build_report(self, self.night.state, now)
+            self.night.stop(self.cfg, self.data_dir, now, report)
+            self._note("🌅 Overnight mode off. The morning summary has the night.")
+        self.state = {**self.state, "mode": self.cfg.mode}
+        return self.night.view(self.cfg, now)
+
+    def night_tick(self, now: float) -> None:
+        if self.night.on and now >= self.night.state["wake_at"]:
+            try:
+                self.night_stop(now)
+            except Exception:
+                diagnostics.log.exception("overnight stop failed")
+
+    def _night_replay(self) -> None:
+        """Overnight only: after each training run, replay the last days with the new settings (replaylab.py)."""
+        if not self.night.on:
+            return
+        try:
+            from . import replaylab
+            rp = replaylab.run(self.data_dir, self.cfg, write=True)["replay"]
+            pct = rp.get("profit_pct_of_staked")
+            self.night.note("🧪 REPLAY after training: %s trades on the last %g days, %s" % (
+                rp["trades"], replaylab.DAYS, "no profit figure" if pct is None else f"{pct:+.1f}% of the stake"))
+        except Exception:
+            diagnostics.log.exception("replay after training failed")
+
     # ---------------- add-ons ----------------
     def apply_settings(self, changes: dict) -> None:
         """Settings from the app window take effect at once (the next scan picks up the rest)."""
+        changes = self.night.guard(changes)   # overnight mode keeps its forced values (paper, unlimited, cadence)
         self.cfg.apply(changes)
         self.cfg.save(self.data_dir)
         self.state = {**self.state, "mode": self.cfg.mode, "terminal_url": self.cfg.terminal_url}
@@ -713,6 +760,7 @@ class Monitor:
                 elif v.get("status") == "passed":     # a skipped check (too few newest calls) is only logged
                     self._say(f"✅ BACKTEST AFTER TRAINING: passed on the newest {v['samples']} calls "
                               f"({v['after']:+.1f}% vs {v['before']:+.1f}% avg before). Kept.")
+                self._night_replay()   # overnight only: replay lab after each training run
                 if prev_all:
                     self.cfg.autotune_prev = prev_all
                     self.cfg.save(self.data_dir)
@@ -1424,6 +1472,7 @@ class Monitor:
             entry["speak"] = {"side": speak[0], "symbol": speak[1]}
         self.log.appendleft(entry)
         self.decisions.write("alert", text=text)
+        self.night.note(text)   # overnight: learner lines go into the morning report
         if self.cfg.mode == "real":  # paper mode: everything stays inside the app
             alerts.send(text, self.cfg)
         return text

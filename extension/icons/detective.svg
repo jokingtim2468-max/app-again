@@ -1,17 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke="#f2f2f2" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
   <!-- Callout Master: detective outline - hat, glasses, suit and tie. No face, no body. -->
-  <path d="M12 40 Q64 52 116 40"/>
-  <path d="M30 41 L35 16 Q48 9 64 15 Q80 9 93 16 L98 41"/>
-  <path d="M33 31 Q64 38 95 31"/>
-  <circle cx="47" cy="58" r="10"/>
-  <circle cx="81" cy="58" r="10"/>
-  <path d="M57 57 Q64 53 71 57"/>
-  <!-- shoulders + suit edges -->
-  <path d="M14 124 Q16 98 40 92 L52 90"/>
-  <path d="M114 124 Q112 98 88 92 L76 90"/>
-  <!-- lapels meeting in a V -->
-  <path d="M52 90 L64 112 L76 90"/>
-  <!-- tie -->
-  <path d="M60 92 L68 92 L66 98 L62 98 Z"/>
-  <path d="M62 98 L59 110 L64 116 L69 110 L66 98"/>
+  <path d="M12 38 Q64 50 116 38"/>
+  <path d="M30 39 L35 14 Q48 7 64 13 Q80 7 93 14 L98 39"/>
+  <path d="M33 29 Q64 36 95 29"/>
+  <circle cx="47" cy="56" r="10"/>
+  <circle cx="81" cy="56" r="10"/>
+  <path d="M57 55 Q64 51 71 55"/>
+  <!-- shoulders, set lower -->
+  <path d="M8 128 Q10 104 36 98 L48 95"/>
+  <path d="M120 128 Q118 104 92 98 L80 95"/>
+  <!-- tie: knot, then a long blade whose tip disappears under the closed blazer -->
+  <path d="M60 96 L68 96 L66 102 L62 102 Z"/>
+  <path d="M62 102 L59.6 114"/>
+  <path d="M66 102 L68.4 114"/>
+  <!-- blazer lapels: a wide V that closes over the tie at the bottom -->
+  <path d="M48 95 L64 122 L80 95"/>
 </svg>

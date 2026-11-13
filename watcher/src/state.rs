@@ -229,11 +229,15 @@ impl Store {
         if self.est_bytes() > self.max_bytes {
             let keep = self.max_bytes / (size_of::<(u64, Coin)>() + 1);
             let over = self.coins.len().saturating_sub(keep);
-            let mut by_age: Vec<(u32, u64)> = self.coins.iter().map(|(k, c)| (c.last_trade, *k)).collect();
-            by_age.select_nth_unstable(over.saturating_sub(1).min(by_age.len().saturating_sub(1)));
-            for (_, k) in by_age.iter().take(over) {
-                self.coins.remove(k);
-                self.counters.drops_cap += 1;
+            if over > 0 {
+                let mut by_age: Vec<(u32, u64)> = self.coins.iter().map(|(k, c)| (c.last_trade, *k)).collect();
+                let pivot = over - 1; // the `over` least recently active sit before this index
+                by_age.select_nth_unstable(pivot);
+                let doomed: Vec<u64> = by_age[..over].iter().map(|&(_, k)| k).collect();
+                for k in doomed {
+                    self.coins.remove(&k);
+                    self.counters.drops_cap += 1;
+                }
             }
         }
         if self.coins.capacity() > 64 && self.coins.len() < self.coins.capacity() / 4 {
@@ -341,7 +345,8 @@ mod tests {
         sell(&mut s, 1250, mint(2), 3, 5);
         let c = s.coins.get(&key_of(&mint(2))).unwrap();
         let w1 = Store::window(c, 1260, 60);
-        assert_eq!((w1.buys, w1.sells, w1.unique_buyers), (1, 1, 1)); // only 1230 buy and 1250 sell in the last minute
+        // the window is [now-60, now]: the buys at 1200 and 1230 and the sell at 1250, all by user 2
+        assert_eq!((w1.buys, w1.sells, w1.unique_buyers), (2, 1, 1));
         let w5 = Store::window(c, 1260, 300);
         assert_eq!((w5.buys, w5.sells, w5.unique_buyers), (3, 1, 2)); // buys at 1000, 1200, 1230 by users 1 and 2
         assert!(!w5.truncated);

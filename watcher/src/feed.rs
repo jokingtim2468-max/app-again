@@ -9,7 +9,6 @@ use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::codec::{self, Event, PUMP_PROGRAM};
-use crate::state::Store;
 use crate::{now_secs, Shared};
 
 pub async fn run(url: String, shared: Arc<Mutex<Shared>>) {
@@ -47,7 +46,9 @@ async fn connect_once(url: &str, shared: &Arc<Mutex<Shared>>) -> Result<(), Stri
     }
     while let Some(msg) = read.next().await {
         match msg.map_err(|e| format!("read failed: {e}"))? {
-            Message::Text(t) => handle_text(&t, shared),
+            Message::Text(t) => {
+                handle_text(&t, shared);
+            }
             Message::Close(_) => return Err("server closed the connection".into()),
             _ => {} // ping/pong are answered by the library; binary is not used by this protocol
         }

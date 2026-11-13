@@ -138,7 +138,6 @@ fn round6(x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::Store;
 
     #[test]
     fn coins_route_filters_by_activity_and_coin_route_checks_the_mint() {

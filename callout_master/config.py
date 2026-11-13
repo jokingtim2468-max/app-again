@@ -270,6 +270,10 @@ class Config:
     telegram_chat_id: str = ""
 
     auto_update: bool = True
+    # Overnight mode (overnight.py): the wake time it stops at, and whether sounds and speech are muted
+    # while it runs (the VIP siren still sounds). The on/off state itself lives in overnight.json.
+    overnight_wake: str = "07:00"
+    overnight_mute: bool = True
 
     @classmethod
     def load(cls, data_dir: Path) -> "Config":

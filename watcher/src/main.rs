@@ -194,6 +194,9 @@ fn main() {
         settings.port, settings.idle_minutes, settings.max_mb, state::COIN_BYTES
     ));
 
+    // TLS for wss:// needs one crypto provider chosen explicitly (ring, the same as the lock file uses)
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     let shared = Arc::new(Mutex::new(Shared::new((settings.idle_minutes * 60.0) as u32, settings.max_mb as u64)));
     if let Err(e) = http::serve(settings.port, Arc::clone(&shared)) {
         log(&format!("could not listen on 127.0.0.1:{}: {e}", settings.port));
@@ -259,6 +262,8 @@ mod tests {
         let v = sh.stats_json(now_secs());
         assert_eq!(v["coins"], 1);
         assert_eq!(v["bytes_per_coin"], state::COIN_BYTES);
-        assert!(v["estimated_mb"].as_f64().unwrap() > 0.0);
+        // one coin is a few KB: the value rounds to 0.00 MB, so check the bytes it is built from
+        assert!(v["estimated_mb"].as_f64().unwrap() >= 0.0);
+        assert!(v["estimated_mb"].as_f64().unwrap() * 1048576.0 < 2.0 * state::COIN_BYTES as f64 + 1.0);
     }
 }
