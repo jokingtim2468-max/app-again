@@ -17,7 +17,7 @@ from . import alerts, signals
 from .config import Config
 from .learn import passes
 from .paper import PaperAccount, mode_summary
-from .tracker import Tracker
+from .tracker import CATEGORY_EXIT_KEYS, Tracker
 
 SETTING_NAMES = {f.name for f in dataclasses.fields(Config)}
 
@@ -28,7 +28,10 @@ def sim_config(cfg: Config, overrides: dict) -> Config:
     bad = sorted(k for k in overrides if k not in SETTING_NAMES or k == "paper_sims")
     if bad:
         raise ValueError("paper sim overrides with unknown settings: " + ", ".join(bad))
-    return dataclasses.replace(cfg, paper_unlimited=True, **dict(overrides))
+    extra = dict(overrides)
+    if any(k in CATEGORY_EXIT_KEYS for k in extra) and "exit_by_category" not in extra:
+        extra["exit_by_category"] = {}     # the sim's own sell settings apply to every call, not the learned per-type ones
+    return dataclasses.replace(cfg, paper_unlimited=True, **extra)
 
 
 def _positions(paper: PaperAccount) -> list[dict]:

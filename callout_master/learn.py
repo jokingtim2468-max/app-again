@@ -211,10 +211,67 @@ def replay(trades: list[dict], cfg) -> list[float]:
     return results
 
 
+# The call types the sell rules are learned for. Any other category sells by the global rules.
+EXIT_CATEGORIES = ("LAUNCH", "MIGRATED", "NEW PAIR")
+
+
+def replay_cat(trades: list[dict], cfg, category: str) -> list[float]:
+    """replay() for one call type: each trade is recorded as that category, so Tracker.step applies the
+    category's own sell settings from cfg.exit_by_category (the global ones when it has none)."""
+    from .tracker import Tracker
+    t = Tracker(":memory:")
+    results = []
+    for k, tr in enumerate(trades):
+        addr = f"C{k}"
+        t.record("solana", addr, tr["symbol"], "", 0, tr["entry"], now=tr["t"], category=category)
+        res = None
+        for point in tr["path"]:
+            when, price = point[0], point[1]
+            pop = {"buyers_5m": point[2], "sellers_5m": point[3]} if len(point) > 3 else None
+            _, closed = t.step("solana", addr, price, cfg, now=when, pop=pop)
+            if closed:
+                res = closed[0]["result_pct"]
+                break
+        if res is None:   # path ended with the call still open: mark it at the last price
+            row = t.db.execute("SELECT * FROM callouts WHERE address=?", (addr,)).fetchone()
+            last = tr["path"][-1][1]
+            res = (row["realized_pct"] or 0) + row["remaining"] * (last / tr["entry"] * 100 - 100) - cfg.round_trip_cost_pct
+        results.append(res)
+    return results
+
+
+def _exit_search(trades: list[dict], cfg, current: dict, category: str | None) -> dict:
+    """Older/newer search over the sell-setting grid for one group of trades. current = the settings in force
+    for these trades. category None: the global settings; otherwise the settings of that call type."""
+    import dataclasses
+    cut = int(len(trades) * TRAIN_SHARE)
+    train, test = trades[:cut], trades[cut:]
+
+    def sim(rows: list[dict], settings: dict) -> list[float]:
+        if category is None:
+            return replay(rows, dataclasses.replace(cfg, **settings))
+        own = {**(cfg.exit_by_category or {}), category: settings}
+        return replay_cat(rows, dataclasses.replace(cfg, exit_by_category=own), category)
+
+    tried = []
+    for vals in itertools.product(*EXIT_GRID.values()):
+        cand = dict(zip(EXIT_KEYS, vals))
+        tried.append((cand, _avg(sim(train, cand))))
+    best, best_train = max(tried, key=lambda x: x[1])
+    cur_test, best_test = sim(test, current), sim(test, best)
+    adopted = best != current and _avg(best_test) >= _avg(cur_test) + EXIT_MIN_EDGE
+    return {"best": best, "best_train": best_train, "cur_train": _avg(sim(train, current)),
+            "cur_test": cur_test, "best_test": best_test, "adopted": adopted,
+            "n_train": len(train), "n_test": len(test)}
+
+
 def run_exits(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | None = None,
               now: float | None = None) -> dict:
-    """Pick sell settings on older trades' real paths; adopt only if they win on newer ones."""
-    import dataclasses
+    """Pick sell settings on older trades' real paths; adopt only if they win on newer ones. Two passes:
+    the global settings (on trades whose call type has no settings of its own), then each call type in
+    EXIT_CATEGORIES with at least EXIT_MIN_TRADES trades. A call type's set is adopted only if it beats the
+    settings that type sells by now (its own, else the global ones) on its newer trades."""
+    from .tracker import exits_for
     now = now or time.time()
     trades = paths(calls, decision_rows)
     head = f"# Sell-rule learn run {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}\n\n"
@@ -222,36 +279,62 @@ def run_exits(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | 
         text = head + (f"Only {len(trades)} closed calls have a recorded price path so far (recorded every 10s "
                        f"since 0.31); sell rules are learned from {EXIT_MIN_TRADES}.")
         _save(folder, now, text, "sell")
-        return {"adopted": False, "report": text, "samples": len(trades)}
-    cut = int(len(trades) * TRAIN_SHARE)
-    train, test = trades[:cut], trades[cut:]
+        return {"adopted": False, "report": text, "samples": len(trades), "category_changes": {},
+                "exit_by_category": None}
+    cat_of = {c["called_at"]: c.get("category", "") for c in calls}
+    for tr in trades:
+        tr["category"] = cat_of.get(tr["t"], "")
+    own = dict(cfg.exit_by_category or {})
     current = {k: getattr(cfg, k) for k in EXIT_KEYS}
-    tried = []
-    for vals in itertools.product(*EXIT_GRID.values()):
-        cand = dict(zip(EXIT_KEYS, vals))
-        tried.append((cand, _avg(replay(train, dataclasses.replace(cfg, **cand)))))
-    best, best_train = max(tried, key=lambda x: x[1])
-    cur_train = _avg(replay(train, cfg))
-    cur_test, best_test = replay(test, cfg), replay(test, dataclasses.replace(cfg, **best))
-    adopted = best != current and _avg(best_test) >= _avg(cur_test) + EXIT_MIN_EDGE
-    gave_back = sorted(trades, key=lambda x: x["actual"] - x["peak"])[:5]
     lines = [head.rstrip(), "",
-             f"{len(trades)} closed calls with their real price path. Picked on the older {len(train)}, judged on "
-             f"the newer {len(test)}. Same selling code as live, costs included.", "",
-             "Biggest give-backs (best gain on the way vs what was banked):"]
-    lines += [f"  {x['symbol'][:14]:14} peak {x['peak']:+.0f}% -> banked {x['actual']:+.0f}%" for x in gave_back]
-    lines += ["", f"Current sell rules ({_desc_exits(current)}): older {cur_train:+.1f}% avg, newer {_avg(cur_test):+.1f}% avg",
-              f"Best on the older trades ({_desc_exits(best)}): older {best_train:+.1f}% avg, newer {_avg(best_test):+.1f}% avg", ""]
-    if adopted:
-        lines.append(f"ADOPTED: +{_avg(best_test) - _avg(cur_test):.1f} points a trade on trades it was not chosen on. "
-                     "Undo in Health if you disagree.")
+             f"{len(trades)} closed calls with their real price path. Same selling code as live, costs included.", ""]
+    glob = [t for t in trades if t["category"] not in own]
+    adopted, best, s = False, None, None
+    if len(glob) >= EXIT_MIN_TRADES:
+        s = _exit_search(glob, cfg, current, None)
+        best, adopted = s["best"], s["adopted"]
+        lines += [f"Global sell rules, on the {len(glob)} trades that use them. Picked on the older {s['n_train']}, "
+                  f"judged on the newer {s['n_test']}.", "",
+                  "Biggest give-backs (best gain on the way vs what was banked):"]
+        gave_back = sorted(trades, key=lambda x: x["actual"] - x["peak"])[:5]
+        lines += [f"  {x['symbol'][:14]:14} peak {x['peak']:+.0f}% -> banked {x['actual']:+.0f}%" for x in gave_back]
+        lines += ["", f"Current sell rules ({_desc_exits(current)}): older {s['cur_train']:+.1f}% avg, newer {_avg(s['cur_test']):+.1f}% avg",
+                  f"Best on the older trades ({_desc_exits(best)}): older {s['best_train']:+.1f}% avg, newer {_avg(s['best_test']):+.1f}% avg", ""]
+        if adopted:
+            lines.append(f"ADOPTED: +{_avg(s['best_test']) - _avg(s['cur_test']):.1f} points a trade on trades it was not chosen on. "
+                         "Undo in Health if you disagree.")
+        else:
+            lines.append(f"Kept the current sell rules: the best set did not add {EXIT_MIN_EDGE:g}+ points on newer trades.")
+        lines.append("")
     else:
-        lines.append(f"Kept the current sell rules: the best set did not add {EXIT_MIN_EDGE:g}+ points on newer trades.")
+        lines += [f"Global sell rules: only {len(glob)} trades use them so far; they are learned from {EXIT_MIN_TRADES}.", ""]
+    category_changes, cat_lines = {}, []
+    for cat in EXIT_CATEGORIES:
+        ct = [t for t in trades if t["category"] == cat]
+        if len(ct) < EXIT_MIN_TRADES:
+            cat_lines.append(f"  {cat}: {len(ct)} closed trades with a path; learned from {EXIT_MIN_TRADES}.")
+            continue
+        cur = {k: getattr(exits_for(cfg, cat), k) for k in EXIT_KEYS}
+        cs = _exit_search(ct, cfg, cur, cat)
+        cat_lines.append(f"  {cat} ({len(ct)} trades). Now ({_desc_exits(cur)}): newer {_avg(cs['cur_test']):+.1f}% avg. "
+                         f"Best on the older trades ({_desc_exits(cs['best'])}): newer {_avg(cs['best_test']):+.1f}% avg"
+                         + ("  ADOPTED." if cs["adopted"] else "  Kept the current rules."))
+        if cs["adopted"]:
+            category_changes[cat] = {"exits": cs["best"], "prev": cur, "describe": _desc_exits(cs["best"]),
+                                     "best_test": round(_avg(cs["best_test"]), 2),
+                                     "current_test": round(_avg(cs["cur_test"]), 2)}
+    if cat_lines:
+        lines += ["Per call type (picked on the older trades, judged on the newer):"] + cat_lines + [""]
+    new_own = None
+    if category_changes:
+        new_own = {**own, **{cat: c["exits"] for cat, c in category_changes.items()}}
     text = "\n".join(lines)
     _save(folder, now, text, "sell")
     return {"adopted": adopted, "exits": best, "prev": current, "report": text, "samples": len(trades),
-            "best_test": round(_avg(best_test), 2), "current_test": round(_avg(cur_test), 2), "describe": _desc_exits(best)}
-
+            "best_test": round(_avg(s["best_test"]), 2) if s else None,
+            "current_test": round(_avg(s["cur_test"]), 2) if s else None,
+            "describe": _desc_exits(best) if best else "", "category_changes": category_changes,
+            "exit_by_category": new_own, "prev_exit_by_category": own}
 
 def _desc_exits(e: dict) -> str:
     text = (f"lock {e['lock_share']:.0%} of the best gain once up {e['lock_after_pct']:g}%, "
@@ -376,7 +459,7 @@ def describe_weights(w: dict) -> str:
 
 
 def run_weights(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | None = None,
-                now: float | None = None) -> dict:
+                now: float | None = None, solo: dict | None = None) -> dict:
     """Try weight sets for the specialists on the OLDER closed calls, judged on the NEWER ones, the same
     way run() judges buy filters. Adopted only if it beats the current weights by MIN_EDGE on newer calls
     with at least MIN_KEPT left. Weights can only drop calls (a call that was not made cannot be added)."""
@@ -414,6 +497,17 @@ def run_weights(calls: list[dict], decision_rows: list[dict], cfg, folder: Path 
              f"Best weights on the older calls ({describe_weights(_norm(best))}):",
              f"  older: kept {best_train['kept']}/{best_train['of']}, {best_train['avg']:+.1f}% avg, {best_train['win']:.0f}% won",
              f"  newer: kept {best_test['kept']}/{best_test['of']}, {best_test['avg']:+.1f}% avg, {best_test['win']:.0f}% won", ""]
+    if solo:   # the live solo books: each specialist alone. Information only, the adoption rule below is unchanged.
+        lines.append("Solo specialists, live books (information only, not used for the decision below):")
+        for name, v in solo.items():
+            if v.get("trades"):
+                avg = v.get("avg_per_trade_usd") or 0.0
+                won = v.get("win_rate_pct")
+                lines.append(f"  {name}: {v['trades']} closed, {avg:+.2f} $ a trade, "
+                             f"{'n/a' if won is None else f'{won:.0f}%'} won")
+        if not any(v.get("trades") for v in solo.values()):
+            lines.append("  none closed yet")
+        lines.append("")
     if adopted:
         lines.append(f"ADOPTED: on calls it was not chosen on it beat the current weights by "
                      f"{best_test['avg'] - cur_test['avg']:.1f} points. Undo in Health if you disagree.")
@@ -423,7 +517,99 @@ def run_weights(calls: list[dict], decision_rows: list[dict], cfg, folder: Path 
     _save(folder, now, text, "weights")
     return {"adopted": adopted, "weights": _norm(best) if adopted else None, "prev": current,
             "report": text, "best_test": best_test, "current_test": cur_test, "all_test": {"avg": all_test},
-            "samples": len(rows), "describe": describe_weights(_norm(best))}
+            "samples": len(rows), "describe": describe_weights(_norm(best)), "solo": solo or {}}
+
+
+# ---------------- learning the call line per market mood ----------------
+MOOD_STEPS = (0, 5, 10)                       # points added to a call's line in one mood band
+MOOD_BANDS = ("risk-on", "normal", "risk-off")   # mood.py labels
+
+
+def mood_rows(calls: list[dict], decision_rows: list[dict]) -> list[dict]:
+    """Closed calls with the market mood logged when they were made (eval lines carry 'mood' from 0.39)."""
+    reads: dict[str, list[dict]] = {}
+    for r in decision_rows:
+        if r.get("kind") == "eval" and r.get("level") and r.get("mood"):
+            reads.setdefault(r["addr"], []).append(r)
+    out = []
+    for c in calls:
+        if c["status"] == "open" or c["category"] in ("MY BAG", "SWING", "CELEB") or c["result_pct"] is None:
+            continue
+        near = [r for r in reads.get(c["address"], []) if abs(r["t"] - c["called_at"]) <= 180]
+        if not near:
+            continue
+        r = min(near, key=lambda r: abs(r["t"] - c["called_at"]))
+        out.append({"t": c["called_at"], "result": c["result_pct"], "category": c["category"],
+                    "score": c["score"], "mood": r["mood"]})
+    return sorted(out, key=lambda x: x["t"])
+
+
+def judge_mood(rows: list[dict], offsets: dict, cfg) -> dict:
+    """The calls that still reach their line when each mood band adds its offset to the line."""
+    kept = [x["result"] for x in rows if x["score"] >= _line(x["category"], cfg) + offsets.get(x["mood"], 0)]
+    return {"kept": len(kept), "of": len(rows), "avg": round(_avg(kept), 2),
+            "win": round(100 * sum(1 for k in kept if k > 0) / len(kept), 1) if kept else 0.0}
+
+
+def _nonzero(d: dict) -> dict:
+    return {k: v for k, v in d.items() if v}
+
+
+def describe_mood(offsets: dict) -> str:
+    parts = [f"{band} calls need {v:g} points more to be called" for band, v in offsets.items() if v]
+    return "; ".join(parts) or "no mood change"
+
+
+def run_mood(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | None = None,
+             now: float | None = None) -> dict:
+    """Try a call-line offset per market-mood band on the OLDER calls made in that mood, judged on the NEWER
+    ones the same way run() judges filters. Offsets only raise the line, so they can only drop calls. Adopted
+    only if it beats the current offsets by MIN_EDGE on newer calls with at least MIN_KEPT left."""
+    now = now or time.time()
+    head = f"# Mood learn run {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}\n\n"
+    rows = mood_rows(calls, decision_rows)
+    if len(rows) < MIN_SAMPLES:
+        text = head + (f"Only {len(rows)} closed calls have the market mood logged so far; "
+                       f"mood offsets are learned from {MIN_SAMPLES}.")
+        _save(folder, now, text, "mood")
+        return {"adopted": False, "report": text, "samples": len(rows)}
+    cut = int(len(rows) * TRAIN_SHARE)
+    train, test = rows[:cut], rows[cut:]
+    current = {b: int((cfg.mood_offsets or {}).get(b, 0) or 0) for b in MOOD_BANDS}
+    tried = []
+    for vals in itertools.product(MOOD_STEPS, repeat=len(MOOD_BANDS)):
+        cand = dict(zip(MOOD_BANDS, vals))
+        st = judge_mood(train, cand, cfg)
+        if st["kept"] >= max(MIN_KEPT, int(0.25 * len(train))):
+            tried.append((cand, st))
+    all_test = _avg([x["result"] for x in test])
+    cur_test = judge_mood(test, current, cfg)
+    if tried:
+        best, best_train = max(tried, key=lambda x: (x[1]["avg"], x[1]["kept"]))
+    else:
+        best, best_train = current, judge_mood(train, current, cfg)
+    best_test = judge_mood(test, best, cfg)
+    adopted = (_nonzero(best) != _nonzero(current) and best_test["kept"] >= MIN_KEPT
+               and best_test["avg"] >= max(all_test, cur_test["avg"]) + MIN_EDGE)
+    counts = ", ".join(f"{b} {sum(1 for x in rows if x['mood'] == b)}" for b in MOOD_BANDS)
+    lines = [head.rstrip(), "",
+             f"{len(rows)} closed calls with the market mood logged ({counts}). Picked on the older {len(train)}, "
+             f"judged on the newer {len(test)}.", "",
+             f"All calls: newer {all_test:+.1f}% avg.",
+             f"Current offsets ({describe_mood(current)}): newer {cur_test['avg']:+.1f}% avg on {cur_test['kept']} calls.",
+             f"Best offsets on the older calls ({describe_mood(best)}):",
+             f"  older: kept {best_train['kept']}/{best_train['of']}, {best_train['avg']:+.1f}% avg, {best_train['win']:.0f}% won",
+             f"  newer: kept {best_test['kept']}/{best_test['of']}, {best_test['avg']:+.1f}% avg, {best_test['win']:.0f}% won", ""]
+    if adopted:
+        lines.append(f"ADOPTED: on calls it was not chosen on it beat the current offsets by "
+                     f"{best_test['avg'] - cur_test['avg']:.1f} points. Undo in Health if you disagree.")
+    else:
+        lines.append(f"Kept the current offsets: the best set did not add {MIN_EDGE:g}+ points on {MIN_KEPT}+ newer calls.")
+    text = "\n".join(lines)
+    _save(folder, now, text, "mood")
+    return {"adopted": adopted, "offsets": _nonzero(best) if adopted else None, "prev": dict(cfg.mood_offsets or {}),
+            "report": text, "best_test": best_test, "current_test": cur_test, "all_test": {"avg": all_test},
+            "samples": len(rows), "describe": describe_mood(best)}
 
 
 # ---------------- backtest after every training ----------------

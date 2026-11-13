@@ -511,6 +511,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
   <div class="tabs" id="modeSwitch" title="Paper: the app trades every signal on paper, nothing goes to your phone. Real: signals come to you to trade; paper pauses.">
     <button data-mode="paper">Paper</button><button data-mode="real">Real</button></div>
   <span id="status">starting…</span>
+  <span class="chip" id="moodChip" style="display:none" title="Market mood: how friendly the market is to new coins right now (rug rate and runs in the last hour). Calls need a higher score in a risk-off market once the bot has learned that."></span>
   <button id="updBtn" class="pill upd" type="button" style="display:none"></button>
   <span class="spacer"></span>
   <span id="msg"></span>
@@ -571,6 +572,11 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
     <h3 style="padding:0 0 6px">Sims</h3>
     <div class="m" id="simNote" style="font-size:11px;margin-bottom:8px"></div>
     <table class="trades"><thead><tr><th>#</th><th>Sim</th><th>Trades</th><th>Profit</th><th>Profit % of staked</th><th>Win rate</th><th>Avg / trade</th><th>Peak money</th><th>Max drawdown</th></tr></thead><tbody id="simRows"></tbody></table>
+  </div>
+  <div id="soloBox" style="display:none">
+    <h3 style="padding:8px 0 6px">Each specialist alone</h3>
+    <div class="m" id="soloNote" style="font-size:11px;margin-bottom:8px"></div>
+    <table class="trades"><thead><tr><th>Specialist</th><th>Trades</th><th>Profit</th><th>Win rate</th><th>Avg / trade</th><th>Max drawdown</th></tr></thead><tbody id="soloRows"></tbody></table>
   </div>
   <div class="periods" id="paperCards"></div>
   <div class="charts"><div><h3>Paper balance</h3><svg id="paperChart" viewBox="0 0 1000 170" preserveAspectRatio="none"></svg></div>
@@ -1088,6 +1094,7 @@ function render(s) {
   const stale = s.updated && Date.now()/1000 - s.updated > 120;
   $("status").className = stale ? "stale" : "";
   $("status").textContent = !s.updated ? "First scan running…" : (stale ? "No update for " + ago(s.updated).replace(" ago", "") + " — check your connection · " : "Updated " + ago(s.updated) + " · ") + "watching " + s.watching + " coins";
+  if (s.mood && s.mood.label) { const mc = $("moodChip"); mc.style.display = ""; mc.textContent = "Market: " + s.mood.label; mc.className = "chip" + (s.mood.label === "risk-off" ? " on" : ""); }
   const stats = $("stats"); stats.replaceChildren(statChip("ALL SIGNALS", s.stats.all));
   for (const [k, v] of Object.entries(s.stats.by_type)) stats.append(statChip(k, v));
   if (s.stats.by_risk.high_risk) stats.append(statChip("HIGH RISK", s.stats.by_risk.high_risk));
@@ -1375,7 +1382,7 @@ async function loadPaper() {
   $("paperCards").style.display = unl ? "none" : "";
   $("unlBox").style.display = unl ? "" : "none";
   if (unl && U) renderUnlimited(U, cfg);
-  loadSims();
+  loadSims(); loadSolo();
   const cards = $("paperCards"); cards.replaceChildren();
   const box = (label, big, c, small) => { const d = el("div", "period"); d.append(el("b", "", label), el("span", "big " + (c || ""), big)); if (small) d.append(el("small", "", small)); cards.append(d); };
   box("Paper balance", usd(r.equity_usd), cls(r.equity_usd - r.start_usd), "cash " + usd(r.cash_usd) + " · " + r.open.length + " open");
@@ -1433,6 +1440,21 @@ $("paperReset").onclick = async () => {
   if (v === null) return;
   try { await post("/api/paper/reset", {start_usd: Number(v)}); loadPaper(); say("Paper account reset."); } catch (e) { say(e.message); }
 };
+async function loadSolo() {
+  let r; try { r = await (await fetch("/api/solo", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
+  const rows = r.specialists || [], body = $("soloRows"); body.replaceChildren();
+  $("soloBox").style.display = rows.length ? "" : "none";
+  $("soloNote").textContent = "Each voting specialist trades alone on paper: a coin is bought when that specialist's own vote clears the call line and the safety check does not veto. Same $" + (r.stake_usd || 25) + " stake, fees and exits as the replay lab. Evidence only.";
+  for (const x of rows) {
+    const tr = el("tr");
+    const na = v => v == null ? "—" : v;
+    tr.append(el("td", "", x.label), el("td", "", x.trades + (x.open ? " (+" + x.open + " open)" : "")),
+      el("td", "", x.trades ? usd(x.profit_usd) : "—"), el("td", "", x.win_rate_pct == null ? "—" : x.win_rate_pct + "%"),
+      el("td", "", x.avg_per_trade_usd == null ? "—" : usd(x.avg_per_trade_usd)), el("td", "", x.trades ? usd(-x.max_drawdown_usd) : "—"));
+    if (x.note) tr.title = x.note;
+    body.append(tr);
+  }
+}
 async function loadSims() {
   let r; try { r = await (await fetch("/api/sims", {headers: {"X-Token": TOKEN}})).json(); } catch (e) { return; }
   const rows = r.sims || [], body = $("simRows"); body.replaceChildren();

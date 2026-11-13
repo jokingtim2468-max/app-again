@@ -66,7 +66,7 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
             if self.path == "/api/backtests" and self._authed():
                 folder = monitor.data_dir / "reports"
                 kinds = {"model": "coin model", "autotune": "swing","learn": "which calls", "sell": "when to sell", "misses": "missed coins",
-                         "check": "backtest after training"}
+                         "check": "backtest after training", "replay": "replay lab", "mood": "market mood"}
                 files = sorted([f for k in kinds for f in folder.glob(f"{k}-*.md")],
                                key=lambda f: (f.stem.split("-", 1)[1], f.stem), reverse=True)[:30]
                 runs = [{"date": f.stem.split("-", 1)[1] + " · " + kinds[f.stem.split("-", 1)[0]],
@@ -90,6 +90,8 @@ def make_server(monitor: Monitor, port: int) -> ThreadingHTTPServer:
                 return self._send(200, monitor.paper.report())
             if self.path == "/api/sims" and self._authed():
                 return self._send(200, {"sims": monitor.sims.view})   # ranked by profit, built each scan
+            if self.path == "/api/solo" and self._authed():
+                return self._send(200, monitor.solo.view)   # each voting specialist alone, built each scan
             if self.path == "/api/pnl" and self._authed():
                 return self._send(200, monitor.book.report())
             if self.path == "/api/journal" and self._authed():

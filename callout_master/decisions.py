@@ -69,7 +69,7 @@ class DecisionLog:
         self.write("skip", now, addr=addr, reason=reason, **fields)
 
     def scored(self, chain: str, addr: str, sym: str, ev, level: str, snap: dict, how: list[str], now: float,
-               holders: int | None = None) -> None:
+               holders: int | None = None, mood: str | None = None) -> None:
         votes = getattr(ev, "votes", None) or None   # specialist votes (specialists on only)
         verdict = (int(ev.score // 10), ev.rejected.split(" ")[0] if ev.rejected else "", bool(level))
         if self.last_eval.get(addr) != verdict:
@@ -80,7 +80,7 @@ class DecisionLog:
                        **{k: round(snap[k], 4) if isinstance(snap[k], float) else snap[k]
                           for k in ("mcap", "liq", "age_h", "c5", "c1h", "c6h", "v1h")},
                        buyers_5m=snap.get("b5"), sellers_5m=snap.get("s5"),
-                       buyers_1h=snap.get("b1h"), sellers_1h=snap.get("s1h"), holders=holders,
+                       buyers_1h=snap.get("b1h"), sellers_1h=snap.get("s1h"), holders=holders, mood=mood,
                        votes=votes, vote_adj=getattr(ev, "vote_adj", 0.0) if votes else None,
                        safety=getattr(ev, "safety", "ok") if votes else None,
                        bundle_share=getattr(ev, "bundle_share", None), sniper_share=getattr(ev, "sniper_share", None),

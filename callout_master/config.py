@@ -255,6 +255,13 @@ class Config:
     # transactions) while the call is in profit. None = off. Learned on real trades (learn.py), never
     # set by hand: it is only adopted when it wins on the newer trades.
     exit_on_sellers_ratio: float | None = None
+    # Sell rules per call type, learned from real paths (learn.run_exits): {"LAUNCH": {lock_after_pct,
+    # lock_share, trail_drop_pct, stop_loss_pct, exit_on_sellers_ratio}}. A category not listed sells by
+    # the global rules above. Empty = the global rules for every call.
+    exit_by_category: dict = field(default_factory=dict)
+    # Market mood (mood.py): call-line offsets per mood band, {"risk-off": 5, ...}, learned in
+    # learn.run_mood. Empty = no effect. Only ever raises the line.
+    mood_offsets: dict = field(default_factory=dict)
     round_trip_cost_pct: float = 3.0  # fees + slippage assumed per trade
 
     # Alert channels (leave blank to disable)

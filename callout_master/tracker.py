@@ -7,6 +7,7 @@ risking anything real.
 """
 from __future__ import annotations
 
+import dataclasses
 import sqlite3
 import time
 from pathlib import Path
@@ -65,6 +66,18 @@ def sellers_outnumber(cfg: Config, pop: dict | None, pct: float) -> bool:
     if buys is None or sells is None or buys + sells <= 0:
         return False
     return sells > ratio * buys
+
+
+# The sell settings that can differ per call type (learn.run_exits learns them per category).
+CATEGORY_EXIT_KEYS = ("lock_after_pct", "lock_share", "trail_drop_pct", "stop_loss_pct", "exit_on_sellers_ratio")
+
+
+def exits_for(cfg, category: str):
+    """cfg with this call category's own sell settings on top; cfg itself when the category has none."""
+    own = (getattr(cfg, "exit_by_category", None) or {}).get(category)
+    if not own:
+        return cfg
+    return dataclasses.replace(cfg, **{k: v for k, v in own.items() if k in CATEGORY_EXIT_KEYS})
 
 
 def _summarise(rows) -> dict:
@@ -140,6 +153,7 @@ class Tracker:
             "SELECT * FROM callouts WHERE chain=? AND address=? AND status='open'", (chain, address)
         ).fetchall()
         for row in rows:
+            rc = exits_for(cfg, row["category"])   # this call type's own sell settings (else the global ones)
             last = price if price and price > 0 else row["last_price"]
             pct = (last / row["entry_price"] - 1) * 100
             peak = max(row["peak_price"], last)
@@ -154,7 +168,7 @@ class Tracker:
                 remaining -= share
                 done += 1
                 new_trims.append((share, pct))
-            stop = max(cfg.stop_loss_pct, 0.0) if done and cfg.breakeven_after_trim else cfg.stop_loss_pct
+            stop = max(rc.stop_loss_pct, 0.0) if done and cfg.breakeven_after_trim else rc.stop_loss_pct
             status = "open"
             if remaining <= 1e-9:
                 status = "tp"
@@ -162,15 +176,15 @@ class Tracker:
                 status, pct = "tp", cfg.take_profit_pct
             elif pct <= stop:
                 status = "sl"  # keep the real pct: gaps through the stop are real losses
-            elif peak_pct >= getattr(cfg, "lock_after_pct", 1e9) and pct <= peak_pct * getattr(cfg, "lock_share", 0):
+            elif peak_pct >= getattr(rc, "lock_after_pct", 1e9) and pct <= peak_pct * getattr(rc, "lock_share", 0):
                 status = "trail"  # profit lock: a big winner never gives back more than half its gain
-            elif peak_pct >= cfg.trail_arm_pct and last <= peak * (1 - cfg.trail_drop_pct / 100):
+            elif peak_pct >= cfg.trail_arm_pct and last <= peak * (1 - rc.trail_drop_pct / 100):
                 status = "trail"
             elif dev_sold:
                 status = "dev"
             elif force_sell:
                 status = "safety"
-            elif sellers_outnumber(cfg, pop, pct):
+            elif sellers_outnumber(rc, pop, pct):
                 status = "sellers"   # in profit and the sellers have taken over: take the rest
             elif now - row["called_at"] >= cfg.track_hours * 3600:
                 status = "expired"

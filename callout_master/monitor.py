@@ -26,6 +26,8 @@ from .traders import TraderBook, parse as trader_parse
 from .twitter import XFeed
 from .vip import VipWatch
 from .sims import SimBank
+from .mood import Mood, offset as mood_offset
+from .solo import SoloBank
 
 
 # Calls that never take or wait for the one-coin focus: your own bags, swing trades, whale coins.
@@ -69,6 +71,9 @@ class Monitor:
         self.x = xfeed or XFeed(cfg)
         self.vip = VipWatch(started=time.time())   # VIP tweet alarm (vip.py)
         self.sims = SimBank(cfg, data_dir)          # ten paper sims beside the live book (sims.py)
+        self.mood = Mood()                          # market mood from the 1h moves of coins fetched each poll (mood.py)
+        self.mood_now = self.mood.view()
+        self.solo = SoloBank(cfg, data_dir)         # what each voting specialist earns alone (solo.py)
         self.tg = tgfeed or TelegramFeed(cfg)
         self.watch: dict[tuple[str, str], float] = {}       # token -> watch-until time
         self.tags: dict[tuple[str, str], set[str]] = {}     # token -> how we found it
@@ -290,14 +295,21 @@ class Monitor:
         open_tokens = set(self.tracker.open_tokens())
         shadow_open = set(self.shadow.open_tokens())
         sim_open = self.sims.open_tokens()
+        solo_open = self.solo.open_tokens()
         self.sims.prepare(cfg)
         radar, quotes, pairs_seen = [], {}, {}
 
         by_chain: dict[str, list[str]] = {}
-        for chain, addr in set(self.watch) | open_tokens | shadow_open | sim_open:
+        for chain, addr in set(self.watch) | open_tokens | shadow_open | sim_open | solo_open:
             by_chain.setdefault(chain, []).append(addr)
 
         prices = self._parallel({c: (lambda c=c, a=a: self.src.fetch_pairs(c, a)) for c, a in by_chain.items()})
+        changes = []   # market mood: the 1h move of every coin fetched this poll
+        for chain_pairs in prices.values():
+            for p in (chain_pairs or {}).values():
+                if p:
+                    changes.append(signals.snapshot(p)["c1h"])
+        self.mood_now = self.mood.observe(changes, now)
         for chain, addrs in by_chain.items():
             pairs = prices.get(chain) or {}
             for addr in addrs:
@@ -316,6 +328,8 @@ class Monitor:
                     self.shadow.step(chain, addr, snap and snap["price"], cfg, now)   # silent: no alerts
                 if key in sim_open:
                     self._sims_settle(chain, addr, snap, now)   # sims exit on their own settings, silently
+                if key in solo_open:
+                    self._solo_settle(chain, addr, snap, cfg, now)   # solo books exit on the live settings, silently
                 if key not in self.watch:
                     continue
                 if not pair:
@@ -375,15 +389,22 @@ class Monitor:
                                              score=round(ev.score, 1), filters=cfg.entry_filters)
                         level = ""   # a learned filter says calls like this one have been losing
                         shadow = "filtered"
+                off = mood_offset(cfg.mood_offsets, self.mood_now.get("label"))
+                if level and off:   # learned per mood band (learn.run_mood): a risky market needs a higher score
+                    from .learn import _line as call_line
+                    if ev.score < call_line(ev.category, cfg) + off:
+                        self.decisions.skip(addr, f"market {self.mood_now.get('label')}: call line +{off:g}", now)
+                        level = ""
                 if shadow and not self.shadow.last_callout(chain, addr) and snap["price"] > 0:
                     self.shadow.record(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), pair.get("url", ""),
                                        ev.score, snap["price"], now, ev.category, ev.risky, callers=["shadow:" + shadow])
                     self._watch(chain, addr, cfg.track_hours * 3600, "shadow", now)
 
                 self._remember_votes(addr, ev)
+                self._solo_decide(chain, addr, pair, snap, ev, fresh=fresh, now=now)
                 holders = (self.rug.get(addr) or {}).get("totalHolders") if chain == "solana" else None
                 self.decisions.scored(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), ev, level, snap,
-                                      sorted(self.tags.get(key, ())), now, holders=holders)
+                                      sorted(self.tags.get(key, ())), now, holders=holders, mood=self.mood_now.get("label"))
                 if not level and not ev.rejected:
                     self.decisions.skip(addr, f"score under the call line ({cfg.callout_score:g})", now)
                 if ev.rejected and key in self.launch_since:
@@ -431,6 +452,7 @@ class Monitor:
         self.paper.mark(quotes)
         self._paper_fills(now, quotes)
         self._sims_step(quotes, now)
+        self._solo_refresh()
         if now - self.last_paper_snap >= 300:
             self.last_paper_snap = now
             self.paper.snapshot(now)
@@ -446,6 +468,7 @@ class Monitor:
             "traders": self.trader_view(),
             "focus": (lambda r: dict(r) if r else None)(self.focus_call()),
             "update": dict(self.updates.state),
+            "mood": dict(self.mood_now),
             "terminal_url": cfg.terminal_url,
             "plan": {"take_profit_pct": cfg.take_profit_pct, "stop_loss_pct": cfg.stop_loss_pct,
                      "track_hours": cfg.track_hours},
@@ -646,7 +669,7 @@ class Monitor:
                 if do_swing:
                     self._smart_step(now)   # smart-wallet list: refreshed once a day, before the weights are learned
                 # Learn how much each specialist counts, from the votes logged on the closed calls.
-                wr = learn.run_weights(calls, rows14, self.cfg, self.data_dir)
+                wr = learn.run_weights(calls, rows14, self.cfg, self.data_dir, solo=self.solo.view["by_name"])
                 self.decisions.write("learn_weights", adopted=wr["adopted"], weights=wr.get("weights"), samples=wr.get("samples"))
                 if wr["adopted"]:
                     prev_all["specialist_weights"] = dict(self.cfg.specialist_weights)
@@ -655,8 +678,30 @@ class Monitor:
                     bt, ct = wr["best_test"], wr["current_test"]
                     self._say(f"🧠 LEARNED (weights): specialist votes now count as {wr['describe']}. On {bt['kept']} newer "
                               f"calls it kept: {bt['avg']:+.1f}% avg vs {ct['avg']:+.1f}% with the old weights. Undo in Health.")
-                # Backtest the whole bot after every training: old vs new settings together.
-                v = learn.verify(calls, rows14, before, self.cfg, self.data_dir)
+                # Learn the call line per market mood, from the mood logged on the closed calls.
+                mr = learn.run_mood(calls, rows14, self.cfg, self.data_dir)
+                self.decisions.write("learn_mood", adopted=mr["adopted"], offsets=mr.get("offsets"), samples=mr.get("samples"))
+                if mr["adopted"]:
+                    prev_all["mood_offsets"] = dict(self.cfg.mood_offsets or {})
+                    self.cfg.mood_offsets = mr["offsets"]
+                    self.cfg.save(self.data_dir)
+                    bt, ct = mr["best_test"], mr["current_test"]
+                    self._say(f"🧠 LEARNED (mood): {mr['describe']}. On {bt['kept']} newer calls it kept: "
+                              f"{bt['avg']:+.1f}% avg vs {ct['avg']:+.1f}% with the old offsets. Undo in Health.")
+                # Learn sell rules per call type (LAUNCH, MIGRATED, NEW PAIR): adopted per type, same guard.
+                if er.get("exit_by_category"):
+                    prev_all["exit_by_category"] = dict(er["prev_exit_by_category"])
+                    self.cfg.exit_by_category = er["exit_by_category"]
+                    self.cfg.save(self.data_dir)
+                    for cat, c in er["category_changes"].items():
+                        self._say(f"🧠 LEARNED (selling, {cat}): {c['describe']}. On newer {cat} trades it was not chosen on: "
+                                  f"{c['best_test']:+.1f}% a trade vs {c['current_test']:+.1f}%. Undo in Health.")
+                # Backtest the whole bot after every training: old vs new settings together. verify() replays the
+                # sell rules without the per-type sets and does not apply mood offsets yet, so those two are judged
+                # by their own learners and left out of this comparison.
+                checked = dataclasses.replace(self.cfg, exit_by_category=before.exit_by_category,
+                                              mood_offsets=before.mood_offsets)
+                v = learn.verify(calls, rows14, before, checked, self.data_dir)
                 self.decisions.write("check", ok=v["ok"], changed=v["changed"], before=v["before"], after=v["after"])
                 self.autotune_last = {**self.autotune_last, "check": v["report"], "check_ok": v["ok"], "at": time.time()}
                 if not v["ok"]:
@@ -1205,6 +1250,36 @@ class Monitor:
         except Exception:
             diagnostics.log.exception("paper sims could not settle %s", addr)
 
+    # ---------------- solo specialist books ----------------
+    def _solo_decide(self, chain: str, addr: str, pair: dict, snap: dict, ev, fresh: bool, now: float) -> None:
+        try:
+            self.solo.decide(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), pair.get("url", ""),
+                             ev, snap, fresh, self.cfg, now)
+        except Exception:
+            diagnostics.log.exception("solo books could not decide on %s", addr)
+
+    def _solo_settle(self, chain: str, addr: str, snap: dict | None, cfg, now: float) -> None:
+        try:
+            self.solo.settle(chain, addr, snap, cfg, now)
+        except Exception:
+            diagnostics.log.exception("solo books could not settle %s", addr)
+
+    def _solo_refresh(self) -> None:
+        try:
+            self.solo.refresh_view()
+        except Exception:
+            diagnostics.log.exception("solo books view failed")
+
+    def _replay_new_version(self) -> None:
+        """Once after an update: replay the last 14 days with this version and announce how it compares."""
+        from . import replaylab
+        try:
+            text = replaylab.on_new_version(self.data_dir, self.cfg, __version__)
+            if text:
+                self._say(text)
+        except Exception:
+            diagnostics.log.exception("replay after the update failed")
+
     def _sims_step(self, quotes: dict, now: float) -> None:
         try:
             self.sims.pay(quotes, now)
@@ -1301,6 +1376,7 @@ class Monitor:
     def run_forever(self) -> None:
         log = diagnostics.log
         log.info("engine %s started, mode %s, watching %s", __version__, self.cfg.mode, ", ".join(self.cfg.chains))
+        threading.Thread(target=self._replay_new_version, daemon=True, name="replay").start()
         while not self.stop.is_set():
             started = time.time()
             try:

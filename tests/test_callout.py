@@ -3541,5 +3541,381 @@ class OnChainSignalsTests(unittest.TestCase):
         self.assertLess(per_coin_ms, 1.0, f"{per_coin_ms:.4f} ms per coin")
 
 
+class ReplayLabTests(unittest.TestCase):
+    """Replay lab (replaylab.py), the live solo books (solo.py), the once-per-update replay, /api/solo and the
+    solo information given to the specialist-weights learner (learn.run_weights)."""
+    NOW = 1_800_000_000.0
+
+    @staticmethod
+    def read(addr="A1", t=0.0, price=1.0, votes=None, adj=0.0, cat="ESTABLISHED", **over):
+        """One logged eval line, as decisions.scored writes it."""
+        if votes is None:
+            votes = {"order_flow": 80, "chart": 70, "crowd": 60, "coinmodel": None, "smart": None}
+        row = {"t": t, "kind": "eval", "addr": addr, "sym": "X", "cat": cat, "score": 70.0, "level": "CALLOUT",
+               "rejected": "", "price": price, "liq": 60000, "mcap": 500000, "age_h": 3, "c1h": 10,
+               "votes": votes, "vote_adj": adj, "reasons": [], "buyers_1h": 600, "sellers_1h": 350}
+        row.update(over)
+        return row
+
+    @staticmethod
+    def path(addr, t0, prices, step=10):
+        """10-second price rows of an open call, as decisions.pos writes them."""
+        return [{"t": t0 + step * (i + 1), "kind": "pos", "addr": addr, "price": p, "buyers_5m": 90, "sellers_5m": 30}
+                for i, p in enumerate(prices)]
+
+    @staticmethod
+    def write_logs(d, rows):
+        folder = Path(d) / "logs"
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(folder / "decisions-2026-11-13.jsonl", "w", encoding="utf-8") as fh:
+            for r in rows:
+                fh.write(json.dumps(r) + "\n")
+
+    @staticmethod
+    def cfg(**over):
+        return Config(**{"trims": [], "take_profit_pct": 50, "stop_loss_pct": -20, "trail_arm_pct": 60,
+                         "trail_drop_pct": 35, "lock_after_pct": 1000, "track_hours": 1, "paper_sims": [],
+                         "use_rugcheck": False, **over})
+
+    def test_replay_never_reads_a_pos_row_later_than_its_decision(self):
+        from callout_master import replaylab
+        t0 = self.NOW - 3600
+        base = [self.read(t=t0), *self.path("A1", t0, [1.1, 1.3, 1.5])]
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, base)
+            clean = replaylab.run(Path(d), self.cfg(), now=self.NOW)
+        # poison the rows before the decision and after the close: neither may change the trade
+        poisoned = base + [{"t": t0 - 50, "kind": "pos", "addr": "A1", "price": 0.01, "buyers_5m": 0, "sellers_5m": 9},
+                           {"t": t0 + 1000, "kind": "pos", "addr": "A1", "price": 1e-6, "buyers_5m": 0, "sellers_5m": 9}]
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, poisoned)
+            dirty = replaylab.run(Path(d), self.cfg(), now=self.NOW)
+        self.assertEqual(len(clean["trades"]), 1)
+        self.assertEqual(clean["trades"][0]["pnl_usd"], dirty["trades"][0]["pnl_usd"])
+        self.assertEqual(clean["trades"][0]["status"], "tp")
+        for tr in clean["trades"] + dirty["trades"]:
+            self.assertLessEqual(tr["read_until"], tr["decided_at"])   # no row after the close was read
+            self.assertGreater(tr["read_until"], tr["t"] - 1e-6)         # nothing before the decision either
+        self.assertEqual(clean["trades"][0]["decided_at"], t0 + 30)
+
+    def test_an_entry_decision_does_not_use_later_reads(self):
+        from callout_master import replaylab
+        t0 = self.NOW - 3600
+        early = [self.read(t=t0), *self.path("A1", t0, [1.1, 1.3, 1.5])]
+        later = early + [self.read(addr="B2", t=t0 + 600, votes={"order_flow": 99, "chart": 99, "crowd": 99,
+                                                                 "coinmodel": None, "smart": None})]
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, later)
+            full = replaylab.run(Path(d), self.cfg(), now=self.NOW)
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, early)
+            cut = replaylab.run(Path(d), self.cfg(), now=self.NOW)
+        before = [x for x in full["decisions"] if x["t"] <= t0 + 300]
+        self.assertEqual(before, cut["decisions"])
+        self.assertEqual(len(full["decisions"]), 2)
+
+    def test_fees_and_price_impact_are_taken_off_the_dollars(self):
+        from callout_master import replaylab
+        from callout_master.paper import buy_fill, sell_fill
+        t0 = self.NOW - 3600
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, [self.read(t=t0), *self.path("A1", t0, [1.1, 1.3, 1.5])])
+            cfg = self.cfg()
+            res = replaylab.run(Path(d), cfg, now=self.NOW)
+        tr = res["trades"][0]
+        tokens = buy_fill(25.0, 1.0, 60000, cfg)[0]
+        manual = sell_fill(tokens, 1.5, 60000, cfg)[0] - 25.0      # the paper account's own fills
+        self.assertAlmostEqual(tr["pnl_usd"], manual, places=3)
+        frictionless = 25 * 0.5                                    # +50% on $25 with no fees
+        self.assertLess(tr["pnl_usd"], frictionless - 0.5)
+        self.assertGreater(tr["pnl_usd"], 0)
+
+    def test_entries_follow_todays_specialist_weights_and_say_what_was_exact(self):
+        from callout_master import replaylab
+        t0 = self.NOW - 3600
+        votes = {"order_flow": 30, "chart": 40, "crowd": 90, "coinmodel": None, "smart": None}
+        rows = [self.read(t=t0, votes=votes), *self.path("A1", t0, [1.1, 1.3, 1.5]),
+                self.read(addr="OLD", t=t0 + 60, votes={}, adj=None),   # no votes logged: as logged
+                *self.path("OLD", t0 + 60, [1.1, 1.3, 1.5])]
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, rows)
+            default = replaylab.run(Path(d), self.cfg(), now=self.NOW)
+            heavy = replaylab.run(Path(d), self.cfg(specialist_weights={"order_flow": 1, "chart": 1, "crowd": 3,
+                                                                       "coinmodel": 1, "smart": 1}), now=self.NOW)
+        self.assertEqual([t["addr"] for t in default["trades"] if t["book"] == "bot"], ["OLD"])   # score 70 as logged
+        self.assertEqual([t["addr"] for t in heavy["trades"] if t["book"] == "bot"], ["A1", "OLD"])
+        self.assertEqual(heavy["counts"]["exact"], 1)
+        self.assertEqual(heavy["counts"]["as_logged"], 1)
+        self.assertIn("replayed exactly", heavy["report"])
+
+    def test_solo_books_open_only_when_that_specialist_alone_passes(self):
+        from callout_master import signals
+        from callout_master.solo import SoloBank
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            cfg = self.cfg(callout_score=65)
+            bank = SoloBank(cfg, Path(d))
+            ev = signals.Evaluation(score=70, category="ESTABLISHED")
+            ev.votes = {"order_flow": 80, "chart": 40, "crowd": 65, "coinmodel": None, "smart": None}
+            snap = {"price": 1.0, "liq": 60000, "b5": 90, "s5": 30, "mcap": 500000}
+            bank.decide("solana", "A1", "X", "", ev, snap, False, cfg, self.NOW)
+            opened = {n: len(b.tracker.open_rows()) for n, b in bank.books.items()}
+            self.assertEqual(opened, {"order_flow": 1, "chart": 0, "crowd": 1, "coinmodel": 0, "smart": 0})
+            vetoed = signals.Evaluation(score=0, rejected="safety: insiders hold 60%", category="ESTABLISHED")
+            vetoed.votes = {"order_flow": 99, "chart": 99, "crowd": 99, "coinmodel": None, "smart": None}
+            bank.decide("solana", "B2", "Y", "", vetoed, snap, False, cfg, self.NOW)
+            self.assertEqual(sum(len(b.tracker.open_rows()) for b in bank.books.values()), 2)   # a veto opens nothing
+            bank.settle("solana", "A1", dict(snap, price=1.5), cfg, self.NOW + 30)            # take-profit at +50%
+            bank.refresh_view()
+            rows = bank.view["by_name"]
+            self.assertEqual(rows["order_flow"]["trades"], 1)
+            self.assertGreater(rows["order_flow"]["profit_usd"], 0)
+            self.assertEqual(rows["chart"]["trades"], 0)
+            self.assertIn("note", rows["coinmodel"])
+
+    def test_monitor_solo_books_follow_the_votes_it_computed(self):
+        from callout_master import specialists
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            cfg = Config(use_rugcheck=False, trims=[], paper_sims=[])
+            m = Monitor(cfg, Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            m.poll()
+            votes = (m.votes_seen.get("TOKEN") or {}).get("votes") or {}
+            expected = {n for n in specialists.SPECIALISTS if votes.get(n) is not None and votes[n] >= cfg.callout_score}
+            for name, book in m.solo.books.items():
+                self.assertEqual(len(book.tracker.open_rows()), 1 if name in expected else 0, name)
+
+    def test_once_per_update_replay_announces_the_comparison_and_stores_it(self):
+        from callout_master import replaylab
+        t0 = self.NOW - 3600
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, [self.read(t=t0), *self.path("A1", t0, [1.1, 1.3, 1.5])])
+            folder = Path(d) / "reports"
+            folder.mkdir()
+            (folder / "replay_last.json").write_text(json.dumps({"version": "0.40.0", "profit_pct": 5.0}), encoding="utf-8")
+            text = replaylab.on_new_version(Path(d), self.cfg(), "0.41.0", now=self.NOW)
+            self.assertTrue(text.startswith("🧪 REPLAY (new version): "), text)
+            self.assertIn("vs +5.0% before on the last 14 days", text)
+            stored = json.loads((folder / "replay_last.json").read_text(encoding="utf-8"))
+            self.assertEqual(stored["version"], "0.41.0")
+            self.assertTrue(list(folder.glob("replay-*.md")))
+            self.assertIsNone(replaylab.on_new_version(Path(d), self.cfg(), "0.41.0", now=self.NOW))  # once per version
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, [self.read(t=t0), *self.path("A1", t0, [1.1, 1.3, 1.5])])
+            first = replaylab.on_new_version(Path(d), self.cfg(), "0.41.0", now=self.NOW)
+            self.assertIn("no earlier replay", first)
+
+    def test_real_calls_are_matched_to_replayed_ones_by_coin_and_time(self):
+        from callout_master import replaylab
+        from callout_master.tracker import Tracker
+        t0 = self.NOW - 3600
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.write_logs(d, [self.read(t=t0), *self.path("A1", t0, [1.1, 1.3, 1.5])])
+            real = Tracker(Path(d) / "callouts.db")
+            real.record("solana", "A1", "X", "", 70, 1.0, now=t0 + 5, category="ESTABLISHED")
+            res = replaylab.run(Path(d), self.cfg(), now=self.NOW)
+        self.assertEqual(res["diff"]["matched"], 1)
+        self.assertEqual(res["diff"]["replay_only"], 0)
+        self.assertEqual(res["diff"]["real_without_paper_fill"], 1)
+
+    def test_api_solo_shape(self):
+        from callout_master.server import make_server
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(use_rugcheck=False, trims=[], paper_sims=[]), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            srv = make_server(m, 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{srv.server_address[1]}"
+                req = urllib.request.Request(base + "/api/solo", headers={"X-Token": srv.token})
+                with urllib.request.urlopen(req) as r:
+                    body = json.loads(r.read().decode())
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(base + "/api/solo")   # private: needs the token
+            finally:
+                srv.shutdown()
+                srv.server_close()
+        self.assertEqual(set(body), {"specialists", "by_name", "stake_usd"})
+        self.assertEqual([r["name"] for r in body["specialists"]], ["order_flow", "chart", "crowd", "coinmodel", "smart"])
+        for row in body["specialists"]:
+            for key in ("trades", "profit_usd", "win_rate_pct", "avg_per_trade_usd", "label", "open"):
+                self.assertIn(key, row)
+
+    def test_specialist_weights_learner_gets_solo_information_without_changing_its_decision(self):
+        from callout_master import learn
+        calls, rows = [], []
+        for k in range(24):
+            t = self.NOW - 86400 + k * 600
+            res = 40.0 if k % 3 else -30.0
+            calls.append({"status": "tp", "category": "ESTABLISHED", "result_pct": res, "address": f"C{k}",
+                          "called_at": t, "symbol": "X", "score": 70, "closed_at": t + 300, "entry_price": 1.0})
+            votes = {"order_flow": 90 if k % 2 else 50, "chart": 60, "crowd": 80 if k % 4 else 40,
+                     "coinmodel": None, "smart": None}
+            rows.append(self.read(addr=f"C{k}", t=t + 5, votes=votes, adj=0.0, c1h=10))
+        solo = {"order_flow": {"trades": 5, "avg_per_trade_usd": 1.5, "win_rate_pct": 60.0}}
+        cfg = self.cfg()
+        with_solo = learn.run_weights(calls, rows, cfg, None, now=self.NOW, solo=solo)
+        without = learn.run_weights(calls, rows, cfg, None, now=self.NOW)
+        self.assertEqual(with_solo["adopted"], without["adopted"])
+        self.assertEqual(with_solo["weights"], without["weights"])
+        self.assertIn("Solo specialists", with_solo["report"])
+        self.assertIn("order_flow: 5 closed", with_solo["report"])
+        self.assertNotIn("Solo specialists", without["report"])
+
+
+class ExitTypesMoodTests(unittest.TestCase):
+    """Sell rules per call type (LAUNCH, MIGRATED, NEW PAIR), the market mood, and the mood learner."""
+
+    @staticmethod
+    def pump_crash(t0):
+        """+80% then a crash to -60%: a tight profit lock banks the gain."""
+        path = [(t0 + 10 * k, 1 + 0.8 * k / 60) for k in range(61)]
+        path += [(t0 + 610 + 10 * k, 1.8 * (1 - 0.0135 * k)) for k in range(1, 60)]
+        return path
+
+    @staticmethod
+    def flat(t0):
+        """Up 30% then flat: nothing to sell early, every sell setting ends the same."""
+        path = [(t0 + 10 * k, 1 + 0.3 * k / 10) for k in range(11)]
+        path += [(t0 + 100 + 10 * k, 1.3) for k in range(1, 30)]
+        return path
+
+    def test_tracker_uses_the_category_sell_settings_for_that_category_only(self):
+        from callout_master.tracker import exits_for
+        cfg = Config(trims=[], take_profit_pct=1000, trail_arm_pct=1000, stop_loss_pct=-90, round_trip_cost_pct=0,
+                     breakeven_after_trim=False, lock_after_pct=60, lock_share=0.4,
+                     exit_by_category={"LAUNCH": {"lock_after_pct": 25, "lock_share": 0.4, "trail_drop_pct": 35,
+                                                  "stop_loss_pct": -30, "exit_on_sellers_ratio": None}})
+        self.assertIs(exits_for(cfg, "MIGRATED"), cfg)                  # no own set: the global object itself
+        self.assertEqual(exits_for(cfg, "LAUNCH").lock_after_pct, 25)
+        t = Tracker(":memory:")
+        t.record("solana", "L", "LAUNCHCOIN", "", 0, 1.0, now=1000, category="LAUNCH")
+        t.record("solana", "M", "MIGCOIN", "", 0, 1.0, now=1000, category="MIGRATED")
+        for k, price in enumerate([1.3, 1.1]):           # up 30% (peak), then back to +10%
+            t.step("solana", "L", price, cfg, now=1000 + k * 60)
+            t.step("solana", "M", price, cfg, now=1000 + k * 60)
+        status = {r["address"]: r["status"] for r in t.db.execute("SELECT * FROM callouts")}
+        self.assertEqual(status["L"], "trail")   # LAUNCH locks once up 25%: sold at +10% after a +30% peak
+        self.assertEqual(status["M"], "open")    # MIGRATED still has the global 60% lock: held
+
+    def test_per_type_learner_adopts_where_paths_differ_and_keeps_the_rest(self):
+        from callout_master import learn
+        calls, rows = [], []
+        for i in range(30):
+            t0 = 1_794_000_000 + i * 7200
+            path = self.pump_crash(t0)
+            calls.append({"id": i, "address": f"L{i}", "symbol": f"L{i}", "status": "sl", "category": "LAUNCH",
+                          "called_at": t0, "closed_at": path[-1][0], "entry_price": 1.0, "result_pct": -62.0})
+            rows += [{"kind": "pos", "t": t, "addr": f"L{i}", "price": p} for t, p in path]
+        for i in range(30):
+            t0 = 1_795_000_000 + i * 7200
+            path = self.flat(t0)
+            calls.append({"id": 100 + i, "address": f"M{i}", "symbol": f"M{i}", "status": "trail", "category": "MIGRATED",
+                          "called_at": t0, "closed_at": path[-1][0], "entry_price": 1.0, "result_pct": 30.0})
+            rows += [{"kind": "pos", "t": t, "addr": f"M{i}", "price": p} for t, p in path]
+        cfg = RealConfig(take_profit_pct=1000, trail_arm_pct=1000, lock_after_pct=60, lock_share=0.4, trail_drop_pct=35,
+                         stop_loss_pct=-30)
+        res = learn.run_exits(calls, rows, cfg)
+        self.assertIn("LAUNCH", res["category_changes"], res["report"])
+        self.assertNotIn("MIGRATED", res["category_changes"], res["report"])   # the flat paths gain nothing from a change
+        self.assertIn("LAUNCH", res["exit_by_category"])
+        self.assertNotIn("MIGRATED", res["exit_by_category"])
+        self.assertEqual(set(res["exit_by_category"]["LAUNCH"]), set(learn.EXIT_KEYS))
+        self.assertIn("ADOPTED", res["report"].split("Per call type")[1])
+
+    def test_per_type_learner_keeps_the_global_settings_when_nothing_differs(self):
+        from callout_master import learn
+        calls, rows = [], []
+        for i in range(30):
+            t0 = 1_795_000_000 + i * 7200
+            path = self.flat(t0)
+            calls.append({"id": i, "address": f"N{i}", "symbol": f"N{i}", "status": "trail", "category": "NEW PAIR",
+                          "called_at": t0, "closed_at": path[-1][0], "entry_price": 1.0, "result_pct": 30.0})
+            rows += [{"kind": "pos", "t": t, "addr": f"N{i}", "price": p} for t, p in path]
+        cfg = RealConfig(take_profit_pct=1000, trail_arm_pct=1000, lock_after_pct=60, lock_share=0.4, trail_drop_pct=35,
+                         stop_loss_pct=-30)
+        res = learn.run_exits(calls, rows, cfg)
+        self.assertEqual(res["category_changes"], {})
+        self.assertIsNone(res["exit_by_category"])
+
+    def test_sim_with_its_own_sell_settings_does_not_inherit_the_per_type_sets(self):
+        from callout_master.sims import sim_config
+        cfg = RealConfig(exit_by_category={"LAUNCH": {"lock_after_pct": 25}})
+        self.assertEqual(sim_config(cfg, {"lock_after_pct": 30}).exit_by_category, {})
+        self.assertEqual(sim_config(cfg, {"take_profit_pct": 50}).exit_by_category, {"LAUNCH": {"lock_after_pct": 25}})
+
+    def test_mood_is_risk_off_when_most_new_coins_rug(self):
+        from callout_master import mood
+        m = mood.Mood()
+        for i in range(40):                      # a normal market: a mix of rugs, runs and small moves
+            k, u = i % 5, i % 4
+            m.observe([-85.0] * k + [150.0] * u + [5.0] * 10, now=1000 + i)
+        m.observe([-90.0] * 8 + [5.0, 5.0], now=2000)   # most of the new coins fall 80%+ within the hour
+        self.assertEqual(m.view()["label"], "risk-off")
+        self.assertGreaterEqual(m.view()["rug_rate"], 0.7)
+        self.assertEqual(mood.Mood().observe([-90.0] * 10, now=1), {**mood.reading([-90.0] * 10), "label": "normal"})
+
+    def test_mood_stays_normal_until_there_is_history_and_offsets_only_raise_the_line(self):
+        from callout_master import mood
+        m = mood.Mood()
+        for i in range(5):
+            m.observe([-90.0] * 9 + [5.0], now=i)
+        self.assertEqual(m.view()["label"], "normal")          # too little history to call it
+        self.assertEqual(mood.offset({"risk-off": 5}, "risk-off"), 5.0)
+        self.assertEqual(mood.offset({"risk-off": 5}, "normal"), 0.0)
+        self.assertEqual(mood.offset({}, "risk-off"), 0.0)
+
+    @staticmethod
+    def mood_calls(n, unrelated=False):
+        calls, reads = [], []
+        for i in range(n):
+            t = 1_794_000_000 + i * 3600
+            band = "risk-off" if i % 2 else "normal"
+            if unrelated:       # results do not depend on the mood: alternate winners and losers within each band
+                result = (25.0 if i % 4 in (0, 1) else -30.0)
+            else:
+                result = -30.0 if band == "risk-off" else 25.0
+            calls.append({"id": i, "address": f"A{i}", "symbol": f"S{i}", "status": "trail", "category": "NEW PAIR",
+                          "score": 66 if band == "risk-off" else 80, "called_at": t, "result_pct": result})
+            reads.append({"kind": "eval", "t": t + 5, "addr": f"A{i}", "level": "CALL", "mood": band, "reasons": []})
+        return calls, reads
+
+    def test_mood_learner_adopts_a_higher_line_for_a_band_that_loses_and_keeps_otherwise(self):
+        from callout_master import learn
+        calls, reads = self.mood_calls(40)
+        res = learn.run_mood(calls, reads, RealConfig())
+        self.assertTrue(res["adopted"], res["report"])
+        self.assertGreaterEqual(res["offsets"]["risk-off"], 5)
+        self.assertNotIn("normal", res["offsets"])
+        calls, reads = self.mood_calls(40, unrelated=True)
+        res = learn.run_mood(calls, reads, RealConfig())
+        self.assertFalse(res["adopted"], res["report"])        # no band does better once its calls are dropped
+        self.assertIsNone(res["offsets"])
+        calls, reads = self.mood_calls(10)
+        self.assertFalse(learn.run_mood(calls, reads, RealConfig())["adopted"])   # below MIN_SAMPLES
+
+    def test_mood_offset_stops_a_live_call_and_undo_restores_the_learned_settings(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            base = Monitor(Config(), Path(d), src=FakeSource())
+            base._say = lambda text, **kw: text
+            self.assertTrue(any("🟢 BUY" in t for t in base.poll()))   # control: the fake coin is called
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(mood_offsets={"normal": 50}), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            out = m.poll()
+            self.assertFalse(any("🟢 BUY" in t for t in out), out)
+            self.assertEqual(m.mood_now["label"], "normal")
+            from callout_master import decisions
+            evals = [r for r in decisions.load(Path(d) / "logs") if r["kind"] == "eval"]
+            self.assertTrue(evals and all(r.get("mood") == "normal" for r in evals))
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(mood_offsets={"risk-off": 5}, exit_by_category={"LAUNCH": {"lock_after_pct": 25}}),
+                        Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            m.cfg.autotune_prev = {"mood_offsets": {}, "exit_by_category": {}}
+            self.assertTrue(m.undo_autotune())
+            self.assertEqual(m.cfg.mood_offsets, {})
+            self.assertEqual(m.cfg.exit_by_category, {})
+
+
 if __name__ == "__main__":
     unittest.main()
