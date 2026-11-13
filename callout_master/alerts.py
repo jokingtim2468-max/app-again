@@ -13,7 +13,7 @@ from .config import Config
 
 SELL_REASONS = {"tp": "TAKE PROFIT hit", "trail": "TRAILING STOP - dropped off its high", "sl": "STOP LOSS hit",
                 "dev": "DEV SOLD", "expired": "TIME UP - max hold reached", "you": "you sold it",
-                "sellers": "SELLERS OUTNUMBER BUYERS (5m)"}
+                "sellers": "SELLERS OUTNUMBER BUYERS (5m)", "safety": "SAFETY - rug signs appeared after the call"}
 
 
 def position_size(cfg: Config, liq_usd: float) -> tuple[float, str] | None:

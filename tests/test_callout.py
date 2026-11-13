@@ -2851,5 +2851,259 @@ class UnlimitedPaperTests(unittest.TestCase):
                 self.assertIn(key, block)
 
 
+class ModelSizeTests(unittest.TestCase):
+    """The trainer picks its own (trees, depth) from modeltrain.SIZES."""
+
+    @staticmethod
+    def _cand(trees, depth, score, ms=0.05, trades=20):
+        from callout_master import modeltrain
+        return {"trees": trees, "depth": depth, "params": modeltrain.params_of(trees, depth), "score": score,
+                "ms": ms, "trades": trades, "avg_pct": score, "auc": score}
+
+    def test_parameter_count_and_candidate_list(self):
+        from callout_master import modeltrain
+        self.assertEqual(modeltrain.params_of(30, 2), 210)
+        self.assertEqual(modeltrain.params_of(80, 3), 1200)
+        self.assertEqual(modeltrain.params_of(150, 3), 2250)
+        self.assertEqual(modeltrain.SIZES, [(30, 2), (80, 3), (150, 3)])
+        self.assertEqual(modeltrain.MAX_PREDICT_MS, 1.0)
+
+    def test_smaller_size_within_a_point_is_chosen_and_a_bigger_lead_is_not(self):
+        from callout_master import modeltrain
+        big, mid, small = self._cand(150, 3, 5.0), self._cand(80, 3, 3.0), self._cand(30, 2, 4.2)
+        self.assertIs(modeltrain.choose_size([big, mid, small], "trades"), small)      # 0.8 points behind: smaller wins
+        small.update(score=3.9)
+        self.assertIs(modeltrain.choose_size([big, mid, small], "trades"), big)       # 1.1 points behind: best wins
+        big.update(score=0.700)
+        small.update(score=0.696)
+        self.assertIs(modeltrain.choose_size([big, small], "auc"), small)             # within 0.005 AUC
+        small.update(score=0.690)
+        self.assertIs(modeltrain.choose_size([big, small], "auc"), big)               # 0.010 AUC behind
+
+    def test_speed_guard_drops_slow_sizes_and_none_left_means_no_model(self):
+        from callout_master import modeltrain
+        big = self._cand(150, 3, 9.0, ms=1.4)                  # best score, but too slow
+        mid = self._cand(80, 3, 3.0, ms=0.3)
+        self.assertIs(modeltrain.choose_size([big, mid], "trades"), mid)
+        self.assertIsNone(modeltrain.choose_size([self._cand(150, 3, 9.0, ms=1.01)], "trades"))
+
+    def test_time_split_keeps_fit_outcomes_before_the_validation_window(self):
+        from callout_master import coinmodel, modeltrain
+        coins = _walk_coins(12, seed=4, drift=0.0, candles=400)
+        cut = coins[0]["candles"][300][0]
+        train, _ = modeltrain.build_examples(coins, cut)
+        fit, val = modeltrain.size_split(train, coins)
+        self.assertEqual(len(val), len(train) - int(len(train) * 0.8))
+        v0 = min(coins[k]["candles"][i][0] for k, i, _, _ in val)
+        self.assertLess(max(coins[k]["candles"][i][0] for k, i, _, _ in fit), v0)
+        for k, i, _, _ in fit:
+            self.assertLessEqual(coins[k]["candles"][i + coinmodel.HORIZON][0] + modeltrain.CANDLE_S, v0)
+
+    def test_the_21_day_test_window_never_influences_the_size(self):
+        import copy
+        import random
+        from unittest import mock
+        from callout_master import modeltrain
+        real = _walk_coins(40, seed=5, drift=0.004, candles=300)
+        # Same training data, same cutoff; only the candles inside the test window are redrawn.
+        end = max(c["candles"][-1][0] for c in real)
+        cutoff = end - modeltrain.TEST_DAYS * 86400
+        redrawn = copy.deepcopy(real)
+        rng = random.Random(11)
+        for c in redrawn:
+            for row in c["candles"]:
+                if row[0] >= cutoff:
+                    p = rng.uniform(1e-6, 1e-3)
+                    row[1:5] = [p, p * 1.1, p * 0.9, p * rng.uniform(0.5, 2.0)]
+                    row[5] = rng.lognormvariate(9, 1)
+        with mock.patch.object(modeltrain, "SIZES", [(30, 2), (80, 3)]), TemporaryDirectory(ignore_cleanup_errors=True) as d1, \
+                TemporaryDirectory(ignore_cleanup_errors=True) as d2:
+            a = modeltrain.run(real, Path(d1), now=1_794_400_000)
+            b = modeltrain.run(redrawn, Path(d2), now=1_794_400_000)
+        self.assertNotEqual(a["buy_every_chance"], b["buy_every_chance"])     # the test window did change
+        self.assertEqual(a["size"], b["size"])
+        import re
+        # the measured ms column is wall-clock noise; everything else in the table must match
+        table = lambda r: re.sub(r"\| \d+\.\d{3} \|", "| ms |", r["report"].split("| size |")[1].split("Chosen:")[0])
+        self.assertEqual(table(a), table(b))
+
+    def test_slowed_predict_is_rejected_and_the_report_shows_the_table(self):
+        from unittest import mock
+        from callout_master import coinmodel, modeltrain
+        orig = coinmodel.Model.predict
+
+        def slowed(self, x):
+            if len(self.trees) == 150:
+                time.sleep(0.0012)                              # 1.2 ms a coin: over the 1.0 ms limit
+            return orig(self, x)
+
+        coins = _walk_coins(40, seed=5, drift=0.004, candles=300)
+        with mock.patch.object(coinmodel.Model, "predict", slowed), TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            res = modeltrain.run(coins, Path(d), now=1_794_400_000)
+            saved_reports = [p.read_text(encoding="utf-8") for p in (Path(d) / "reports").glob("model-*.md")]
+            saved_model = (Path(d) / "models" / "coinmodel.json")
+            saved_size = json.loads(saved_model.read_text())["size"] if res["adopted"] else None
+        rep = res["report"]
+        self.assertIn("| size | ~params | validation score | predict ms/coin | result |", rep)
+        self.assertIn("| 150 trees, depth 3 | 2,250 |", rep)
+        slow_row = next(line for line in rep.splitlines() if line.startswith("| 150 trees"))
+        self.assertIn("rejected: too slow", slow_row)
+        self.assertIn("| 30 trees, depth 2 | 210 |", rep)
+        self.assertIn("| 80 trees, depth 3 | 1,200 |", rep)
+        self.assertNotEqual(res["size"]["trees"], 150)
+        self.assertEqual(set(res["size"]), {"trees", "depth", "params"})
+        self.assertIn("Chosen:", rep)
+        self.assertTrue(any("| size |" in text for text in saved_reports))
+        if res["adopted"]:
+            self.assertEqual(saved_size, res["size"])
+
+
+class SpecialistTests(unittest.TestCase):
+    """Specialists each vote on one side of a coin; combine() averages the votes; safety vetoes outright."""
+    cfg = Config()
+
+    def test_veto_blocks_a_high_scoring_coin(self):
+        clean = signals.evaluate(pair(), None, report([("w1", 5)]), self.cfg)
+        self.assertGreaterEqual(clean.score, self.cfg.callout_score)
+        whale = signals.evaluate(pair(), None, report([("w1", 85)]), self.cfg)
+        self.assertTrue(whale.rejected.startswith("safety: top 10 wallets hold 85%"), whale.rejected)
+        self.assertEqual(whale.level(self.cfg), "")
+        self.assertFalse(signals.evaluate(pair(), None, report([("w1", 85)]), Config(specialists_on=False)).rejected)
+
+    def test_none_scores_are_left_out_of_the_average(self):
+        from callout_master import specialists
+        self.assertEqual(specialists.combine({"order_flow": 80, "chart": None, "crowd": 60, "coinmodel": None}), 70.0)
+        self.assertEqual(specialists.combine({"order_flow": 80, "chart": None, "crowd": 60}, {"order_flow": 3, "crowd": 1}), 75.0)
+        self.assertEqual(specialists.combine({"order_flow": 80, "crowd": 60}, {"order_flow": 1, "crowd": 0}), 80.0)
+        self.assertIsNone(specialists.combine({"chart": None}))
+        fresh = signals.snapshot(pair(pairCreatedAt=(time.time() - 6 * 60) * 1000, priceChange={}))
+        self.assertIsNone(specialists.chart(fresh)["score"])          # 6 minutes old, no price changes: nothing to measure
+        self.assertIsNotNone(specialists.order_flow(fresh)["score"])
+
+    def test_safety_sell_veto_needs_signs_that_appeared_after_the_call(self):
+        from callout_master import specialists
+        snap = signals.snapshot(pair())
+        base = {"risks": [{"name": "Creator history", "level": "danger"}]}
+        same = specialists.safety(snap, base, self.cfg, base=base, position=True)
+        self.assertFalse(same["force_sell"])
+        later = {"risks": base["risks"] + [{"name": "Mint authority", "level": "danger"}]}
+        self.assertTrue(specialists.safety(snap, later, self.cfg, base=base, position=True)["force_sell"])
+        self.assertFalse(specialists.safety(snap, later, self.cfg, base=later, position=True)["force_sell"])
+
+    def test_coin_model_vote_maps_the_bar_to_fifty(self):
+        from callout_master import specialists
+        self.assertEqual(specialists.coinmodel_vote(0.3, 0.3)["score"], 50)
+        self.assertEqual(specialists.coinmodel_vote(1.0, 0.3)["score"], 100)
+        self.assertEqual(specialists.coinmodel_vote(0.0, 0.3)["score"], 0)
+        self.assertIsNone(specialists.coinmodel_vote(None, 0.3)["score"])
+        self.assertIsNone(specialists.coinmodel_vote(0.3, None)["score"])
+
+    def test_equal_weights_still_call_the_fake_strong_coin(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            m = Monitor(Config(), Path(d), src=FakeSource())
+            m._say = lambda text, **kw: text
+            out = m.poll()
+            self.assertTrue(any("BUY" in t for t in out), out)
+            from callout_master import decisions
+            evals = [r for r in decisions.load(Path(d) / "logs") if r["kind"] == "eval" and r.get("level")]
+            self.assertEqual(set(evals[-1]["votes"]), {"order_flow", "chart", "crowd", "coinmodel"})
+            self.assertIsNotNone(evals[-1]["votes"]["order_flow"])
+            call = m.state["callouts"][0]
+            self.assertEqual(call["votes"]["safety"], "risk")   # RugCheck danger flag: HIGH RISK, not a veto
+            self.assertIn("order_flow", call["votes"]["why"])
+
+    def test_open_call_is_sold_when_rug_signs_appear_after_the_call(self):
+        class Late(FakeSource):
+            late = False
+
+            def rugcheck_report(self, addr):
+                risks = [{"name": "Creator history of rugged tokens", "level": "danger"}]
+                if self.late:
+                    risks.append({"name": "Mint authority still enabled", "level": "danger"})
+                return {"risks": risks}
+
+        with TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            src = Late()
+            m = Monitor(Config(), Path(d), src=src)
+            m._say = lambda text, **kw: text
+            m.poll()
+            status = lambda: m.tracker.db.execute("SELECT status FROM callouts WHERE address='TOKEN'").fetchone()["status"]
+            self.assertEqual(status(), "open")
+            src.late = True
+            m.rug_at["TOKEN"] = 0                 # the open call's RugCheck summary is due a re-read
+            out = m.poll()
+            self.assertEqual(status(), "safety")
+            self.assertTrue(any("SAFETY" in t for t in out), out)
+
+    @staticmethod
+    def _vote_calls(n, results):
+        """n closed MIGRATED calls. order_flow 90 on even calls, 40 on odd; chart and crowd 70 throughout.
+        Equal weights score them 76.7 and 60; order_flow at double weight drops the 40s below a line of 58."""
+        from callout_master import learn  # noqa: F401
+        calls, reads = [], []
+        for i in range(n):
+            t = 1_794_000_000 + i * 3600
+            of = 90.0 if i % 2 == 0 else 40.0
+            score = round((of + 140) / 3, 1)
+            votes = {"order_flow": of, "chart": 70.0, "crowd": 70.0, "coinmodel": None}
+            calls.append({"id": i, "address": f"A{i}", "symbol": f"S{i}", "status": "trail", "category": "MIGRATED",
+                          "score": score, "called_at": t, "result_pct": results[i]})
+            reads.append({"kind": "eval", "t": t + 5, "addr": f"A{i}", "level": "MIGRATION", "score": score,
+                          "votes": votes, "vote_adj": 0.0, "c1h": 40, "liq": 25_000, "reasons": []})
+        return calls, reads
+
+    def test_weights_learner_adopts_when_one_specialist_predicts_results(self):
+        from callout_master import learn
+        calls, reads = self._vote_calls(40, [30.0 if i % 2 == 0 else -30.0 for i in range(40)])
+        res = learn.run_weights(calls, reads, Config(migration_min_score=58))
+        self.assertTrue(res["adopted"], res["report"])
+        self.assertGreater(res["weights"]["order_flow"], res["weights"]["chart"])
+        self.assertGreater(res["best_test"]["avg"], res["current_test"]["avg"] + learn.MIN_EDGE)
+        self.assertIn("ADOPTED", res["report"])
+
+    def test_weights_learner_keeps_the_weights_when_no_specialist_predicts(self):
+        from callout_master import learn
+        results = [30.0 if (i // 2) % 2 == 0 else -30.0 for i in range(40)]   # the same on both kinds of call
+        calls, reads = self._vote_calls(40, results)
+        cfg = Config(migration_min_score=58)
+        res = learn.run_weights(calls, reads, cfg)
+        self.assertFalse(res["adopted"], res["report"])
+        self.assertIsNone(res["weights"])
+        self.assertFalse(learn.run_weights(calls[:10], reads[:10], cfg)["adopted"])   # too few calls: nothing
+
+    def test_backtest_after_training_honours_the_weights(self):
+        from callout_master import learn
+        calls, reads = self._vote_calls(40, [30.0 if i % 2 == 0 else -30.0 for i in range(40)])
+        rows = learn.dataset(calls, reads)
+        old = Config(migration_min_score=58)
+        new = dataclasses.replace(old, specialist_weights={"order_flow": 2, "chart": 1, "crowd": 1, "coinmodel": 1})
+        self.assertEqual(len(learn._bot_results(rows, {}, old)), 40)
+        self.assertEqual(len(learn._bot_results(rows, {}, new)), 20)   # the 40-vote calls drop below 58
+
+    def test_specialists_and_combine_take_under_a_millisecond_a_coin(self):
+        import random
+        from callout_master import specialists
+        rng = random.Random(3)
+        snaps = []
+        for _ in range(1000):
+            p = pair(pairCreatedAt=(time.time() - rng.uniform(0.05, 80) * 3600) * 1000,
+                     marketCap=rng.uniform(3e4, 1e7), liquidity={"usd": rng.uniform(1e4, 3e5)},
+                     volume={"m5": rng.uniform(0, 5e4), "h1": rng.uniform(0, 3e5), "h6": rng.uniform(0, 1e6), "h24": 1e6},
+                     txns={"m5": {"buys": rng.randint(0, 200), "sells": rng.randint(0, 200)},
+                           "h1": {"buys": rng.randint(0, 900), "sells": rng.randint(0, 900)}},
+                     priceChange={"m5": rng.uniform(-30, 60), "h1": rng.uniform(-30, 200)},
+                     boosts={"active": rng.uniform(0, 150)})
+            snaps.append((signals.snapshot(p), signals.snapshot(p)))
+        rug = report([("w1", 5)], networks=[(4, 3)])
+        t0 = time.perf_counter()
+        for s, prev in snaps:
+            votes = {"order_flow": specialists.order_flow(s)["score"], "chart": specialists.chart(s)["score"],
+                     "crowd": specialists.crowd(s, prev)["score"], "coinmodel": None}
+            specialists.safety(s, rug, self.cfg, pair_addr="x")
+            specialists.combine(votes, self.cfg.specialist_weights)
+        per_coin_ms = (time.perf_counter() - t0) * 1000 / len(snaps)
+        self.assertLess(per_coin_ms, 1.0, f"{per_coin_ms:.4f} ms per coin")
+
+
 if __name__ == "__main__":
     unittest.main()

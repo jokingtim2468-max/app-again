@@ -8,7 +8,9 @@ It runs inside the daily auto-improve, after the swing-rule backtest:
 3. Time split: train on examples whose 7-day outcome finished before the cutoff; test on the last
    TEST_DAYS days, which training never sees.
 4. Gradient boosting (logistic loss, shallow regression trees, histogram splits on quantile buckets)
-   written as JSON that coinmodel.Model loads.
+   written as JSON that coinmodel.Model loads. The size (trees, depth) is picked from SIZES on the
+   older 80% of the training examples, scored on the newest 20%, with a speed limit per coin; the
+   test window never takes part.
 5. The probability threshold is picked on training trades only.
 6. Test: the same trade simulation as tools/train_coinmodel.py ($25 a buy at the next candle's open,
    1% fee each side, price impact from pool depth, exits +100% / -40% / 7 days), against buying every
@@ -50,6 +52,14 @@ QUANTILES = (0.90, 0.95, 0.97, 0.98, 0.99)   # threshold candidates: top 10% ...
 FALLBACK_QUANTILE = 0.97
 MAX_CHART_AGE_S = 20 * 3600
 MAX_CHARTS = 250         # GeckoTerminal downloads per run (new or refreshed charts)
+SIZES = [(30, 2), (80, 3), (150, 3)]   # (trees, depth) candidates for the size search (TREES/DEPTH above are fit()'s defaults)
+VALID_FRAC = 0.2         # newest share of the TRAINING examples used to score each size (never the test window)
+SEARCH_MAX_ROWS = 150_000  # fit rows for the size search (a seeded sample above this)
+MAX_PREDICT_MS = 1.0     # a size slower than this per coin is rejected
+PREDICT_CALLS = 1000     # feature vectors timed per candidate
+MIN_VAL_TRADES = 10      # every candidate needs this many validation trades to be scored by avg return
+SIZE_TOL_PTS = 1.0       # a smaller size within this many points of the best score is preferred
+SIZE_TOL_AUC = 0.005     # ...or within this much AUC (used when trades are too few)
 EMPTY = {"trades": 0, "avg_pct": 0.0, "won_pct": None, "net_usd": 0.0}
 
 
@@ -281,6 +291,51 @@ def pick_threshold(coins: list[dict], scores: dict) -> tuple[float, dict]:
     return best[0], {"quantile": best[1], "threshold": best[0], "train": best[2]}
 
 
+def params_of(trees: int, depth: int) -> int:
+    """Rough parameter count: each tree has 2^depth - 1 split nodes and 2^depth leaf values."""
+    return trees * (2 ** depth - 1 + 2 ** depth)
+
+
+def size_split(train: list[tuple], coins: list[dict]) -> tuple[list[tuple], list[tuple]]:
+    """(fit, validation) from the TRAINING examples, split by time: the older 80% fit, the newest 20%
+    validate. A fit example is kept only if its 7-day outcome ended before validation starts."""
+    order = sorted(train, key=lambda r: coins[r[0]]["candles"][r[1]][0])
+    cut = int(len(order) * (1 - VALID_FRAC))
+    val = order[cut:]
+    if not val:
+        return [], []
+    v0 = coins[val[0][0]]["candles"][val[0][1]][0]
+    fit = [r for r in order[:cut]
+           if coins[r[0]]["candles"][r[1] + coinmodel.HORIZON][0] + CANDLE_S <= v0]
+    return fit, val
+
+
+def predict_ms(spec: dict, rows: list[list[float]]) -> float:
+    """Milliseconds per coin: the time coinmodel.Model.predict takes over PREDICT_CALLS vectors (the
+    best of 3 passes, so one slow pass does not decide it)."""
+    model = coinmodel.Model(spec)
+    xs = [rows[j % len(rows)] for j in range(PREDICT_CALLS)]
+    best = None
+    for _ in range(3):
+        t0 = time.perf_counter()
+        for x in xs:
+            model.predict(x)
+        dt = time.perf_counter() - t0
+        best = dt if best is None else min(best, dt)
+    return best * 1000 / PREDICT_CALLS
+
+
+def choose_size(cands: list[dict], mode: str) -> dict | None:
+    """Among candidates within MAX_PREDICT_MS (each has 'score', 'params', 'ms'), take the best score,
+    then the smallest one within the tolerance of it. None if every candidate is too slow."""
+    eligible = [c for c in cands if c["ms"] <= MAX_PREDICT_MS]
+    if not eligible:
+        return None
+    tol = SIZE_TOL_PTS if mode == "trades" else SIZE_TOL_AUC
+    best = max(c["score"] for c in eligible)
+    return min((c for c in eligible if c["score"] >= best - tol), key=lambda c: c["params"])
+
+
 def adopt_ok(model: dict, base: dict, current: dict) -> bool:
     """The rule: enough test trades, and avg return per trade beats both rivals by MIN_EDGE_PTS."""
     return (model["trades"] >= MIN_TEST_TRADES and model["avg_pct"] >= base["avg_pct"] + MIN_EDGE_PTS
@@ -345,9 +400,65 @@ def run(coin_charts: list[dict], folder: Path, now: float | None = None,
     if len(train) < MIN_TRAIN_EXAMPLES or len(test) < 100:
         return {"adopted": False, "kept": "none", "threshold": None, "coins": len(coins),
                 "report": f"Not enough finished examples ({len(train)} to train on, {len(test)} to test on)."}
+    # Size search: fit on the older training examples, score on the newest ones. The test window is
+    # never touched here. Extra examples enter the fit only.
+    fit_real, val = size_split(train, coins)
+    search = fit_real + extra
+    search_rows = random.Random(7).sample(search, SEARCH_MAX_ROWS) if len(search) > SEARCH_MAX_ROWS else search
+    search_note = (f"fit set subsampled to {SEARCH_MAX_ROWS:,} of {len(search):,} examples" if len(search) > SEARCH_MAX_ROWS
+                   else f"all {len(search):,} fit examples used")
+    val_x = [x for _, _, x, _ in val]
+    cands = []
+    for trees, depth in SIZES:
+        spec_c, _ = fit([r[2] for r in search_rows], [r[3] for r in search_rows], trees, depth)
+        m_c = coinmodel.Model(spec_c)
+        fit_sc = {(k, i): m_c.predict(x) for k, i, x, _ in fit_real}
+        val_sc = {(k, i): m_c.predict(x) for k, i, x, _ in val}
+        thr_c, _info = pick_threshold(coins, fit_sc)       # threshold from the fit window only
+        st = stats(simulate(coins, lambda k, i: val_sc.get((k, i), -1.0) >= thr_c))
+        cands.append({"trees": trees, "depth": depth, "params": params_of(trees, depth), "trades": st["trades"],
+                      "avg_pct": st["avg_pct"], "auc": auc([val_sc[(k, i)] for k, i, _, _ in val],
+                                                           [y for _, _, _, y in val]),
+                      "ms": predict_ms(spec_c, val_x)})
+    mode = "trades" if all(c["trades"] >= MIN_VAL_TRADES for c in cands) else "auc"
+    for c in cands:
+        c["score"] = c["avg_pct"] if mode == "trades" else c["auc"]
+    chosen = choose_size(cands, mode)
+    size_lines = ["Model size: picked on the older training examples, scored on the newest "
+                  f"{VALID_FRAC:.0%} ({len(val)} examples, not the test window). {search_note}. "
+                  f"Score = avg return per trade with fees ({MIN_VAL_TRADES}+ validation trades for every size); "
+                  "AUC is used instead when any size has fewer. Speed limit "
+                  f"{MAX_PREDICT_MS:g} ms per coin, timed on {PREDICT_CALLS} vectors.", "",
+                  "| size | ~params | validation score | predict ms/coin | result |", "|---|---|---|---|---|"]
+    for c in cands:
+        shown = (f"{c['avg_pct']:+.1f}% a trade ({c['trades']} trades)" if mode == "trades"
+                 else f"AUC {c['auc']:.3f} ({c['trades']} trades)")
+        if c is chosen:
+            result = "CHOSEN"
+        elif c["ms"] > MAX_PREDICT_MS:
+            result = "rejected: too slow"
+        else:
+            result = "not chosen"
+        size_lines.append(f"| {c['trees']} trees, depth {c['depth']} | {c['params']:,} | {shown} | {c['ms']:.3f} | {result} |")
+    size_lines.append("")
+    if chosen is None:
+        text = "\n".join(size_lines + ["No size met the speed limit, so no model was trained or saved."]) + "\n"
+        try:
+            (Path(folder) / "reports").mkdir(parents=True, exist_ok=True)
+            (Path(folder) / "reports" / f"model-{time.strftime('%Y-%m-%d', time.localtime(now))}.md").write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+        return {"adopted": False, "kept": "none", "threshold": None, "coins": len(coins), "report": text}
+    trees, depth = chosen["trees"], chosen["depth"]
+    size_lines.append(f"Chosen: {trees} trees, depth {depth} (~{chosen['params']:,} params). It is retrained on all "
+                      "training examples (a seeded sample of up to "
+                      f"{MAX_ROWS:,} rows, as before) before the threshold and test below.")
+    size_lines.append("")
+
     fit_pool = train + extra                               # extra examples enter the fit only
     fit_rows = random.Random(7).sample(fit_pool, MAX_ROWS) if len(fit_pool) > MAX_ROWS else fit_pool
-    spec, gains = fit([r[2] for r in fit_rows], [r[3] for r in fit_rows])
+    spec, gains = fit([r[2] for r in fit_rows], [r[3] for r in fit_rows], trees, depth)
+    spec["size"] = {"trees": trees, "depth": depth, "params": chosen["params"]}
     model = coinmodel.Model(spec)
     tr_scores = {(k, i): model.predict(x) for k, i, x, _ in train}
     te_scores = {(k, i): model.predict(x) for k, i, x, _ in test}
@@ -384,6 +495,7 @@ def run(coin_charts: list[dict], folder: Path, now: float | None = None,
              f"Threshold {thr:.3f} = top {100 * (1 - thr_info['quantile']):g}% of training scores. Picked on training trades only: "
              + (f"{thr_info['train']['trades']} trades, {thr_info['train']['avg_pct']:+.1f}% avg."
                 if thr_info["train"] else "too few training trades, so the top 3% was used."), "",
+             ""] + size_lines + [
              "| rule (test window) | trades | avg per trade | won | net on $25 buys |", "|---|---|---|---|---|"]
     for name, st in ((f"Coin model (chance >= {thr:.0%})", m_st), ("Buy every chance", base_st),
                      (f"Current model (chance >= {cur_thr:.0%})" if current is not None else "Current model (none yet)", cur_st),
@@ -425,6 +537,6 @@ def run(coin_charts: list[dict], folder: Path, now: float | None = None,
         pass
     kept = "new" if adopted else ("current" if current is not None else "none")
     return {"adopted": adopted, "kept": kept, "report": text, "threshold": thr, "coins": len(coins), "at": now,
-            "extra_examples": len(extra),
+            "extra_examples": len(extra), "size": spec["size"],
             "model": m_st, "buy_every_chance": base_st, "current": cur_st, "basebreak": bb_st,
             "auc_test": auc_te}

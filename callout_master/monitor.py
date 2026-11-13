@@ -13,7 +13,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__, alerts, diagnostics, signals, sources
+from . import __version__, alerts, diagnostics, signals, sources, specialists
 from .config import Config
 from .tracker import Tracker
 from .celebs import CelebWatch, format_celeb
@@ -73,6 +73,9 @@ class Monitor:
         self.mover_turn = 0                                  # which trending list to ask next
         self.prev: dict[tuple[str, str], dict] = {}         # token -> previous snapshot
         self.rug: dict[str, dict | None] = {}               # solana address -> rugcheck summary
+        self.rug_base: dict[str, dict | None] = {}          # solana address -> rugcheck summary at the call
+        self.rug_at: dict[str, float] = {}                  # solana address -> when its rugcheck summary was read
+        self.votes_seen: dict[str, dict] = {}               # address -> latest specialist votes and reasons (bounded)
         self.was_bonding: set[tuple[str, str]] = set()      # seen on a launchpad curve
         self.launch_since: dict[tuple[str, str], float] = {}  # pump.fun coin -> when its launch watch began
         self.migrated_seen: set[tuple[str, str]] = set()
@@ -298,7 +301,9 @@ class Monitor:
                     self.last_pair[addr] = (chain, pair, now)
 
                 if key in open_tokens:
-                    sent += self._settle(chain, addr, snap and snap["price"], now, addr in dev_sold, pop=self._pop(snap))
+                    rug_reason = self._safety_exit(addr, snap, now) if snap else ""
+                    sent += self._settle(chain, addr, snap and snap["price"], now, addr in dev_sold, pop=self._pop(snap),
+                                         safety=rug_reason)
                 if key in shadow_open:
                     self.shadow.step(chain, addr, snap and snap["price"], cfg, now)   # silent: no alerts
                 if key not in self.watch:
@@ -335,6 +340,7 @@ class Monitor:
                     # Only spend RugCheck calls on tokens about to be called.
                     if addr not in self.rug:
                         self.rug[addr] = self.src.rugcheck_report(addr)
+                        self.rug_base[addr], self.rug_at[addr] = self.rug[addr], now
                     ev = signals.evaluate(pair, self.prev.get(key), self.rug[addr], *args[3:])
                     if self.rug[addr] is None:
                         ev.warnings.append("rugcheck unavailable - contract risk unchecked")
@@ -360,6 +366,7 @@ class Monitor:
                                        ev.score, snap["price"], now, ev.category, ev.risky, callers=["shadow:" + shadow])
                     self._watch(chain, addr, cfg.track_hours * 3600, "shadow", now)
 
+                self._remember_votes(addr, ev)
                 holders = (self.rug.get(addr) or {}).get("totalHolders") if chain == "solana" else None
                 self.decisions.scored(chain, addr, (pair.get("baseToken") or {}).get("symbol", "?"), ev, level, snap,
                                       sorted(self.tags.get(key, ())), now, holders=holders)
@@ -444,6 +451,8 @@ class Monitor:
             "wallets": {"count": len(cfg.wallets), "error": self.wallet_error,
                         "holding": sum(len(h) for h in (self.wallet_held or {}).values())},
         }
+        for c in self.state["callouts"]:
+            c["votes"] = self.votes_seen.get(c.get("address"))
         return sent
 
     @staticmethod
@@ -499,6 +508,7 @@ class Monitor:
                 if cs:
                     self.candle_cache[pool] = cached = (time.time(), cs)
             out["candles"] = cached[1] if cached else []
+        out["votes"] = self.votes_seen.get(addr)
         out["signals"] = [dict(r) for r in self.tracker.db.execute(
             "SELECT * FROM callouts WHERE address=? ORDER BY called_at", (addr,))]
         ids = [r["id"] for r in out["signals"]]
@@ -617,6 +627,16 @@ class Monitor:
                     self.cfg.save(self.data_dir)
                     self._say("🧠 LEARNED (misses): coins it was skipping kept doing better than its calls - "
                               + ", ".join(f"{k} now {v}" for k, v in sr["changes"].items()) + ". Undo in Health.")
+                # Learn how much each specialist counts, from the votes logged on the closed calls.
+                wr = learn.run_weights(calls, rows14, self.cfg, self.data_dir)
+                self.decisions.write("learn_weights", adopted=wr["adopted"], weights=wr.get("weights"), samples=wr.get("samples"))
+                if wr["adopted"]:
+                    prev_all["specialist_weights"] = dict(self.cfg.specialist_weights)
+                    self.cfg.specialist_weights = wr["weights"]
+                    self.cfg.save(self.data_dir)
+                    bt, ct = wr["best_test"], wr["current_test"]
+                    self._say(f"🧠 LEARNED (weights): specialist votes now count as {wr['describe']}. On {bt['kept']} newer "
+                              f"calls it kept: {bt['avg']:+.1f}% avg vs {ct['avg']:+.1f}% with the old weights. Undo in Health.")
                 # Backtest the whole bot after every training: old vs new settings together.
                 v = learn.verify(calls, rows14, before, self.cfg, self.data_dir)
                 self.decisions.write("check", ok=v["ok"], changed=v["changed"], before=v["before"], after=v["after"])
@@ -716,16 +736,19 @@ class Monitor:
                 continue
             ok, why = swing.entry_signal(cs, len(cs) - 1, fdv / price, rules)
             sym = (pair.get("baseToken") or {}).get("symbol", "?")
+            cm = None
             if ok and cfg.coinmodel_threshold is not None:   # the coin model can only remove a call
                 from . import modeltrain
                 p = modeltrain.score_now(self.data_dir, self.src.candles_4h(pool), fdv / price, now)
+                cm = specialists.coinmodel_vote(p, cfg.coinmodel_threshold)
                 if p is not None and p < cfg.coinmodel_threshold:
                     self.decisions.write("filtered", now, addr=addr, sym=sym, model=round(p, 3),
                                          threshold=cfg.coinmodel_threshold, why="coin model")
                     ok = False
                     why = (f"coin model: {p:.0%} chance of doubling before -40%, under the "
                            f"{cfg.coinmodel_threshold:.0%} bar")
-            self.decisions.write("swing", now, addr=addr, sym=sym, ok=ok, why=why, mcap=round(fdv))
+            self.decisions.write("swing", now, addr=addr, sym=sym, ok=ok, why=why, mcap=round(fdv),
+                                 coinmodel=(cm or {}).get("score"))
             view.append({"symbol": sym, "address": addr, "url": pair.get("url", ""), "ok": ok, "why": why,
                          "mcap": fdv, "chg24": ((pair.get("priceChange") or {}).get("h24")), "at": now})
             if ok and not self.tracker.last_callout("solana", addr):
@@ -798,14 +821,18 @@ class Monitor:
         return None if not snap else {"buyers_5m": snap["b5"], "sellers_5m": snap["s5"]}
 
     def _settle(self, chain: str, addr: str, price: float | None, now: float, dev_sold: bool = False,
-                pop: dict | None = None) -> list[str]:
-        """Feed a new price to the open calls on this coin: trims, sells, paper orders, journal."""
+                pop: dict | None = None, safety: str = "") -> list[str]:
+        """Feed a new price to the open calls on this coin: trims, sells, paper orders, journal.
+        safety = the reason the safety check wants out (rug signs appeared after the call), or ""."""
         cfg, sent = self.cfg, []
         if dev_sold:
             sent.append(self._say(f"🚨 DEV SOLD: creator wallet dumped {addr} - exit now"))
+        if safety:
+            sent.append(self._say(f"🚨 SAFETY: rug signs appeared on {addr} ({safety}) - exit now"))
         if price and price > 0:
             self.decisions.write("pos", now, addr=addr, price=price, **(pop or {}))   # every open-position price, for exit tuning
-        trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold, pop=pop)
+        trims, closed = self.tracker.step(chain, addr, price, self._cfg_for(addr), now, dev_sold, pop=pop,
+                                          force_sell=bool(safety))
         loud = lambda row: not cfg.one_coin_at_a_time or row["focus"] or row["category"] == "MY BAG"
         for trim in trims:
             text = alerts.format_trim(trim)
@@ -820,6 +847,35 @@ class Monitor:
             if self._paper_on(row):
                 self.paper.on_close(row, alerts.SELL_REASONS.get(row["status"], row["status"]), cfg, now)
         return sent
+
+    def _safety_exit(self, addr: str, snap: dict, now: float) -> str:
+        """Sell-veto for an open call: the reason, if RugCheck now shows signs that were not there when the
+        call was made (re-read at most every 15 minutes), else "". Only calls whose call-time RugCheck
+        summary is known are checked."""
+        if addr not in self.rug_base or self.rug.get(addr) is None:
+            return ""
+        if now - self.rug_at.get(addr, 0) >= 900:
+            self.rug_at[addr] = now
+            fresh = self.src.rugcheck_report(addr)
+            if fresh:
+                self.rug[addr] = fresh
+        pair = (self.last_pair.get(addr) or (None, {}, 0))[1] or {}
+        sf = specialists.safety(snap, self.rug[addr], self.cfg, pair_addr=pair.get("pairAddress", ""),
+                                base=self.rug_base[addr], position=True)
+        if sf["force_sell"]:
+            self.decisions.write("safety_exit", now, addr=addr, reason=sf["reason"])
+        return sf["reason"] if sf["force_sell"] else ""
+
+    def _remember_votes(self, addr: str, ev) -> None:
+        """Keep the latest specialist votes and reasons for the call cards and the coin dialog."""
+        if not ev.votes:
+            self.votes_seen.pop(addr, None)
+            return
+        self.votes_seen.pop(addr, None)
+        self.votes_seen[addr] = {"votes": {k: v for k, v in ev.votes.items() if k != "coinmodel"},
+                                 "why": ev.why, "safety": ev.safety}
+        while len(self.votes_seen) > 500:
+            self.votes_seen.pop(next(iter(self.votes_seen)))
 
     def check_positions(self, now: float) -> list[str]:
         """Between scans: price only the coins with open calls and act on them at once."""

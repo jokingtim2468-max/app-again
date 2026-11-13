@@ -17,6 +17,8 @@ import itertools
 import time
 from pathlib import Path
 
+from . import specialists
+
 TRAIN_SHARE = 0.6
 MIN_SAMPLES = 20      # closed calls with known conditions before anything is judged
 MIN_KEPT = 5          # held-out calls a filter must still make
@@ -69,6 +71,7 @@ def dataset(calls: list[dict], decision_rows: list[dict]) -> list[dict]:
         out.append({"t": c["called_at"], "symbol": c["symbol"], "result": c["result_pct"], "category": c["category"],
                     "score": c["score"], "c1h": r.get("c1h"), "liq": r.get("liq"),
                     "buyers_1h": r.get("buyers_1h"), "sellers_1h": r.get("sellers_1h"),
+                    "votes": r.get("votes"), "vote_adj": r.get("vote_adj"),
                     "dex_paid": any("Dex paid" in x for x in r.get("reasons") or [])})
     return sorted(out, key=lambda x: x["t"])
 
@@ -319,17 +322,121 @@ def run_shadow(real: list[dict], shadow: list[dict], cfg, folder: Path | None = 
     return {"adopted": bool(changes), "changes": changes, "prev": prev, "report": text}
 
 
+# ---------------- learning the specialist weights from logged votes ----------------
+WEIGHT_STEPS = (0.5, 1.0, 2.0)   # each specialist's weight is tried at these values
+
+
+def _line(category: str, cfg) -> float:
+    """The call line a call of this category had to pass (the fresh-migration line for MIGRATED)."""
+    return cfg.migration_min_score if category == "MIGRATED" else cfg.callout_score
+
+
+def _norm(w: dict) -> dict:
+    """Weights scaled to average 1 (the vote average does not change when they are scaled)."""
+    total = sum(w.values())
+    if total <= 0:
+        return {k: 1.0 for k in w}
+    return {k: round(v * len(w) / total, 3) for k, v in w.items()}
+
+
+def _kept_score(row: dict, weights: dict) -> float | None:
+    """The call score this call would have had under these weights: the vote under them plus the
+    bonuses and penalties that were logged with it. None when no specialist could be measured."""
+    vote = specialists.combine(row["votes"], weights)
+    return None if vote is None else vote + (row.get("vote_adj") or 0.0)
+
+
+def _vote_passes(row: dict, cfg) -> bool:
+    """With the specialists on, does this call still reach its call line under cfg's weights? Calls
+    with no logged votes (logged before the specialists) are not judged by this."""
+    if not cfg.specialists_on or not row.get("votes"):
+        return True
+    score = _kept_score(row, cfg.specialist_weights)
+    return score is None or score >= _line(row["category"], cfg)
+
+
+def weight_rows(calls: list[dict], decision_rows: list[dict]) -> list[dict]:
+    """Closed calls that have their logged specialist votes (the rows the weights can be judged on)."""
+    return [x for x in dataset(calls, decision_rows) if x.get("votes") and x.get("vote_adj") is not None]
+
+
+def judge_weights(rows: list[dict], weights: dict, cfg) -> dict:
+    kept = []
+    for x in rows:
+        score = _kept_score(x, weights)
+        if score is not None and score >= _line(x["category"], cfg):
+            kept.append(x["result"])
+    return {"kept": len(kept), "of": len(rows), "avg": round(_avg(kept), 2),
+            "win": round(100 * sum(1 for k in kept if k > 0) / len(kept), 1) if kept else 0.0}
+
+
+def describe_weights(w: dict) -> str:
+    parts = [f"{k.replace('_', ' ')} x{v:g}" for k, v in w.items() if abs(v - 1.0) > 1e-6]
+    return ", ".join(parts) or "equal weights"
+
+
+def run_weights(calls: list[dict], decision_rows: list[dict], cfg, folder: Path | None = None,
+                now: float | None = None) -> dict:
+    """Try weight sets for the specialists on the OLDER closed calls, judged on the NEWER ones, the same
+    way run() judges buy filters. Adopted only if it beats the current weights by MIN_EDGE on newer calls
+    with at least MIN_KEPT left. Weights can only drop calls (a call that was not made cannot be added)."""
+    now = now or time.time()
+    head = f"# Specialist-weights learn run {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}\n\n"
+    rows = weight_rows(calls, decision_rows)
+    if len(rows) < MIN_SAMPLES:
+        text = head + (f"Only {len(rows)} closed calls have logged specialist votes so far; "
+                       f"weights are learned from {MIN_SAMPLES}.")
+        _save(folder, now, text, "weights")
+        return {"adopted": False, "report": text, "samples": len(rows)}
+    cut = int(len(rows) * TRAIN_SHARE)
+    train, test = rows[:cut], rows[cut:]
+    current = {k: float(cfg.specialist_weights.get(k, 1.0)) for k in specialists.SPECIALISTS}
+    tried = []
+    for vals in itertools.product(WEIGHT_STEPS, repeat=len(specialists.SPECIALISTS)):
+        cand = dict(zip(specialists.SPECIALISTS, vals))
+        st = judge_weights(train, cand, cfg)
+        if st["kept"] >= max(MIN_KEPT, int(0.25 * len(train))):
+            tried.append((cand, st))
+    all_test = _avg([x["result"] for x in test])
+    cur_test = judge_weights(test, current, cfg)
+    if tried:
+        best, best_train = max(tried, key=lambda x: (x[1]["avg"], x[1]["kept"]))
+    else:
+        best, best_train = current, judge_weights(train, current, cfg)
+    best_test = judge_weights(test, best, cfg)
+    adopted = (_norm(best) != _norm(current) and best_test["kept"] >= MIN_KEPT
+               and best_test["avg"] >= max(all_test, cur_test["avg"]) + MIN_EDGE)
+    lines = [head.rstrip(), "",
+             f"{len(rows)} closed calls with logged specialist votes. Picked on the older {len(train)}, judged on "
+             f"the newer {len(test)}.", "",
+             f"All calls: newer {all_test:+.1f}% avg.",
+             f"Current weights ({describe_weights(current)}): newer {cur_test['avg']:+.1f}% avg on {cur_test['kept']} calls.",
+             f"Best weights on the older calls ({describe_weights(_norm(best))}):",
+             f"  older: kept {best_train['kept']}/{best_train['of']}, {best_train['avg']:+.1f}% avg, {best_train['win']:.0f}% won",
+             f"  newer: kept {best_test['kept']}/{best_test['of']}, {best_test['avg']:+.1f}% avg, {best_test['win']:.0f}% won", ""]
+    if adopted:
+        lines.append(f"ADOPTED: on calls it was not chosen on it beat the current weights by "
+                     f"{best_test['avg'] - cur_test['avg']:.1f} points. Undo in Health if you disagree.")
+    else:
+        lines.append(f"Kept the current weights: the best set did not add {MIN_EDGE:g}+ points on {MIN_KEPT}+ newer calls.")
+    text = "\n".join(lines)
+    _save(folder, now, text, "weights")
+    return {"adopted": adopted, "weights": _norm(best) if adopted else None, "prev": current,
+            "report": text, "best_test": best_test, "current_test": cur_test, "all_test": {"avg": all_test},
+            "samples": len(rows), "describe": describe_weights(_norm(best))}
+
+
 # ---------------- backtest after every training ----------------
 VERIFY_SHARE = 0.4        # the newest share of closed calls the whole bot is re-tested on
 VERIFY_MIN = 8            # newest calls needed before a check can overrule the learners
 
 
 def _bot_results(rows: list[dict], path_by_t: dict, cfg) -> list[float]:
-    """Result of each call the bot would make with cfg: its buy filters decide which calls are made,
-    its sell rules are replayed on the real price path (the recorded result if there is no path)."""
+    """Result of each call the bot would make with cfg: its buy filters and specialist weights decide which
+    calls are made, its sell rules are replayed on the real price path (the recorded result if there is no path)."""
     out = []
     for r in rows:
-        if not passes(cfg.entry_filters or {}, r):
+        if not passes(cfg.entry_filters or {}, r) or not _vote_passes(r, cfg):
             continue
         tr = path_by_t.get(r["t"])
         out.append(replay([tr], cfg)[0] if tr else r["result"])

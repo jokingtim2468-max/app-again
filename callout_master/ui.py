@@ -276,6 +276,8 @@ td a:hover{border-bottom-color:var(--info);color:var(--info)}
 .chip:hover{color:var(--text);border-color:#3a4860}
 .chip.on{color:var(--info);border-color:rgba(34,211,238,.5);background:var(--info-bg)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cv-votes{margin-top:12px;color:var(--muted);font-size:12px;line-height:1.5}
+.cv-votes b{color:var(--text);font-weight:600}
 .hint{border:1px solid rgba(245,158,11,.35);background:var(--trim-bg);color:var(--trim);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .hint span{flex:1;min-width:200px}
 .sep{border:0;border-top:1px solid var(--border);margin:18px 0 14px}
@@ -773,11 +775,24 @@ function coinCard(o, extra) {
   if (url) { const t = el("a", "pill"); t.insertAdjacentHTML("beforeend", SVG.bolt); t.append(termUrl ? "Buy" : "Chart"); t.href = url; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = termUrl ? "Open in your trading terminal" : "Open the chart"; t.onclick = ev => ev.stopPropagation(); act.append(t); }
   l3.append(act);
   card.append(av, l1, rt, l2, l3);
+  if (extra.votes) card.append(extra.votes);
   if (extra.plan) card.append(el("div", "planline", extra.plan));
   card.onclick = () => openCoin(o.address);
   if (seenCoins !== null && !seenCoins.has(o.address)) card.classList.add("fresh");   // just appeared
   nextSeen.add(o.address);
   return card;
+}
+// The specialists' votes on a coin, as a compact row: Flow 78 · Chart 64 · Crowd 71 · Safety ok (chips
+// stay outlined; only a safety risk takes the red edge).
+function votesLine(v) {
+  if (!v || !v.votes) return null;
+  const row = el("div", "chips"); row.title = "Specialist votes (0-100) on this coin";
+  for (const [k, label] of [["order_flow", "Flow"], ["chart", "Chart"], ["crowd", "Crowd"]]) {
+    if (v.votes[k] != null) row.append(chip(label + " " + Math.round(v.votes[k]), "", v.why && v.why[k]));
+  }
+  const risk = v.safety === "risk" || v.safety === "veto";
+  row.append(chip(risk ? "Safety risk" : "Safety ok", risk ? "r" : "", v.why && v.why.safety));
+  return row;
 }
 function pctChip(v, label) { return chip((label ? label + " " : "") + (v >= 0 ? "+" : "") + v.toFixed(0) + "%", v > 0 ? "g" : v < 0 ? "r" : ""); }
 function mvLines(o) {
@@ -824,7 +839,7 @@ function calloutRow(c) {
     plan = (c.trims ? "Trimmed · stop now at break-even " + price(c.entry_price) : "First sell at " + price(c.entry_price * (1 + pl.take_profit_pct/100)) + " · stop " + price(c.entry_price * (1 + pl.stop_loss_pct/100))) + " · " + left + " left";
   }
   if (c.status === "open" && c.focus === 0) badges.push(badge("TRACKED QUIETLY", "chain"));
-  const card = coinCard({...c, mcap: c.mcap}, {ring: c.status === "open" ? "hold" : now >= 0 ? "call" : "risk", badges, chips, right: [pnl], plan});
+  const card = coinCard({...c, mcap: c.mcap}, {ring: c.status === "open" ? "hold" : now >= 0 ? "call" : "risk", badges, chips, right: [pnl], plan, votes: votesLine(c.votes)});
   if (c.status === "open" && c.focus === 0) card.classList.add("quietcall");
   if (c.category !== "MY BAG" && !taken.has(c.id)) {
     const b = el("button", "pill", "I took this"); b.classList.add("ghost");
@@ -868,6 +883,16 @@ function renderCoin() {
     stat("6h", pct(o.c6h), o.c6h >= 0 ? "up" : "down"); stat("24h", pct(o.c24h), o.c24h >= 0 ? "up" : "down");
     stat("Dex paid", o.dex_paid ? "yes" : "no"); stat("Pool", o.dex || "—");
     body.append(st);
+    if (o.votes && o.votes.why) {   // what each specialist saw, in plain words
+      const sv = el("div", "cv-votes"), names = [["order_flow", "Order flow"], ["chart", "Chart"], ["crowd", "Crowd"], ["safety", "Safety"]];
+      for (const [k, label] of names) {
+        if (o.votes.why[k] == null) continue;
+        const score = o.votes.votes && o.votes.votes[k];
+        const line = el("div"); line.append(el("b", "", label + (score != null ? " " + Math.round(score) : "")), " - " + o.votes.why[k]);
+        sv.append(line);
+      }
+      body.append(sv);
+    }
   }
   const chart = el("div", "cv-chart"), cvs = el("canvas"); cvs.id = "cvCanvas"; chart.append(cvs); body.append(chart);
   const rp = el("div", "cv-replay");

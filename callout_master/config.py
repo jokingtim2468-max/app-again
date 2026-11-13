@@ -184,6 +184,11 @@ class Config:
     autotune_prev: dict = field(default_factory=dict)
     entry_filters: dict = field(default_factory=dict)   # buy filters learned from closed calls (learn.py)
     coinmodel_threshold: float | None = None   # coin model (modeltrain.py): swing buys need at least this chance; None = off
+    # Specialist scorers (specialists.py): each votes on one side of a coin and the call score is the
+    # weighted average of the votes. Weights are learned from logged votes (learn.run_weights) and
+    # undone like the other learners. specialists_on False = the plain point sum from before 0.38.
+    specialists_on: bool = True
+    specialist_weights: dict = field(default_factory=lambda: {"order_flow": 1, "chart": 1, "crowd": 1, "coinmodel": 1})
 
     dismissed_suggestions: list[str] = field(default_factory=list)  # suggestions you applied or dismissed
 
