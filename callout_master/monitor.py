@@ -442,7 +442,7 @@ class Monitor:
 
         sent += self._loss_guard(now)
         sent += self._daily_summary(now)
-        sent += self._morning_push(now)
+        self._morning_push(now)     # once a day; not a scan alert, so it stays out of the returned list
         if self.autotune_due(now):
             self.start_autotune(now)
         if now - self.last_update_check >= self.cfg.update_check_minutes * 60:

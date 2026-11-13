@@ -271,7 +271,7 @@ main.off{display:none}
 /* morning summary: one dismissable card at the top of Bot Calls */
 .morning{margin:12px 14px 0;display:grid;gap:9px;padding:14px 16px;border:1px solid var(--border-strong);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow),var(--hl)}
 .morning[hidden]{display:none}
-.morning .mh{display:flex;align-items:center;gap:10px;font:700 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.morning .mh{display:flex;align-items:center;gap:10px;font:600 13px var(--display);color:var(--text)}
 .morning .mh button{margin-left:auto;background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font:500 11px var(--sans);padding:3px 9px;box-shadow:none;transform:none}
 .morning .mh button:hover{color:var(--text);background:var(--surface2);box-shadow:none;transform:none}
 .morning .mhead{font-size:15px;color:var(--text);line-height:1.45}
@@ -529,6 +529,7 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .av .pic.risk{border-color:rgba(239,107,123,.6)!important}
 .av .dex{background:#fff!important;color:#000!important}
 .l2 .age,.planline,#msg{color:var(--muted)!important}
+.coin>.vrow{grid-column:1/-1;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px;margin-top:4px}
 </style></head><body>
 <header>
   <h1><svg class="mark" width="18" height="18" viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0b0c10" stroke="#23262e" stroke-width="3"/><path d="M18 58 L32 46 L41 52 L56 32" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 L60 28 L58 39" fill="none" stroke="#16c784" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="58" r="5" fill="#526fff"/></svg>Callout Master<small id="ver"></small></h1>
@@ -878,7 +879,7 @@ document.addEventListener("keydown", e => {
 // stay outlined; only a safety risk takes the red edge).
 function votesLine(v) {
   if (!v || !v.votes) return null;
-  const row = el("div", "chips"); row.title = "Specialist votes (0-100) on this coin";
+  const row = el("div", "chips vrow"); row.title = "Specialist votes (0-100) on this coin";
   for (const [k, label] of [["order_flow", "Flow"], ["chart", "Chart"], ["crowd", "Crowd"], ["smart", "Smart"]]) {
     if (v.votes[k] != null) row.append(chip(label + " " + Math.round(v.votes[k]), "", v.why && v.why[k]));
   }
