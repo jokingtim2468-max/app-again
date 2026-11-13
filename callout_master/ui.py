@@ -559,10 +559,11 @@ button.primary:hover,.pill:hover,.upd:hover{background:#fff!important;box-shadow
 .mnight{border-left:2px solid var(--info);padding:2px 0 2px 10px;margin:6px 0 10px}
 .navicon span{display:none}
 .navicon{justify-content:center}
-.extico{display:inline-flex;align-items:center;gap:2px;width:auto}
+.extico{position:relative;display:inline-block;width:18px;height:18px;flex:none}
 .srow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .srow > div:first-child{flex-basis:100%}
-.extico svg{width:17px;height:17px}
+.extico svg{width:18px;height:18px;display:block}
+.extico svg:not(.detect){position:absolute;right:-5px;bottom:-4px;width:10px!important;height:10px!important;background:var(--bg);border-radius:2px}
 .extico .detect{stroke:#bdbdbd}
 .weekstrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 14px 0}
 .weekstrip:empty{display:none}

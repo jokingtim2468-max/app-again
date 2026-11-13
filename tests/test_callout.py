@@ -4616,9 +4616,9 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "application/zip")
         names = zipfile.ZipFile(io.BytesIO(data)).namelist()
-        self.assertIn("callout-master-extension/manifest.json", names)
+        self.assertIn("manifest.json", names)          # at the top of the zip, not in a sub-folder
         for size in (16, 32, 48, 128):
-            self.assertIn(f"callout-master-extension/icons/icon{size}.png", names)
+            self.assertIn(f"icons/icon{size}.png", names)
         self.assertFalse(any("/tests/" in n or n.endswith("package.json") for n in names))
         self.assertEqual(self.call("/api/ext/download", query="?t=wrong")[0], 403)
         self.assertEqual(self.call("/api/ext/download", query="?fmt=tar", token=self.app_token)[0], 400)

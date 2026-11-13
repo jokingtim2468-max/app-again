@@ -15,7 +15,7 @@ The extension ships with the app. Either way, you load it once in Chrome:
    - Or the folder that ships with the app: `GET /api/ext/download?fmt=folder-info` gives its path ("Load unpacked from").
 2. Open `chrome://extensions` in Chrome.
 3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and pick the unzipped `callout-master-extension` folder (the one with `manifest.json`).
+4. Click **Load unpacked** and pick the unzipped folder: the one with `manifest.json` directly inside it.
    You can also drag the zip onto the page after unzipping it, then choose the folder.
 5. Pin **Callout Master** from the puzzle icon so the toolbar badge shows.
 

@@ -275,7 +275,7 @@ def extension_zip(folder: Path) -> bytes:
                 continue
             if rel.name in SHIP_SKIP_FILES:
                 continue
-            z.write(f, f"{ZIP_ROOT}/{rel.as_posix()}")
+            z.write(f, rel.as_posix())   # files at the top: Windows "Extract All" already makes the folder
     return buf.getvalue()
 
 

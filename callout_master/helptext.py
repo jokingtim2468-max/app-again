@@ -434,7 +434,7 @@ HELP.update({
                     "short": "Load the unpacked extension once, then paste the pairing code.",
                     "steps": ["Download the zip and unzip it into a folder you keep.",
                               "In Chrome or Edge, open the extensions page and switch on Developer mode.",
-                              "Press Load unpacked and choose that folder.",
+                              "Press Load unpacked and choose the folder that has manifest.json directly inside it (if you see another folder of the same name inside, pick that inner one).",
                               "Open the extension's options and paste the pairing code."]},
     "sec.wallet": {"title": "Wallet",
                    "short": "Linked wallets are read-only public addresses. The app never asks for a private key or a seed phrase.",
