@@ -29,7 +29,6 @@ DefaultDirName={autopf}\{#MyAppName}
 ; Per-user install (like Discord/Spotify): no admin, no UAC on auto-updates, and the app never
 ; runs elevated (an elevated app can't launch git/cargo from the user profile: Windows error 448).
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist
