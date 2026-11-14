@@ -21,8 +21,13 @@ fn asset_name() -> &'static str {
 }
 
 pub fn latest_version() -> anyhow::Result<semver::Version> {
-    let url = format!("https://raw.githubusercontent.com/{REPO}/{BRANCH}/Cargo.toml");
-    let body = ureq::get(&url).timeout(std::time::Duration::from_secs(8)).call()?.into_string()?;
+    // GitHub contents API (raw.githubusercontent.com 404s for this branch name)
+    let url = format!("https://api.github.com/repos/{REPO}/contents/Cargo.toml?ref={BRANCH}");
+    let body = ureq::get(&url)
+        .set("Accept", "application/vnd.github.raw")
+        .set("User-Agent", "qol-overlay-updater")
+        .timeout(std::time::Duration::from_secs(8))
+        .call()?.into_string()?;
     let line = body.lines().find(|l| l.trim_start().starts_with("version")).ok_or_else(|| anyhow::anyhow!("no version in Cargo.toml"))?;
     let v = line.split('"').nth(1).ok_or_else(|| anyhow::anyhow!("bad version line"))?;
     Ok(semver::Version::parse(v)?)
@@ -36,7 +41,11 @@ fn run(state: &Arc<Mutex<UpdateState>>) -> anyhow::Result<()> {
     let ver = latest.to_string();
     let url = format!("https://github.com/{REPO}/releases/download/v{ver}/{}", asset_name());
     log::info!("downloading update {url}");
-    let resp = ureq::get(&url).call()?;
+    let resp = match ureq::get(&url).set("User-Agent", "qol-overlay-updater").call() {
+        Ok(r) => r,
+        Err(ureq::Error::Status(404, _)) => anyhow::bail!("v{ver} is out, but its installer hasn't been published yet (GitHub Actions builds it). Try again later."),
+        Err(e) => return Err(e.into()),
+    };
     let total: f32 = resp.header("Content-Length").and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let mut reader = resp.into_reader();
     let mut data = Vec::new();

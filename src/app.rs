@@ -312,7 +312,14 @@ impl App {
         ui.checkbox(&mut self.cfg.auto_update, "Auto-update on launch");
         ui.label(RichText::new(format!("Update channel: {} @ {}", updater::REPO, updater::BRANCH)).color(p.dim).monospace());
         let st = self.update.lock().unwrap().clone();
-        ui.label(format!("Status: {st:?}"));
+        let (msg, col) = match &st {
+            UpdateState::Checking => ("Checking for updates…".to_string(), p.dim),
+            UpdateState::UpToDate => (format!("You're on the latest version (v{}).", env!("CARGO_PKG_VERSION")), Color32::from_rgb(87, 242, 135)),
+            UpdateState::Downloading { version, progress } => (format!("Downloading v{version}… {:.0}%", progress * 100.0), p.accent),
+            UpdateState::Installing(v) => (format!("Installing v{v}…"), p.accent),
+            UpdateState::Failed(e) => (format!("Couldn't update: {e}"), Color32::from_rgb(255, 170, 60)),
+        };
+        ui.add(egui::Label::new(RichText::new(msg).color(col)).wrap());
         if ui.button("Check for updates now").clicked() { *self.update.lock().unwrap() = UpdateState::Checking; updater::spawn(self.update.clone()); }
     }
 
