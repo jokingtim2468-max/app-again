@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller / packaging outputs
+build/
+dist/
+dist-installer/
+*.spec.bak
+
+# Generated at build time
+stretchres/_build_info.py
+assets/icon.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,147 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            artifact: StretchRes-Setup.exe
+            file: dist-installer/StretchRes-Setup.exe
+          - os: macos-latest
+            name: mac
+            artifact: StretchRes-mac.dmg
+            file: dist-installer/StretchRes-mac.dmg
+          - os: ubuntu-latest
+            name: linux
+            artifact: StretchRes-linux.tar.gz
+            file: dist-installer/StretchRes-linux.tar.gz
+    runs-on: ${{ matrix.os }}
+    env:
+      BRANCH_NAME: ${{ github.ref_name }}
+      COMMIT_SHA: ${{ github.sha }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check tkinter is available
+        run: python -c "import tkinter; print('tk', tkinter.TkVersion)"
+
+      - name: Write build info
+        run: |
+          python -c "import os; open('stretchres/_build_info.py', 'w', encoding='utf-8').write('BRANCH = %r\nCOMMIT = %r\n' % (os.environ['BRANCH_NAME'], os.environ['COMMIT_SHA']))"
+          cat stretchres/_build_info.py
+
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pyinstaller pillow
+
+      - name: Generate icons
+        run: python tools/make_icons.py
+
+      - name: Run PyInstaller
+        run: python -m PyInstaller packaging/stretchres.spec --noconfirm
+
+      - name: Install Inno Setup (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v iscc >/dev/null 2>&1 && [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup -y --no-progress
+          fi
+
+      - name: Build installer (Windows)
+        if: runner.os == 'Windows'
+        env:
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          VER="$(python -c "import json; print(json.load(open('version.json', encoding='utf-8'))['version'])")"
+          ISCC_BIN="$(command -v iscc || true)"
+          if [ -z "$ISCC_BIN" ]; then
+            for p in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe"; do
+              if [ -f "$p" ]; then ISCC_BIN="$p"; break; fi
+            done
+          fi
+          if [ -z "$ISCC_BIN" ]; then echo "ISCC.exe not found"; exit 1; fi
+          "$ISCC_BIN" "/DAppVersion=$VER" packaging/windows/StretchRes.iss
+
+      - name: Build DMG (macOS)
+        if: runner.os == 'macOS'
+        run: bash packaging/mac/build_dmg.sh
+
+      - name: Build tarball (Linux)
+        if: runner.os == 'Linux'
+        run: bash packaging/linux/build_linux.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH_NAME: ${{ github.ref_name }}
+      COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create or update release
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_TAG="$(python3 -c "import json; print(json.load(open('version.json', encoding='utf-8'))['tag'])")"
+          # main publishes vX.Y.Z; any other branch publishes vX.Y.Z-<branch> so branches never overwrite each other
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            TAG="$BASE_TAG"
+          else
+            TAG="$BASE_TAG-$(echo "${{ github.ref_name }}" | tr -c 'A-Za-z0-9.\n-' '-')"
+          fi
+          echo "Release tag: $TAG"
+          cd release-assets
+          ls -la
+          for f in StretchRes-Setup.exe StretchRes-mac.dmg StretchRes-linux.tar.gz; do
+            [ -f "$f" ] || { echo "missing asset $f"; exit 1; }
+          done
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists; replacing assets"
+          else
+            gh release create "$TAG" \
+              --target "$COMMIT_SHA" \
+              --title "StretchRes $TAG" \
+              --notes "Built from branch $BRANCH_NAME ($COMMIT_SHA)"
+          fi
+
+          gh release upload "$TAG" \
+            StretchRes-Setup.exe StretchRes-mac.dmg StretchRes-linux.tar.gz \
+            --clobber
