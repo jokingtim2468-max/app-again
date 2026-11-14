@@ -1,85 +1,108 @@
-//! Auto-updater: reads Cargo.toml version from the release branch, downloads the matching
-//! release asset and runs the installer for the current OS.
-use std::io::Read;
+//! Auto-updater. Works like the install command: uses the user's own `git` to check the
+//! branch head, pulls the source into a persistent folder, builds it, builds the installer
+//! and runs it silently. No GitHub API, no account access needed beyond what git already has.
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 pub const REPO: &str = "jokingtim2468-max/app-again";
 pub const BRANCH: &str = "vibe-coded/funny-bardeen-d37kek";
+const BUILT_SHA: &str = env!("QOL_GIT_SHA");
 
 #[derive(Clone, Debug)]
-pub enum UpdateState { Checking, UpToDate, Downloading { version: String, progress: f32 }, Installing(String), Failed(String) }
+pub enum UpdateState { Checking, UpToDate, Working { step: String, progress: f32 }, Installing(String), Failed(String) }
 
 pub fn spawn(state: Arc<Mutex<UpdateState>>) {
     std::thread::Builder::new().name("updater".into()).spawn(move || {
-        let r = run(&state);
-        if let Err(e) = r { log::warn!("update check failed: {e:#}"); *state.lock().unwrap() = UpdateState::Failed(e.to_string()); }
+        if let Err(e) = run(&state) { log::warn!("update failed: {e:#}"); *state.lock().unwrap() = UpdateState::Failed(e.to_string()); }
     }).expect("spawn updater");
 }
 
-fn asset_name() -> &'static str {
-    if cfg!(windows) { "QOL-Overlay-Setup.exe" } else if cfg!(target_os = "macos") { "QOL-Overlay.dmg" } else { "qol-overlay-linux-x86_64.tar.gz" }
+fn cmd(program: &str) -> Command {
+    let mut c = Command::new(program);
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); } // CREATE_NO_WINDOW
+    c
 }
 
-pub fn latest_version() -> anyhow::Result<semver::Version> {
-    // GitHub contents API (raw.githubusercontent.com 404s for this branch name)
-    let url = format!("https://api.github.com/repos/{REPO}/contents/Cargo.toml?ref={BRANCH}");
-    let body = ureq::get(&url)
-        .set("Accept", "application/vnd.github.raw")
-        .set("User-Agent", "qol-overlay-updater")
-        .timeout(std::time::Duration::from_secs(8))
-        .call()?.into_string()?;
-    let line = body.lines().find(|l| l.trim_start().starts_with("version")).ok_or_else(|| anyhow::anyhow!("no version in Cargo.toml"))?;
-    let v = line.split('"').nth(1).ok_or_else(|| anyhow::anyhow!("bad version line"))?;
-    Ok(semver::Version::parse(v)?)
+fn run_ok(c: &mut Command, what: &str) -> anyhow::Result<String> {
+    let out = c.output().map_err(|e| anyhow::anyhow!("{what}: couldn't start ({e}). Is it installed?"))?;
+    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    if !out.status.success() {
+        log::error!("{what} failed:\n{text}");
+        let last = text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
+        anyhow::bail!("{what} failed: {last}");
+    }
+    Ok(text)
 }
+
+fn repo_url() -> String { format!("https://github.com/{REPO}.git") }
+
+pub fn remote_head() -> anyhow::Result<String> {
+    let out = run_ok(cmd("git").args(["ls-remote", &repo_url(), &format!("refs/heads/{BRANCH}")]), "git ls-remote")?;
+    out.split_whitespace().next().filter(|s| s.len() >= 40).map(str::to_string).ok_or_else(|| anyhow::anyhow!("branch {BRANCH} not found"))
+}
+
+fn src_dir() -> PathBuf { crate::config::data_dir().join("src") }
 
 fn run(state: &Arc<Mutex<UpdateState>>) -> anyhow::Result<()> {
-    let current = semver::Version::parse(env!("CARGO_PKG_VERSION"))?;
-    let latest = latest_version()?;
-    log::info!("update check: current {current}, branch {BRANCH} has {latest}");
-    if latest <= current { *state.lock().unwrap() = UpdateState::UpToDate; return Ok(()); }
-    let ver = latest.to_string();
-    let url = format!("https://github.com/{REPO}/releases/download/v{ver}/{}", asset_name());
-    log::info!("downloading update {url}");
-    let resp = match ureq::get(&url).set("User-Agent", "qol-overlay-updater").call() {
-        Ok(r) => r,
-        Err(ureq::Error::Status(404, _)) => anyhow::bail!("v{ver} is out, but its installer hasn't been published yet (GitHub Actions builds it). Try again later."),
-        Err(e) => return Err(e.into()),
-    };
-    let total: f32 = resp.header("Content-Length").and_then(|s| s.parse().ok()).unwrap_or(0.0);
-    let mut reader = resp.into_reader();
-    let mut data = Vec::new();
-    let mut buf = [0u8; 64 * 1024];
-    loop {
-        let n = reader.read(&mut buf)?;
-        if n == 0 { break; }
-        data.extend_from_slice(&buf[..n]);
-        let progress = if total > 0.0 { data.len() as f32 / total } else { 0.5 };
-        *state.lock().unwrap() = UpdateState::Downloading { version: ver.clone(), progress };
+    let set = |step: &str, progress: f32| *state.lock().unwrap() = UpdateState::Working { step: step.into(), progress };
+    let head = remote_head()?;
+    log::info!("update check: built {} / branch head {}", short(BUILT_SHA), short(&head));
+    if head == BUILT_SHA { *state.lock().unwrap() = UpdateState::UpToDate; return Ok(()); }
+
+    let dir = src_dir();
+    set("Downloading the latest code", 0.1);
+    if dir.join(".git").exists() {
+        run_ok(cmd("git").arg("-C").arg(&dir).args(["fetch", "--depth", "1", "origin", BRANCH]), "git fetch")?;
+        run_ok(cmd("git").arg("-C").arg(&dir).args(["reset", "--hard", "FETCH_HEAD"]), "git reset")?;
+    } else {
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.parent().unwrap())?;
+        run_ok(cmd("git").args(["clone", "--depth", "1", "-b", BRANCH, &repo_url()]).arg(&dir), "git clone")?;
     }
-    let dir = std::env::temp_dir().join("qol-overlay-update");
-    std::fs::create_dir_all(&dir)?;
-    let file = dir.join(asset_name());
-    std::fs::write(&file, &data)?;
+    set("Building the update (first time takes a few minutes)", 0.35);
+    run_ok(cmd("cargo").args(["build", "--release"]).current_dir(&dir), "cargo build")?;
+    set("Packaging the installer", 0.85);
+    let ver = std::fs::read_to_string(dir.join("Cargo.toml")).ok()
+        .and_then(|t| t.lines().find(|l| l.starts_with("version")).and_then(|l| l.split('"').nth(1)).map(str::to_string))
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into());
     *state.lock().unwrap() = UpdateState::Installing(ver.clone());
-    install(&file, &dir)?;
-    log::info!("installer launched for v{ver}; exiting");
+    install(&dir, &ver)?;
+    log::info!("installer launched for v{ver} ({}); exiting", short(&head));
     std::thread::sleep(std::time::Duration::from_millis(400));
     std::process::exit(0);
 }
 
-fn install(file: &std::path::Path, dir: &std::path::Path) -> anyhow::Result<()> {
-    use std::process::Command;
+fn short(s: &str) -> &str { &s[..s.len().min(7)] }
+
+fn find_iscc() -> Option<PathBuf> {
+    let mut c = vec![];
+    for var in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"] {
+        if let Ok(base) = std::env::var(var) {
+            c.push(Path::new(&base).join("Inno Setup 6").join("ISCC.exe"));
+            c.push(Path::new(&base).join("Programs").join("Inno Setup 6").join("ISCC.exe"));
+        }
+    }
+    c.into_iter().find(|p| p.exists())
+}
+
+fn install(dir: &Path, ver: &str) -> anyhow::Result<()> {
     if cfg!(windows) {
-        // Inno Setup: silent, close running instance, relaunch via [Run] entry
-        Command::new(file).args(["/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART"]).spawn()?;
+        let iscc = find_iscc().ok_or_else(|| anyhow::anyhow!("Inno Setup not found (winget install JRSoftware.InnoSetup)"))?;
+        run_ok(cmd(iscc.to_str().unwrap()).arg("packaging\\windows\\qol-overlay.iss").env("APP_VERSION", ver).current_dir(dir), "installer build")?;
+        // silent install closes this app and relaunches the new one ([Run] entry)
+        Command::new(dir.join("dist").join("QOL-Overlay-Setup.exe")).args(["/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART"]).spawn()?;
     } else if cfg!(target_os = "macos") {
-        let script = format!("set -e; M=$(hdiutil attach -nobrowse \"{}\" | tail -1 | awk -F'\\t' '{{print $NF}}'); rm -rf \"/Applications/QOL Overlay.app\"; cp -R \"$M/QOL Overlay.app\" /Applications/; hdiutil detach \"$M\"; open \"/Applications/QOL Overlay.app\"", file.display());
-        Command::new("sh").args(["-c", &format!("sleep 1; {script}")]).spawn()?;
+        run_ok(cmd("bash").arg("packaging/macos/build-dmg.sh").env("APP_VERSION", ver).current_dir(dir), "dmg build")?;
+        let script = "set -e; M=$(hdiutil attach -nobrowse dist/QOL-Overlay.dmg | tail -1 | awk -F'\\t' '{print $NF}'); rm -rf \"/Applications/QOL Overlay.app\"; cp -R \"$M/QOL Overlay.app\" /Applications/; hdiutil detach \"$M\"; open \"/Applications/QOL Overlay.app\"";
+        Command::new("sh").args(["-c", &format!("sleep 1; {script}")]).current_dir(dir).spawn()?;
     } else {
-        let status = Command::new("tar").arg("xzf").arg(file).arg("-C").arg(dir).status()?;
-        anyhow::ensure!(status.success(), "tar failed");
-        Command::new("bash").arg(dir.join("qol-overlay/install.sh")).current_dir(dir.join("qol-overlay")).spawn()?;
+        let pk = dir.join("packaging/linux");
+        std::fs::copy(dir.join("target/release/qol-overlay"), pk.join("qol-overlay"))?;
+        let _ = std::fs::remove_dir_all(pk.join("assets"));
+        run_ok(cmd("cp").arg("-R").arg(dir.join("assets")).arg(pk.join("assets")), "copy assets")?;
+        Command::new("bash").arg(pk.join("install.sh")).current_dir(&pk).spawn()?;
     }
     Ok(())
 }

@@ -60,8 +60,9 @@ impl App {
             UpdateState::Checking => ("Checking for updates…".to_string(), false, 0.0),
             UpdateState::UpToDate => ("Up to date".into(), true, 1.0),
             UpdateState::Failed(_) => ("Offline — skipping update".into(), true, 1.0),
-            UpdateState::Downloading { version, progress } => (format!("Downloading v{version}… {:.0}%", progress * 100.0), false, *progress),
-            UpdateState::Installing(v) => (format!("Installing v{v}…"), false, 1.0),
+            // a found update keeps building in the background; don't hold the app hostage
+            UpdateState::Working { step, progress } => (format!("Update found: {step}…"), true, *progress),
+            UpdateState::Installing(v) => (format!("Installing v{v}…"), true, 1.0),
         };
         let init = (t / 1.4).min(1.0);
         let frac = init * 0.6 + upd_frac * 0.4;
@@ -310,17 +311,18 @@ impl App {
         let p = palette(&self.cfg);
         Self::heading(ui, "Settings", p);
         ui.checkbox(&mut self.cfg.auto_update, "Auto-update on launch");
-        ui.label(RichText::new(format!("Update channel: {} @ {}", updater::REPO, updater::BRANCH)).color(p.dim).monospace());
+        ui.label(RichText::new(format!("Update channel: {} @ {} (build {})", updater::REPO, updater::BRANCH, &env!("QOL_GIT_SHA")[..env!("QOL_GIT_SHA").len().min(7)])).color(p.dim).monospace());
+        ui.label(RichText::new("Updates use git, Rust and Inno Setup on this PC, the same tools the install command set up.").color(p.dim));
         let st = self.update.lock().unwrap().clone();
         let (msg, col) = match &st {
             UpdateState::Checking => ("Checking for updates…".to_string(), p.dim),
             UpdateState::UpToDate => (format!("You're on the latest version (v{}).", env!("CARGO_PKG_VERSION")), Color32::from_rgb(87, 242, 135)),
-            UpdateState::Downloading { version, progress } => (format!("Downloading v{version}… {:.0}%", progress * 100.0), p.accent),
-            UpdateState::Installing(v) => (format!("Installing v{v}…"), p.accent),
+            UpdateState::Working { step, progress } => (format!("Updating ({:.0}%): {step}… The app restarts by itself when it's done.", progress * 100.0), p.accent),
+            UpdateState::Installing(v) => (format!("Installing v{v}, restarting…"), p.accent),
             UpdateState::Failed(e) => (format!("Couldn't update: {e}"), Color32::from_rgb(255, 170, 60)),
         };
         ui.add(egui::Label::new(RichText::new(msg).color(col)).wrap());
-        if ui.button("Check for updates now").clicked() { *self.update.lock().unwrap() = UpdateState::Checking; updater::spawn(self.update.clone()); }
+        if !matches!(st, UpdateState::Working { .. } | UpdateState::Installing(_)) && ui.button("Check for updates now").clicked() { *self.update.lock().unwrap() = UpdateState::Checking; updater::spawn(self.update.clone()); }
     }
 
     fn tab_logs(&mut self, ui: &mut egui::Ui) {
