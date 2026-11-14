@@ -352,7 +352,8 @@ fn compact(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: 
     let btn_w = if show_btns { 84.0 * s } else { 0.0 };
     let eq_x = row.right() - 18.0 * s - btn_w;
     for i in 0..4 {
-        let amp = if np.playing { 0.35 + 0.65 * ((t * (5.0 + i as f32 * 1.7)).sin() * 0.5 + 0.5) } else { 0.2 };
+        let amp = crate::media::level::bar(i, np.playing).map(|v| 0.12 + 0.88 * v)
+            .unwrap_or(if np.playing { 0.35 + 0.65 * ((t * (5.0 + i as f32 * 1.7)).sin() * 0.5 + 0.5) } else { 0.2 });
         let bh = h * 0.5 * amp;
         let bx = eq_x + i as f32 * 4.5 * s;
         ui.painter().rect_filled(Rect::from_min_max(pos2(bx, row.center().y + h * 0.25 - bh), pos2(bx + 3.0 * s, row.center().y + h * 0.25)), 1.0, b);

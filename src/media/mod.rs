@@ -3,6 +3,7 @@ use crate::config::Sources;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
+pub mod level;
 #[cfg(windows)] mod windows;
 #[cfg(target_os = "linux")] mod linux;
 #[cfg(target_os = "macos")] mod macos;
@@ -55,23 +56,36 @@ impl MediaService {
         let (st, sr) = (state.clone(), sources.clone());
         std::thread::Builder::new().name("media".into()).spawn(move || {
             log::info!("media service started");
+            level::start();
             let mut backend = Backend::new();
             loop {
-                while let Ok(c) = rx.try_recv() {
-                    log::debug!("media cmd {c:?}");
-                    if let Err(e) = backend.command(c) { log::warn!("media command failed: {e}"); }
-                }
                 let srcs = sr.lock().unwrap().clone();
                 match backend.poll(&srcs) {
-                    Ok(np) => *st.lock().unwrap() = np,
+                    Ok(np) => {
+                        *level::SOURCE.lock().unwrap() = np.as_ref().map(|n| n.source.clone()).unwrap_or_default();
+                        *st.lock().unwrap() = np;
+                    }
                     Err(e) => { log::debug!("media poll error: {e}"); *st.lock().unwrap() = None; }
                 }
-                std::thread::sleep(Duration::from_millis(700));
+                // wake instantly on a button press instead of waiting out the poll interval
+                match rx.recv_timeout(Duration::from_millis(700)) {
+                    Ok(c) => {
+                        log::debug!("media cmd {c:?}");
+                        if let Err(e) = backend.command(c) { log::warn!("media command failed: {e}"); }
+                        std::thread::sleep(Duration::from_millis(120)); // let the player apply it
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                }
             }
         }).expect("spawn media thread");
         Self { state, sources, tx }
     }
-    pub fn send(&self, c: Cmd) { let _ = self.tx.send(c); }
+    pub fn send(&self, c: Cmd) {
+        // optimistic: flip play/pause on screen immediately
+        if let Cmd::PlayPause = c { if let Some(np) = self.state.lock().unwrap().as_mut() { np.playing = !np.playing; } }
+        let _ = self.tx.send(c);
+    }
     pub fn current(&self) -> Option<NowPlaying> { self.state.lock().unwrap().clone() }
 }
 
