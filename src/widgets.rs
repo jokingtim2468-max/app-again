@@ -60,6 +60,7 @@ pub fn place(ctx: &egui::Context, id: &str, w: &mut WidgetCfg, spawn: &WidgetCfg
                 if ui.put(ok, egui::Button::new(RichText::new("Done").size(11.0))).clicked() { done = true; }
             }
         });
+        round_window(ctx, id, cfg.corner_radius, bare);
         if edit {
             if let Some(r) = ctx.input(|i| i.viewport().inner_rect) {
                 w.pos = [r.min.x, r.min.y];
@@ -230,3 +231,29 @@ fn draw_glyph(ui: &egui::Ui, c: egui::Pos2, s: f32, mic: bool, col: Color32, sla
     }
     if slash { pt.line_segment([c + vec2(-s, s), c + vec2(s, -s)], Stroke::new(s * 0.3, col)); }
 }
+
+/// Clip the native window to a rounded rectangle so corners are round even when the
+/// GPU/driver can't make the window background transparent (otherwise the corners show black).
+#[cfg(windows)]
+fn round_window(ctx: &egui::Context, id: &str, radius: f32, bare: bool) {
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetClientRect};
+    let ppp = ctx.pixels_per_point();
+    let key = egui::Id::new(("rgn", id));
+    unsafe {
+        let Ok(hwnd) = FindWindowW(None, &HSTRING::from(format!("QOL {id}"))) else { return };
+        let mut rc = RECT::default();
+        if GetClientRect(hwnd, &mut rc).is_err() { return; }
+        let (w, h) = (rc.right - rc.left, rc.bottom - rc.top);
+        let r = if bare { 0 } else { (radius * 2.0 * ppp) as i32 };
+        let sig = (w, h, r);
+        if ctx.data(|d| d.get_temp::<(i32, i32, i32)>(key)) == Some(sig) { return; }
+        let rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r);
+        SetWindowRgn(hwnd, rgn, true); // the window takes ownership of rgn
+        ctx.data_mut(|d| d.insert_temp(key, sig));
+    }
+}
+#[cfg(not(windows))]
+fn round_window(_: &egui::Context, _: &str, _: f32, _: bool) {}
