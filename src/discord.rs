@@ -17,6 +17,9 @@ pub struct DmMessage {
 }
 
 pub enum Media { Loading, Ready(Vec<(eframe::egui::ColorImage, f32)>), Failed }
+/// What the listener sees, shown in the Discord tab for troubleshooting.
+pub static DIAG: Mutex<String> = Mutex::new(String::new());
+
 pub type MediaMap = Arc<Mutex<HashMap<String, Media>>>;
 
 #[derive(Clone, Debug, Default)]
@@ -139,33 +142,51 @@ fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>, media: Media
         Ok(a) => { log::warn!("notification access: {a:?}"); *status.lock().unwrap() = Status::Denied("Allow notification access in Settings > Privacy > Notifications".into()); return }
         Err(e) => { log::warn!("notification access error: {e}"); *status.lock().unwrap() = Status::Denied(e.to_string()); return }
     }
+    // Discord removes its toasts once you read the chat, so remember everything we've seen.
+    let mut seen: Vec<(DmMessage, i64)> = Vec::new();
     loop {
-        if let Ok(list) = listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|o| o.get()) {
-            let mut v = Vec::new();
-            for n in list {
-                let name = n.AppInfo().and_then(|a| a.DisplayInfo()).and_then(|d| d.DisplayName()).map(|h| h.to_string()).unwrap_or_default();
-                if !name.to_lowercase().contains("discord") { continue; }
-                let Ok(b) = n.Notification().and_then(|x| x.Visual()).and_then(|v| v.GetBinding(&KnownNotificationBindings::ToastGeneric().unwrap())) else { continue };
-                let texts: Vec<String> = b.GetTextElements().map(|t| t.into_iter().filter_map(|e| e.Text().ok()).map(|h| h.to_string()).collect()).unwrap_or_default();
-                let (Some(title), body) = (texts.first().cloned(), texts.get(1..).map(|r| r.join(" ")).unwrap_or_default()) else { continue };
-                let at = n.CreationTime().map(|t| format_time(t.UniversalTime)).unwrap_or_default();
-                if let Some(m) = message(&title, body, n.Id().unwrap_or(0), at) { v.push(m); }
+        match listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|o| o.get()) {
+            Ok(list) => {
+                let mut apps: std::collections::BTreeMap<String, usize> = Default::default();
+                let mut changed = false;
+                for n in list {
+                    let name = n.AppInfo().and_then(|a| a.DisplayInfo()).and_then(|d| d.DisplayName()).map(|h| h.to_string()).unwrap_or_else(|_| "?".into());
+                    *apps.entry(name.clone()).or_default() += 1;
+                    if !name.to_lowercase().contains("discord") { continue; }
+                    let id = n.Id().unwrap_or(0);
+                    if seen.iter().any(|(m, _)| m.id == id) { continue; }
+                    let Ok(b) = n.Notification().and_then(|x| x.Visual()).and_then(|v| v.GetBinding(&KnownNotificationBindings::ToastGeneric().unwrap())) else { continue };
+                    let texts: Vec<String> = b.GetTextElements().map(|t| t.into_iter().filter_map(|e| e.Text().ok()).map(|h| h.to_string()).collect()).unwrap_or_default();
+                    log::info!("discord toast: {} text field(s)", texts.len());
+                    let (Some(title), body) = (texts.first().cloned(), texts.get(1..).map(|r| r.join(" ")).unwrap_or_default()) else { continue };
+                    let ts = n.CreationTime().map(|t| t.UniversalTime / 10_000_000 - 11_644_473_600).unwrap_or(0);
+                    match message(&title, body, id, String::new()) {
+                        Some(m) => { seen.push((m, ts)); changed = true; }
+                        None => log::debug!("skipped server message"),
+                    }
+                }
+                let summary = if apps.is_empty() { "none".to_string() } else { apps.iter().map(|(k, v)| format!("{k} ×{v}")).collect::<Vec<_>>().join(", ") };
+                let diag = format!("Windows notification list: {summary}. DMs remembered: {}.", seen.len());
+                { let mut d = DIAG.lock().unwrap(); if *d != diag { log::info!("{diag}"); *d = diag; } }
+                if changed {
+                    seen.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.id.cmp(&a.0.id)));
+                    seen.truncate(50);
+                }
             }
-            v.sort_by(|a, b| b.id.cmp(&a.id));
-            queue_media(&v, &media);
-            let mut o = out.lock().unwrap();
-            if *o != v { log::debug!("discord DMs: {}", v.len()); *o = v; }
+            Err(e) => *DIAG.lock().unwrap() = format!("Couldn't read the notification list: {e}"),
         }
-        std::thread::sleep(std::time::Duration::from_secs(2));
+        let v: Vec<DmMessage> = seen.iter().map(|(m, ts)| DmMessage { at: ago(*ts), ..m.clone() }).collect();
+        queue_media(&v, &media);
+        { let mut o = out.lock().unwrap(); if *o != v { *o = v; } }
+        std::thread::sleep(std::time::Duration::from_secs(1));
     }
 }
 
 #[cfg(windows)]
-fn format_time(ticks: i64) -> String {
-    let unix = ticks / 10_000_000 - 11_644_473_600;
+fn ago(unix: i64) -> String {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(unix);
     let m = (now - unix).max(0) / 60;
-    if m < 1 { "now".into() } else if m < 60 { format!("{m}m") } else { format!("{}h", m / 60) }
+    if m < 1 { "now".into() } else if m < 60 { format!("{m}m") } else if m < 1440 { format!("{}h", m / 60) } else { format!("{}d", m / 1440) }
 }
 
 #[cfg(not(windows))]

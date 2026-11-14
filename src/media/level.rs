@@ -7,6 +7,8 @@ use std::sync::Mutex;
 pub static HISTORY: Mutex<Vec<f32>> = Mutex::new(Vec::new());
 /// Friendly source name of what's playing ("Spotify", "SoundCloud", ...).
 pub static SOURCE: Mutex<String> = Mutex::new(String::new());
+/// 0.1 (calm) .. 1.0 (jumpy). Set from config.
+pub static SENSITIVITY: Mutex<f32> = Mutex::new(0.45);
 
 /// Level for bar `i` of `n` (0..1), or None when there's no live meter.
 pub fn bar(i: usize, playing: bool) -> Option<f32> {
@@ -80,8 +82,11 @@ unsafe fn run() -> windows::core::Result<()> {
         tick = tick.wrapping_add(1);
         let peak = meters.iter().filter_map(|m| m.GetPeakValue().ok()).fold(0.0f32, f32::max);
         // perceptual curve, then attack/release envelope
-        let target = peak.sqrt();
-        let coef = if target > env { 1.0 - (-dt / 0.045f32).exp() } else { 1.0 - (-dt / 0.30f32).exp() };
+        // sensitivity scales gain and curve; calmer = less gain, more linear, slower attack
+        let sens = SENSITIVITY.lock().map(|s| *s).unwrap_or(0.45).clamp(0.1, 1.0);
+        let target = (peak * (0.35 + 0.9 * sens)).clamp(0.0, 1.0).powf(1.25 - 0.6 * sens);
+        let attack = 0.12 - 0.08 * sens; // 0.11 s calm .. 0.04 s jumpy
+        let coef = if target > env { 1.0 - (-dt / attack).exp() } else { 1.0 - (-dt / 0.40f32).exp() };
         env += (target - env) * coef;
         {
             let mut h = HISTORY.lock().unwrap();

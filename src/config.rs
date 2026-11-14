@@ -74,6 +74,7 @@ pub struct Config {
     pub discord_voice: bool,
     /// Media buttons + mute/deafen stay clickable while widgets are locked.
     pub clickable_widgets: bool,
+    pub eq_sensitivity: f32,
     pub sources: Sources,
     pub discord_max_messages: usize,
     pub auto_update: bool,
@@ -109,6 +110,7 @@ impl Default for Config {
             voice_state: Default::default(),
             discord_voice: true,
             clickable_widgets: true,
+            eq_sensitivity: 0.45,
             sources: Sources::default(),
             discord_max_messages: 5,
             auto_update: true,

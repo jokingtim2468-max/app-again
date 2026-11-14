@@ -216,6 +216,9 @@ impl App {
         ui.checkbox(&mut s.apple_music, "Apple Music / iTunes");
         ui.checkbox(&mut s.soundcloud_browser, "SoundCloud (desktop or browser tab)");
         ui.checkbox(&mut s.other_players, "Other music players (Tidal, Deezer, YT Music, Amazon Music, foobar2000, AIMP, VLC)");
+        ui.add_space(8.0);
+        ui.add(egui::Slider::new(&mut self.cfg.eq_sensitivity, 0.1..=1.0).text("Equalizer sensitivity").show_value(false))
+            .on_hover_text("How hard the bars react to the music. Left = calm, right = jumpy.");
         ui.add_space(14.0);
         ui.label(RichText::new("Look").font(theme::bold(17.0)));
         ui.label(RichText::new("Pick how the player appears in-game. Click a card to use it.").color(p.dim));
@@ -264,6 +267,9 @@ impl App {
         Self::heading(ui, "Discord", p);
         ui.label(RichText::new("Your latest Discord DMs, read from Windows notifications. Server messages and @everyone spam are dropped. Leave desktop notifications on in Discord; no token or login needed.").color(p.dim));
         ui.add(egui::Slider::new(&mut self.cfg.discord_max_messages, 1..=15).text("Messages shown"));
+        let diag = crate::discord::DIAG.lock().unwrap().clone();
+        if !diag.is_empty() { ui.label(RichText::new(diag).size(11.5).color(p.dim)); }
+        ui.label(RichText::new("No DMs showing? Check Discord > Settings > Notifications > Enable Desktop Notifications, and that Windows Do Not Disturb isn't hiding Discord.").size(11.5).color(p.dim));
         ui.add_space(12.0);
         if let Some(d) = &self.discord {
             let cfg = self.cfg.clone();
@@ -379,6 +385,7 @@ impl eframe::App for App {
     fn clear_color(&self, _v: &egui::Visuals) -> [f32; 4] { [0.0; 4] }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Ok(mut v) = crate::media::level::SENSITIVITY.lock() { *v = self.cfg.eq_sensitivity; }
         match self.phase {
             Phase::Loading => self.loading(ctx),
             Phase::Menu => {
