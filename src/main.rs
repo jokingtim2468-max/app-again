@@ -2,6 +2,9 @@
 mod app;
 mod config;
 mod discord;
+mod hotkey;
+mod skins;
+mod voice;
 mod logging;
 mod media;
 mod theme;

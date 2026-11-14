@@ -4,7 +4,9 @@ use crate::discord::DiscordService;
 use crate::media::MediaService;
 use crate::theme::{self, palette};
 use crate::updater::{self, UpdateState};
-use crate::widgets::{self, ArtCache};
+use crate::skins::{self, ArtCache};
+use crate::widgets;
+use crate::config::MediaSkin;
 use eframe::egui::{self, Color32, RichText, ViewportBuilder, ViewportCommand, ViewportId};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -28,7 +30,6 @@ pub struct App {
     edit_mode: bool,
     layout_gen: u32,
     log_file: std::path::PathBuf,
-    hotkey_was_down: bool,
     grain: egui::TextureHandle,
     menu_entered: Option<Instant>,
 }
@@ -38,13 +39,14 @@ impl App {
         let cfg = Config::load();
         apply_window_glass(cc, &cfg);
         theme::install_fonts(&cc.egui_ctx);
+        crate::hotkey::start();
         let grain = theme::grain_texture(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, &cfg);
         let img = image::load_from_memory(include_bytes!("../assets/icon.png")).expect("logo").to_rgba8();
         let logo = cc.egui_ctx.load_texture("logo", egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw()), egui::TextureOptions::LINEAR);
         let update = Arc::new(Mutex::new(UpdateState::Checking));
         if cfg.auto_update { updater::spawn(update.clone()); } else { *update.lock().unwrap() = UpdateState::UpToDate; }
-        Self { cfg, phase: Phase::Loading, started: Instant::now(), tab: Tab::Home, logo, update, media: None, discord: None, art: ArtCache::default(), overlay_open: false, edit_mode: false, layout_gen: 0, log_file, hotkey_was_down: false, grain, menu_entered: None }
+        Self { cfg, phase: Phase::Loading, started: Instant::now(), tab: Tab::Home, logo, update, media: None, discord: None, art: ArtCache::default(), overlay_open: false, edit_mode: false, layout_gen: 0, log_file, grain, menu_entered: None }
     }
 
     fn loading(&mut self, ctx: &egui::Context) {
@@ -115,8 +117,13 @@ impl App {
         egui::SidePanel::left("nav").exact_width(170.0).frame(egui::Frame::none().fill(theme::with_alpha(p.panel, 0.55)).inner_margin(10.0)).show(ctx, |ui| {
             for (t, n) in [(Tab::Home, "Home"), (Tab::Widgets, "Widgets"), (Tab::Media, "Media Player"), (Tab::Discord, "Discord"), (Tab::Themes, "Themes"), (Tab::Settings, "Settings"), (Tab::Logs, "Logs")] {
                 let sel = self.tab == t;
-                let b = egui::Button::new(RichText::new(n).size(14.0)).fill(if sel { theme::with_alpha(p.accent, 0.45) } else { Color32::TRANSPARENT }).min_size(egui::vec2(150.0, 32.0));
-                if ui.add(b).clicked() { self.tab = t; }
+                let (r, resp) = ui.allocate_exact_size(egui::vec2(150.0, 34.0), egui::Sense::click());
+                let hov = resp.hovered();
+                if sel || hov { ui.painter().rect_filled(r, 7.0, theme::with_alpha(p.accent, if sel { 0.16 } else { 0.07 })); }
+                if sel { ui.painter().rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(0.0, 8.0), egui::vec2(3.0, 18.0)), 2.0, p.accent); }
+                ui.painter().text(r.left_center() + egui::vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, n, if sel { theme::bold(14.0) } else { egui::FontId::proportional(14.0) }, if sel || hov { p.text } else { p.dim });
+                if resp.clicked() { self.tab = t; }
+                ui.add_space(2.0);
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).color(p.dim).monospace());
@@ -188,11 +195,13 @@ impl App {
         Self::widget_editor(ui, "Media Player", &mut self.cfg.media);
         Self::widget_editor(ui, "Discord DMs", &mut self.cfg.discord);
         Self::widget_editor(ui, "Clock", &mut self.cfg.clock);
+        Self::widget_editor(ui, "Discord Voice (mute / deafen)", &mut self.cfg.voice);
         ui.add_space(8.0);
         if ui.button("Apply size / position to overlay").clicked() { self.layout_gen += 1; }
         if ui.button("Reset layout").clicked() {
             let d = Config::default();
-            self.cfg.media = d.media; self.cfg.discord = d.discord; self.cfg.clock = d.clock;
+            self.cfg.media = d.media; self.cfg.discord = d.discord; self.cfg.clock = d.clock; self.cfg.voice = d.voice;
+            self.cfg.media.size = self.cfg.media_skin.default_size();
             self.layout_gen += 1;
         }
     }
@@ -206,10 +215,42 @@ impl App {
         ui.checkbox(&mut s.apple_music, "Apple Music / iTunes");
         ui.checkbox(&mut s.soundcloud_browser, "SoundCloud (desktop or browser tab)");
         ui.checkbox(&mut s.other_players, "Other music players (Tidal, Deezer, YT Music, Amazon Music, foobar2000, AIMP, VLC)");
-        ui.add_space(12.0);
+        ui.add_space(14.0);
+        ui.label(RichText::new("Look").font(theme::bold(17.0)));
+        ui.label(RichText::new("Pick how the player appears in-game. Click a card to use it.").color(p.dim));
+        ui.add_space(6.0);
+        let live = self.media.as_ref().and_then(|m| m.current());
+        let shown = live.clone().unwrap_or_else(skins::sample);
+        ui.horizontal_wrapped(|ui| {
+            for skin in MediaSkin::ALL {
+                let mut c = self.cfg.clone(); c.media_skin = skin;
+                let sz = skin.default_size();
+                let k = (150.0 / sz[1]).min(260.0 / sz[0]).min(1.0);
+                let card = egui::vec2(272.0, 196.0);
+                let (r, resp) = ui.allocate_exact_size(card, egui::Sense::click());
+                let sel = self.cfg.media_skin == skin;
+                ui.painter().rect_filled(r, 10.0, theme::with_alpha(p.panel, 0.85));
+                ui.painter().rect_stroke(r, 10.0, egui::Stroke::new(if sel { 2.0 } else { 1.0 }, if sel { p.accent } else { theme::with_alpha(p.text, if resp.hovered() { 0.25 } else { 0.1 }) }));
+                ui.painter().text(r.left_bottom() + egui::vec2(12.0, -10.0), egui::Align2::LEFT_BOTTOM, skin.name(), theme::bold(13.0), if sel { p.accent } else { p.text });
+                let area = egui::Rect::from_center_size(r.center() - egui::vec2(0.0, 12.0), egui::vec2(sz[0], sz[1]) * k);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+                if !skin.bare() { child.painter().rect_filled(area.expand(6.0), 8.0, theme::with_alpha(palette(&c).panel, 0.9)); }
+                skins::draw(&mut child, area.size(), &c, k, Some(&shown), &mut self.art, None);
+                if resp.clicked() && !sel {
+                    self.cfg.media_skin = skin;
+                    self.cfg.media.size = skin.default_size();
+                    self.layout_gen += 1;
+                    log::info!("media look -> {}", skin.name());
+                }
+            }
+        });
+        ui.add_space(14.0);
+        ui.label(RichText::new("Live").font(theme::bold(17.0)));
         if let Some(m) = &self.media {
             let cfg = self.cfg.clone();
-            theme::glass_frame_at(&cfg, 0.9, theme::Elevation::Inline).show(ui, |ui| { ui.set_width(380.0); widgets::media(ui, &cfg, 1.0, m, &mut self.art, true) });
+            let sz = egui::Vec2::from(cfg.media_skin.default_size());
+            if cfg.media_skin.bare() { widgets::media(ui, sz, &cfg, 1.0, m, &mut self.art, true); }
+            else { theme::glass_frame_at(&cfg, 0.9, theme::Elevation::Inline).show(ui, |ui| widgets::media(ui, sz, &cfg, 1.0, m, &mut self.art, true)); }
             if let Some(np) = m.current() {
                 if ui.button("Copy song name").on_hover_text("Copies Artist - Title so you can paste it to a friend").clicked() { ui.ctx().copy_text(format!("{} - {}", np.artist, np.title)); }
             }
@@ -224,8 +265,21 @@ impl App {
         ui.add_space(12.0);
         if let Some(d) = &self.discord {
             let cfg = self.cfg.clone();
-            theme::glass_frame_at(&cfg, 0.95, theme::Elevation::Inline).show(ui, |ui| { ui.set_width(380.0); widgets::discord(ui, &cfg, 1.0, d) });
+            theme::glass_frame_at(&cfg, 0.95, theme::Elevation::Inline).show(ui, |ui| widgets::discord(ui, egui::vec2(380.0, 200.0), &cfg, 1.0, d));
         }
+        ui.add_space(18.0);
+        ui.label(RichText::new("Mute and deafen").font(theme::bold(17.0)));
+        ui.label(RichText::new("These buttons press your Discord keybinds. One-time setup in Discord: Settings > Keybinds, add Toggle Mute = Ctrl+Shift+M and Toggle Deafen = Ctrl+Shift+D. Turn on the Voice widget in Widgets to see your state in-game; click it while in edit mode (Insert).").color(p.dim));
+        ui.add_space(6.0);
+        let cfg = self.cfg.clone();
+        let mut v = self.cfg.voice_state.clone();
+        widgets::voice(ui, egui::vec2(260.0, 46.0), &cfg, 1.0, &mut v, true);
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Out of sync with Discord?").color(p.dim));
+            if ui.small_button("I'm unmuted and can hear").clicked() { v = Default::default(); }
+        });
+        self.cfg.voice_state = v;
     }
 
     fn tab_themes(&mut self, ui: &mut egui::Ui) {
@@ -310,28 +364,29 @@ impl App {
             let g = self.layout_gen;
             if let Some(m) = &self.media {
                 let s = cfg.media.scale; let art = &mut self.art;
-                widgets::place(ctx, "media", &mut self.cfg.media, &cfg, edit, g, |ui| widgets::media(ui, &cfg, s, m, art, edit));
+                widgets::place(ctx, "media", &mut self.cfg.media, &cfg, edit, g, cfg.media_skin.bare(), |ui, sz| widgets::media(ui, sz, &cfg, s, m, art, edit));
             }
             if let Some(d) = &self.discord {
                 let s = cfg.discord.scale;
-                widgets::place(ctx, "discord", &mut self.cfg.discord, &cfg, edit, g, |ui| widgets::discord(ui, &cfg, s, d));
+                widgets::place(ctx, "discord", &mut self.cfg.discord, &cfg, edit, g, false, |ui, sz| widgets::discord(ui, sz, &cfg, s, d));
             }
             let s = cfg.clock.scale;
-            widgets::place(ctx, "clock", &mut self.cfg.clock, &cfg, edit, g, |ui| widgets::clock(ui, &cfg, s));
+            widgets::place(ctx, "clock", &mut self.cfg.clock, &cfg, edit, g, false, |ui, sz| widgets::clock(ui, sz, &cfg, s));
+            let s = cfg.voice.scale;
+            let mut v = self.cfg.voice_state.clone();
+            widgets::place(ctx, "voice", &mut self.cfg.voice, &cfg, edit, g, true, |ui, sz| widgets::voice(ui, sz, &cfg, s, &mut v, edit));
+            self.cfg.voice_state = v;
             if ctx.input(|i| i.viewport().close_requested()) { close = true; }
         });
         if close { self.overlay_open = false; }
-        if !edit && self.edit_mode == false { /* positions saved on change below */ }
     }
 
     fn poll_hotkey(&mut self) {
-        let down = hotkey_down();
-        if down && !self.hotkey_was_down && self.overlay_open {
+        if crate::hotkey::take() && self.overlay_open {
             self.edit_mode = !self.edit_mode;
             log::info!("edit mode {}", self.edit_mode);
             if !self.edit_mode { self.cfg.save(); }
         }
-        self.hotkey_was_down = down;
     }
 }
 
@@ -362,13 +417,6 @@ impl eframe::App for App {
     }
 }
 
-#[cfg(windows)]
-fn hotkey_down() -> bool {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_INSERT};
-    unsafe { (GetAsyncKeyState(VK_INSERT.0 as i32) as u16 & 0x8000) != 0 }
-}
-#[cfg(not(windows))]
-fn hotkey_down() -> bool { false }
 
 fn open_path(p: &std::path::Path) {
     let cmd = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };

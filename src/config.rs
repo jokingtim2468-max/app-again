@@ -18,6 +18,21 @@ impl ThemeKind {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug, Default)]
+pub enum MediaSkin { #[default] Basic, RetroPod, Vinyl, Compact }
+
+impl MediaSkin {
+    pub const ALL: [MediaSkin; 4] = [Self::Basic, Self::RetroPod, Self::Vinyl, Self::Compact];
+    pub fn name(self) -> &'static str {
+        match self { Self::Basic => "Basic", Self::RetroPod => "Retro Pod", Self::Vinyl => "Vinyl", Self::Compact => "Compact" }
+    }
+    /// Size that suits the look, used when the user picks it.
+    pub fn default_size(self) -> [f32; 2] {
+        match self { Self::Basic => [380.0, 124.0], Self::RetroPod => [190.0, 306.0], Self::Vinyl => [400.0, 150.0], Self::Compact => [300.0, 48.0] }
+    }
+    pub fn bare(self) -> bool { self == Self::RetroPod }
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct WidgetCfg {
     pub enabled: bool,
@@ -43,8 +58,11 @@ pub struct Config {
     pub corner_radius: f32,
     pub ui_scale: f32,
     pub media: WidgetCfg,
+    pub media_skin: MediaSkin,
     pub discord: WidgetCfg,
     pub clock: WidgetCfg,
+    pub voice: WidgetCfg,
+    pub voice_state: crate::voice::VoiceState,
     pub sources: Sources,
     pub discord_max_messages: usize,
     pub auto_update: bool,
@@ -73,9 +91,12 @@ impl Default for Config {
             glass_strength: 0.6,
             corner_radius: 12.0,
             ui_scale: 1.0,
-            media: WidgetCfg::new([24.0, 24.0], [360.0, 120.0]),
+            media: WidgetCfg::new([24.0, 24.0], [380.0, 124.0]),
+            media_skin: MediaSkin::Basic,
             discord: WidgetCfg::new([24.0, 170.0], [360.0, 220.0]),
             clock: { let mut c = WidgetCfg::new([24.0, 410.0], [160.0, 60.0]); c.enabled = false; c },
+            voice: { let mut c = WidgetCfg::new([24.0, 490.0], [240.0, 44.0]); c.enabled = false; c },
+            voice_state: Default::default(),
             sources: Sources::default(),
             discord_max_messages: 5,
             auto_update: true,
