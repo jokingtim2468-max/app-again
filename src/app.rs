@@ -173,6 +173,8 @@ impl App {
             ui.label(RichText::new(if cfg!(windows) { "In-game, press Insert to grab widgets, then Insert again to make them click-through" } else { "Toggle edit mode here" }).color(p.dim));
         }
         ui.checkbox(&mut self.cfg.launch_overlay_on_start, "Open overlay automatically on launch");
+        ui.checkbox(&mut self.cfg.clickable_widgets, "Media buttons and mute / deafen clickable during play")
+            .on_hover_text("Off = every widget is click-through until you press Insert");
     }
 
     fn widget_editor(ui: &mut egui::Ui, name: &str, w: &mut crate::config::WidgetCfg) {
@@ -338,23 +340,24 @@ impl App {
         let g = self.layout_gen;
         if let Some(m) = &self.media {
             let s = cfg.media.scale; let art = &mut self.art;
-            if widgets::place(ctx, "media", &mut self.cfg.media, &spawn.media, &cfg, edit, g, cfg.media_skin.bare(), |ui, sz| widgets::media(ui, sz, &cfg, s, m, art, edit)) { self.edit_mode = false; }
+            if widgets::place(ctx, "media", &mut self.cfg.media, &spawn.media, &cfg, edit, cfg.clickable_widgets, g, cfg.media_skin.bare(), |ui, sz| widgets::media(ui, sz, &cfg, s, m, art, edit || cfg.clickable_widgets)) { self.edit_mode = false; }
         }
         if let Some(d) = &self.discord {
             let s = cfg.discord.scale;
             let mut v = self.cfg.voice_state.clone();
-            if widgets::place(ctx, "discord", &mut self.cfg.discord, &spawn.discord, &cfg, edit, g, false, |ui, sz| widgets::discord(ui, sz, &cfg, s, d, &mut v, edit)) { self.edit_mode = false; }
+            if widgets::place(ctx, "discord", &mut self.cfg.discord, &spawn.discord, &cfg, edit, cfg.clickable_widgets && cfg.discord_voice, g, false, |ui, sz| widgets::discord(ui, sz, &cfg, s, d, &mut v, edit || cfg.clickable_widgets)) { self.edit_mode = false; }
             self.cfg.voice_state = v;
         }
         let s = cfg.clock.scale;
-        if widgets::place(ctx, "clock", &mut self.cfg.clock, &spawn.clock, &cfg, edit, g, false, |ui, sz| widgets::clock(ui, sz, &cfg, s)) { self.edit_mode = false; }
+        if widgets::place(ctx, "clock", &mut self.cfg.clock, &spawn.clock, &cfg, edit, false, g, false, |ui, sz| widgets::clock(ui, sz, &cfg, s)) { self.edit_mode = false; }
     }
 
     fn poll_hotkey(&mut self) {
         if crate::hotkey::take() && self.overlay_open {
             self.edit_mode = !self.edit_mode;
             log::info!("edit mode {}", self.edit_mode);
-            if !self.edit_mode { self.cfg.save(); }
+            self.spawn = None;
+            self.cfg.save();
         }
     }
 }
@@ -374,7 +377,8 @@ impl eframe::App for App {
                 let was_edit = self.edit_mode;
                 self.menu(ctx);
                 if self.overlay_open { self.overlay(ctx); }
-                if was_edit && !self.edit_mode { self.cfg.save(); }
+                if was_edit != self.edit_mode { self.spawn = None; self.cfg.save(); }
+                if !self.overlay_open { self.spawn = None; }
                 ctx.request_repaint_after(std::time::Duration::from_millis(if self.overlay_open { 100 } else { 500 }));
             }
         }

@@ -27,11 +27,14 @@ pub struct DiscordService { pub messages: Arc<Mutex<Vec<DmMessage>>>, pub status
 /// Discord toast titles: DM = "Name", group chat = "Name (Group)", server = "Name (#channel, Server)".
 /// Returns None for server messages (dropped), else (sender, group).
 pub fn parse_title(title: &str) -> Option<(String, Option<String>)> {
-    let t = title.trim();
+    // Discord wraps names in invisible bidi isolate / direction marks; strip them first
+    let clean: String = title.chars().filter(|c| !matches!(*c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0xFEFF)).collect();
+    let t = clean.trim();
     if t.starts_with('#') || t.contains("(#") || t.contains(", #") { return None; }
     if t.ends_with(')') {
         if let Some(i) = t.rfind(" (") {
             let g = t[i + 2..t.len() - 1].trim();
+            if g.trim_start_matches(|c: char| !c.is_alphanumeric() && c != '#').starts_with('#') { return None; }
             if !g.is_empty() { return Some((t[..i].trim().to_string(), Some(g.to_string()))); }
         }
     }
@@ -196,6 +199,8 @@ mod tests {
         assert_eq!(parse_title("kai (Late Night Squad)"), Some(("kai".into(), Some("Late Night Squad".into()))));
         assert_eq!(parse_title("bob (#general, My Server)"), None);
         assert_eq!(parse_title("#announcements"), None);
+        assert_eq!(parse_title("Shadowguy (\u{2068}#⚔ find-a-team\u{2069}, Team Finder)"), None);
+        assert_eq!(parse_title("Jincov (🔔#veltrix-updates, XIM)"), None);
     }
     #[test]
     fn media_and_initials() {

@@ -111,7 +111,7 @@ pub fn draw(ui: &mut Ui, size: Vec2, cfg: &Config, scale: f32, np: Option<&NowPl
         MediaSkin::Basic => basic(ui, rect, cfg, scale, np, &tex, art.tint, media.is_some()),
         MediaSkin::RetroPod => retro(ui, rect, scale, np, &tex, media.is_some()),
         MediaSkin::Vinyl => { let a = art.spin(ui.ctx(), np.playing); vinyl(ui, rect, cfg, scale, np, &tex, a, media.is_some()) }
-        MediaSkin::Compact => compact(ui, rect, cfg, scale, np, &tex),
+        MediaSkin::Compact => compact(ui, rect, cfg, scale, np, &tex, media.is_some()),
     };
     if let (Some(c), Some(m)) = (cmd, media) { m.send(c); }
 }
@@ -339,7 +339,7 @@ fn vinyl(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: &O
 }
 
 // ---------- Compact pill ----------
-fn compact(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: &Option<egui::TextureHandle>) -> Option<Cmd> {
+fn compact(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: &Option<egui::TextureHandle>, ctl: bool) -> Option<Cmd> {
     let p = palette(cfg);
     let b = brand(&np.source, p.accent);
     let h = rect.height().min(44.0 * s);
@@ -348,7 +348,9 @@ fn compact(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: 
     art_or_placeholder(ui, art, tex, h * 0.25, b, p.text);
     // live equalizer
     let t = ui.ctx().input(|i| i.time) as f32;
-    let eq_x = row.right() - 18.0 * s;
+    let show_btns = rect.width() >= 230.0 * s;
+    let btn_w = if show_btns { 84.0 * s } else { 0.0 };
+    let eq_x = row.right() - 18.0 * s - btn_w;
     for i in 0..4 {
         let amp = if np.playing { 0.35 + 0.65 * ((t * (5.0 + i as f32 * 1.7)).sin() * 0.5 + 0.5) } else { 0.2 };
         let bh = h * 0.5 * amp;
@@ -361,7 +363,15 @@ fn compact(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: 
     text_fit(ui, pos2(x, row.center().y - 1.0), Align2::LEFT_BOTTOM, &np.title, theme::bold(14.0 * s), p.text, w);
     text_fit(ui, pos2(x, row.center().y + 1.0), Align2::LEFT_TOP, &np.artist, FontId::proportional(11.5 * s), p.dim, w);
     if np.duration > 0.0 {
-        progress(ui, Rect::from_min_size(pos2(x, row.bottom() - 2.0), vec2(row.right() - x, 2.0)), frac(np), theme::with_alpha(p.text, 0.1), b, false);
+        progress(ui, Rect::from_min_size(pos2(x, row.bottom() - 2.0), vec2(row.right() - x - btn_w, 2.0)), frac(np), theme::with_alpha(p.text, 0.1), b, false);
     }
-    None
+    let mut out = None;
+    if show_btns {
+        let cy = row.center().y;
+        let bx = row.right() - btn_w / 2.0;
+        if icon_btn(ui, "cprev", pos2(bx - 28.0 * s, cy), 10.0 * s, "⏮", p.text, None, ctl) { out = Some(Cmd::Prev); }
+        if icon_btn(ui, "cpp", pos2(bx, cy), 12.0 * s, if np.playing { "⏸" } else { "▶" }, p.bg, Some(p.text), ctl) { out = Some(Cmd::PlayPause); }
+        if icon_btn(ui, "cnext", pos2(bx + 28.0 * s, cy), 10.0 * s, "⏭", p.text, None, ctl) { out = Some(Cmd::Next); }
+    }
+    out
 }

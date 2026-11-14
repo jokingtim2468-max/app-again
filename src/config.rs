@@ -72,6 +72,8 @@ pub struct Config {
     pub clock: WidgetCfg,
     pub voice_state: crate::voice::VoiceState,
     pub discord_voice: bool,
+    /// Media buttons + mute/deafen stay clickable while widgets are locked.
+    pub clickable_widgets: bool,
     pub sources: Sources,
     pub discord_max_messages: usize,
     pub auto_update: bool,
@@ -106,6 +108,7 @@ impl Default for Config {
             clock: { let mut c = WidgetCfg::new([24.0, 480.0], [160.0, 60.0]); c.enabled = false; c },
             voice_state: Default::default(),
             discord_voice: true,
+            clickable_widgets: true,
             sources: Sources::default(),
             discord_max_messages: 5,
             auto_update: true,

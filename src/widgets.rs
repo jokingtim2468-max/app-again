@@ -13,7 +13,7 @@ pub const MARGIN: f32 = 12.0;
 /// drag the corner grip to resize; the real window rect is saved back to the config.
 /// Returns true if the user pressed the widget's "done" button.
 #[allow(clippy::too_many_arguments)]
-pub fn place(ctx: &egui::Context, id: &str, w: &mut WidgetCfg, spawn: &WidgetCfg, cfg: &Config, edit: bool, gen: u32, bare: bool, body: impl FnOnce(&mut egui::Ui, Vec2)) -> bool {
+pub fn place(ctx: &egui::Context, id: &str, w: &mut WidgetCfg, spawn: &WidgetCfg, cfg: &Config, edit: bool, clickable: bool, gen: u32, bare: bool, body: impl FnOnce(&mut egui::Ui, Vec2)) -> bool {
     if !w.enabled { return false; }
     let opacity = if id == "discord" { w.opacity.max(0.82) } else { w.opacity };
     let margin = if bare { 0.0 } else { MARGIN };
@@ -30,10 +30,18 @@ pub fn place(ctx: &egui::Context, id: &str, w: &mut WidgetCfg, spawn: &WidgetCfg
     let mut done = false;
     let mut body = Some(body);
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of((id, gen)), vb, |ctx, _| {
-        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(!edit));
-        let frame = if bare { egui::Frame::none() } else { theme::glass_frame_at(cfg, opacity, theme::Elevation::Flat).inner_margin(margin) };
-        egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
+        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(!(edit || clickable)));
+        egui::CentralPanel::default().frame(egui::Frame::none().inner_margin(margin)).show(ctx, |ui| {
             let full = ui.max_rect().expand(margin);
+            if !bare {
+                // card drawn 1px inside the window so the border is never clipped by the window edge
+                let p = palette(cfg);
+                let a = if cfg.glass { opacity * (1.0 - cfg.glass_strength * 0.4) } else { opacity.max(0.95) };
+                let card = full.shrink(1.0);
+                ui.painter().rect_filled(card, cfg.corner_radius, theme::with_alpha(p.panel, a));
+                ui.painter().rect_stroke(card, cfg.corner_radius, Stroke::new(1.5, theme::with_alpha(p.text, 0.30)));
+                ui.painter().rect_stroke(card.shrink(1.5), cfg.corner_radius - 1.5, Stroke::new(1.0, theme::with_alpha(p.accent, 0.18)));
+            }
             if edit {
                 let drag = ui.interact(full, ui.id().with("drag"), egui::Sense::drag());
                 if drag.drag_started() { ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag); }
