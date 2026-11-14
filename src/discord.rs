@@ -1,33 +1,133 @@
 //! Recent Discord DMs, read from the OS notification feed (no tokens, no selfbot, ToS-safe).
 //! Windows: UserNotificationListener reads Discord's toasts. Server pings are filtered out:
 //! Discord titles server messages "Name (#channel, Server)", DMs are just "Name".
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct DmMessage { pub author: String, pub text: String, pub id: u32, pub at: String }
+pub struct DmMessage {
+    pub author: String,
+    /// Group chat name, None for a 1:1 DM.
+    pub group: Option<String>,
+    pub text: String,
+    /// Image / GIF link found in the message, shown shrunk under the text.
+    pub media_url: Option<String>,
+    pub id: u32,
+    pub at: String,
+}
+
+pub enum Media { Loading, Ready(Vec<(eframe::egui::ColorImage, f32)>), Failed }
+pub type MediaMap = Arc<Mutex<HashMap<String, Media>>>;
 
 #[derive(Clone, Debug, Default)]
 pub enum Status { #[default] Starting, Ok, Denied(String), Unsupported }
 
-pub struct DiscordService { pub messages: Arc<Mutex<Vec<DmMessage>>>, pub status: Arc<Mutex<Status>> }
+pub struct DiscordService { pub messages: Arc<Mutex<Vec<DmMessage>>>, pub status: Arc<Mutex<Status>>, pub media: MediaMap }
 
-pub fn is_dm_title(title: &str) -> bool {
+/// Discord toast titles: DM = "Name", group chat = "Name (Group)", server = "Name (#channel, Server)".
+/// Returns None for server messages (dropped), else (sender, group).
+pub fn parse_title(title: &str) -> Option<(String, Option<String>)> {
     let t = title.trim();
-    !(t.contains("(#") || t.contains(", #") || t.starts_with('#') || (t.ends_with(')') && t.contains(", ")))
+    if t.starts_with('#') || t.contains("(#") || t.contains(", #") { return None; }
+    if t.ends_with(')') {
+        if let Some(i) = t.rfind(" (") {
+            let g = t[i + 2..t.len() - 1].trim();
+            if !g.is_empty() { return Some((t[..i].trim().to_string(), Some(g.to_string()))); }
+        }
+    }
+    Some((t.to_string(), None))
+}
+
+pub fn find_media_url(text: &str) -> Option<String> {
+    text.split_whitespace().find(|w| {
+        let l = w.to_lowercase();
+        let path = l.split('?').next().unwrap_or("");
+        l.starts_with("http") && (["png", "jpg", "jpeg", "gif", "webp"].iter().any(|e| path.ends_with(&format!(".{e}")))
+            || l.contains("cdn.discordapp.com/attachments") || l.contains("media.discordapp.net")
+            || l.contains("tenor.com/") || l.contains("giphy.com/"))
+    }).map(|s| s.trim_matches(|c| c == '<' || c == '>').to_string())
+}
+
+/// "Late Night Ranked Squad" -> "LNR"
+pub fn initials(name: &str) -> String {
+    name.split_whitespace().filter_map(|w| w.chars().find(|c| c.is_alphanumeric())).take(3).flat_map(|c| c.to_uppercase()).collect()
+}
+
+fn message(title: &str, body: String, id: u32, at: String) -> Option<DmMessage> {
+    let (author, group) = parse_title(title)?;
+    let media_url = find_media_url(&body);
+    let text = match &media_url { Some(u) => body.replace(u.as_str(), "").trim().to_string(), None => body };
+    Some(DmMessage { author, group, text, media_url, id, at })
+}
+
+/// Fetch new media links in the background (max 4 MB, GIFs up to 48 frames, 240 px wide).
+fn queue_media(msgs: &[DmMessage], media: &MediaMap) {
+    for url in msgs.iter().filter_map(|m| m.media_url.clone()) {
+        let mut map = media.lock().unwrap();
+        if map.contains_key(&url) { continue; }
+        map.insert(url.clone(), Media::Loading);
+        let media = media.clone();
+        std::thread::spawn(move || {
+            let r = fetch_media(&url);
+            if let Err(e) = &r { log::warn!("media {url}: {e:#}"); }
+            media.lock().unwrap().insert(url, r.unwrap_or(Media::Failed));
+        });
+    }
+}
+
+fn get(url: &str) -> anyhow::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut v = Vec::new();
+    ureq::get(url).timeout(std::time::Duration::from_secs(10)).call()?.into_reader().take(4 << 20).read_to_end(&mut v)?;
+    Ok(v)
+}
+
+fn fetch_media(url: &str) -> anyhow::Result<Media> {
+    let mut bytes = get(url)?;
+    if image::guess_format(&bytes).is_err() {
+        // Tenor / Giphy share pages: follow the og:image
+        let html = String::from_utf8_lossy(&bytes).to_string();
+        let i = html.find("og:image").ok_or_else(|| anyhow::anyhow!("no image on page"))?;
+        let c = html[i..].find("content=\"").ok_or_else(|| anyhow::anyhow!("no og content"))? + i + 9;
+        let end = html[c..].find('"').ok_or_else(|| anyhow::anyhow!("bad og"))? + c;
+        bytes = get(&html[c..end].replace("&amp;", "&"))?;
+    }
+    Ok(Media::Ready(decode(&bytes)?))
+}
+
+pub fn decode(bytes: &[u8]) -> anyhow::Result<Vec<(eframe::egui::ColorImage, f32)>> {
+    use image::AnimationDecoder;
+    let to_ci = |img: image::DynamicImage| {
+        let img = if img.width() > 240 { img.resize(240, 240 * img.height() / img.width().max(1), image::imageops::FilterType::Triangle) } else { img };
+        let rgba = img.to_rgba8();
+        eframe::egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw())
+    };
+    if image::guess_format(bytes)? == image::ImageFormat::Gif {
+        let dec = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(bytes))?;
+        let frames: Vec<_> = dec.into_frames().take(48).filter_map(Result::ok).map(|f| {
+            let (n, d) = f.delay().numer_denom_ms();
+            let secs = (n as f32 / d.max(1) as f32 / 1000.0).max(0.02);
+            (to_ci(image::DynamicImage::ImageRgba8(f.into_buffer())), secs)
+        }).collect();
+        anyhow::ensure!(!frames.is_empty(), "empty gif");
+        return Ok(frames);
+    }
+    Ok(vec![(to_ci(image::load_from_memory(bytes)?), 0.0)])
 }
 
 impl DiscordService {
     pub fn start() -> Self {
         let messages = Arc::new(Mutex::new(Vec::new()));
         let status = Arc::new(Mutex::new(Status::Starting));
-        let (m, s) = (messages.clone(), status.clone());
-        std::thread::Builder::new().name("discord".into()).spawn(move || run(m, s)).expect("spawn discord thread");
-        Self { messages, status }
+        let media: MediaMap = Default::default();
+        let (m, s, md) = (messages.clone(), status.clone(), media.clone());
+        std::thread::Builder::new().name("discord".into()).spawn(move || run(m, s, md)).expect("spawn discord thread");
+        Self { messages, status, media }
     }
 }
 
 #[cfg(windows)]
-fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>) {
+fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>, media: MediaMap) {
     use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds};
     use windows::UI::Notifications::Management::{UserNotificationListener, UserNotificationListenerAccessStatus as A};
     let listener = match UserNotificationListener::Current() { Ok(l) => l, Err(e) => { log::error!("notification listener: {e}"); *status.lock().unwrap() = Status::Denied(e.to_string()); return } };
@@ -44,12 +144,12 @@ fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>) {
                 if !name.to_lowercase().contains("discord") { continue; }
                 let Ok(b) = n.Notification().and_then(|x| x.Visual()).and_then(|v| v.GetBinding(&KnownNotificationBindings::ToastGeneric().unwrap())) else { continue };
                 let texts: Vec<String> = b.GetTextElements().map(|t| t.into_iter().filter_map(|e| e.Text().ok()).map(|h| h.to_string()).collect()).unwrap_or_default();
-                let (Some(author), body) = (texts.first().cloned(), texts.get(1..).map(|r| r.join(" ")).unwrap_or_default()) else { continue };
-                if !is_dm_title(&author) { continue; }
+                let (Some(title), body) = (texts.first().cloned(), texts.get(1..).map(|r| r.join(" ")).unwrap_or_default()) else { continue };
                 let at = n.CreationTime().map(|t| format_time(t.UniversalTime)).unwrap_or_default();
-                v.push(DmMessage { author, text: body, id: n.Id().unwrap_or(0), at });
+                if let Some(m) = message(&title, body, n.Id().unwrap_or(0), at) { v.push(m); }
             }
             v.sort_by(|a, b| b.id.cmp(&a.id));
+            queue_media(&v, &media);
             let mut o = out.lock().unwrap();
             if *o != v { log::debug!("discord DMs: {}", v.len()); *o = v; }
         }
@@ -66,12 +166,21 @@ fn format_time(ticks: i64) -> String {
 }
 
 #[cfg(not(windows))]
-fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>) {
+fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>, media: MediaMap) {
     if std::env::var("QOL_DEMO").is_ok() {
-        *out.lock().unwrap() = vec![
-            DmMessage { author: "friend".into(), text: "you on tonight?".into(), id: 2, at: "2m".into() },
-            DmMessage { author: "duo partner".into(), text: "queue up when ready".into(), id: 1, at: "9m".into() },
-        ];
+        *out.lock().unwrap() = [
+            message("kai (Late Night Ranked Squad)", "this clutch lol https://media.tenor.com/demo/clip.gif".into(), 3, "now".into()),
+            message("friend", "you on tonight?".into(), 2, "2m".into()),
+            message("duo partner", "queue up when ready".into(), 1, "9m".into()),
+        ].into_iter().flatten().collect();
+        // procedural 12-frame "gif" so the Linux test build shows image layout + animation
+        let frames = (0..12).map(|f| {
+            let (w, h) = (200usize, 112usize);
+            let px = (0..w * h).map(|i| { let (x, y) = (i % w, i / w); let on = ((x + f * 6) / 20 + y / 20) % 2 == 0;
+                if on { eframe::egui::Color32::from_rgb(88, 101, 242) } else { eframe::egui::Color32::from_rgb(30, 32, 40) } }).collect();
+            (eframe::egui::ColorImage { size: [w, h], pixels: px }, 0.08)
+        }).collect();
+        media.lock().unwrap().insert("https://media.tenor.com/demo/clip.gif".into(), Media::Ready(frames));
         *status.lock().unwrap() = Status::Ok;
     } else {
         *status.lock().unwrap() = Status::Unsupported;
@@ -80,11 +189,19 @@ fn run(out: Arc<Mutex<Vec<DmMessage>>>, status: Arc<Mutex<Status>>) {
 
 #[cfg(test)]
 mod tests {
-    use super::is_dm_title;
+    use super::*;
     #[test]
-    fn filters_server_pings() {
-        assert!(is_dm_title("bestfriend"));
-        assert!(!is_dm_title("bob (#general, My Server)"));
-        assert!(!is_dm_title("#announcements"));
+    fn titles() {
+        assert_eq!(parse_title("bestfriend"), Some(("bestfriend".into(), None)));
+        assert_eq!(parse_title("kai (Late Night Squad)"), Some(("kai".into(), Some("Late Night Squad".into()))));
+        assert_eq!(parse_title("bob (#general, My Server)"), None);
+        assert_eq!(parse_title("#announcements"), None);
+    }
+    #[test]
+    fn media_and_initials() {
+        assert_eq!(find_media_url("look https://cdn.discordapp.com/attachments/1/2/a.png?ex=1"), Some("https://cdn.discordapp.com/attachments/1/2/a.png?ex=1".into()));
+        assert_eq!(find_media_url("no link here"), None);
+        assert_eq!(initials("Late Night Ranked Squad"), "LNR");
+        assert_eq!(initials("the boys"), "TB");
     }
 }

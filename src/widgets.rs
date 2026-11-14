@@ -109,21 +109,63 @@ pub fn discord(ui: &mut egui::Ui, size: Vec2, cfg: &Config, scale: f32, svc: &Di
     for m in msgs.iter().take(cfg.discord_max_messages) {
         if ui.available_height() < 30.0 * scale { break; }
         ui.horizontal_top(|ui| {
-            let d = 26.0 * scale;
+            let d = 28.0 * scale;
             let (r, _) = ui.allocate_exact_size(Vec2::splat(d), Sense::hover());
-            ui.painter().rect_filled(r, d * 0.3, avatar_color(&m.author));
-            let init: String = m.author.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, init, theme::bold(13.0 * scale), Color32::WHITE);
+            let (label, key) = match &m.group { Some(g) => (crate::discord::initials(g), g.as_str()), None => (m.author.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default(), m.author.as_str()) };
+            ui.painter().rect_filled(r, d * 0.3, avatar_color(key));
+            let fs = match label.chars().count() { 0 | 1 => 13.0, 2 => 11.0, _ => 9.0 } * scale;
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, label, theme::bold(fs), Color32::WHITE);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&m.author).font(theme::bold(12.5 * scale)).color(p.text));
+                    ui.add(egui::Label::new(RichText::new(m.group.as_deref().unwrap_or(&m.author)).font(theme::bold(12.5 * scale)).color(p.text)).truncate());
                     ui.label(RichText::new(&m.at).font(FontId::monospace(9.5 * scale)).color(p.dim));
                 });
-                ui.add(egui::Label::new(RichText::new(&m.text).size(12.0 * scale).color(theme::with_alpha(p.text, 0.85))).truncate());
+                let body = if m.text.is_empty() && m.media_url.is_some() { "sent an image".to_string() } else { m.text.clone() };
+                let mut job = egui::text::LayoutJob::default();
+                if m.group.is_some() {
+                    job.append(&format!("{}: ", m.author), 0.0, egui::TextFormat { font_id: theme::bold(12.0 * scale), color: p.accent, ..Default::default() });
+                }
+                job.append(&body, 0.0, egui::TextFormat { font_id: FontId::proportional(12.0 * scale), color: theme::with_alpha(p.text, 0.85), ..Default::default() });
+                ui.add(egui::Label::new(job).truncate());
+                if let Some(url) = &m.media_url { media_preview(ui, svc, url, scale); }
             });
         });
         ui.add_space(6.0 * scale);
     }
+}
+
+/// Shrunk image / animated GIF under the message.
+fn media_preview(ui: &mut egui::Ui, svc: &DiscordService, url: &str, scale: f32) {
+    use crate::discord::Media;
+    let id = egui::Id::new(("media", url));
+    let cached: Option<Vec<(egui::TextureHandle, f32)>> = ui.ctx().data(|d| d.get_temp(id));
+    let frames = match cached {
+        Some(f) => f,
+        None => {
+            let map = svc.media.lock().unwrap();
+            match map.get(url) {
+                Some(Media::Ready(fr)) => {
+                    let t: Vec<_> = fr.iter().enumerate().map(|(i, (ci, dl))| (ui.ctx().load_texture(format!("{url}#{i}"), ci.clone(), egui::TextureOptions::LINEAR), *dl)).collect();
+                    ui.ctx().data_mut(|d| d.insert_temp(id, t.clone()));
+                    t
+                }
+                Some(Media::Loading) => { ui.label(RichText::new("Loading image…").size(10.5 * scale).weak()); return; }
+                _ => return,
+            }
+        }
+    };
+    let total: f32 = frames.iter().map(|f| f.1).sum();
+    let idx = if frames.len() > 1 && total > 0.0 {
+        let mut t = (ui.ctx().input(|i| i.time) as f32) % total;
+        ui.ctx().request_repaint();
+        frames.iter().position(|f| { t -= f.1; t < 0.0 }).unwrap_or(0)
+    } else { 0 };
+    let tex = &frames[idx].0;
+    let [w, h] = tex.size();
+    let max = vec2((ui.available_width() * 0.75).min(200.0 * scale), 96.0 * scale);
+    let k = (max.x / w as f32).min(max.y / h as f32).min(1.0);
+    ui.add_space(2.0);
+    ui.add(egui::Image::new(tex).fit_to_exact_size(vec2(w as f32, h as f32) * k).rounding(6.0 * scale));
 }
 
 pub fn clock(ui: &mut egui::Ui, size: Vec2, cfg: &Config, scale: f32) {
