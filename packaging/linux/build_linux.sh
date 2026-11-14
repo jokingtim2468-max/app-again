@@ -1,25 +1,28 @@
 #!/usr/bin/env bash
-# Build the Linux tarball: dist-installer/StretchRes-linux.tar.gz
-# Contents (top level): StretchRes/ (PyInstaller onedir) and install.sh.
+# Build the Linux tarball: dist-installer/Strecher-linux.tar.gz
+# Contents (top level): Strecher/ (binary + icon.png) and install.sh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-if [[ ! -f assets/icon.png ]]; then
-  python3 tools/make_icons.py
-fi
+cargo build --release
 
-python3 -m PyInstaller packaging/stretchres.spec --noconfirm --distpath dist --workpath build
-
-if [[ ! -d dist/StretchRes ]]; then
-  echo "error: dist/StretchRes not produced by PyInstaller" >&2
+BIN="$ROOT/target/release/Strecher"
+if [[ ! -f "$BIN" ]]; then
+  echo "error: $BIN not produced by cargo build --release" >&2
   exit 1
 fi
 
-cp packaging/linux/install.sh dist/install.sh
-chmod +x dist/install.sh
+STAGE="$ROOT/dist/linux-stage"
+rm -rf "$STAGE"
+mkdir -p "$STAGE/Strecher"
+cp "$BIN" "$STAGE/Strecher/Strecher"
+chmod +x "$STAGE/Strecher/Strecher"
+cp assets/icon.png "$STAGE/Strecher/icon.png"
+cp packaging/linux/install.sh "$STAGE/install.sh"
+chmod +x "$STAGE/install.sh"
 
 mkdir -p dist-installer
-tar -C dist -czf dist-installer/StretchRes-linux.tar.gz StretchRes install.sh
-echo "built dist-installer/StretchRes-linux.tar.gz"
+tar -C "$STAGE" -czf dist-installer/Strecher-linux.tar.gz Strecher install.sh
+echo "built dist-installer/Strecher-linux.tar.gz"

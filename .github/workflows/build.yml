@@ -17,46 +17,44 @@ jobs:
         include:
           - os: windows-latest
             name: windows
-            artifact: StretchRes-Setup.exe
-            file: dist-installer/StretchRes-Setup.exe
+            artifact: Strecher-Setup.exe
+            file: dist-installer/Strecher-Setup.exe
           - os: macos-latest
             name: mac
-            artifact: StretchRes-mac.dmg
-            file: dist-installer/StretchRes-mac.dmg
+            artifact: Strecher-mac.dmg
+            file: dist-installer/Strecher-mac.dmg
           - os: ubuntu-latest
             name: linux
-            artifact: StretchRes-linux.tar.gz
-            file: dist-installer/StretchRes-linux.tar.gz
+            artifact: Strecher-linux.tar.gz
+            file: dist-installer/Strecher-linux.tar.gz
     runs-on: ${{ matrix.os }}
+    # The app reads STRECHER_BRANCH at compile time. Setting it on the job means every
+    # cargo invocation in this job (including the ones inside the packaging scripts) gets the
+    # same value, so a rebuild cannot change the binary.
     env:
-      BRANCH_NAME: ${{ github.ref_name }}
-      COMMIT_SHA: ${{ github.sha }}
+      STRECHER_BRANCH: ${{ github.ref_name }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Check tkinter is available
-        run: python -c "import tkinter; print('tk', tkinter.TkVersion)"
+      - uses: Swatinem/rust-cache@v2
 
-      - name: Write build info
+      - name: Install Linux GUI build dependencies
+        if: runner.os == 'Linux'
         run: |
-          python -c "import os; open('stretchres/_build_info.py', 'w', encoding='utf-8').write('BRANCH = %r\nCOMMIT = %r\n' % (os.environ['BRANCH_NAME'], os.environ['COMMIT_SHA']))"
-          cat stretchres/_build_info.py
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev \
+            libgl1-mesa-dev libwayland-dev pkg-config
 
-      - name: Install build dependencies
-        run: python -m pip install --upgrade pyinstaller pillow
-
-      - name: Generate icons
-        run: python tools/make_icons.py
-
-      - name: Run PyInstaller
-        run: python -m PyInstaller packaging/stretchres.spec --noconfirm
+      - name: Build release binary
+        env:
+          STRECHER_BRANCH: ${{ github.ref_name }}
+        run: cargo build --release
 
       - name: Install Inno Setup (Windows)
         if: runner.os == 'Windows'
@@ -78,7 +76,7 @@ jobs:
             done
           fi
           if [ -z "$ISCC_BIN" ]; then echo "ISCC.exe not found"; exit 1; fi
-          "$ISCC_BIN" "/DAppVersion=$VER" packaging/windows/StretchRes.iss
+          "$ISCC_BIN" "/DAppVersion=$VER" packaging/windows/Strecher.iss
 
       - name: Build DMG (macOS)
         if: runner.os == 'macOS'
@@ -129,7 +127,7 @@ jobs:
           echo "Release tag: $TAG"
           cd release-assets
           ls -la
-          for f in StretchRes-Setup.exe StretchRes-mac.dmg StretchRes-linux.tar.gz; do
+          for f in Strecher-Setup.exe Strecher-mac.dmg Strecher-linux.tar.gz; do
             [ -f "$f" ] || { echo "missing asset $f"; exit 1; }
           done
 
@@ -138,10 +136,10 @@ jobs:
           else
             gh release create "$TAG" \
               --target "$COMMIT_SHA" \
-              --title "StretchRes $TAG" \
+              --title "Strecher $TAG" \
               --notes "Built from branch $BRANCH_NAME ($COMMIT_SHA)"
           fi
 
           gh release upload "$TAG" \
-            StretchRes-Setup.exe StretchRes-mac.dmg StretchRes-linux.tar.gz \
+            Strecher-Setup.exe Strecher-mac.dmg Strecher-linux.tar.gz \
             --clobber

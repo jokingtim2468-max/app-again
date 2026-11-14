@@ -1,0 +1,74 @@
+---
+title: Strecher
+tags: [app, stretched-resolution, windows, rust, egui, robrun]
+repo: jokingtim2468-max/app-again
+branch: vibe-coded/lucid-thompson-7atkva
+status: v2.0.0 (Rust rewrite) built, not yet tested on real Windows
+created: 2026-11-14
+---
+
+# Strecher
+
+Fallback project notes: the Obsidian MCP was not connected in this cloud session. Copy into the vault at [[Apps]] when it is.
+
+## Purpose
+Apply stretched resolution (default 4:3 1440x1080) to chosen monitors, filling the screen (no shrink, no bars), optionally only while the game window (ROB RUN on Steam) is focused.
+
+## Rules check: ROB RUN (Steam app 4262460, Kefir Games), checked 2026-11-14
+- Community rules: cheats, bug exploits for advantage, RMT, account selling, harassment, spam and doxxing are banned.
+- Uses Easy Anti-Cheat; cheat use = permanent ban.
+- Stretched resolution is not mentioned. The display-level approach does not touch the game process, so EAC has nothing to flag. Players already do it through the NVIDIA panel.
+- Never add injection or memory patching to this app.
+
+## Architecture
+- `strecher/display/windows.py`: `ChangeDisplaySettingsExW` with `DM_DISPLAYFIXEDOUTPUT` = `DMDFO_STRETCH` (1); aspect = 0, center = 2. It tests with `CDS_TEST` first, and if that fails it retries without the refresh rate. It does NOT pass `CDS_UPDATEREGISTRY`, so the change is temporary. Revert = `ChangeDisplaySettingsExW(dev, NULL, NULL, 0, NULL)`. It is per-monitor DPI aware.
+- `display/linux.py`: `xrandr --output X --mode <native> --scale-from WxH` (stretch). Revert = `--scale 1x1 --mode native`. Xvfb rejects transforms (no GPU), which is expected.
+- `display/mac.py`: CoreGraphics `CGDisplaySetDisplayMode`. macOS cannot stretch.
+- `focus.py`: foreground window exe. Windows: GetForegroundWindow, then the PID, then QueryFullProcessImageNameW. Linux: xprop `_NET_ACTIVE_WINDOW` / `_NET_WM_PID`. Mac: osascript.
+- `engine.py`: polls every 0.4 s. Auto mode applies when the exe matches (case-insensitive substring) and reverts after `revert_delay_ms` (1200) without focus. `applied_state.json` is written before each change for crash recovery.
+- `hotkeys.py`: RegisterHotKey thread; Ctrl+Alt+F9 toggles, Ctrl+Alt+F10 reverts.
+- `updater.py`: reads `raw.githubusercontent.com/<repo>/<BUILD_BRANCH>/version.json`. Release tag is `vX.Y.Z` on main and `vX.Y.Z-<branch>` on other branches; it must match the workflow. Assets: `Strecher-Setup.exe`, `Strecher-mac.dmg`, `Strecher-linux.tar.gz`. Windows runs setup with `/VERYSILENT`.
+- `BUILD_BRANCH`: CI writes `strecher/_build_info.py`; from source it uses `git rev-parse`.
+- Logging (`logsys.py`): rotating 1 MB x 5 file plus an in-app panel; uncaught exceptions from the main thread, threads and Tk are logged.
+
+## Design tokens (reusable across apps)
+| Token | Hex |
+|---|---|
+| BG | #0E1116 |
+| Panel | #161B22 / #1C232D |
+| Edge | #2A313C |
+| Text / Muted | #E6EDF3 / #8B949E |
+| Accent cyan / dark facet | #22D3EE / #0891B2 |
+| Emerald (frame, success) | #34D399 |
+| Amber (warning, update bar) | #F59E0B |
+| Red (danger) | #F87171 |
+
+- Logo: chamfered octagon tile, emerald inset frame, faceted cyan double arrow (light top facet, dark bottom facet). Polygons only, no curves (user style rule).
+- Loading screen: 460x300 borderless; logo centered, title, chamfered progress bar under it, status text, version bottom-right.
+- Buttons have 4 states: default, hover, pressed, disabled.
+- Fonts: Segoe UI + Consolas (Windows), Helvetica Neue + Menlo (macOS), DejaVu Sans + DejaVu Sans Mono (Linux).
+
+## Packaging
+- PyInstaller onedir spec: `packaging/strecher.spec`.
+- Inno Setup wizard installs to `{localappdata}\Programs\Strecher` (no admin needed, so the updater can overwrite it), always creates a desktop icon, launches after install, and relaunches after a silent update. Keep the AppId GUID fixed.
+- Mac: drag-to-Applications DMG built with hdiutil. Linux: tarball plus install.sh (copies to `~/.local/share/strecher/app`, writes .desktop entries and an uninstaller).
+
+## Verified (Linux, Xvfb)
+- 6 engine unit tests pass: primary default, both monitors, auto apply/revert, alt-tab grace, crash recovery, manual ignores focus.
+- Loading screen and main window render; screenshots checked.
+- Linux tarball and install.sh tested in a throwaway HOME (by the packaging subagent).
+
+## Not verified yet
+- Real Windows run, the Inno compile, the macOS DMG, and the first CI release.
+
+## v2.0.0 changes (2026-11-14)
+- Renamed StretchRes to **Strecher** (user's chosen name; keep that spelling).
+- Rewritten in **Rust + egui (eframe 0.29, glow renderer, accesskit off)** for lower resource use. Python/tkinter v1 removed. The config JSON format is unchanged.
+- Measured on Linux/Xvfb: about 35 MB own memory (28 MB heap + 7 MB binary) and an 8 MB release binary. Software GL (libLLVM + gallium) adds about 66 MB that a real GPU machine doesn't load. CPU is near zero while idle (the UI repaints only when something changes, with a 2 s fallback; the watcher polls focus every 0.4 s).
+- HTTPS: native-tls (schannel / Security.framework) on Windows and macOS, rustls + native certs on Linux. ring isn't needed on Windows/mac, so cross-checks work.
+- UI (user spec): gray/black/white only. Dropdowns for resolution preset, refresh rate, scaling and when to turn on. The game program field has a Running apps dropdown. **Monitors sit in a bottom panel with checkboxes (one or both)**. The log is collapsible.
+- Palette: BG #0A0A0A, panel #141414, field #1C1C1C, hover #2A2A2A, edge #2E2E2E, muted #8C8C8C, text #E8E8E8, white #FFFFFF. The primary button is a white fill with black text; the "On" badge is white on black.
+- Logo (user-approved after one revision): black square, **thin** white outline of a wide monitor (stroke 32/1024), **no stand**, centered, **one arrow left and one arrow right**. Rejected: a thick border, a stand, and 1 left plus 2 right arrows.
+- Loading screen: borderless 440x300, logo centered with the progress bar under it, status text and version. Kept up at least 1.2 s.
+- xrandr parsing gotcha: rates print as "%6.2f" then '*' and '+' marks, which can be separate tokens ("59.95 +").
+- This cloud sandbox blocks raw.githubusercontent.com (404 even on main). It is not an app bug.

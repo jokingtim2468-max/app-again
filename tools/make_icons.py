@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Generate the StretchRes icon set (build-time only, needs Pillow).
+"""Generate the Strecher icon set (maintainer tool, needs Pillow).
+
+The outputs are committed to the repo, so CI and the packaging scripts do not
+run this. Re-run it only when the logo changes.
 
 Outputs (in assets/):
-  icon.png   512x512
-  icon.ico   16, 32, 48, 64, 128, 256
-  icon.icns  macOS (skipped with a warning if Pillow cannot write it)
+  icon.png   512x512 (embedded by the Rust app with include_bytes!)
+  icon.ico   16, 24, 32, 48, 64, 128, 256 (embedded by build.rs on Windows)
+  icon.icns  macOS
 
-Design: dark chamfered-octagon tile (no curves), cyan faceted "<=>" arrow with a
-darker lower half on each shape, thin emerald frame inset along the tile edge.
-Everything is drawn with straight-edged polygons.
+Design: pure black square, thin white outline of a wide monitor (no stand),
+centered on the canvas, with one white arrow pointing left on the left half of
+the screen and one white arrow pointing right on the right half. Straight edges only (no circles,
+arcs or rounded corners). Drawn at 1024 px and downscaled with LANCZOS.
 """
-import math
 import os
 import sys
 
@@ -19,86 +22,96 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "assets")
 
-BG = (0x0E, 0x11, 0x16, 255)
-CYAN = (0x22, 0xD3, 0xEE, 255)
-CYAN_DARK = (0x08, 0x91, 0xB2, 255)
-EMERALD = (0x34, 0xD3, 0x99, 255)
+BLACK = (0, 0, 0, 255)
+WHITE = (255, 255, 255, 255)
 
-BASE = 512.0          # design canvas size
-SUPER = 4             # supersampling factor for anti-aliasing
-SQ = math.sqrt(2) - 1 # chamfer growth per px of inset (keeps edges parallel)
+CANVAS = 1024          # master canvas, downscaled for every output
+ICO_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
 
-TILE_MARGIN = 12.0
-TILE_CUT = 112.0
-FRAME_INSET = 24.0
-FRAME_WIDTH = 10.0
+# Monitor: 80% of the canvas width, 50% of its height.
+MON_W = int(CANVAS * 0.80)          # 819
+MON_H = int(CANVAS * 0.50)          # 512
+MON_X0 = (CANVAS - MON_W) // 2
+MON_Y0 = (CANVAS - MON_H) // 2
+MON_X1 = MON_X0 + MON_W
+MON_Y1 = MON_Y0 + MON_H
+
+# Stroke width of every outline, scaled to the master canvas (about 6% of the
+# monitor height); thin, but still one visible pixel at 32 px.
+STROKE = 32
+
+# Arrows inside the screen (screen = monitor interior, bezel removed).
+SCR_X0 = MON_X0 + STROKE
+SCR_X1 = MON_X1 - STROKE
+SCR_Y0 = MON_Y0 + STROKE
+SCR_Y1 = MON_Y1 - STROKE
+SCR_MID_X = (SCR_X0 + SCR_X1) / 2
+SCR_CY = (SCR_Y0 + SCR_Y1) / 2
+
+ARROW_LEN = 128
+ARROW_HEAD_LEN = 62
+ARROW_HEAD_HALF = 76
+ARROW_SHAFT_HALF = 26
 
 
-def octagon(margin, cut):
-    """Square with its four corners chamfered; edges sit `margin` from the canvas edge."""
-    s = BASE
-    m, c = margin, cut
+def arrow_polygon(tip_x, direction):
+    """Single straight-edged polygon for one arrow. direction is -1 (left) or +1 (right)."""
+    tail_x = tip_x - direction * ARROW_LEN
+    base_x = tip_x - direction * ARROW_HEAD_LEN
+    cy = SCR_CY
     return [
-        (m + c, m), (s - m - c, m), (s - m, m + c), (s - m, s - m - c),
-        (s - m - c, s - m), (m + c, s - m), (m, s - m - c), (m, m + c),
+        (tip_x, cy),
+        (base_x, cy - ARROW_HEAD_HALF),
+        (base_x, cy - ARROW_SHAFT_HALF),
+        (tail_x, cy - ARROW_SHAFT_HALF),
+        (tail_x, cy + ARROW_SHAFT_HALF),
+        (base_x, cy + ARROW_SHAFT_HALF),
+        (base_x, cy + ARROW_HEAD_HALF),
     ]
 
 
-def inset_octagon(margin, cut, d):
-    """Same octagon shrunk by d px; returns (margin, cut) with parallel edges."""
-    return margin + d, cut + d * SQ
-
-
-def render(px):
-    s = px * SUPER
-    f = s / BASE
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+def render(size):
+    img = Image.new("RGBA", (size, size), BLACK)
     draw = ImageDraw.Draw(img)
+    f = size / CANVAS
 
-    def poly(points, color):
-        draw.polygon([(x * f, y * f) for x, y in points], fill=color)
+    def s(v):
+        return v * f
 
-    # Tile.
-    poly(octagon(TILE_MARGIN, TILE_CUT), BG)
+    def rect_outline(x0, y0, x1, y1, width):
+        draw.rectangle([s(x0), s(y0), s(x1), s(y1)], outline=WHITE, width=max(1, round(s(width))))
 
-    # Emerald frame: outer edge inset from the tile, inner edge FRAME_WIDTH further in.
-    m_out, c_out = inset_octagon(TILE_MARGIN, TILE_CUT, FRAME_INSET)
-    m_in, c_in = inset_octagon(m_out, c_out, FRAME_WIDTH)
-    poly(octagon(m_out, c_out), EMERALD)
-    poly(octagon(m_in, c_in), BG)
+    def poly(points):
+        draw.polygon([(s(x), s(y)) for x, y in points], fill=WHITE)
 
-    # Faceted double-headed arrow, centred on (256, 256).
-    # Shaft: upper half cyan, lower half darker facet.
-    poly([(180, 222), (332, 222), (332, 256), (180, 256)], CYAN)
-    poly([(180, 256), (332, 256), (332, 290), (180, 290)], CYAN_DARK)
+    # Monitor: outline only, screen interior left black.
+    rect_outline(MON_X0, MON_Y0, MON_X1, MON_Y1, STROKE)
 
-    # Left head: apex (118, 256), base at x=212 spanning y 172..340.
-    poly([(118, 256), (212, 172), (212, 256)], CYAN)
-    poly([(118, 256), (212, 256), (212, 340)], CYAN_DARK)
+    # One arrow pointing left, its box centred in the left half of the screen.
+    # For a left arrow the tip is the left end: tip = centre - LEN / 2.
+    left_half_center = (SCR_X0 + SCR_MID_X) / 2
+    poly(arrow_polygon(left_half_center - ARROW_LEN / 2, -1))
 
-    # Right head: apex (394, 256), base at x=300 spanning y 172..340.
-    poly([(394, 256), (300, 172), (300, 256)], CYAN)
-    poly([(394, 256), (300, 256), (300, 340)], CYAN_DARK)
+    # One arrow pointing right, centred in the right half (mirror of the left one).
+    right_half_center = (SCR_MID_X + SCR_X1) / 2
+    poly(arrow_polygon(right_half_center + ARROW_LEN / 2, +1))
 
-    return img.resize((px, px), Image.Resampling.LANCZOS)
+    return img
 
 
 def main():
     os.makedirs(ASSETS, exist_ok=True)
 
-    big = render(1024)
+    big = render(CANVAS)
     icon512 = big.resize((512, 512), Image.Resampling.LANCZOS)
 
     png_path = os.path.join(ASSETS, "icon.png")
     icon512.save(png_path, format="PNG")
     print("wrote", png_path)
 
+    # Pillow downscales the 1024 master to each ICO size with LANCZOS.
     ico_path = os.path.join(ASSETS, "icon.ico")
-    icon512.save(
-        ico_path,
-        format="ICO",
-        sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
-    )
+    big.save(ico_path, format="ICO", sizes=ICO_SIZES)
     print("wrote", ico_path)
 
     icns_path = os.path.join(ASSETS, "icon.icns")

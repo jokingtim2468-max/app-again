@@ -1,12 +1,15 @@
 @echo off
-rem Local Windows build: PyInstaller onedir, then Inno Setup installer.
-rem Output: dist-installer\StretchRes-Setup.exe
+rem Local Windows build: cargo release binary, then Inno Setup installer.
+rem Output: dist-installer\Strecher-Setup.exe
+rem Icons are committed under assets\ and are not regenerated here.
 setlocal
 cd /d "%~dp0..\.."
 
-python -m pip install --upgrade pyinstaller pillow || goto :fail
-python tools\make_icons.py || goto :fail
-python -m PyInstaller packaging\stretchres.spec --noconfirm || goto :fail
+cargo build --release || goto :fail
+if not exist "target\release\Strecher.exe" (
+  echo target\release\Strecher.exe not found after cargo build
+  goto :fail
+)
 
 for /f "usebackq delims=" %%v in (`python -c "import json; print(json.load(open('version.json', encoding='utf-8'))['version'])"`) do set "APPVER=%%v"
 if not defined APPVER (
@@ -24,8 +27,8 @@ if not defined ISCC_BIN (
   goto :fail
 )
 
-"%ISCC_BIN%" "/DAppVersion=%APPVER%" packaging\windows\StretchRes.iss || goto :fail
-echo Built dist-installer\StretchRes-Setup.exe (version %APPVER%)
+"%ISCC_BIN%" "/DAppVersion=%APPVER%" packaging\windows\Strecher.iss || goto :fail
+echo Built dist-installer\Strecher-Setup.exe (version %APPVER%)
 exit /b 0
 
 :fail

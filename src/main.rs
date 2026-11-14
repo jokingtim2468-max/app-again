@@ -1,0 +1,119 @@
+//! Strecher: stretched resolution for your monitors, on only while your game is focused.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod config;
+mod display;
+mod engine;
+mod focus;
+mod hotkeys;
+mod logx;
+mod paths;
+mod ui;
+mod updater;
+
+use std::sync::{Arc, Mutex, OnceLock};
+
+use eframe::egui;
+
+static ENGINE: OnceLock<Arc<engine::Engine>> = OnceLock::new();
+
+fn step(l: &Arc<Mutex<ui::Loading>>, p: f32, text: &str) {
+    let mut g = l.lock().unwrap();
+    g.progress = p;
+    g.text = text.into();
+}
+
+/// Runs behind the loading screen.
+fn load(l: Arc<Mutex<ui::Loading>>) {
+    let started = std::time::Instant::now();
+    step(&l, 0.10, "Loading settings");
+    let cfg = config::Config::load();
+    step(&l, 0.25, "Starting display control");
+    let be = display::backend();
+    linfo!("Display backend: {}", be.name());
+    let engine = engine::Engine::new(be, Arc::new(Mutex::new(cfg.clone())), paths::applied_state_file());
+    let _ = ENGINE.set(Arc::clone(&engine));
+    step(&l, 0.40, "Checking monitors from last session");
+    if engine.recover() {
+        lwarn!("A previous run left monitors stretched; they have been put back.");
+    }
+    step(&l, 0.55, "Finding monitors");
+    engine.refresh_monitors();
+    step(&l, 0.65, "Setting up shortcuts");
+    desktop_shortcut();
+    let update = if cfg.auto_check_updates {
+        step(&l, 0.80, "Checking for updates");
+        updater::check(&cfg.update_branch)
+    } else {
+        None
+    };
+    step(&l, 0.95, "Watching for the game");
+    engine.start_watcher();
+    if cfg.hotkeys {
+        hotkeys::start(Arc::clone(&engine));
+    }
+    step(&l, 1.0, "Ready");
+    // Keep the loading screen up long enough to be seen (startup itself is ~0.3 s).
+    let min = std::time::Duration::from_millis(1200);
+    std::thread::sleep(min.saturating_sub(started.elapsed()).max(std::time::Duration::from_millis(150)));
+    l.lock().unwrap().done = Some((engine, update));
+}
+
+/// macOS: the DMG can't make one, so the app does on first run. (The Windows and Linux
+/// installers create theirs.)
+fn desktop_shortcut() {
+    #[cfg(target_os = "macos")]
+    if !cfg!(debug_assertions) {
+        if let Ok(exe) = std::env::current_exe() {
+            let s = exe.to_string_lossy();
+            if let Some(i) = s.find(".app/Contents/MacOS") {
+                let bundle = std::path::PathBuf::from(&s[..i + 4]);
+                let link = dirs::desktop_dir().unwrap_or_default().join("Strecher.app");
+                if !link.exists() && std::os::unix::fs::symlink(&bundle, &link).is_ok() {
+                    linfo!("Created desktop shortcut {}", link.display());
+                }
+            }
+        }
+    }
+}
+
+fn icon() -> egui::IconData {
+    let img = image::load_from_memory(include_bytes!("../assets/icon.png")).expect("icon").to_rgba8();
+    egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() }
+}
+
+fn main() {
+    let log_path = logx::init(&paths::log_dir());
+    linfo!("Strecher {} starting (branch {}, {})", updater::VERSION, updater::BUILD_BRANCH, std::env::consts::OS);
+    linfo!("Log file: {}", log_path.display());
+
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        lerror!("Crash: {info}");
+        if let Some(e) = ENGINE.get() {
+            e.shutdown();
+        }
+        default_hook(info);
+    }));
+
+    let loading = Arc::new(Mutex::new(ui::Loading { text: "Starting".into(), ..Default::default() }));
+    let l2 = Arc::clone(&loading);
+    std::thread::spawn(move || load(l2));
+
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Strecher")
+            .with_inner_size([440.0, 300.0])
+            .with_decorations(false)
+            .with_icon(icon()),
+        centered: true,
+        ..Default::default()
+    };
+    if let Err(e) = eframe::run_native("Strecher", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, loading))))) {
+        lerror!("Window failed to start: {e}");
+    }
+    if let Some(e) = ENGINE.get() {
+        e.shutdown();
+    }
+    linfo!("Exited");
+}

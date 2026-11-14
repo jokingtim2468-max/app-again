@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# StretchRes per-user installer. Ships inside StretchRes-linux.tar.gz next to the StretchRes/ folder.
-# Installs to ~/.local/share/stretchres/app, adds an app-menu entry and a Desktop shortcut, then launches.
+# Strecher per-user installer. Ships inside Strecher-linux.tar.gz next to the Strecher/ folder
+# (which holds the Strecher binary and icon.png).
+# Installs to ~/.local/share/strecher/app, adds an app-menu entry and a Desktop shortcut, then launches.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRC="$HERE/StretchRes"
+SRC="$HERE/Strecher"
 if [[ ! -d "$SRC" ]]; then
-  echo "error: StretchRes/ not found next to install.sh" >&2
+  echo "error: Strecher/ not found next to install.sh" >&2
   exit 1
 fi
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-BASE="$DATA_HOME/stretchres"
+BASE="$DATA_HOME/strecher"
 APP_DIR="$BASE/app"
-BIN="$APP_DIR/StretchRes"
+BIN="$APP_DIR/Strecher"
 APPS_DIR="$DATA_HOME/applications"
-MENU_FILE="$APPS_DIR/stretchres.desktop"
+MENU_FILE="$APPS_DIR/strecher.desktop"
 
 # Replace any previous install.
 mkdir -p "$BASE"
@@ -25,22 +26,19 @@ rm -rf "$APP_DIR"
 mv "$APP_DIR.new" "$APP_DIR"
 chmod +x "$BIN"
 
-ICON="$APP_DIR/_internal/assets/icon.png"
-if [[ ! -f "$ICON" ]]; then
-  ICON="$APP_DIR/assets/icon.png"
-fi
+ICON="$APP_DIR/icon.png"
 
 write_desktop_entry() {
   cat > "$1" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=StretchRes
+Name=Strecher
 Exec="$BIN"
 Path=$APP_DIR
 Icon=$ICON
 Terminal=false
 Categories=Utility;
-StartupWMClass=StretchRes
+StartupWMClass=Strecher
 DESKTOP
   chmod 644 "$1"
 }
@@ -55,7 +53,7 @@ if [[ -z "$DESKTOP_DIR" || "$DESKTOP_DIR" == "$HOME" ]]; then
   DESKTOP_DIR="$HOME/Desktop"
 fi
 mkdir -p "$DESKTOP_DIR"
-DESKTOP_LINK="$DESKTOP_DIR/stretchres.desktop"
+DESKTOP_LINK="$DESKTOP_DIR/strecher.desktop"
 write_desktop_entry "$DESKTOP_LINK"
 chmod +x "$DESKTOP_LINK"
 gio set "$DESKTOP_LINK" metadata::trusted true >/dev/null 2>&1 || true
@@ -63,21 +61,21 @@ gio set "$DESKTOP_LINK" metadata::trusted true >/dev/null 2>&1 || true
 # Uninstaller.
 cat > "$BASE/uninstall.sh" <<'UNINSTALL'
 #!/usr/bin/env bash
-# Removes StretchRes installed by install.sh.
+# Removes Strecher installed by install.sh.
 set -euo pipefail
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-BASE="$DATA_HOME/stretchres"
-rm -f "$DATA_HOME/applications/stretchres.desktop"
+BASE="$DATA_HOME/strecher"
+rm -f "$DATA_HOME/applications/strecher.desktop"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
 if [[ -z "$DESKTOP_DIR" || "$DESKTOP_DIR" == "$HOME" ]]; then
   DESKTOP_DIR="$HOME/Desktop"
 fi
-rm -f "$DESKTOP_DIR/stretchres.desktop" "$HOME/Desktop/stretchres.desktop"
+rm -f "$DESKTOP_DIR/strecher.desktop" "$HOME/Desktop/strecher.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DATA_HOME/applications" >/dev/null 2>&1 || true
 rm -rf "$BASE/app"
 rm -f "$BASE/uninstall.sh"
 rmdir "$BASE" 2>/dev/null || true
-echo "StretchRes removed."
+echo "Strecher removed."
 UNINSTALL
 chmod +x "$BASE/uninstall.sh"
 
@@ -85,5 +83,5 @@ chmod +x "$BASE/uninstall.sh"
 nohup "$BIN" >/dev/null 2>&1 &
 disown || true
 
-echo "StretchRes installed to $APP_DIR"
+echo "Strecher installed to $APP_DIR"
 echo "Uninstall with: $BASE/uninstall.sh"
