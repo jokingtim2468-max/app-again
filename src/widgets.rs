@@ -9,26 +9,57 @@ use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, RichText, Sense, S
 
 pub const MARGIN: f32 = 12.0;
 
-/// Places a widget window. Locked: fixed size, click-through. Edit: drag + resize, rect saved back.
-pub fn place(ctx: &egui::Context, id: &str, w: &mut WidgetCfg, cfg: &Config, edit: bool, gen: u32, bare: bool, body: impl FnOnce(&mut egui::Ui, Vec2)) {
-    if !w.enabled { return; }
+/// One widget = one native window. Locked: click-through. Edit (Insert): drag anywhere to move,
+/// drag the corner grip to resize; the real window rect is saved back to the config.
+/// Returns true if the user pressed the widget's "done" button.
+#[allow(clippy::too_many_arguments)]
+pub fn place(ctx: &egui::Context, id: &str, w: &mut WidgetCfg, spawn: &WidgetCfg, cfg: &Config, edit: bool, gen: u32, bare: bool, body: impl FnOnce(&mut egui::Ui, Vec2)) -> bool {
+    if !w.enabled { return false; }
     let opacity = if id == "discord" { w.opacity.max(0.82) } else { w.opacity };
     let margin = if bare { 0.0 } else { MARGIN };
-    let frame = if bare { egui::Frame::none() } else { theme::glass_frame(cfg, opacity).inner_margin(margin) };
-    let mut win = egui::Window::new(id).id(egui::Id::new((id, gen, edit))).title_bar(false).frame(frame)
-        .default_pos(w.pos).movable(edit).interactable(true).collapsible(false);
-    win = if edit { win.default_size(w.size).resizable(true).min_size([60.0, 30.0]) } else { win.fixed_size(w.size).resizable(false) };
-    let resp = win.show(ctx, |ui| {
-        let size = if edit { ui.available_size().max(vec2(40.0, 24.0)) } else { Vec2::from(w.size) };
-        ui.set_opacity(if bare { opacity.max(0.3) } else { 1.0 });
-        body(ui, size);
+    let vb = egui::ViewportBuilder::default()
+        .with_title(format!("QOL {id}"))
+        .with_position(spawn.pos)
+        .with_inner_size(Vec2::from(spawn.size) + Vec2::splat(margin * 2.0))
+        .with_decorations(false)
+        .with_transparent(true)
+        .with_always_on_top()
+        .with_taskbar(false)
+        .with_resizable(true)
+        .with_min_inner_size([60.0, 30.0]);
+    let mut done = false;
+    let mut body = Some(body);
+    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of((id, gen)), vb, |ctx, _| {
+        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(!edit));
+        let frame = if bare { egui::Frame::none() } else { theme::glass_frame_at(cfg, opacity, theme::Elevation::Flat).inner_margin(margin) };
+        egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
+            let full = ui.max_rect().expand(margin);
+            if edit {
+                let drag = ui.interact(full, ui.id().with("drag"), egui::Sense::drag());
+                if drag.drag_started() { ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag); }
+            }
+            let size = ui.available_size().max(vec2(40.0, 20.0));
+            ui.set_opacity(if bare { opacity.max(0.3) } else { 1.0 });
+            if let Some(b) = body.take() { b(ui, size); }
+            if edit {
+                let p = palette(cfg);
+                ctx.debug_painter().rect_stroke(full.shrink(1.0), cfg.corner_radius, Stroke::new(2.0, p.accent));
+                let grip = egui::Rect::from_min_size(full.right_bottom() - vec2(18.0, 18.0), vec2(16.0, 16.0));
+                let gr = ui.interact(grip, ui.id().with("grip"), egui::Sense::drag());
+                for k in 0..3 { let o = 4.0 + k as f32 * 4.0; ctx.debug_painter().line_segment([grip.right_bottom() - vec2(o, 2.0), grip.right_bottom() - vec2(2.0, o)], Stroke::new(1.5, p.accent)); }
+                if gr.drag_started() { ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(egui::ResizeDirection::SouthEast)); }
+                let ok = egui::Rect::from_min_size(full.right_top() + vec2(-46.0, 4.0), vec2(42.0, 18.0));
+                if ui.put(ok, egui::Button::new(RichText::new("Done").size(11.0))).clicked() { done = true; }
+            }
+        });
+        if edit {
+            if let Some(r) = ctx.input(|i| i.viewport().inner_rect) {
+                w.pos = [r.min.x, r.min.y];
+                w.size = [(r.width() - margin * 2.0).max(40.0), (r.height() - margin * 2.0).max(20.0)];
+            }
+        }
     });
-    if let (true, Some(r)) = (edit, resp) {
-        let rect = r.response.rect;
-        w.pos = [rect.min.x, rect.min.y];
-        w.size = [rect.width() - margin * 2.0, rect.height() - margin * 2.0];
-        ctx.debug_painter().rect_stroke(rect.expand(3.0), cfg.corner_radius + 3.0, Stroke::new(1.5, theme::with_alpha(palette(cfg).accent, 0.9)));
-    }
+    done
 }
 
 pub fn media(ui: &mut egui::Ui, size: Vec2, cfg: &Config, scale: f32, svc: &MediaService, art: &mut ArtCache, controls: bool) {
@@ -43,10 +74,21 @@ fn avatar_color(name: &str) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-pub fn discord(ui: &mut egui::Ui, size: Vec2, cfg: &Config, scale: f32, svc: &DiscordService) {
+pub fn discord(ui: &mut egui::Ui, size: Vec2, cfg: &Config, scale: f32, svc: &DiscordService, voice_state: &mut VoiceState, interactive: bool) {
     let p = palette(cfg);
+    let full = egui::Rect::from_min_size(ui.cursor().min, size);
     ui.set_min_size(size);
     ui.set_max_width(size.x);
+    // bottom user-panel strip with mute / deafen, like Discord's own
+    let strip_h = if cfg.discord_voice { 40.0 * scale } else { 0.0 };
+    if cfg.discord_voice {
+        let sr = egui::Rect::from_min_max(pos2(full.left(), full.bottom() - strip_h), full.max);
+        ui.painter().line_segment([sr.left_top() - vec2(0.0, 6.0 * scale), sr.right_top() - vec2(0.0, 6.0 * scale)], Stroke::new(1.0, theme::with_alpha(p.text, 0.08)));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sr));
+        voice(&mut child, sr.size(), cfg, scale, voice_state, interactive);
+    }
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(full.min, pos2(full.right(), full.bottom() - strip_h - 10.0 * scale))));
+    let ui = &mut ui;
     let blurple = Color32::from_rgb(88, 101, 242);
     let msgs = svc.messages.lock().unwrap().clone();
     ui.horizontal(|ui| {
@@ -101,7 +143,7 @@ pub fn voice(ui: &mut egui::Ui, size: Vec2, cfg: &Config, scale: f32, v: &mut Vo
     let red = Color32::from_rgb(237, 66, 69);
     let bw = (r.width() - 8.0 * scale) / 2.0;
     let mut toggled = None;
-    for (i, (label, on, key)) in [("Mic", v.muted || v.deafened, "mute"), ("Sound", v.deafened, "deaf")].into_iter().enumerate() {
+    for (i, (label, on, key)) in [("Mic", v.muted || v.deafened, "mute"), ("Deafen", v.deafened, "deaf")].into_iter().enumerate() {
         let br = egui::Rect::from_min_size(pos2(r.left() + i as f32 * (bw + 8.0 * scale), r.top()), vec2(bw, r.height()));
         let resp = ui.interact(br, ui.id().with(key), if interactive { Sense::click() } else { Sense::hover() });
         let fill = if on { theme::with_alpha(red, 0.22) } else { theme::with_alpha(p.text, if resp.hovered() { 0.12 } else { 0.06 }) };

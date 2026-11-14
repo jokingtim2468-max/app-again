@@ -131,7 +131,7 @@ fn basic(ui: &mut Ui, rect: Rect, cfg: &Config, s: f32, np: &NowPlaying, tex: &O
     // album-colour wash on the left edge so each song tints the card a little differently
     if let Some(t) = tint {
         let mut m = egui::Mesh::default();
-        let r = rect.expand(12.0);
+        let r = rect;
         let (c0, c1) = (theme::with_alpha(t, 0.30), Color32::TRANSPARENT);
         let i = m.vertices.len() as u32;
         m.colored_vertex(r.left_top(), c0); m.colored_vertex(pos2(r.center().x, r.top()), c1);

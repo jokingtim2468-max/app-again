@@ -62,7 +62,7 @@ pub fn apply(ctx: &egui::Context, cfg: &Config) {
 }
 
 #[derive(Clone, Copy)]
-pub enum Elevation { Inline, Floating }
+pub enum Elevation { Inline, Floating, Flat }
 
 pub const BOLD: &str = "bold";
 
@@ -82,23 +82,6 @@ pub fn install_fonts(ctx: &egui::Context) {
 
 pub fn bold(size: f32) -> egui::FontId { egui::FontId::new(size, egui::FontFamily::Name(BOLD.into())) }
 
-/// Subtle grain tile (acrylic-style) so big flat surfaces don't look sterile.
-pub fn grain_texture(ctx: &egui::Context) -> egui::TextureHandle {
-    let n = 128usize;
-    let mut seed: u32 = 0x9E3779B9;
-    let px: Vec<Color32> = (0..n * n).map(|_| {
-        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-        let v = (seed & 0xFF) as u8;
-        Color32::from_rgba_unmultiplied(v, v, v, 3)
-    }).collect();
-    ctx.load_texture("grain", egui::ColorImage { size: [n, n], pixels: px }, egui::TextureOptions { wrap_mode: egui::TextureWrapMode::Repeat, ..egui::TextureOptions::NEAREST })
-}
-
-pub fn paint_grain(ui: &egui::Ui, rect: egui::Rect, tex: &egui::TextureHandle) {
-    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(rect.width() / 128.0, rect.height() / 128.0));
-    ui.painter().image(tex.id(), rect, uv, Color32::WHITE);
-}
-
 /// Glass card. Floating = HUD widget over the game (strong lift, full radius);
 /// Inline = card inside the menu (lighter shadow, tighter radius).
 pub fn glass_frame(cfg: &Config, opacity: f32) -> egui::Frame { glass_frame_at(cfg, opacity, Elevation::Floating) }
@@ -108,11 +91,12 @@ pub fn glass_frame_at(cfg: &Config, opacity: f32, el: Elevation) -> egui::Frame 
     let a = if cfg.glass { opacity * (1.0 - cfg.glass_strength * 0.4) } else { opacity.max(0.95) };
     egui::Frame::none()
         .fill(with_alpha(p.panel, a))
-        .rounding(Rounding::same(match el { Elevation::Floating => cfg.corner_radius, Elevation::Inline => cfg.corner_radius * 0.6 }))
-        .stroke(Stroke::new(1.0, match el { Elevation::Floating => with_alpha(p.text, 0.16), Elevation::Inline => with_alpha(p.text, 0.08) }))
+        .rounding(Rounding::same(match el { Elevation::Floating | Elevation::Flat => cfg.corner_radius, Elevation::Inline => cfg.corner_radius * 0.6 }))
+        .stroke(Stroke::new(1.0, match el { Elevation::Floating | Elevation::Flat => with_alpha(p.text, 0.16), Elevation::Inline => with_alpha(p.text, 0.08) }))
         .inner_margin(egui::Margin::same(12.0))
         .shadow(match el {
             Elevation::Floating => egui::epaint::Shadow { offset: egui::vec2(0.0, 10.0), blur: 32.0, spread: 0.0, color: Color32::from_black_alpha(90) },
+            Elevation::Flat => egui::epaint::Shadow::NONE,
             Elevation::Inline => egui::epaint::Shadow { offset: egui::vec2(0.0, 2.0), blur: 8.0, spread: 0.0, color: Color32::from_black_alpha(35) },
         })
 }

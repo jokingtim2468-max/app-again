@@ -9,11 +9,20 @@ impl ThemeKind {
     pub const ALL: [ThemeKind; 5] = [Self::Neverlose, Self::Dark, Self::Light, Self::Amoled, Self::Monochrome];
     pub fn name(self) -> &'static str {
         match self {
-            Self::Neverlose => "Neverlose (purple / blue)",
+            Self::Neverlose => "Neverlose",
             Self::Dark => "Dark",
             Self::Light => "White",
             Self::Amoled => "Black (AMOLED)",
             Self::Monochrome => "White & Black",
+        }
+    }
+    pub fn subtitle(self) -> &'static str {
+        match self {
+            Self::Neverlose => "Navy, blue, purple",
+            Self::Dark => "Graphite, teal",
+            Self::Light => "Paper, indigo",
+            Self::Amoled => "True black, amber",
+            Self::Monochrome => "Pure contrast",
         }
     }
 }
@@ -61,8 +70,8 @@ pub struct Config {
     pub media_skin: MediaSkin,
     pub discord: WidgetCfg,
     pub clock: WidgetCfg,
-    pub voice: WidgetCfg,
     pub voice_state: crate::voice::VoiceState,
+    pub discord_voice: bool,
     pub sources: Sources,
     pub discord_max_messages: usize,
     pub auto_update: bool,
@@ -93,10 +102,10 @@ impl Default for Config {
             ui_scale: 1.0,
             media: WidgetCfg::new([24.0, 24.0], [380.0, 124.0]),
             media_skin: MediaSkin::Basic,
-            discord: WidgetCfg::new([24.0, 170.0], [360.0, 220.0]),
-            clock: { let mut c = WidgetCfg::new([24.0, 410.0], [160.0, 60.0]); c.enabled = false; c },
-            voice: { let mut c = WidgetCfg::new([24.0, 490.0], [240.0, 44.0]); c.enabled = false; c },
+            discord: WidgetCfg::new([24.0, 196.0], [340.0, 250.0]),
+            clock: { let mut c = WidgetCfg::new([24.0, 480.0], [160.0, 60.0]); c.enabled = false; c },
             voice_state: Default::default(),
+            discord_voice: true,
             sources: Sources::default(),
             discord_max_messages: 5,
             auto_update: true,
