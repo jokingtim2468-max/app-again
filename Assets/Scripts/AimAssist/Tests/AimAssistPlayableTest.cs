@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using CopsAndRobbers.AimAssist.UI;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace CopsAndRobbers.AimAssist.Tests
 {
@@ -19,8 +18,7 @@ namespace CopsAndRobbers.AimAssist.Tests
         private static readonly Color GreyCivilian = HexColor("#888888");
         private static readonly Color GroundGrey = HexColor("#5a5a5a");
         private static readonly Color AccentColor = HexColor("#e94560");
-        private static readonly Color PanelColor = new Color(0.1f, 0.1f, 0.18f, 0.75f);
-        private static readonly Color MutedText = HexColor("#a0a0b0");
+        private static readonly Color PanelBg = new Color(0.1f, 0.1f, 0.18f, 0.8f);
 
         private const float GroundSize = 50f;
         private const float EyeHeight = 1.6f;
@@ -31,27 +29,28 @@ namespace CopsAndRobbers.AimAssist.Tests
 
         private readonly List<Transform> labels = new List<Transform>();
 
-        private Font font;
         private Transform player;
         private Camera playerCamera;
         private AimAssistSystem aimSystem;
         private float rotationX;
 
-        private Text targetNameText;
-        private Text targetStatusText;
-        private Text lockText;
+        private GUIStyle crosshairStyle;
+        private GUIStyle lockedStyle;
+        private GUIStyle targetNameStyle;
+        private GUIStyle targetStatusStyle;
+        private GUIStyle instructionsStyle;
+        private GUIStyle panelStyle;
+        private Texture2D panelTex;
+        private bool guiReady;
 
         private void Start()
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 
-            font = ResolveFont();
-
             BuildGround();
             BuildPlayer();
             SpawnTargets();
-            BuildHud();
         }
 
         private void Update()
@@ -81,7 +80,6 @@ namespace CopsAndRobbers.AimAssist.Tests
             Vector3 move = right * moveX + forward * moveZ;
             player.position += move * MoveSpeed * Time.deltaTime;
 
-            UpdateHud();
         }
 
         private void LateUpdate()
@@ -204,94 +202,105 @@ namespace CopsAndRobbers.AimAssist.Tests
 
         private void CreateLabel(Transform parent, string value, Color color)
         {
-            // World-space canvas above the head. The capsule is 2 units tall, centered at y=1 locally, so 1.5 sits just above the top.
-            var root = new GameObject("Label", typeof(RectTransform));
+            var root = new GameObject("Label");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = new Vector3(0f, 1.5f, 0f);
-            root.transform.localScale = Vector3.one * 0.01f;
 
-            var canvas = root.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            Place(root.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(300f, 60f));
-
-            Text text = CreateText(root.transform, "Text", value, 48, color, TextAnchor.MiddleCenter);
-            text.fontStyle = FontStyle.Bold;
-            Place(text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(300f, 60f));
+            var tm = root.AddComponent<TextMesh>();
+            tm.text = value;
+            tm.fontSize = 64;
+            tm.characterSize = 0.08f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = color;
+            tm.fontStyle = FontStyle.Bold;
 
             labels.Add(root.transform);
         }
 
-        private void BuildHud()
+        private void InitGui()
         {
-            var hudObj = new GameObject("AimAssistHUD");
-            var canvas = hudObj.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 50;
+            panelTex = new Texture2D(1, 1);
+            panelTex.SetPixel(0, 0, PanelBg);
+            panelTex.Apply();
 
-            var scaler = hudObj.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            crosshairStyle = new GUIStyle
+            {
+                fontSize = 28,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = Color.white }
+            };
 
-            // Crosshair: centered "+".
-            Text crosshair = CreateText(hudObj.transform, "Crosshair", "+", 24, Color.white, TextAnchor.MiddleCenter);
-            Place(crosshair.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(60f, 60f));
+            lockedStyle = new GUIStyle
+            {
+                fontSize = 22,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = AccentColor }
+            };
 
-            // Target info panel: top-center, name and team status.
-            var panelObj = new GameObject("TargetPanel", typeof(RectTransform), typeof(Image));
-            panelObj.transform.SetParent(hudObj.transform, false);
-            var panelImage = panelObj.GetComponent<Image>();
-            panelImage.color = PanelColor;
-            panelImage.raycastTarget = false;
-            Place(panelObj.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -20f), new Vector2(460f, 72f));
+            targetNameStyle = new GUIStyle
+            {
+                fontSize = 20,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = Color.white }
+            };
 
-            targetNameText = CreateText(panelObj.transform, "TargetName", "No target", 22, Color.white, TextAnchor.MiddleCenter);
-            targetNameText.fontStyle = FontStyle.Bold;
-            Place(targetNameText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -10f), new Vector2(440f, 30f));
+            targetStatusStyle = new GUIStyle
+            {
+                fontSize = 14,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.63f, 0.63f, 0.69f) }
+            };
 
-            targetStatusText = CreateText(panelObj.transform, "TargetStatus", "Aim at a target", 16, MutedText, TextAnchor.MiddleCenter);
-            Place(targetStatusText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -40f), new Vector2(440f, 24f));
+            instructionsStyle = new GUIStyle
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.63f, 0.63f, 0.69f) }
+            };
 
-            // Lock-on indicator: below the panel, shown only while locked.
-            lockText = CreateText(hudObj.transform, "LockIndicator", "LOCKED ON", 28, AccentColor, TextAnchor.MiddleCenter);
-            lockText.fontStyle = FontStyle.Bold;
-            lockText.enabled = false;
-            Place(lockText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -104f), new Vector2(400f, 40f));
+            panelStyle = new GUIStyle { normal = { background = panelTex } };
 
-            // Instructions: bottom-center, small grey.
-            Text instructions = CreateText(hudObj.transform, "Instructions",
-                "WASD=Move | Mouse=Look | LShift=Lock On | RShift=Menu", 14, MutedText, TextAnchor.MiddleCenter);
-            Place(instructions.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 20f), new Vector2(900f, 30f));
+            guiReady = true;
         }
 
-        private void UpdateHud()
+        private void OnGUI()
         {
-            if (targetNameText == null)
+            if (!guiReady) InitGui();
+
+            float cx = Screen.width * 0.5f;
+            float cy = Screen.height * 0.5f;
+
+            // Crosshair
+            GUI.Label(new Rect(cx - 30f, cy - 20f, 60f, 40f), "+", crosshairStyle);
+
+            // Locked On — directly below crosshair
+            if (aimSystem != null && aimSystem.IsLockedOn)
             {
-                return;
+                GUI.Label(new Rect(cx - 100f, cy + 24f, 200f, 32f), "LOCKED ON", lockedStyle);
             }
+
+            // Target info panel — top center
+            float pw = 420f;
+            float ph = 64f;
+            float px = cx - pw * 0.5f;
+            float py = 16f;
+            GUI.Box(new Rect(px, py, pw, ph), GUIContent.none, panelStyle);
 
             AimAssistTarget target = aimSystem != null ? aimSystem.CurrentTarget : null;
-            if (target == null)
-            {
-                targetNameText.text = "No target";
-                targetStatusText.text = "Aim at a target";
-            }
-            else
-            {
-                targetNameText.text = target.name;
-                targetStatusText.text = DescribeTeam(target);
-            }
+            string tName = target != null ? target.name : "No target";
+            string tStatus = target != null ? DescribeTeam(target) : "Aim at a target";
 
-            lockText.enabled = aimSystem != null && aimSystem.IsLockedOn;
+            GUI.Label(new Rect(px, py + 6f, pw, 28f), tName, targetNameStyle);
+            GUI.Label(new Rect(px, py + 34f, pw, 22f), tStatus, targetStatusStyle);
+
+            // Instructions — bottom center
+            float iw = 600f;
+            GUI.Label(new Rect(cx - iw * 0.5f, Screen.height - 40f, iw, 30f),
+                "WASD=Move | Mouse=Look | LShift=Lock On | RShift=Menu", instructionsStyle);
         }
 
         private static string DescribeTeam(AimAssistTarget target)
@@ -313,32 +322,6 @@ namespace CopsAndRobbers.AimAssist.Tests
             return target.IsAlive ? status : status + " - DEAD";
         }
 
-        private Text CreateText(Transform parent, string objName, string value, int size, Color color, TextAnchor alignment)
-        {
-            var go = new GameObject(objName, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-
-            var text = go.AddComponent<Text>();
-            text.font = font;
-            text.text = value;
-            text.fontSize = size;
-            text.color = color;
-            text.alignment = alignment;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.raycastTarget = false;
-            return text;
-        }
-
-        private static void Place(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
-        {
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = pivot;
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-        }
-
         private static void SetColor(GameObject obj, Color color)
         {
             // Covers both the Built-in (_Color) and URP/HDRP Lit (_BaseColor) shaders.
@@ -352,12 +335,6 @@ namespace CopsAndRobbers.AimAssist.Tests
             {
                 mat.SetColor("_Color", color);
             }
-        }
-
-        private static Font ResolveFont()
-        {
-            var resolved = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            return resolved != null ? resolved : Resources.GetBuiltinResource<Font>("Arial.ttf");
         }
 
         private static Color HexColor(string hex)
