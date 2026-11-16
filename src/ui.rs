@@ -61,12 +61,21 @@ pub struct App {
     switched: bool,
     tab: Tab,
     bright: Option<Arc<Bright>>,
+    tray: Option<crate::tray::Tray>,
+    start_minimized_now: bool,
+    cfg_seen: u64,
+    start_with_os: bool,
+    capturing: Option<u8>,
+    renaming: Option<String>,
+    custom_game: bool,
+    settings_msg: String,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Resolution,
     Brightness,
+    Settings,
 }
 
 fn load_logo(ctx: &egui::Context) -> egui::TextureHandle {
@@ -116,7 +125,7 @@ fn style(ctx: &egui::Context) {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, loading: Arc<Mutex<Loading>>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, loading: Arc<Mutex<Loading>>, minimized: bool) -> Self {
         style(&cc.egui_ctx);
         App {
             loading,
@@ -132,6 +141,14 @@ impl App {
             switched: false,
             tab: Tab::Resolution,
             bright: None,
+            tray: crate::tray::Tray::create(cc),
+            start_minimized_now: minimized,
+            cfg_seen: 0,
+            start_with_os: false,
+            capturing: None,
+            renaming: None,
+            custom_game: false,
+            settings_msg: String::new(),
         }
     }
 
@@ -192,6 +209,13 @@ impl App {
         let c2 = ctx.clone();
         bright.start(move || c2.request_repaint());
         self.bright = Some(bright);
+        self.start_with_os = crate::autostart::is_enabled();
+        if self.start_minimized_now && self.cfg.start_minimized {
+            match &self.tray {
+                Some(t) => t.hide(),
+                None => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+            }
+        }
         ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(MAIN));
         if let Some(screen) = ctx.input(|i| i.viewport().monitor_size) {
@@ -211,6 +235,8 @@ impl App {
                 let line = match self.cfg.mode {
                     ApplyMode::Auto if st.game_focused => format!("Game in focus: {who}"),
                     ApplyMode::Auto => format!("Waiting for the game (in focus: {who})"),
+                    ApplyMode::Running if st.game_running => "Game running".to_string(),
+                    ApplyMode::Running => format!("Waiting for the game to start (in focus: {who})"),
                     ApplyMode::Manual => "Manual mode".to_string(),
                 };
                 ui.label(RichText::new(line).size(12.0).color(MUTED));
@@ -342,7 +368,7 @@ impl App {
             // When
             ui.label(RichText::new("Turn on").color(MUTED));
             egui::ComboBox::from_id_salt("mode").width(260.0).selected_text(self.cfg.mode.label()).show_ui(ui, |ui| {
-                for m in [ApplyMode::Auto, ApplyMode::Manual] {
+                for m in [ApplyMode::Auto, ApplyMode::Running, ApplyMode::Manual] {
                     if ui.selectable_label(self.cfg.mode == m, m.label()).clicked() {
                         self.cfg.mode = m;
                         changed = true;
@@ -351,10 +377,40 @@ impl App {
             });
             ui.end_row();
 
-            if self.cfg.mode == ApplyMode::Auto {
-                ui.label(RichText::new("Game").color(MUTED));
+            // Game: pick from popular games (auto-detected when running) or type a program name.
+            let detected = engine.status().detected;
+            let known = crate::games::name_for(&self.cfg.game_exes);
+            let is_custom = self.custom_game || known.is_none();
+            ui.label(RichText::new("Game").color(MUTED));
+            let current = match (is_custom, known) {
+                (false, Some(n)) => n.to_string(),
+                _ if self.cfg.game_exes.is_empty() => "Choose a game".to_string(),
+                _ => "Custom program".to_string(),
+            };
+            egui::ComboBox::from_id_salt("game").width(260.0).height(400.0).selected_text(current).show_ui(ui, |ui| {
+                let mut list: Vec<&str> = detected.clone();
+                list.extend(crate::games::KNOWN.iter().map(|(n, _)| *n).filter(|n| !detected.contains(n)));
+                for name in list {
+                    let label = if detected.contains(&name) { format!("{name}   (running)") } else { name.to_string() };
+                    if ui.selectable_label(!is_custom && known == Some(name), label).clicked() {
+                        self.cfg.game_exes = crate::games::patterns(name);
+                        self.game_text = self.cfg.game_exes.join(", ");
+                        self.custom_game = false;
+                        linfo!("Game set to {name}");
+                        changed = true;
+                    }
+                }
+                ui.separator();
+                if ui.selectable_label(is_custom, "Custom program name").clicked() {
+                    self.custom_game = true;
+                }
+            });
+            ui.end_row();
+
+            if is_custom {
+                ui.label(RichText::new("Program name").color(MUTED));
                 ui.horizontal(|ui| {
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.game_text).desired_width(150.0).hint_text("robrun"));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.game_text).desired_width(150.0).hint_text("part of the .exe name"));
                     if r.lost_focus() {
                         let names: Vec<String> = self.game_text.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
                         if names != self.cfg.game_exes {
@@ -384,6 +440,20 @@ impl App {
                 ui.end_row();
             }
         });
+        // Auto-identify: a known game is running but this profile is set to something else.
+        if let Some(found) = engine.status().detected.iter().find(|n| crate::games::name_for(&self.cfg.game_exes) != Some(**n)) {
+            let found = *found;
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("{found} is running.")).size(12.0).color(TEXT));
+                if ui.small_button(format!("Use {found}")).clicked() {
+                    self.cfg.game_exes = crate::games::patterns(found);
+                    self.game_text = self.cfg.game_exes.join(", ");
+                    self.custom_game = false;
+                    linfo!("Game set to {found} (detected)");
+                    changed = true;
+                }
+            });
+        }
         if !engine.backend_note.is_empty() && self.cfg.scaling == Scaling::Stretch {
             ui.label(RichText::new(&engine.backend_note).size(12.0).color(MUTED));
         }
@@ -510,7 +580,7 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::hover());
         ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0_f32, EDGE));
         let mut x = rect.left();
-        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness")] {
+        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Settings, "Settings")] {
             let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(14.0), TEXT);
             let w = galley.size().x + 32.0;
             let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w, rect.height()));
@@ -667,6 +737,230 @@ impl App {
     }
 }
 
+
+impl App {
+    /// Profile picker shown above the Resolution and Brightness sections.
+    fn profile_row(&mut self, ui: &mut egui::Ui, engine: &Arc<Engine>) {
+        ui.horizontal(|ui| {
+            // Same label column width as the settings grid below, so the dropdowns line up.
+            let w = ui.fonts(|f| f.layout_no_wrap("Refresh rate".into(), egui::FontId::proportional(14.0), MUTED).size().x);
+            ui.allocate_ui_with_layout(Vec2::new(w, 28.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.set_min_width(w);
+                ui.label(RichText::new("Profile").color(MUTED));
+            });
+            ui.add_space(6.0);
+            if let Some(name) = self.renaming.as_mut() {
+                let r = ui.add(egui::TextEdit::singleline(name).desired_width(170.0));
+                r.request_focus();
+                let done = ui.button("Save name").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let cancel = ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                if done {
+                    let new = name.trim().to_string();
+                    let old = self.cfg.active_profile.clone();
+                    if !new.is_empty() && new != old && !self.cfg.profiles.iter().any(|p| p.name == new) {
+                        if let Some(p) = self.cfg.profiles.iter_mut().find(|p| p.name == old) {
+                            p.name = new.clone();
+                        }
+                        self.cfg.active_profile = new.clone();
+                        linfo!("Renamed profile \"{old}\" to \"{new}\"");
+                        self.save();
+                    }
+                    self.renaming = None;
+                } else if cancel {
+                    self.renaming = None;
+                }
+                return;
+            }
+            let mut pick = None;
+            egui::ComboBox::from_id_salt("profile").width(140.0).selected_text(self.cfg.active_profile.clone()).show_ui(ui, |ui| {
+                for p in &self.cfg.profiles {
+                    let games = p.game_exes.join(", ");
+                    if ui.selectable_label(p.name == self.cfg.active_profile, format!("{}   ({games})", p.name)).clicked() {
+                        pick = Some(p.clone());
+                    }
+                }
+            });
+            if let Some(p) = pick {
+                if p.name != self.cfg.active_profile {
+                    self.cfg.sync_active();
+                    self.cfg.load_profile(&p);
+                    self.custom = !PRESETS.iter().any(|(w, h, _)| *w == self.cfg.width && *h == self.cfg.height);
+                    self.game_text = self.cfg.game_exes.join(", ");
+                    linfo!("Profile \"{}\" selected", p.name);
+                    self.save();
+                    self.reapply();
+                }
+            }
+            if ui.button("New").clicked() {
+                self.cfg.sync_active();
+                let name = self.cfg.unique_name("New profile");
+                let mut p = self.cfg.snapshot(&name);
+                p.game_exes = vec![];
+                self.cfg.profiles.push(p.clone());
+                self.cfg.load_profile(&p);
+                self.game_text.clear();
+                self.renaming = Some(name.clone());
+                linfo!("Created profile \"{name}\" from the current settings. Set its game below.");
+                self.save();
+            }
+            if ui.button("Rename").clicked() {
+                self.renaming = Some(self.cfg.active_profile.clone());
+            }
+            let can_delete = self.cfg.profiles.len() > 1;
+            if ui.add_enabled(can_delete, egui::Button::new("Delete")).on_disabled_hover_text("You need at least one profile").clicked() {
+                let gone = self.cfg.active_profile.clone();
+                self.cfg.profiles.retain(|p| p.name != gone);
+                let first = self.cfg.profiles[0].clone();
+                self.cfg.load_profile(&first);
+                self.custom = !PRESETS.iter().any(|(w, h, _)| *w == self.cfg.width && *h == self.cfg.height);
+                self.game_text = self.cfg.game_exes.join(", ");
+                linfo!("Deleted profile \"{gone}\"");
+                self.save();
+                self.reapply();
+            }
+        });
+        let _ = engine;
+    }
+
+    fn settings_tab(&mut self, ui: &mut egui::Ui, engine: &Arc<Engine>, bright: &Arc<Bright>) {
+        let os = if cfg!(windows) { "Windows" } else if cfg!(target_os = "macos") { "macOS" } else { "the computer" };
+        card(ui, |ui| {
+            ui.label(RichText::new("Startup").color(WHITE));
+            ui.horizontal(|ui| {
+                let mut on = self.start_with_os;
+                if switch(ui, &mut on).changed() {
+                    match crate::autostart::set(on) {
+                        Ok(()) => self.start_with_os = on,
+                        Err(e) => {
+                            lerror!("Startup setting: {e}");
+                            self.settings_msg = e;
+                        }
+                    }
+                }
+                ui.label(format!("Start Strecher with {os}"));
+            });
+            let tray = self.tray.is_some();
+            ui.horizontal(|ui| {
+                if switch(ui, &mut self.cfg.start_minimized).changed() {
+                    self.save();
+                }
+                ui.label(if tray { "When started with the computer, go straight to the tray" } else { "When started with the computer, start minimized" });
+            });
+            if tray {
+                ui.horizontal(|ui| {
+                    if switch(ui, &mut self.cfg.close_to_tray).changed() {
+                        self.save();
+                    }
+                    ui.label("Close button keeps Strecher running in the tray");
+                });
+                ui.label(RichText::new("Click the tray icon to open Strecher again. Use Quit in its menu to exit.").size(12.0).color(MUTED));
+            }
+        });
+
+        card(ui, |ui| {
+            ui.label(RichText::new("Profiles").color(WHITE));
+            ui.horizontal(|ui| {
+                if switch(ui, &mut self.cfg.auto_profiles).changed() {
+                    self.save();
+                }
+                ui.label("Switch to a game's profile when that game is in focus");
+            });
+            ui.label(RichText::new(format!("{} {}. Manage them with the Profile row on the Resolution and Brightness tabs.", self.cfg.profiles.len(), if self.cfg.profiles.len() == 1 { "profile" } else { "profiles" })).size(12.0).color(MUTED));
+        });
+
+        card(ui, |ui| {
+            ui.label(RichText::new("Hotkeys").color(WHITE));
+            if !cfg!(windows) {
+                ui.label(RichText::new("Hotkeys work on Windows only.").size(12.0).color(MUTED));
+            }
+            let mut changed = false;
+            for (slot, label) in [(1u8, "Turn the stretch on or off"), (2u8, "Put everything back to normal")] {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(label).color(MUTED));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let current = if slot == 1 { self.cfg.hotkey_toggle.clone() } else { self.cfg.hotkey_revert.clone() };
+                        let text = if self.capturing == Some(slot) { "Press the new keys...".to_string() } else { current };
+                        if ui.add(egui::Button::new(RichText::new(text).monospace()).min_size(Vec2::new(170.0, 28.0))).clicked() {
+                            self.capturing = Some(slot);
+                        }
+                    });
+                });
+            }
+            if let Some(slot) = self.capturing {
+                let pressed = ui.input(|i| {
+                    i.events.iter().find_map(|e| match e {
+                        egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+                        _ => None,
+                    })
+                });
+                if let Some((key, m)) = pressed {
+                    if key == egui::Key::Escape {
+                        self.capturing = None;
+                    } else if crate::hotkeys::key_code(key.name()).is_some() {
+                        let mut parts = vec![];
+                        if m.ctrl || m.command { parts.push("Ctrl"); }
+                        if m.alt { parts.push("Alt"); }
+                        if m.shift { parts.push("Shift"); }
+                        let combo = format!("{}{}{}", parts.join("+"), if parts.is_empty() { "" } else { "+" }, key.name());
+                        if slot == 1 { self.cfg.hotkey_toggle = combo.clone(); } else { self.cfg.hotkey_revert = combo.clone(); }
+                        linfo!("Hotkey set to {combo}");
+                        self.capturing = None;
+                        changed = true;
+                    }
+                }
+                ui.label(RichText::new("Press a key with Ctrl, Alt or Shift (F1-F24, A-Z, 0-9). Esc cancels.").size(12.0).color(MUTED));
+            }
+            if changed {
+                self.save();
+                crate::hotkeys::start(Arc::clone(engine), Arc::clone(bright));
+            }
+        });
+
+        card(ui, |ui| {
+            ui.label(RichText::new("Updates").color(WHITE));
+            ui.horizontal(|ui| {
+                if switch(ui, &mut self.cfg.auto_check_updates).changed() {
+                    self.save();
+                }
+                ui.label("Check for updates when Strecher starts");
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Check now").clicked() {
+                    let st = Arc::clone(&self.update);
+                    let branch = self.cfg.update_branch.clone();
+                    let ctx = ui.ctx().clone();
+                    std::thread::spawn(move || {
+                        match updater::check(&branch) {
+                            Some(u) => *st.lock().unwrap() = UpdateState::Available(u),
+                            None => linfo!("You have the latest version."),
+                        }
+                        ctx.request_repaint();
+                    });
+                }
+                let branch = if self.cfg.update_branch.is_empty() { updater::BUILD_BRANCH } else { &self.cfg.update_branch };
+                ui.label(RichText::new(format!("v{}  from {branch}", updater::VERSION)).monospace().size(12.0).color(MUTED));
+            });
+        });
+
+        card(ui, |ui| {
+            ui.label(RichText::new("Logs").color(WHITE));
+            ui.horizontal(|ui| {
+                if ui.button("Open log folder").clicked() {
+                    if let Some(p) = logx::path().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+                        open_path(&p);
+                    }
+                }
+                if let Some(p) = logx::path() {
+                    ui.label(RichText::new(p.display().to_string()).monospace().size(11.0).color(MUTED));
+                }
+            });
+        });
+        if !self.settings_msg.is_empty() {
+            ui.label(RichText::new(&self.settings_msg).color(WHITE).size(12.0));
+        }
+    }
+}
+
 fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).rounding(3.0).inner_margin(12.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -744,13 +1038,31 @@ impl eframe::App for App {
             }
         }
         let Some(engine) = self.engine.clone() else { return };
+        // The engine switched profile (game came into focus): reload the settings shown.
+        if engine.cfg_version() != self.cfg_seen {
+            self.cfg_seen = engine.cfg_version();
+            self.cfg = engine.cfg.lock().unwrap().clone();
+            self.custom = !PRESETS.iter().any(|(w, h, _)| *w == self.cfg.width && *h == self.cfg.height);
+            self.game_text = self.cfg.game_exes.join(", ");
+        }
+        // Close button keeps Strecher running in the tray (Quit in the tray menu really exits).
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if let Some(t) = &self.tray {
+                if self.cfg.close_to_tray && !t.quitting.load(std::sync::atomic::Ordering::Relaxed) {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    t.hide();
+                }
+            }
+        }
         let st = engine.status();
         let bright = self.bright.clone();
         let bst = bright.as_ref().map(|b| b.status()).unwrap_or_default();
 
+        if self.tab != Tab::Settings {
         egui::TopBottomPanel::bottom("monitors")
             .frame(egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).inner_margin(egui::Margin::symmetric(18.0, 12.0)))
             .show(ctx, |ui| self.monitors(ui, &engine, &st));
+        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(18.0, 14.0)))
@@ -761,6 +1073,10 @@ impl eframe::App for App {
                     self.update_banner(ui);
                     self.tabs(ui);
                     ui.add_space(6.0);
+                    if self.tab != Tab::Settings {
+                        self.profile_row(ui, &engine);
+                        ui.add_space(4.0);
+                    }
                     match self.tab {
                         Tab::Resolution => {
                             self.settings(ui, &engine);
@@ -770,6 +1086,11 @@ impl eframe::App for App {
                         Tab::Brightness => {
                             if let Some(b) = bright.clone() {
                                 self.brightness(ui, &b, &bst);
+                            }
+                        }
+                        Tab::Settings => {
+                            if let Some(b) = bright.clone() {
+                                self.settings_tab(ui, &engine, &b);
                             }
                         }
                     }

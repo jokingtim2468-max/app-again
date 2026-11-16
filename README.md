@@ -26,6 +26,28 @@ The app checks for updates on start (from the branch it was built from) and show
 6. Hotkeys on Windows: **Ctrl+Alt+F9** toggles, **Ctrl+Alt+F10** reverts.
 7. In the game, use **Fullscreen** or **Borderless**.
 
+### Games and when the stretch is on
+
+- **Game** dropdown: popular games are built in (ROB RUN, Rainbow Six Siege, Rust, Apex Legends, Roblox, Fortnite, Valorant, Counter-Strike 2, Overwatch 2, Call of Duty, PUBG, Escape from Tarkov, Dead by Daylight, The Finals, Marvel Rivals, GTA V, Minecraft Bedrock, League of Legends, Dota 2, Battlefield 2042). Running games are marked and listed first, and a **Use ...** button appears when one is detected. Pick *Custom program name* for anything else.
+- **Turn on**:
+  - *Only while the game is in focus*: alt-tab and your desktop goes back to normal after 1.2 s.
+  - *Whenever the game is running*: on when the game starts, off when it closes.
+  - *Always, until I press Revert*.
+- The stretch changes the whole monitor. Stretching only the game window would need hooking into the game, which anti-cheat bans, so Strecher doesn't do it.
+
+### Profiles
+
+Each profile keeps its own game, resolution, scaling, mode and brightness settings. Use the **Profile** row (New, Rename, Delete) on the Resolution and Brightness tabs. With *Switch to a game's profile when that game is in focus* on (Settings), Strecher switches automatically.
+
+### Settings tab
+
+- Start Strecher with Windows (it starts with `--minimized`)
+- Go straight to the tray when started with the computer
+- Close button keeps Strecher running in the tray (Windows; click the icon to reopen, use Quit to exit)
+- Change both hotkeys
+- Update checks, version and branch
+- Open the log folder
+
 ### Brightness section
 
 Brightens dark scenes while the game is in focus, and goes back to your normal settings when the scene is bright.

@@ -2,13 +2,16 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod brightness;
+mod autostart;
 mod config;
 mod display;
 mod engine;
 mod focus;
+mod games;
 mod hotkeys;
 mod logx;
 mod paths;
+mod tray;
 mod ui;
 mod updater;
 
@@ -29,7 +32,8 @@ fn step(l: &Arc<Mutex<ui::Loading>>, p: f32, text: &str) {
 fn load(l: Arc<Mutex<ui::Loading>>) {
     let started = std::time::Instant::now();
     step(&l, 0.10, "Loading settings");
-    let cfg = config::Config::load();
+    let mut cfg = config::Config::load();
+    cfg.ensure_profiles();
     step(&l, 0.25, "Starting display control");
     let be = display::backend();
     linfo!("Display backend: {}", be.name());
@@ -56,7 +60,7 @@ fn load(l: Arc<Mutex<ui::Loading>>) {
     step(&l, 0.95, "Watching for the game");
     engine.start_watcher();
     if cfg.hotkeys {
-        hotkeys::start(Arc::clone(&engine));
+        hotkeys::start(Arc::clone(&engine), Arc::clone(&bright));
     }
     step(&l, 1.0, "Ready");
     // Keep the loading screen up long enough to be seen (startup itself is ~0.3 s).
@@ -105,6 +109,7 @@ fn main() {
         default_hook(info);
     }));
 
+    let minimized = std::env::args().any(|a| a == "--minimized");
     let loading = Arc::new(Mutex::new(ui::Loading { text: "Starting".into(), ..Default::default() }));
     let l2 = Arc::clone(&loading);
     std::thread::spawn(move || load(l2));
@@ -118,7 +123,7 @@ fn main() {
         centered: true,
         ..Default::default()
     };
-    if let Err(e) = eframe::run_native("Strecher", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, loading))))) {
+    if let Err(e) = eframe::run_native("Strecher", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, loading, minimized))))) {
         lerror!("Window failed to start: {e}");
     }
     if let Some(b) = BRIGHT.get() {

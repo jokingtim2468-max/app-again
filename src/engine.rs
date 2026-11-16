@@ -3,7 +3,7 @@
 //! next launch puts the monitors back.
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -18,6 +18,10 @@ pub struct Status {
     pub last_error: String,
     pub focused_exe: String,
     pub game_focused: bool,
+    /// The active profile's game is running (checked every ~2 s)
+    pub game_running: bool,
+    /// Known games running right now (for auto-detect in the UI)
+    pub detected: Vec<&'static str>,
 }
 
 pub struct Engine {
@@ -28,6 +32,8 @@ pub struct Engine {
     stop: AtomicBool,
     lost_since: Mutex<Option<Instant>>,
     notify: Mutex<Option<Box<dyn Fn() + Send>>>,
+    /// Bumped when the engine changes the settings itself (profile switch), so the UI reloads them.
+    cfg_version: AtomicU64,
     #[allow(dead_code)]
     pub backend_name: &'static str,
     pub backend_note: String,
@@ -45,6 +51,7 @@ impl Engine {
             stop: AtomicBool::new(false),
             lost_since: Mutex::new(None),
             notify: Mutex::new(None),
+            cfg_version: AtomicU64::new(0),
         })
     }
 
@@ -187,40 +194,101 @@ impl Engine {
     }
 
     /// One watcher step, given the focused program's name.
-    pub fn tick(&self, exe: String) {
-        let cfg = self.cfg.lock().unwrap().clone();
-        let focused = focus::matches(&exe, &cfg.game_exes);
-        {
-            let mut st = self.status.lock().unwrap();
-            if st.focused_exe != exe || st.game_focused != focused {
-                ldebug!("Focused: {} (game: {focused})", if exe.is_empty() { "-" } else { &exe });
-                st.focused_exe = exe.clone();
-                st.game_focused = focused;
-                drop(st);
-                self.changed();
-            }
-        }
-        let mut lost = self.lost_since.lock().unwrap();
-        if cfg.mode != ApplyMode::Auto {
-            *lost = None;
+    pub fn cfg_version(&self) -> u64 {
+        self.cfg_version.load(Ordering::Relaxed)
+    }
+
+    /// If another profile's game just came into focus, make that profile active.
+    fn switch_profile_for(&self, exe: &str) {
+        let mut cfg = self.cfg.lock().unwrap();
+        if !cfg.auto_profiles {
             return;
         }
-        if focused {
+        let Some(p) = cfg.profiles.iter().find(|p| p.name != cfg.active_profile && focus::matches(exe, &p.game_exes)).cloned() else {
+            return;
+        };
+        cfg.sync_active();
+        cfg.load_profile(&p);
+        if !cfg!(test) {
+            cfg.save();
+        }
+        drop(cfg);
+        linfo!("Switched to profile \"{}\" ({exe} in focus)", p.name);
+        self.cfg_version.fetch_add(1, Ordering::Relaxed);
+        if self.is_applied() {
+            self.revert(); // re-applied below with the new profile's settings
+        }
+        self.changed();
+    }
+
+    #[cfg(test)]
+    pub fn tick(&self, exe: String) {
+        self.tick_with(exe, None);
+    }
+
+    /// One watcher step. `procs` is the running-program list when it was refreshed this step.
+    pub fn tick_with(&self, exe: String, procs: Option<&[String]>) {
+        if !exe.is_empty() {
+            self.switch_profile_for(&exe);
+        }
+        let cfg = self.cfg.lock().unwrap().clone();
+        let focused = focus::matches(&exe, &cfg.game_exes);
+        let running = {
+            let mut st = self.status.lock().unwrap();
+            let mut changed = st.focused_exe != exe || st.game_focused != focused;
+            if let Some(p) = procs {
+                let r = crate::games::is_running(p, &cfg.game_exes) || focused;
+                let d = crate::games::detect(p);
+                changed |= r != st.game_running || d != st.detected;
+                st.game_running = r;
+                st.detected = d;
+            } else if focused && !st.game_running {
+                st.game_running = true;
+                changed = true;
+            }
+            if changed {
+                ldebug!("Focused: {} (game focused: {focused}, running: {})", if exe.is_empty() { "-" } else { &exe }, st.game_running);
+                st.focused_exe = exe.clone();
+                st.game_focused = focused;
+            }
+            let r = st.game_running;
+            drop(st);
+            if changed {
+                self.changed();
+            }
+            r
+        };
+        let want = match cfg.mode {
+            ApplyMode::Auto => focused,
+            ApplyMode::Running => running,
+            ApplyMode::Manual => {
+                *self.lost_since.lock().unwrap() = None;
+                return;
+            }
+        };
+        let mut lost = self.lost_since.lock().unwrap();
+        if want {
             *lost = None;
             drop(lost);
             if !self.is_applied() {
-                linfo!("Game in focus ({exe}), turning stretch on");
+                match cfg.mode {
+                    ApplyMode::Running => linfo!("Game running, turning stretch on"),
+                    _ => linfo!("Game in focus ({exe}), turning stretch on"),
+                }
                 self.apply();
             }
         } else if self.is_applied() {
-            // Grace period, so a quick alt-tab doesn't make the monitor flicker.
+            // Grace period, so a quick alt-tab (or a game restarting) doesn't flicker the monitor.
             let now = Instant::now();
             match *lost {
                 None => *lost = Some(now),
                 Some(t) if now.duration_since(t) >= Duration::from_millis(cfg.revert_delay_ms) => {
                     *lost = None;
                     drop(lost);
-                    linfo!("Game lost focus (now {}), turning stretch off", if exe.is_empty() { "desktop" } else { &exe });
+                    match cfg.mode {
+                        ApplyMode::Running => linfo!("Game closed, turning stretch off"),
+                        _ => linfo!("Game lost focus (now {}), turning stretch off", if exe.is_empty() { "desktop" } else { &exe }),
+                    }
                     self.revert();
                 }
                 _ => {}
@@ -234,8 +302,12 @@ impl Engine {
             .name("focus-watcher".into())
             .spawn(move || {
                 linfo!("Focus watcher started");
+                let mut n = 0u32;
                 while !me.stop.load(Ordering::Relaxed) {
-                    me.tick(focus::foreground_exe());
+                    // The running-program list is only refreshed every 5th step (~2 s): cheap enough.
+                    let procs = (n % 5 == 0).then(crate::games::running);
+                    me.tick_with(focus::foreground_exe(), procs.as_deref());
+                    n = n.wrapping_add(1);
                     std::thread::sleep(Duration::from_millis(400));
                 }
             })
@@ -340,6 +412,36 @@ mod tests {
         let (e, c) = make(Config { mode: ApplyMode::Manual, ..Default::default() }, "manual");
         e.tick("robrun.exe".into());
         assert!(log(&c).is_empty());
+    }
+
+    #[test]
+    fn auto_switches_profile_by_game() {
+        let mut cfg = Config { revert_delay_ms: 50, ..Default::default() };
+        cfg.ensure_profiles();
+        let mut other = cfg.snapshot("Other");
+        other.game_exes = vec!["othergame".into()];
+        other.width = 1024;
+        other.height = 768;
+        cfg.profiles.push(other);
+        let (e, c) = make(cfg, "profiles");
+        e.tick("RobRun.exe".into());
+        e.tick("OtherGame.exe".into());
+        assert_eq!(e.cfg.lock().unwrap().active_profile, "Other");
+        assert_eq!(e.cfg_version(), 1);
+        assert_eq!(log(&c), vec!["apply A 1440x1080 Stretch", "revert A", "apply A 1024x768 Stretch"]);
+    }
+
+    #[test]
+    fn running_mode_ignores_focus() {
+        let (e, c) = make(Config { mode: ApplyMode::Running, revert_delay_ms: 50, ..Default::default() }, "running");
+        let procs = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        e.tick_with("explorer.exe".into(), Some(&procs(&["explorer.exe", "robrun.exe"])));
+        assert!(e.is_applied(), "on while the game runs, even unfocused");
+        e.tick_with("discord.exe".into(), Some(&procs(&["explorer.exe"])));
+        std::thread::sleep(Duration::from_millis(70));
+        e.tick_with("discord.exe".into(), Some(&procs(&["explorer.exe"])));
+        assert!(!e.is_applied(), "off once the game closes");
+        assert_eq!(log(&c).len(), 2);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "strecher"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 description = "Stretched resolution for your monitors, on only while your game is focused"
 publish = false
@@ -25,6 +25,10 @@ ureq = { version = "2", default-features = false, features = ["tls", "native-cer
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 ureq = { version = "2", default-features = false, features = ["native-tls", "gzip"] }
 native-tls = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.19"
+raw-window-handle = "0.6"
 
 [build-dependencies]
 winresource = "0.1"
