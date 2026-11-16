@@ -85,7 +85,7 @@ impl Engine {
         self.changed();
     }
 
-    fn targets(&self, cfg: &Config) -> Vec<Monitor> {
+    pub fn targets(&self, cfg: &Config) -> Vec<Monitor> {
         let st = self.status.lock().unwrap();
         let chosen: Vec<Monitor> = st.monitors.iter().filter(|m| cfg.monitors.contains(&m.id)).cloned().collect();
         if chosen.is_empty() {

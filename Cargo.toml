@@ -1,6 +1,6 @@
 [package]
 name = "strecher"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 description = "Stretched resolution for your monitors, on only while your game is focused"
 publish = false
@@ -19,6 +19,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 
 # HTTPS for the updater: the OS's own TLS on Windows/macOS (smaller, no C build), rustls on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", default-features = false }
 ureq = { version = "2", default-features = false, features = ["tls", "native-certs", "gzip"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]

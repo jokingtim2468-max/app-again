@@ -38,3 +38,10 @@ pub fn config_file() -> PathBuf {
 pub fn applied_state_file() -> PathBuf {
     data_dir().join("applied_state.json")
 }
+
+/// Brightness calibration files: baseline.json, darkest.json, brightest.json
+pub fn brightness_dir() -> PathBuf {
+    let p = data_dir().join("brightness");
+    let _ = std::fs::create_dir_all(&p);
+    p
+}

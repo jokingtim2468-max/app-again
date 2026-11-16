@@ -5,6 +5,7 @@ use std::time::Duration;
 use eframe::egui::{self, Color32, RichText, Rounding, Stroke, Vec2};
 
 use crate::config::{ApplyMode, Config, Scaling};
+use crate::brightness::{Bright, BrightStatus};
 use crate::engine::{Engine, Status};
 use crate::logx::{self, Level};
 use crate::{lerror, linfo, updater};
@@ -19,7 +20,7 @@ const MUTED: Color32 = Color32::from_rgb(0x8C, 0x8C, 0x8C);
 const TEXT: Color32 = Color32::from_rgb(0xE8, 0xE8, 0xE8);
 const WHITE: Color32 = Color32::WHITE;
 
-const MAIN: Vec2 = Vec2::new(500.0, 640.0);
+const MAIN: Vec2 = Vec2::new(500.0, 760.0);
 
 const PRESETS: &[(u32, u32, &str)] = &[
     (1440, 1080, "4:3"),
@@ -36,7 +37,7 @@ const RATES: &[u32] = &[0, 60, 75, 100, 120, 144, 165, 240];
 pub struct Loading {
     pub progress: f32,
     pub text: String,
-    pub done: Option<(Arc<Engine>, Option<updater::Update>)>,
+    pub done: Option<(Arc<Engine>, Arc<Bright>, Option<updater::Update>)>,
 }
 
 enum UpdateState {
@@ -58,6 +59,14 @@ pub struct App {
     log_version: u64,
     update: Arc<Mutex<UpdateState>>,
     switched: bool,
+    tab: Tab,
+    bright: Option<Arc<Bright>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    Resolution,
+    Brightness,
 }
 
 fn load_logo(ctx: &egui::Context) -> egui::TextureHandle {
@@ -75,9 +84,11 @@ fn style(ctx: &egui::Context) {
     v.faint_bg_color = PANEL;
     v.override_text_color = Some(TEXT);
     v.window_stroke = Stroke::new(1.0_f32, EDGE);
-    v.selection.bg_fill = Color32::from_gray(0x55);
+    v.selection.bg_fill = Color32::from_gray(0x8C);
     v.selection.stroke = Stroke::new(1.0_f32, WHITE);
     v.hyperlink_color = WHITE;
+    v.handle_shape = egui::style::HandleShape::Rect { aspect_ratio: 1.0 }; // square knob, no curves
+    v.slider_trailing_fill = true;
     let r = Rounding::same(3.0);
     for (w, fill, line) in [
         (&mut v.widgets.noninteractive, PANEL, EDGE),
@@ -119,6 +130,8 @@ impl App {
             log_version: u64::MAX,
             update: Arc::new(Mutex::new(UpdateState::None)),
             switched: false,
+            tab: Tab::Resolution,
+            bright: None,
         }
     }
 
@@ -166,7 +179,7 @@ impl App {
 
     fn switch_to_main(&mut self, ctx: &egui::Context) {
         let done = self.loading.lock().unwrap().done.take();
-        let Some((engine, update)) = done else { return };
+        let Some((engine, bright, update)) = done else { return };
         self.cfg = engine.cfg.lock().unwrap().clone();
         self.custom = !PRESETS.iter().any(|(w, h, _)| *w == self.cfg.width && *h == self.cfg.height);
         self.game_text = self.cfg.game_exes.join(", ");
@@ -176,6 +189,9 @@ impl App {
         let c = ctx.clone();
         engine.set_notify(Box::new(move || c.request_repaint()));
         self.engine = Some(engine);
+        let c2 = ctx.clone();
+        bright.start(move || c2.request_repaint());
+        self.bright = Some(bright);
         ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(MAIN));
         if let Some(screen) = ctx.input(|i| i.viewport().monitor_size) {
@@ -185,7 +201,7 @@ impl App {
         self.switched = true;
     }
 
-    fn header(&self, ui: &mut egui::Ui, st: &Status) {
+    fn header(&self, ui: &mut egui::Ui, st: &Status, bst: &BrightStatus) {
         ui.horizontal(|ui| {
             ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(40.0)));
             ui.vertical(|ui| {
@@ -200,10 +216,11 @@ impl App {
                 ui.label(RichText::new(line).size(12.0).color(MUTED));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (text, fill, fg) = if st.applied.is_empty() {
-                    ("Off".to_string(), FIELD, MUTED)
-                } else {
-                    (format!("On  {}\u{00d7}{}", self.cfg.width, self.cfg.height), WHITE, Color32::BLACK)
+                let (text, fill, fg) = match self.tab {
+                    Tab::Resolution if !st.applied.is_empty() => (format!("On  {}\u{00d7}{}", self.cfg.width, self.cfg.height), WHITE, Color32::BLACK),
+                    Tab::Brightness if bst.applied => (format!("Boost {:.0}%", bst.level * 100.0), WHITE, Color32::BLACK),
+                    Tab::Brightness if bst.recording.is_some() => ("Recording".to_string(), WHITE, Color32::BLACK),
+                    _ => ("Off".to_string(), FIELD, MUTED),
                 };
                 ui.label(RichText::new(format!(" {text} ")).monospace().size(13.0).color(fg).background_color(fill));
             });
@@ -487,6 +504,214 @@ impl App {
     }
 }
 
+
+impl App {
+    fn tabs(&mut self, ui: &mut egui::Ui) {
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::hover());
+        ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0_f32, EDGE));
+        let mut x = rect.left();
+        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness")] {
+            let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(14.0), TEXT);
+            let w = galley.size().x + 32.0;
+            let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w, rect.height()));
+            let resp = ui.interact(r, ui.id().with(name), egui::Sense::click());
+            let active = self.tab == t;
+            let color = if active { WHITE } else if resp.hovered() { TEXT } else { MUTED };
+            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, name, egui::FontId::proportional(14.0), color);
+            if active {
+                ui.painter().hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0_f32, WHITE));
+            }
+            if resp.clicked() {
+                self.tab = t;
+            }
+            x += w;
+        }
+    }
+
+    fn brightness(&mut self, ui: &mut egui::Ui, b: &Arc<Bright>, bst: &BrightStatus) {
+        if !bst.supported {
+            ui.label(RichText::new("Brightness control isn't available on this system yet.").color(MUTED));
+            return;
+        }
+        // On/off
+        let ready = bst.baseline_saved && bst.darkest.is_some() && bst.brightest.is_some();
+        ui.horizontal(|ui| {
+            if switch(ui, &mut self.cfg.bright_enabled).changed() {
+                linfo!("Dark-area brightening {}", if self.cfg.bright_enabled { "on" } else { "off" });
+                self.save();
+            }
+            ui.label("Brighten dark areas while the game is in focus");
+        });
+        if self.cfg.bright_enabled && !ready {
+            ui.label(RichText::new("Run the calibration below first.").size(12.0).color(MUTED));
+        }
+
+        // Live meter
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Scene brightness right now").color(WHITE));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let v = bst.luma.map(|l| format!("{l:.2}")).unwrap_or_else(|| "--".into());
+                    ui.label(RichText::new(v).monospace().size(13.0).color(MUTED));
+                });
+            });
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 10.0), egui::Sense::hover());
+            let p = ui.painter();
+            p.rect_filled(rect, 0.0, FIELD);
+            p.rect_stroke(rect, 0.0, Stroke::new(1.0_f32, EDGE));
+            if let Some(l) = bst.luma {
+                let mut f = rect;
+                f.set_width(rect.width() * l.clamp(0.0, 1.0));
+                p.rect_filled(f, 0.0, MUTED);
+            }
+            for e in [&bst.darkest, &bst.brightest].into_iter().flatten() {
+                let x = rect.left() + rect.width() * e.luma.clamp(0.0, 1.0);
+                p.vline(x, rect.top() - 4.0..=rect.bottom() + 4.0, Stroke::new(2.0_f32, WHITE));
+            }
+            ui.horizontal(|ui| {
+                let d = bst.darkest.as_ref().map(|e| format!("darkest {:.2}", e.luma)).unwrap_or_else(|| "darkest: not recorded".into());
+                let br = bst.brightest.as_ref().map(|e| format!("brightest {:.2}", e.luma)).unwrap_or_else(|| "brightest: not recorded".into());
+                ui.label(RichText::new(d).monospace().size(11.0).color(MUTED));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(br).monospace().size(11.0).color(MUTED));
+                });
+            });
+            if bst.luma == Some(0.0) {
+                ui.label(RichText::new("Reading 0.00 in game? Set the game to Borderless so Windows can see its picture.").size(11.0).color(MUTED));
+            }
+        });
+
+        // Calibration
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Calibration").color(WHITE));
+                if let Some(d) = &bst.darkest {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new(format!("Last run {}", d.recorded)).size(12.0).color(MUTED));
+                    });
+                }
+            });
+            step(ui, 1, bst.baseline_saved, "Save my normal screen settings",
+                "Saved to baseline.json. Strecher returns here whenever the scene is bright.");
+            step(ui, 2, bst.darkest.is_some(), "Record the darkest and brightest areas",
+                &format!("Play for {} s and visit somewhere dark and somewhere bright. Saved to darkest.json and brightest.json.", self.cfg.calib_seconds));
+            if let Some(rec) = &bst.recording {
+                let el = rec.started.map(|t| t.elapsed().as_secs_f32()).unwrap_or(0.0);
+                let frac = (el / rec.seconds.max(1) as f32).clamp(0.0, 1.0);
+                let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 0.0, Color32::from_gray(0x26));
+                let mut f = rect;
+                f.set_width(rect.width() * frac);
+                ui.painter().rect_filled(f, 0.0, WHITE);
+                let hint = if self.engine.as_ref().map(|e| e.status().game_focused).unwrap_or(false) {
+                    format!("Recording the game: {} samples, {:.0} s left", rec.samples, (rec.seconds as f32 - el).max(0.0))
+                } else {
+                    "Switch to the game. Only game frames are recorded.".to_string()
+                };
+                ui.label(RichText::new(hint).size(12.0).color(MUTED));
+                if ui.button("Finish now").clicked() {
+                    b.finish_recording();
+                }
+                ui.ctx().request_repaint_after(Duration::from_millis(250));
+            } else {
+                ui.horizontal(|ui| {
+                    let label = if ready { "Recalibrate" } else { "Start calibration" };
+                    if ui.button(label).clicked() {
+                        let b2 = Arc::clone(b);
+                        let secs = self.cfg.calib_seconds;
+                        std::thread::spawn(move || match b2.save_baseline() {
+                            Ok(()) => b2.start_recording(secs),
+                            Err(e) => lerror!("Calibration: {e}"),
+                        });
+                    }
+                    if ui.add_enabled(bst.baseline_saved, egui::Button::new("Restore normal now")).clicked() {
+                        let b2 = Arc::clone(b);
+                        std::thread::spawn(move || b2.restore());
+                    }
+                });
+            }
+        });
+
+        // Strength slider + preview
+        card(ui, |ui| {
+            ui.label(RichText::new("Dark-area brightness").color(WHITE));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().slider_width = ui.available_width() - 60.0;
+                let mut pct = (self.cfg.bright_strength * 100.0).round();
+                let r = ui.add(egui::Slider::new(&mut pct, 0.0..=100.0).show_value(false));
+                ui.label(RichText::new(format!("{pct:.0}%")).monospace().size(13.0));
+                if r.changed() {
+                    self.cfg.bright_strength = pct / 100.0;
+                    if let Some(e) = &self.engine {
+                        e.cfg.lock().unwrap().bright_strength = self.cfg.bright_strength;
+                    }
+                }
+                if r.drag_stopped() || r.lost_focus() {
+                    self.save();
+                }
+            });
+            ui.label(RichText::new("How bright the darkest scenes get. In between, Strecher blends smoothly; bright scenes use your normal settings.").size(12.0).color(MUTED));
+            let preview = ui.add_enabled(bst.baseline_saved, egui::Button::new("Hold to preview").sense(egui::Sense::drag()));
+            let held = preview.is_pointer_button_down_on();
+            b.set_preview(held);
+            if held {
+                ui.ctx().request_repaint_after(Duration::from_millis(100));
+            }
+        });
+        if !bst.last_error.is_empty() {
+            egui::Frame::none().fill(Color32::from_gray(0x24)).stroke(Stroke::new(1.0_f32, Color32::from_gray(0x60)))
+                .rounding(3.0).inner_margin(8.0).show(ui, |ui| {
+                    ui.label(RichText::new(&bst.last_error).color(WHITE).size(12.0));
+                });
+        }
+    }
+}
+
+fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).rounding(3.0).inner_margin(12.0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 10.0;
+        add(ui);
+    });
+    ui.add_space(4.0);
+}
+
+fn step(ui: &mut egui::Ui, n: u32, done: bool, title: &str, detail: &str) {
+    ui.horizontal_top(|ui| {
+        let (r, _) = ui.allocate_exact_size(Vec2::splat(20.0), egui::Sense::hover());
+        if done {
+            ui.painter().rect_filled(r, 0.0, WHITE);
+        } else {
+            ui.painter().rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0_f32, MUTED));
+        }
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, n.to_string(), egui::FontId::monospace(11.0), if done { Color32::BLACK } else { MUTED });
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            ui.label(RichText::new(title).size(13.0));
+            ui.label(RichText::new(detail).size(12.0).color(MUTED));
+        });
+    });
+}
+
+/// Square on/off switch (black knob on white when on).
+fn switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+    let (r, mut resp) = ui.allocate_exact_size(Vec2::new(34.0, 18.0), egui::Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let p = ui.painter();
+    if *on {
+        p.rect_filled(r, 0.0, WHITE);
+        p.rect_filled(egui::Rect::from_min_size(egui::pos2(r.right() - 16.0, r.top() + 2.0), Vec2::splat(14.0)), 0.0, Color32::BLACK);
+    } else {
+        p.rect_filled(r, 0.0, FIELD);
+        p.rect_stroke(r.shrink(0.5), 0.0, Stroke::new(1.0_f32, if resp.hovered() { TEXT } else { MUTED }));
+        p.rect_filled(egui::Rect::from_min_size(egui::pos2(r.left() + 2.0, r.top() + 2.0), Vec2::splat(14.0)), 0.0, MUTED);
+    }
+    resp
+}
+
 fn banner(ui: &mut egui::Ui, text: &str, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::none().fill(FIELD).stroke(Stroke::new(1.0_f32, MUTED)).rounding(3.0).inner_margin(8.0).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -520,6 +745,8 @@ impl eframe::App for App {
         }
         let Some(engine) = self.engine.clone() else { return };
         let st = engine.status();
+        let bright = self.bright.clone();
+        let bst = bright.as_ref().map(|b| b.status()).unwrap_or_default();
 
         egui::TopBottomPanel::bottom("monitors")
             .frame(egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).inner_margin(egui::Margin::symmetric(18.0, 12.0)))
@@ -529,14 +756,23 @@ impl eframe::App for App {
             .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(18.0, 14.0)))
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    self.header(ui, &st);
+                    self.header(ui, &st, &bst);
                     ui.add_space(4.0);
                     self.update_banner(ui);
-                    ui.separator();
-                    ui.add_space(4.0);
-                    self.settings(ui, &engine);
-                    ui.add_space(10.0);
-                    self.actions(ui, &engine, &st);
+                    self.tabs(ui);
+                    ui.add_space(6.0);
+                    match self.tab {
+                        Tab::Resolution => {
+                            self.settings(ui, &engine);
+                            ui.add_space(10.0);
+                            self.actions(ui, &engine, &st);
+                        }
+                        Tab::Brightness => {
+                            if let Some(b) = bright.clone() {
+                                self.brightness(ui, &b, &bst);
+                            }
+                        }
+                    }
                     ui.add_space(10.0);
                     self.log_panel(ui);
                 });
@@ -548,6 +784,9 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.cfg.save();
+        if let Some(b) = &self.bright {
+            b.shutdown();
+        }
         if let Some(e) = &self.engine {
             e.shutdown();
         }

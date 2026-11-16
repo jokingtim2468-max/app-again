@@ -72,3 +72,13 @@ Apply stretched resolution (default 4:3 1440x1080) to chosen monitors, filling t
 - Loading screen: borderless 440x300, logo centered with the progress bar under it, status text and version. Kept up at least 1.2 s.
 - xrandr parsing gotcha: rates print as "%6.2f" then '*' and '+' marks, which can be separate tokens ("59.95 +").
 - This cloud sandbox blocks raw.githubusercontent.com (404 even on main). It is not an app bug.
+
+## v2.1.0 Brightness section (2026-11-16)
+- Figma design (both sections, gray/black/white, local components Dropdown, Button/Primary|Default|Disabled, Checkbox/On|Off, Tab/Active|Inactive): https://www.figma.com/design/WQaNItKJpJ5sUaiUU0EatD
+  - Built with use_figma (the cloud sandbox blocks mcp.figma.com, so html_to_figma POSTs fail with 403). Fonts: Ubuntu (egui default) and JetBrains Mono.
+- Two tabs: **Resolution** and **Brightness**. The Monitors bottom panel is shared, and brightness uses the same monitor selection.
+- Calibration (user spec): baseline.json holds the current gamma per monitor (Windows: 3x256 ramp from GetDeviceGammaRamp; Linux: xrandr --verbose gamma + brightness, where verbose prints INVERSE gamma). darkest.json and brightest.json are recorded min/max scene luma over 60 s, counting only game-focused frames with luma > 0.02.
+- Runtime: samples the focused window 4x/s (Windows: StretchBlt HALFTONE to 64x36 + GetDIBits; Linux: x11rb GetImage). level = smoothstep((brightest - L) / (brightest - darkest)), eased 30% per tick. Look = gamma 1 + 1.2*s*level, black lift 0.10*s*level, applied ON TOP of the baseline table so the user's own calibration is kept. Level 0 restores the baseline exactly.
+- Safety: boost_active.flag is written while the boost is on. Restore happens on exit, from the panic hook, and on next launch if the flag exists (tested with kill -9). Implausible baselines (brightness < 0.1, or a flat or broken ramp) fall back to normal: Xvfb really reported Brightness 0.0, which would have blacked out the screen.
+- Slider knob is square (HandleShape::Rect) per the no-curves rule.
+- Not supported on macOS (stubbed).

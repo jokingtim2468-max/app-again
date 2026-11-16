@@ -26,6 +26,22 @@ The app checks for updates on start (from the branch it was built from) and show
 6. Hotkeys on Windows: **Ctrl+Alt+F9** toggles, **Ctrl+Alt+F10** reverts.
 7. In the game, use **Fullscreen** or **Borderless**.
 
+### Brightness section
+
+Brightens dark scenes while the game is in focus, and goes back to your normal settings when the scene is bright.
+
+1. Open the **Brightness** tab and press **Start calibration**.
+   - It saves your current screen settings to `baseline.json` (your "normal").
+   - Then play for 60 s and visit somewhere dark and somewhere bright. The darkest and brightest scenes are saved to `darkest.json` and `brightest.json`.
+2. Turn on **Brighten dark areas while the game is in focus**.
+3. Set **Dark-area brightness** with the slider. Hold **Hold to preview** to see the full boost.
+
+At or below the darkest level you get the full boost; at or above the brightest level your exact normal settings come back; in between it blends smoothly. It only changes the monitor's gamma, like the GPU control panel, and never touches the game. Files live in `%LOCALAPPDATA%\Strecher\brightness` on Windows and `~/.config/strecher/brightness` on Linux.
+
+- If the meter reads 0.00 in game, set the game to **Borderless**.
+- If Windows refuses a strong boost, lower the slider, or set the registry value `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\GdiIcmGammaRange` to `256`.
+- Brightness control is not available on macOS yet.
+
 If you still see black bars on Windows, open the NVIDIA Control Panel, AMD Software or Intel Graphics settings and set scaling to **Full-screen**, performed on the **GPU**. If a resolution is refused, add it as a custom resolution there first.
 
 ## Safety

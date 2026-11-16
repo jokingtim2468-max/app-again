@@ -57,6 +57,12 @@ pub struct Config {
     pub auto_check_updates: bool,
     /// Empty = the branch this build came from
     pub update_branch: String,
+    /// Brightness section: brighten dark scenes while the game is in focus
+    pub bright_enabled: bool,
+    /// 0..1, how bright the darkest scenes get (the slider)
+    pub bright_strength: f32,
+    /// How long the calibration recording runs
+    pub calib_seconds: u64,
 }
 
 impl Default for Config {
@@ -73,6 +79,9 @@ impl Default for Config {
             hotkeys: true,
             auto_check_updates: true,
             update_branch: String::new(),
+            bright_enabled: false,
+            bright_strength: 0.7,
+            calib_seconds: 60,
         }
     }
 }

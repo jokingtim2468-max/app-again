@@ -1,6 +1,7 @@
 //! Strecher: stretched resolution for your monitors, on only while your game is focused.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod brightness;
 mod config;
 mod display;
 mod engine;
@@ -16,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use eframe::egui;
 
 static ENGINE: OnceLock<Arc<engine::Engine>> = OnceLock::new();
+static BRIGHT: OnceLock<Arc<brightness::Bright>> = OnceLock::new();
 
 fn step(l: &Arc<Mutex<ui::Loading>>, p: f32, text: &str) {
     let mut g = l.lock().unwrap();
@@ -39,6 +41,10 @@ fn load(l: Arc<Mutex<ui::Loading>>) {
     }
     step(&l, 0.55, "Finding monitors");
     engine.refresh_monitors();
+    step(&l, 0.60, "Loading brightness calibration");
+    let bright = brightness::Bright::new(Arc::clone(&engine));
+    let _ = BRIGHT.set(Arc::clone(&bright));
+    bright.recover();
     step(&l, 0.65, "Setting up shortcuts");
     desktop_shortcut();
     let update = if cfg.auto_check_updates {
@@ -56,7 +62,7 @@ fn load(l: Arc<Mutex<ui::Loading>>) {
     // Keep the loading screen up long enough to be seen (startup itself is ~0.3 s).
     let min = std::time::Duration::from_millis(1200);
     std::thread::sleep(min.saturating_sub(started.elapsed()).max(std::time::Duration::from_millis(150)));
-    l.lock().unwrap().done = Some((engine, update));
+    l.lock().unwrap().done = Some((engine, bright, update));
 }
 
 /// macOS: the DMG can't make one, so the app does on first run. (The Windows and Linux
@@ -90,6 +96,9 @@ fn main() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         lerror!("Crash: {info}");
+        if let Some(b) = BRIGHT.get() {
+            b.shutdown();
+        }
         if let Some(e) = ENGINE.get() {
             e.shutdown();
         }
@@ -111,6 +120,9 @@ fn main() {
     };
     if let Err(e) = eframe::run_native("Strecher", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, loading))))) {
         lerror!("Window failed to start: {e}");
+    }
+    if let Some(b) = BRIGHT.get() {
+        b.shutdown();
     }
     if let Some(e) = ENGINE.get() {
         e.shutdown();
