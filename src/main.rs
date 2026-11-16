@@ -11,6 +11,7 @@ mod games;
 mod hotkeys;
 mod logx;
 mod paths;
+mod sens;
 mod tray;
 mod ui;
 mod updater;

@@ -39,6 +39,15 @@ The app checks for updates on start (from the branch it was built from) and show
 
 Each profile keeps its own game, resolution, scaling, mode and brightness settings. Use the **Profile** row (New, Rename, Delete) on the Resolution and Brightness tabs. With *Switch to a game's profile when that game is in focus* on (Settings), Strecher switches automatically.
 
+### Sensitivity tab
+
+1. **Your mouse**: type the DPI set in your mouse software. **Measure real DPI** gives you the exact figure: hold the left button, slide the mouse exactly 10 cm along a ruler, and Strecher counts the raw mouse movement. Mice are often a few percent off.
+2. **Aim test** (about 3 minutes, full screen): flick to 8 targets per round at 20, 30, 40 and 55 cm per 360, then 2 more rounds around your best. It scores time, missed clicks and overshooting and saves your best cm/360. Esc stops.
+3. **In-game sensitivity**: your exact sensitivity for each game with a published formula (CS2, Apex, Valorant, Overwatch 2, Call of Duty, Rainbow Six Siege, Fortnite, Rust, Marvel Rivals, The Finals, Roblox), at your real DPI. Change your DPI any time and the numbers update.
+4. **Other games** (ROB RUN, PUBG, Tarkov and more): these games publish no formula. Measure how many cm a full in-game turn takes at your current sensitivity, and Strecher tells you what to set.
+
+Everything happens inside Strecher's own window; it never reads or changes a game.
+
 ### Settings tab
 
 - Start Strecher with Windows (it starts with `--minimized`)

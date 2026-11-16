@@ -90,3 +90,11 @@ Apply stretched resolution (default 4:3 1440x1080) to chosen monitors, filling t
 - **Settings tab**: autostart (Windows HKCU Run via reg.exe with CREATE_NO_WINDOW; Linux ~/.config/autostart; macOS LaunchAgents plist), start minimized, close to tray (Windows only: tray-icon 0.19; the window is hidden and shown with Win32 ShowWindow because eframe stops running frames for hidden windows), hotkey capture (F1-F24, A-Z, 0-9 with modifiers; re-registers by posting WM_QUIT to the old thread), updates, logs.
 - The Monitors panel is hidden on the Settings tab.
 - Figma: Settings screen (4:61) added; profile row and Settings tab added to both screens.
+
+## v2.3.0 Sensitivity tab (2026-11-16)
+- User spec: they type their DPI themselves; the test finds the exact equivalent. Implemented as a real-DPI ruler test (raw counts over N cm: dpi = counts / (cm / 2.54)), an aim test for the best cm/360, and per-game sensitivity.
+- Formula: sens = 360 * 2.54 / (cm360 * dpi * yaw). Unit-tested against the published worked example (Valorant 0.4 @ 800 = 40.8 cm = CS2 1.2727).
+- Yaw values (verified 2026-11-16 across senslab.pro, frameratetest.com, kristools.com, yawsens.com): CS2 / Apex 0.022, Valorant 0.07, OW2 / CoD 0.0066, R6 0.00572958 (default multiplier 0.02), Fortnite 0.005555 (% slider), Rust 0.11247, Marvel Rivals 0.0175, The Finals 0.001, Roblox 0.39783 (default camera only). No published yaw for ROB RUN, PUBG, Tarkov, DbD, GTA, Minecraft, LoL, Dota or BF2042: these use the measure-in-game helper sens * cm_now / cm_target.
+- Aim test: rounds at 20/30/40/55 cm, then best ± 5. 8 targets per round, 15-70° yaw and ±18° pitch away. Projection uses 103° hfov. Square targets (no curves). Score = avg time * (1 + 0.25*misses + 0.15*overshoots per target). Raw input comes from egui Event::MouseMoved (WM_INPUT on Windows), falling back to cursor delta with a log warning. The test runs fullscreen with the cursor confined and hidden.
+- Bug found live: targets between the view edge and 80° were neither drawn nor indicated. Fixed by filtering on the screen rect and adding edge triangles for both axes.
+- Xvfb has no WM, so Fullscreen is ignored there (expected).

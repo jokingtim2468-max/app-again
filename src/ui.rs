@@ -8,7 +8,7 @@ use crate::config::{ApplyMode, Config, Scaling};
 use crate::brightness::{Bright, BrightStatus};
 use crate::engine::{Engine, Status};
 use crate::logx::{self, Level};
-use crate::{lerror, linfo, updater};
+use crate::{lerror, linfo, lwarn, updater};
 
 // Gray / black / white palette
 const BG: Color32 = Color32::from_rgb(0x0A, 0x0A, 0x0A);
@@ -69,12 +69,18 @@ pub struct App {
     renaming: Option<String>,
     custom_game: bool,
     settings_msg: String,
+    aim: Option<crate::sens::AimTest>,
+    dpi_test: Option<crate::sens::DpiTest>,
+    dpi_cm: f32,
+    other_sens: f64,
+    other_cm: f64,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Resolution,
     Brightness,
+    Sensitivity,
     Settings,
 }
 
@@ -149,6 +155,11 @@ impl App {
             renaming: None,
             custom_game: false,
             settings_msg: String::new(),
+            aim: None,
+            dpi_test: None,
+            dpi_cm: 10.0,
+            other_sens: 1.0,
+            other_cm: 30.0,
         }
     }
 
@@ -389,7 +400,7 @@ impl App {
             };
             egui::ComboBox::from_id_salt("game").width(260.0).height(400.0).selected_text(current).show_ui(ui, |ui| {
                 let mut list: Vec<&str> = detected.clone();
-                list.extend(crate::games::KNOWN.iter().map(|(n, _)| *n).filter(|n| !detected.contains(n)));
+                list.extend(crate::games::KNOWN.iter().map(|(n, _, _)| *n).filter(|n| !detected.contains(n)));
                 for name in list {
                     let label = if detected.contains(&name) { format!("{name}   (running)") } else { name.to_string() };
                     if ui.selectable_label(!is_custom && known == Some(name), label).clicked() {
@@ -580,7 +591,7 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::hover());
         ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0_f32, EDGE));
         let mut x = rect.left();
-        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Settings, "Settings")] {
+        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Sensitivity, "Sensitivity"), (Tab::Settings, "Settings")] {
             let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(14.0), TEXT);
             let w = galley.size().x + 32.0;
             let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w, rect.height()));
@@ -961,6 +972,275 @@ impl App {
     }
 }
 
+impl App {
+    /// Real DPI used for all maths: measured if available, otherwise what you typed.
+    fn eff_dpi(&self) -> f32 {
+        if self.cfg.measured_dpi > 0.0 { self.cfg.measured_dpi } else { self.cfg.mouse_dpi as f32 }
+    }
+
+    fn sensitivity(&mut self, ui: &mut egui::Ui) {
+        use crate::sens;
+        // ---- Your mouse
+        card(ui, |ui| {
+            ui.label(RichText::new("Your mouse").color(WHITE));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("DPI in your mouse software").color(MUTED));
+                if ui.add(egui::DragValue::new(&mut self.cfg.mouse_dpi).range(100..=32000).speed(10)).changed() {
+                    self.cfg.measured_dpi = 0.0; // a new DPI needs a new measurement
+                    self.save();
+                }
+            });
+            if self.cfg.measured_dpi > 0.0 {
+                let diff = (self.cfg.measured_dpi / self.cfg.mouse_dpi as f32 - 1.0) * 100.0;
+                ui.label(RichText::new(format!("Measured real DPI: {:.0}  ({:+.1}% from {})", self.cfg.measured_dpi, diff, self.cfg.mouse_dpi)).monospace().size(13.0));
+            }
+            match self.dpi_test.clone() {
+                None => {
+                    if ui.button("Measure real DPI").clicked() {
+                        self.dpi_test = Some(sens::DpiTest::default());
+                    }
+                    ui.label(RichText::new("Mice are often a few percent off their advertised DPI. A ruler test fixes that so every number below is exact.").size(12.0).color(MUTED));
+                }
+                Some(mut t) => {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Slide distance").color(MUTED));
+                        ui.add(egui::DragValue::new(&mut self.dpi_cm).range(5.0..=40.0).speed(0.5).suffix(" cm"));
+                    });
+                    ui.label(RichText::new(format!(
+                        "Put the mouse against a ruler at 0. Hold the left button anywhere in this box, slide exactly {:.0} cm in a straight line, then let go.", self.dpi_cm)).size(12.0));
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 70.0), egui::Sense::click_and_drag());
+                    ui.painter().rect_filled(rect, 0.0, FIELD);
+                    ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0_f32, if t.holding { WHITE } else { EDGE }));
+                    let (raw, down) = ui.input(|i| {
+                        let mut d = Vec2::ZERO;
+                        let mut seen = false;
+                        for e in &i.events {
+                            if let egui::Event::MouseMoved(v) = e { d += *v; seen = true; }
+                        }
+                        (seen.then_some(d), i.pointer.primary_down())
+                    });
+                    if resp.drag_started() {
+                        t = sens::DpiTest { holding: true, ..Default::default() };
+                    }
+                    if t.holding {
+                        if let Some(d) = raw {
+                            t.counts_x += d.x as f64;
+                            t.counts_y += d.y as f64;
+                        }
+                        if !down {
+                            t.holding = false;
+                            t.done = true;
+                        }
+                        ui.ctx().request_repaint();
+                    }
+                    let msg = if t.holding { format!("Measuring... {:.0} counts", t.counts()) }
+                        else if t.done { format!("{:.0} counts over {:.0} cm", t.counts(), self.dpi_cm) }
+                        else { "Hold the left button here and slide".to_string() };
+                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::monospace(13.0), TEXT);
+                    let mut keep = true;
+                    if t.done {
+                        let dpi = sens::measured_dpi(t.counts(), self.dpi_cm as f64) as f32;
+                        if t.counts() < 50.0 {
+                            ui.label(RichText::new("No raw mouse movement was received. Try again, holding the button inside the box.").size(12.0));
+                        } else {
+                            ui.label(RichText::new(format!("Real DPI: {dpi:.0}")).monospace().size(15.0).color(WHITE));
+                        }
+                        ui.horizontal(|ui| {
+                            if t.counts() >= 50.0 && ui.button("Use this").clicked() {
+                                self.cfg.measured_dpi = dpi;
+                                linfo!("Measured real DPI {dpi:.0} (set to {})", self.cfg.mouse_dpi);
+                                self.save();
+                                keep = false;
+                            }
+                            if ui.button("Try again").clicked() {
+                                t = sens::DpiTest::default();
+                            }
+                            if ui.button("Cancel").clicked() {
+                                keep = false;
+                            }
+                        });
+                    }
+                    self.dpi_test = keep.then_some(t);
+                }
+            }
+        });
+
+        // ---- Aim test
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Aim test").color(WHITE));
+                if self.cfg.best_cm360 > 0.0 {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new(format!("Your best: {:.1} cm per 360", self.cfg.best_cm360)).monospace().size(13.0));
+                    });
+                }
+            });
+            ui.label(RichText::new(format!(
+                "About 3 minutes, full screen. Flick to {} targets per round and click them, at {} different speeds. Strecher scores time, missed clicks and overshooting, then picks the speed you aim best at. Esc stops.",
+                sens::TARGETS_PER_ROUND, sens::AimTest::new().total_rounds())).size(12.0).color(MUTED));
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(RichText::new("Start aim test").color(Color32::BLACK)).fill(WHITE)).clicked() {
+                    self.aim = Some(sens::AimTest::new());
+                    let ctx = ui.ctx();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CursorGrab(egui::CursorGrab::Confined));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(false));
+                    linfo!("Aim test started at {:.0} DPI", self.eff_dpi());
+                }
+                ui.label(RichText::new("or set it yourself:").size(12.0).color(MUTED));
+                if ui.add(egui::DragValue::new(&mut self.cfg.best_cm360).range(0.0..=120.0).speed(0.2).suffix(" cm/360")).changed() {
+                    self.save();
+                }
+            });
+        });
+
+        // ---- Per game
+        card(ui, |ui| {
+            ui.label(RichText::new("In-game sensitivity").color(WHITE));
+            let dpi = self.eff_dpi() as f64;
+            let cm = self.cfg.best_cm360 as f64;
+            if cm <= 0.0 {
+                ui.label(RichText::new("Run the aim test (or set cm/360) to see your sensitivity for each game.").size(12.0).color(MUTED));
+            } else {
+                ui.label(RichText::new(format!("{cm:.1} cm per 360 at {dpi:.0} DPI. Type these into each game's mouse settings.")).size(12.0).color(MUTED));
+                egui::Grid::new("sens-table").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
+                    for (name, _, yaw) in crate::games::KNOWN {
+                        if let Some(y) = yaw {
+                            ui.label(*name);
+                            let v = sens::sens_for(cm, dpi, *y);
+                            let txt = if *name == "Fortnite" { format!("{v:.2}%") } else { format!("{v:.3}") };
+                            ui.label(RichText::new(txt).monospace().color(WHITE));
+                            ui.end_row();
+                        }
+                    }
+                });
+                ui.label(RichText::new("Roblox: only for games that use Roblox's default camera; many Roblox games set their own. Rainbow Six Siege assumes the default multiplier (0.02).").size(11.0).color(MUTED));
+            }
+        });
+
+        // ---- Other games
+        card(ui, |ui| {
+            ui.label(RichText::new("Other games (ROB RUN, PUBG, Tarkov and more)").color(WHITE));
+            ui.label(RichText::new("These games don't publish their formula, so measure once: in the game, slide the mouse along a ruler until you turn exactly one full circle, and note how many cm it took.").size(12.0).color(MUTED));
+            egui::Grid::new("other-game").num_columns(2).spacing([14.0, 8.0]).show(ui, |ui| {
+                ui.label(RichText::new("Your current in-game sensitivity").color(MUTED));
+                ui.add(egui::DragValue::new(&mut self.other_sens).range(0.0001..=1000.0).speed(0.01));
+                ui.end_row();
+                ui.label(RichText::new("cm it took for a full circle").color(MUTED));
+                ui.add(egui::DragValue::new(&mut self.other_cm).range(1.0..=300.0).speed(0.2).suffix(" cm"));
+                ui.end_row();
+            });
+            if self.cfg.best_cm360 > 0.0 {
+                let v = sens::rescale(self.other_sens, self.other_cm, self.cfg.best_cm360 as f64);
+                ui.label(RichText::new(format!("Set it to {v:.3}")).monospace().size(15.0).color(WHITE));
+            }
+        });
+    }
+
+    /// Full-screen aim test.
+    fn aim_view(&mut self, ctx: &egui::Context) {
+        use crate::sens::{Phase, TARGETS_PER_ROUND, TARGET_HALF_DEG};
+        let dpi = self.eff_dpi();
+        let mut finish = false;
+        let mut cancel = false;
+        let (raw, clicked, esc, ptr_delta) = ctx.input(|i| {
+            let mut d = Vec2::ZERO;
+            let mut seen = false;
+            for e in &i.events {
+                if let egui::Event::MouseMoved(v) = e { d += *v; seen = true; }
+            }
+            (seen.then_some(d), i.pointer.primary_pressed(), i.key_pressed(egui::Key::Escape), i.pointer.delta())
+        });
+        if let Some(t) = self.aim.as_mut() {
+            match raw {
+                Some(d) => { t.raw_seen = true; t.look(d.x, d.y, dpi); }
+                // No raw input on this system: fall back to cursor movement (less exact).
+                None if !t.raw_seen => t.look(ptr_delta.x, ptr_delta.y, dpi),
+                None => {}
+            }
+            if esc { cancel = true; }
+            if clicked && t.click() { finish = true; }
+        }
+        let Some(t) = self.aim.as_ref() else { return };
+        egui::CentralPanel::default().frame(egui::Frame::none().fill(BG)).show(ctx, |ui| {
+            let r = ui.max_rect();
+            let p = ui.painter();
+            let c = r.center();
+            let f = (r.width() / 2.0) / (103f32.to_radians() / 2.0).tan();
+            let project = |yaw: f32, pitch: f32| -> Option<egui::Pos2> {
+                let dy = (yaw - t.yaw).to_radians();
+                if dy.abs() > 1.4 { return None; }
+                let dp = (pitch - t.pitch).to_radians();
+                Some(egui::pos2(c.x + f * dy.tan(), c.y - f * dp.tan() / dy.cos()))
+            };
+            // Reference grid so turning is visible.
+            let base = (t.yaw / 15.0).floor() as i32;
+            for k in (base - 6)..=(base + 6) {
+                if let (Some(a), Some(b)) = (project(k as f32 * 15.0, -40.0), project(k as f32 * 15.0, 40.0)) {
+                    p.line_segment([a, b], Stroke::new(1.0_f32, Color32::from_gray(0x1F)));
+                }
+            }
+            for pitch in [-30.0f32, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0] {
+                let y = c.y - f * (pitch - t.pitch).to_radians().tan();
+                p.hline(r.x_range(), y, Stroke::new(1.0_f32, Color32::from_gray(if pitch == 0.0 { 0x2A } else { 0x18 })));
+            }
+            let target_info = t.results.last().filter(|_| t.phase == Phase::Playing)
+                .map(|r| format!("Target {} of {}", r.times.len() + 1, TARGETS_PER_ROUND)).unwrap_or_default();
+            let hud = format!("Round {} of {}    {:.0} cm per 360    {target_info}    Esc stops", t.round + 1, t.total_rounds(), t.cm360());
+            p.text(egui::pos2(r.left() + 20.0, r.top() + 16.0), egui::Align2::LEFT_TOP, hud, egui::FontId::monospace(14.0), MUTED);
+            match t.phase {
+                Phase::Ready => {
+                    let msg = if t.round == 0 { "Click to start.  Flick to each white square and click it." } else { "Round done.  Click when ready for the next speed." };
+                    p.text(c, egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(20.0), WHITE);
+                }
+                Phase::Playing => {
+                    let half = f * TARGET_HALF_DEG.to_radians().tan();
+                    match project(t.target.0, t.target.1).filter(|pos| r.expand(half).contains(*pos)) {
+                        Some(pos) => { p.rect_filled(egui::Rect::from_center_size(pos, Vec2::splat(half * 2.0)), 0.0, WHITE); }
+                        None => {
+                            // Off screen: a small triangle at the edge pointing to it.
+                            let off_x = (t.target.0 - t.yaw).abs() > (t.target.1 - t.pitch).abs();
+                            if off_x {
+                                let dir = if t.target.0 > t.yaw { 1.0 } else { -1.0 };
+                                let x = if dir > 0.0 { r.right() - 24.0 } else { r.left() + 24.0 };
+                                p.add(egui::Shape::convex_polygon(vec![egui::pos2(x + dir * 12.0, c.y), egui::pos2(x, c.y - 12.0), egui::pos2(x, c.y + 12.0)], WHITE, Stroke::NONE));
+                            } else {
+                                let dir = if t.target.1 > t.pitch { -1.0 } else { 1.0 };
+                                let y = if dir < 0.0 { r.top() + 44.0 } else { r.bottom() - 24.0 };
+                                p.add(egui::Shape::convex_polygon(vec![egui::pos2(c.x, y + dir * 12.0), egui::pos2(c.x - 12.0, y), egui::pos2(c.x + 12.0, y)], WHITE, Stroke::NONE));
+                            }
+                        }
+                    }
+                    let col = if t.on_target() { Color32::BLACK } else { WHITE };
+                    p.line_segment([egui::pos2(c.x - 8.0, c.y), egui::pos2(c.x + 8.0, c.y)], Stroke::new(2.0_f32, col));
+                    p.line_segment([egui::pos2(c.x, c.y - 8.0), egui::pos2(c.x, c.y + 8.0)], Stroke::new(2.0_f32, col));
+                }
+                Phase::Done => {}
+            }
+        });
+        ctx.request_repaint();
+        if finish || cancel {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CursorGrab(egui::CursorGrab::None));
+            ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+            if let Some(t) = self.aim.take() {
+                if finish {
+                    let best = t.best_cm();
+                    let rounds: Vec<String> = t.results.iter().map(|r| format!("{:.0}cm={:.3}", r.cm360, r.score())).collect();
+                    linfo!("Aim test done: best {best:.1} cm/360 ({})", rounds.join(", "));
+                    if !t.raw_seen {
+                        lwarn!("Raw mouse input wasn't available; the test used cursor movement, which Windows pointer settings can skew.");
+                    }
+                    self.cfg.best_cm360 = best;
+                    self.save();
+                } else {
+                    linfo!("Aim test stopped");
+                }
+            }
+        }
+    }
+}
+
 fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).rounding(3.0).inner_margin(12.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1058,7 +1338,12 @@ impl eframe::App for App {
         let bright = self.bright.clone();
         let bst = bright.as_ref().map(|b| b.status()).unwrap_or_default();
 
-        if self.tab != Tab::Settings {
+        // The aim test takes over the whole (fullscreen) window.
+        if self.aim.is_some() {
+            self.aim_view(ctx);
+            return;
+        }
+        if matches!(self.tab, Tab::Resolution | Tab::Brightness) {
         egui::TopBottomPanel::bottom("monitors")
             .frame(egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).inner_margin(egui::Margin::symmetric(18.0, 12.0)))
             .show(ctx, |ui| self.monitors(ui, &engine, &st));
@@ -1073,7 +1358,7 @@ impl eframe::App for App {
                     self.update_banner(ui);
                     self.tabs(ui);
                     ui.add_space(6.0);
-                    if self.tab != Tab::Settings {
+                    if matches!(self.tab, Tab::Resolution | Tab::Brightness) {
                         self.profile_row(ui, &engine);
                         ui.add_space(4.0);
                     }
@@ -1088,6 +1373,7 @@ impl eframe::App for App {
                                 self.brightness(ui, &b, &bst);
                             }
                         }
+                        Tab::Sensitivity => self.sensitivity(ui),
                         Tab::Settings => {
                             if let Some(b) = bright.clone() {
                                 self.settings_tab(ui, &engine, &b);

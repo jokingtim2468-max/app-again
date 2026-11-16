@@ -77,6 +77,12 @@ pub struct Config {
     pub close_to_tray: bool,
     pub hotkey_toggle: String,
     pub hotkey_revert: String,
+    /// Sensitivity tab: the DPI you set in your mouse software
+    pub mouse_dpi: u32,
+    /// DPI measured with the ruler test (0 = not measured)
+    pub measured_dpi: f32,
+    /// Best cm per 360 from the aim test (0 = not tested)
+    pub best_cm360: f32,
 }
 
 /// One saved setup: which game it is for, plus its resolution and brightness settings.
@@ -124,6 +130,9 @@ impl Default for Config {
             close_to_tray: true,
             hotkey_toggle: "Ctrl+Alt+F9".into(),
             hotkey_revert: "Ctrl+Alt+F10".into(),
+            mouse_dpi: 800,
+            measured_dpi: 0.0,
+            best_cm360: 0.0,
         }
     }
 }
