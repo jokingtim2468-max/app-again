@@ -45,5 +45,29 @@ namespace CopsAndRobbers.AimAssist
             PlayerPrefs.SetString(PlayerPrefsKey, JsonUtility.ToJson(this));
             PlayerPrefs.Save();
         }
+
+        public string ToJson(bool prettyPrint = true)
+        {
+            return JsonUtility.ToJson(this, prettyPrint);
+        }
+
+        public void SaveToFile(string path)
+        {
+            System.IO.File.WriteAllText(path, ToJson());
+        }
+
+        public static AimAssistConfig LoadFromFile(string path)
+        {
+            if (!System.IO.File.Exists(path))
+                return new AimAssistConfig();
+
+            string json = System.IO.File.ReadAllText(path);
+            return JsonUtility.FromJson<AimAssistConfig>(json);
+        }
+
+        public static string DefaultFilePath()
+        {
+            return System.IO.Path.Combine(Application.persistentDataPath, "AimAssist", "config.json");
+        }
     }
 }
