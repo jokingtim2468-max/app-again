@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace CopsAndRobbers.AimAssist.UI
+namespace CopsAndRobbers.AimAssist
 {
     public class AimAssistMenuBuilder : MonoBehaviour
     {

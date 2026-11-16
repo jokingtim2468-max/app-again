@@ -1,8 +1,7 @@
 using System.Collections.Generic;
-using CopsAndRobbers.AimAssist.UI;
 using UnityEngine;
 
-namespace CopsAndRobbers.AimAssist.Tests
+namespace CopsAndRobbers.AimAssist
 {
     /// <summary>
     /// Playable end-to-end aim assist test. Attach to an empty GameObject and press Play.

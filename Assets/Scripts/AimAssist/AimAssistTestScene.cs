@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CopsAndRobbers.AimAssist.Tests
+namespace CopsAndRobbers.AimAssist
 {
     public class AimAssistTestScene : MonoBehaviour
     {
