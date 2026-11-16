@@ -23,7 +23,6 @@ namespace CopsAndRobbers.AimAssist
 
         public TargetBone targetBone = TargetBone.Auto;
         public TargetPriority targetPriority = TargetPriority.ClosestToCrosshair;
-        public TeamFilter teamFilter = TeamFilter.All;
         public KeyCode lockOnKey = KeyCode.LeftShift;
 
         [Range(10f, 500f)]

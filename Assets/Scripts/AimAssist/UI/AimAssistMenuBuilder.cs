@@ -22,17 +22,14 @@ namespace CopsAndRobbers.AimAssist.UI
         private static readonly Color TextSecondary = Hex("#a0a0b0");
         private static readonly Color OverlayColor = new Color(0f, 0f, 0f, 0.7f);
 
-        private static readonly TargetBone[] BoneValues = { TargetBone.Head, TargetBone.Chest, TargetBone.Auto };
-        private static readonly string[] BoneLabels = { "Head", "Chest", "Auto" };
+        private static readonly TargetBone[] BoneValues = { TargetBone.Auto, TargetBone.Chest };
+        private static readonly string[] BoneLabels = { "Auto", "Chest" };
         private static readonly TargetPriority[] PriorityValues =
         {
             TargetPriority.ClosestToCrosshair,
-            TargetPriority.ClosestDistance,
-            TargetPriority.LowestHealth
+            TargetPriority.ClosestDistance
         };
-        private static readonly string[] PriorityLabels = { "Closest to Crosshair", "Closest Distance", "Lowest Health" };
-        private static readonly TeamFilter[] TeamValues = { TeamFilter.All, TeamFilter.CopsOnly, TeamFilter.RobbersOnly };
-        private static readonly string[] TeamLabels = { "All", "Cops Only", "Robbers Only" };
+        private static readonly string[] PriorityLabels = { "Closest to Crosshair", "Closest Distance" };
 
         private GameObject overlay;
         private AimAssistConfig config;
@@ -54,7 +51,7 @@ namespace CopsAndRobbers.AimAssist.UI
         private Slider snapSlider;
         private Dropdown boneDropdown;
         private Dropdown priorityDropdown;
-        private Dropdown teamDropdown;
+
         private Text lockOnLabel;
 
         private void Awake()
@@ -132,7 +129,7 @@ namespace CopsAndRobbers.AimAssist.UI
             snapSlider.value = config.snapSpeed;
             boneDropdown.value = Array.IndexOf(BoneValues, config.targetBone);
             priorityDropdown.value = Array.IndexOf(PriorityValues, config.targetPriority);
-            teamDropdown.value = Array.IndexOf(TeamValues, config.teamFilter);
+
             syncing = false;
             RefreshLockOnLabel();
         }
@@ -309,7 +306,7 @@ namespace CopsAndRobbers.AimAssist.UI
             AddSeparator(content);
             boneDropdown = AddDropdownRow(content, "Target Bone", BoneLabels, index => config.targetBone = BoneValues[index]);
             priorityDropdown = AddDropdownRow(content, "Target Priority", PriorityLabels, index => config.targetPriority = PriorityValues[index]);
-            teamDropdown = AddDropdownRow(content, "Team Filter", TeamLabels, index => config.teamFilter = TeamValues[index]);
+
             AddLockOnRow(content);
         }
 

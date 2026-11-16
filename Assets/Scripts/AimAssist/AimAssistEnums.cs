@@ -2,23 +2,14 @@ namespace CopsAndRobbers.AimAssist
 {
     public enum TargetBone
     {
-        Head,
-        Chest,
-        Auto
+        Auto,
+        Chest
     }
 
     public enum TargetPriority
     {
         ClosestToCrosshair,
-        ClosestDistance,
-        LowestHealth
-    }
-
-    public enum TeamFilter
-    {
-        All,
-        CopsOnly,
-        RobbersOnly
+        ClosestDistance
     }
 
     public enum Team
