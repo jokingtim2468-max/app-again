@@ -22,8 +22,8 @@ namespace CopsAndRobbers.AimAssist.UI
         private static readonly Color TextSecondary = Hex("#a0a0b0");
         private static readonly Color OverlayColor = new Color(0f, 0f, 0f, 0.7f);
 
-        private static readonly TargetBone[] BoneValues = { TargetBone.Auto, TargetBone.Chest };
-        private static readonly string[] BoneLabels = { "Auto", "Chest" };
+        private static readonly TargetBone[] BoneValues = { TargetBone.Auto, TargetBone.Head, TargetBone.Chest };
+        private static readonly string[] BoneLabels = { "Auto", "Head", "Chest" };
         private static readonly TargetPriority[] PriorityValues =
         {
             TargetPriority.ClosestToCrosshair,
@@ -68,7 +68,7 @@ namespace CopsAndRobbers.AimAssist.UI
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F7))
+            if (Input.GetKeyDown(KeyCode.RightShift))
             {
                 if (isOpen)
                 {
@@ -719,7 +719,7 @@ namespace CopsAndRobbers.AimAssist.UI
             foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
             {
                 string name = key.ToString();
-                if (key == KeyCode.None || key == KeyCode.Escape || key == KeyCode.F7 ||
+                if (key == KeyCode.None || key == KeyCode.Escape || key == KeyCode.RightShift ||
                     name.StartsWith("Mouse") || name.StartsWith("Joystick"))
                 {
                     continue;

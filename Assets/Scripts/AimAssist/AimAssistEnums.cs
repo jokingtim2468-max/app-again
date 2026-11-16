@@ -3,6 +3,7 @@ namespace CopsAndRobbers.AimAssist
     public enum TargetBone
     {
         Auto,
+        Head,
         Chest
     }
 
