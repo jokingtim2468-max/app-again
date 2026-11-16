@@ -41,6 +41,11 @@ namespace CopsAndRobbers.AimAssist
                 isLockedOn = true;
                 RotateToward(best);
             }
+            else if (lockHeld && best == null)
+            {
+                currentTarget = null;
+                isLockedOn = false;
+            }
             else if (!lockHeld)
             {
                 if (currentTarget != null && isLockedOn)

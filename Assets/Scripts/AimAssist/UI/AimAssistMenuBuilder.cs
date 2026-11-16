@@ -54,9 +54,19 @@ namespace CopsAndRobbers.AimAssist.UI
 
         private Text lockOnLabel;
 
+        private GameObject settingsContent;
+        private GameObject configContent;
+        private Image settingsTabImage;
+        private Image configTabImage;
+        private Font monoFont;
+        private Text jsonPreviewText;
+        private Text configStatusText;
+        private float statusClearTime;
+
         private void Awake()
         {
             font = ResolveFont();
+            monoFont = ResolveMonoFont();
             roundedPanelSprite = CreateRoundedSprite(64, 14);
             roundedControlSprite = CreateRoundedSprite(32, 8);
             circleSprite = CreateRoundedSprite(32, 16);
@@ -68,6 +78,12 @@ namespace CopsAndRobbers.AimAssist.UI
 
         private void Update()
         {
+            if (configStatusText != null && statusClearTime > 0f && Time.unscaledTime > statusClearTime)
+            {
+                configStatusText.text = string.Empty;
+                statusClearTime = 0f;
+            }
+
             if (Input.GetKeyDown(KeyCode.RightShift))
             {
                 if (isOpen)
@@ -99,6 +115,10 @@ namespace CopsAndRobbers.AimAssist.UI
         {
             config = AimAssistConfig.Load();
             SyncControls();
+            if (configContent != null && configContent.activeSelf)
+            {
+                RefreshJsonPreview();
+            }
             previousTimeScale = Time.timeScale;
             Time.timeScale = 0f;
             Cursor.visible = true;
@@ -226,9 +246,10 @@ namespace CopsAndRobbers.AimAssist.UI
             Stretch(body.rectTransform, 2f, 2f, 2f, 2f);
 
             BuildHeader(body.rectTransform);
+            BuildTabBar(body.rectTransform);
 
             var scrollRoot = NewRect("Scroll", body.rectTransform);
-            Stretch(scrollRoot, 16f, 16f, 16f, 80f);
+            Stretch(scrollRoot, 16f, 16f, 16f, 118f);
 
             var viewportImage = CreateImage("Viewport", scrollRoot, Color.clear, null, Image.Type.Simple);
             Stretch(viewportImage.rectTransform, 0f, 0f, 12f, 0f);
@@ -256,7 +277,193 @@ namespace CopsAndRobbers.AimAssist.UI
             scrollRect.verticalScrollbar = scrollbar;
             scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 
-            BuildSettings(content);
+            var settingsRect = NewRect("Settings", content);
+            VLayout(settingsRect, 4f);
+            settingsContent = settingsRect.gameObject;
+            BuildSettings(settingsRect);
+
+            configContent = BuildConfigContent(content);
+            SwitchTab(0);
+        }
+
+        private void BuildTabBar(RectTransform parent)
+        {
+            var bar = NewRect("TabBar", parent);
+            bar.anchorMin = new Vector2(0f, 1f);
+            bar.anchorMax = new Vector2(1f, 1f);
+            bar.pivot = new Vector2(0.5f, 1f);
+            bar.sizeDelta = new Vector2(0f, 34f);
+            bar.anchoredPosition = new Vector2(0f, -76f);
+            var layout = HLayout(bar, 8f, TextAnchor.MiddleCenter);
+            layout.padding = new RectOffset(16, 16, 0, 0);
+
+            settingsTabImage = BuildTab(bar, "Settings", 0);
+            configTabImage = BuildTab(bar, "Config", 1);
+        }
+
+        private Image BuildTab(Transform parent, string label, int index)
+        {
+            var tabRect = NewRect(label + " Tab", parent, typeof(Image), typeof(Button));
+            AddLayout(tabRect, -1f, 34f, 1f);
+            var image = tabRect.GetComponent<Image>();
+            image.sprite = roundedControlSprite;
+            image.type = Image.Type.Sliced;
+            image.color = TrackColor;
+            var button = tabRect.GetComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => SwitchTab(index));
+            var text = CreateText("Label", tabRect, label, 15, TextPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(text.rectTransform, 8f, 0f, 8f, 0f);
+            return image;
+        }
+
+        private void SwitchTab(int tabIndex)
+        {
+            settingsContent.SetActive(tabIndex == 0);
+            configContent.SetActive(tabIndex == 1);
+            // Update tab button colors
+            settingsTabImage.color = tabIndex == 0 ? AccentColor : TrackColor;
+            configTabImage.color = tabIndex == 1 ? AccentColor : TrackColor;
+            // If switching to config, refresh JSON preview
+            if (tabIndex == 1) RefreshJsonPreview();
+        }
+
+        private GameObject BuildConfigContent(Transform parent)
+        {
+            var panel = NewRect("Config", parent);
+            VLayout(panel, 10f);
+
+            var buttons = NewRect("Buttons", panel);
+            AddLayout(buttons, -1f, 34f);
+            HLayout(buttons, 10f, TextAnchor.MiddleCenter);
+            AddConfigButton(buttons, "Copy JSON", CopyJson);
+            AddConfigButton(buttons, "Save to File", SaveConfigToFile);
+            AddConfigButton(buttons, "Load from File", LoadConfigFromFile);
+
+            configStatusText = CreateText("Status", panel, string.Empty, 15, TextPrimary, TextAnchor.MiddleCenter);
+            AddLayout(configStatusText, -1f, 20f);
+
+            // Scrollable JSON preview
+            var box = CreateImage("JSON Box", panel, BorderColor, roundedControlSprite, Image.Type.Sliced);
+            AddLayout(box, -1f, 260f);
+            var viewport = CreateImage("Viewport", box.rectTransform, Color.clear, null, Image.Type.Simple);
+            Stretch(viewport.rectTransform, 12f, 10f, 12f, 10f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            jsonPreviewText = CreateText("JSON Preview", viewport.rectTransform, string.Empty, 13, TextPrimary, TextAnchor.UpperLeft);
+            jsonPreviewText.font = monoFont != null ? monoFont : font;
+            jsonPreviewText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            jsonPreviewText.verticalOverflow = VerticalWrapMode.Overflow;
+            var jsonRect = jsonPreviewText.rectTransform;
+            jsonRect.anchorMin = new Vector2(0f, 1f);
+            jsonRect.anchorMax = new Vector2(1f, 1f);
+            jsonRect.pivot = new Vector2(0.5f, 1f);
+            jsonRect.sizeDelta = Vector2.zero;
+            jsonRect.anchoredPosition = Vector2.zero;
+            var jsonFitter = jsonRect.gameObject.AddComponent<ContentSizeFitter>();
+            jsonFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var jsonScroll = box.gameObject.AddComponent<ScrollRect>();
+            jsonScroll.viewport = viewport.rectTransform;
+            jsonScroll.content = jsonRect;
+            jsonScroll.horizontal = false;
+            jsonScroll.vertical = true;
+            jsonScroll.movementType = ScrollRect.MovementType.Clamped;
+            jsonScroll.scrollSensitivity = 24f;
+            jsonScroll.verticalScrollbar = CreateScrollbar(box.rectTransform);
+            jsonScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+            var pathText = CreateText("File Path", panel, AimAssistConfig.DefaultFilePath(), 13, TextSecondary, TextAnchor.MiddleLeft);
+            pathText.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            return panel.gameObject;
+        }
+
+        private void AddConfigButton(Transform parent, string label, Action onClick)
+        {
+            var buttonRect = NewRect(label, parent, typeof(Image), typeof(Button));
+            AddLayout(buttonRect, -1f, 34f, 1f);
+            var background = buttonRect.GetComponent<Image>();
+            background.sprite = roundedControlSprite;
+            background.type = Image.Type.Sliced;
+            background.color = TrackColor;
+            var button = buttonRect.GetComponent<Button>();
+            button.targetGraphic = background;
+            button.colors = Block(TrackColor, TrackHover, TrackPressed);
+            var labelText = CreateText("Label", buttonRect, label, 15, TextPrimary, TextAnchor.MiddleCenter);
+            Stretch(labelText.rectTransform, 8f, 0f, 8f, 0f);
+            button.onClick.AddListener(() => onClick());
+        }
+
+        private void CopyJson()
+        {
+            if (config == null)
+            {
+                return;
+            }
+
+            GUIUtility.systemCopyBuffer = config.ToJson();
+            SetConfigStatus("Copied!");
+        }
+
+        private void SaveConfigToFile()
+        {
+            if (config == null)
+            {
+                return;
+            }
+
+            string path = AimAssistConfig.DefaultFilePath();
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+                config.SaveToFile(path);
+                SetConfigStatus("Saved!");
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                SetConfigStatus("Save failed");
+            }
+        }
+
+        private void LoadConfigFromFile()
+        {
+            string path = AimAssistConfig.DefaultFilePath();
+            if (!System.IO.File.Exists(path))
+            {
+                SetConfigStatus("No saved file");
+                return;
+            }
+
+            try
+            {
+                config = AimAssistConfig.LoadFromFile(path);
+                config.Save();
+                SyncControls();
+                RefreshJsonPreview();
+                SetConfigStatus("Loaded!");
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                SetConfigStatus("Load failed");
+            }
+        }
+
+        private void RefreshJsonPreview()
+        {
+            if (jsonPreviewText != null)
+            {
+                jsonPreviewText.text = config != null ? config.ToJson() : string.Empty;
+            }
+        }
+
+        private void SetConfigStatus(string message)
+        {
+            configStatusText.text = message;
+            statusClearTime = Time.unscaledTime + 2f;
         }
 
         private void BuildHeader(RectTransform parent)
@@ -677,6 +884,11 @@ namespace CopsAndRobbers.AimAssist.UI
         {
             var resolved = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             return resolved != null ? resolved : Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        private static Font ResolveMonoFont()
+        {
+            return Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Menlo", "DejaVu Sans Mono", "Courier New" }, 13);
         }
 
         private static Sprite CreateRoundedSprite(int size, int radius)
