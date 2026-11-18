@@ -471,8 +471,8 @@ class OverlayWindow(QWidget):
 
         self._close_btn = QPushButton("×")  # multiplication sign
         self._close_btn.setObjectName("hdr close")
-        self._close_btn.setToolTip("Hide (the app keeps running)")
-        self._close_btn.clicked.connect(self.hide_overlay)
+        self._close_btn.setToolTip("Close NeverMiss")
+        self._close_btn.clicked.connect(lambda: QApplication.instance().quit())
         hl.addWidget(self._close_btn)
 
         root_layout.addWidget(self._header)
