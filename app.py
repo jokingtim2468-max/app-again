@@ -118,6 +118,40 @@ async def _handle(ws):
                 config.reset_profile()
                 await _broadcast({"type": "state_update", "data": config.get_full_state()})
 
+            elif cmd == "debug_capture":
+                if vision:
+                    result = vision.latest_result
+                    frame = None
+                    # Grab a fresh frame with detections annotated
+                    try:
+                        import mss as _mss
+                        from color_detector import debug_frame
+                        with _mss.mss() as sct:
+                            monitor = sct.monitors[0]
+                            cfg = config.active_profile
+                            fov = int(cfg.get("fov_radius", 320))
+                            half = fov // 2
+                            cx, cy = monitor["width"] // 2, monitor["height"] // 2
+                            left = max(cx - half, 0)
+                            top_ = max(cy - half, 0)
+                            right = min(cx + half, monitor["width"])
+                            bottom = min(cy + half, monitor["height"])
+                            region = {"left": left, "top": top_, "width": right - left, "height": bottom - top_}
+                            shot = sct.grab(region)
+                            import numpy as _np
+                            frame_bgra = _np.asarray(shot)
+                            abs_region = (left, top_, right - left, bottom - top_)
+                            import os, time as _time
+                            debug_dir = os.path.join(os.path.expanduser("~"), "Desktop", "NeverMiss_Logs")
+                            os.makedirs(debug_dir, exist_ok=True)
+                            out_path = os.path.join(debug_dir, f"debug_{int(_time.time())}.png")
+                            debug_frame(frame_bgra, result.detections, abs_region, out_path)
+                            await ws.send(json.dumps({"type": "debug_saved", "path": out_path, "detections": len(result.detections)}))
+                    except Exception as e:
+                        await ws.send(json.dumps({"type": "debug_error", "error": str(e)}))
+                else:
+                    await ws.send(json.dumps({"type": "debug_error", "error": "Vision engine not running (--no-vision?)"}))
+
             elif cmd == "get_stats":
                 fps = vision.fps if vision else 0.0
                 ft = vision.latest_result.frame_time_ms if vision else 0.0

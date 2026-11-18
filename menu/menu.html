@@ -479,6 +479,20 @@ input[type=range]::-moz-range-thumb {
       <!-- FOV Radius -->
       <div class="slider" id="fovSlider"></div>
 
+      <!-- Show FOV Toggle (quick access) -->
+      <div class="vis-toggle-row" id="mainFovToggleRow" style="margin:6px 0 10px">
+        <div class="vis-icon" style="background:#3dd8c520;color:#3dd8c5;width:28px;height:28px;font-size:14px">◎</div>
+        <div class="vis-info">
+          <div class="vis-title" style="font-size:0.82rem">Show FOV</div>
+          <div class="vis-desc" style="font-size:0.68rem">Always show FOV circle overlay</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="mainShowFovToggle" checked>
+          <div class="track"></div>
+          <div class="knob"></div>
+        </label>
+      </div>
+
       <!-- Pull Strength -->
       <div class="slider" id="pullSlider"></div>
     </div>
@@ -742,6 +756,9 @@ function renderFromState() {
   renderSlider("fovSlider", "FOV Radius", prof.fov_radius || 320, 10, 1000, 1, " px", (v) => {
     setField("fov_radius", v);
   });
+
+  // Main-tab Show FOV toggle
+  $("#mainShowFovToggle").checked = prof.show_fov !== undefined ? prof.show_fov : true;
 
   // Pull Strength slider
   renderSlider("pullSlider", "Pull Strength", prof.pull_strength || 0.55, 0.01, 1.0, 0.01, "", (v) => {
@@ -1190,7 +1207,21 @@ function wireVisuals() {
   });
   $("#showFovToggle").addEventListener("change", (e) => {
     setField("show_fov", e.target.checked);
+    $("#mainShowFovToggle").checked = e.target.checked;
     drawPreview();
+  });
+
+  // Main-tab FOV toggle syncs with Visuals tab
+  $("#mainShowFovToggle").addEventListener("change", (e) => {
+    setField("show_fov", e.target.checked);
+    $("#showFovToggle").checked = e.target.checked;
+    drawPreview();
+  });
+  $("#mainFovToggleRow").addEventListener("click", (e) => {
+    if (e.target.closest(".switch")) return;
+    const inp = $("#mainShowFovToggle");
+    inp.checked = !inp.checked;
+    inp.dispatchEvent(new Event("change"));
   });
 
   // Click on row toggles the switch
