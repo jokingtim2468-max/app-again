@@ -88,38 +88,53 @@ class MotionState:
     completed: bool = False
 
 
+@dataclass
+class _AutoParams:
+    """Per-lock-on randomized motion parameters."""
+    tremor: float = 0.4
+    breathing: float = 0.3
+    overshoot: float = 0.15
+    jitter: float = 0.25
+    smoothing: float = 0.7
+
+
 class HumanMotionSim:
     """
     Sits between the raw tracking vector and SendInput.
 
-    Usage::
-
-        sim = HumanMotionSim()
-        # each tick:
-        dx, dy = sim.process(raw_dx, raw_dy, cursor_x, cursor_y, cfg)
-        move_relative(dx, dy)
-
-    Config keys consumed (all 0..1 floats unless noted):
-        humanize_intensity — master blend (0 = robot, 1 = full human)
-        tremor_amount      — hand shake amplitude
-        overshoot_amount   — flick-past intensity
-        breathing_amount   — slow sway amplitude
-        reaction_jitter    — start-delay variance
-        fatigue_level      — accuracy decay over time (0 = fresh, 1 = tired)
-        smoothing          — path interpolation smoothness
+    All motion parameters are auto-randomized per lock-on to simulate
+    real human variance. Only `humanize_intensity` is user-controlled
+    (master blend: 0 = robot, 1 = full human).
     """
 
     def __init__(self):
         self._tremor_x = PerlinNoise1D(seed=42)
         self._tremor_y = PerlinNoise1D(seed=137)
-        self._t = 0.0                   # running clock for noise sampling
+        self._t = 0.0
         self._boot = time.perf_counter()
         self._motion = MotionState()
         self._lock = threading.Lock()
         self._last_dx = 0.0
         self._last_dy = 0.0
+        self._params = _AutoParams()
 
-    # -------------------------------------------------------- main API
+    def _randomize_params(self) -> _AutoParams:
+        """Generate a fresh set of realistic params for this lock-on."""
+        return _AutoParams(
+            tremor=random.uniform(0.2, 0.6),
+            breathing=random.uniform(0.15, 0.45),
+            overshoot=random.uniform(0.05, 0.25),
+            jitter=random.uniform(0.1, 0.4),
+            smoothing=random.uniform(0.5, 0.85),
+        )
+
+    def _drift_params(self, p: _AutoParams) -> None:
+        """Add ±10% drift to current params each tick (spray variance)."""
+        p.tremor = max(0.1, min(0.8, p.tremor * random.uniform(0.9, 1.1)))
+        p.breathing = max(0.05, min(0.6, p.breathing * random.uniform(0.9, 1.1)))
+        p.overshoot = max(0.02, min(0.35, p.overshoot * random.uniform(0.9, 1.1)))
+        p.smoothing = max(0.3, min(0.95, p.smoothing * random.uniform(0.9, 1.1)))
+
     def process(
         self,
         raw_dx: float,
@@ -128,47 +143,28 @@ class HumanMotionSim:
         cursor_y: float,
         cfg: dict,
     ) -> tuple[int, int]:
-        """
-        Transform a raw tracking delta into a humanized delta.
-
-        Parameters
-        ----------
-        raw_dx, raw_dy : float
-            Desired pixel displacement from the input engine (after pull
-            strength scaling).
-        cursor_x, cursor_y : float
-            Current cursor position in screen space.
-        cfg : dict
-            Active profile dict with humanize_* keys.
-
-        Returns
-        -------
-        (dx, dy) : tuple[int, int]
-            Pixel delta to actually send via SendInput this tick.
-        """
         intensity = float(cfg.get("humanize_intensity", 0.6))
         if intensity <= 0.0:
-            # Full robot — pass through raw
             return int(raw_dx), int(raw_dy)
 
         now = time.perf_counter()
-        dt = 1.0 / 240.0   # nominal tick
-        self._t += dt * 60.0  # noise clock (scaled for pleasant frequency)
+        dt = 1.0 / 60.0
+        self._t += dt * 60.0
 
-        tremor   = float(cfg.get("tremor_amount", 0.4))
-        breathe  = float(cfg.get("breathing_amount", 0.3))
-        over     = float(cfg.get("overshoot_amount", 0.15))
-        jitter   = float(cfg.get("reaction_jitter", 0.3))
-        fatigue  = float(cfg.get("fatigue_level", 0.0))
-        smooth   = float(cfg.get("smoothing", 0.7))
+        p = self._params
+        # Fatigue increases over session time automatically
+        session_min = (now - self._boot) / 60.0
+        fatigue = min(session_min * 0.01, 0.5)
 
         dist = math.hypot(raw_dx, raw_dy)
 
-        # ----- 1. Reaction jitter (delay before starting a new move) -----
         with self._lock:
             if dist > 2.0 and not self._motion.active:
-                delay = jitter * random.uniform(0.03, 0.12) * intensity
-                duration = self._calc_duration(dist, smooth, intensity)
+                # New lock-on — randomize params
+                self._params = self._randomize_params()
+                p = self._params
+                delay = p.jitter * random.uniform(0.03, 0.12) * intensity
+                duration = self._calc_duration(dist, p.smoothing, intensity)
                 self._motion = MotionState(
                     start_x=cursor_x,
                     start_y=cursor_y,
@@ -181,28 +177,24 @@ class HumanMotionSim:
                     completed=False,
                 )
             elif self._motion.active:
-                # Update target (tracking is continuous)
                 self._motion.target_x = cursor_x + raw_dx
                 self._motion.target_y = cursor_y + raw_dy
+                self._drift_params(p)
 
         motion = self._motion
 
-        # Still in delay window
         if motion.active and (now - motion.t0) < motion.delay:
-            return self._add_idle_noise(intensity, tremor, breathe)
+            return self._add_idle_noise(intensity, p.tremor, p.breathing)
 
-        # ----- 2. Speed curve interpolation -----
         if motion.active and motion.duration > 0:
             elapsed = now - motion.t0 - motion.delay
             progress = min(elapsed / motion.duration, 1.0)
 
-            # Choose curve based on overshoot setting
-            if over > 0.05:
-                curve_val = ease_out_elastic(progress, overshoot=over * intensity)
+            if p.overshoot > 0.05:
+                curve_val = ease_out_elastic(progress, overshoot=p.overshoot * intensity)
             else:
                 curve_val = ease_in_out_cubic(progress)
 
-            # Interpolated position
             ix = motion.start_x + (motion.target_x - motion.start_x) * curve_val
             iy = motion.start_y + (motion.target_y - motion.start_y) * curve_val
 
@@ -213,31 +205,25 @@ class HumanMotionSim:
                 motion.active = False
                 motion.completed = True
         else:
-            base_dx = raw_dx * (1.0 - smooth * intensity * 0.5)
-            base_dy = raw_dy * (1.0 - smooth * intensity * 0.5)
+            base_dx = raw_dx * (1.0 - p.smoothing * intensity * 0.5)
+            base_dy = raw_dy * (1.0 - p.smoothing * intensity * 0.5)
 
-        # ----- 3. Hand tremor (continuous noise) -----
-        tremor_px = tremor * intensity * 3.0  # max ~3 px amplitude
+        tremor_px = p.tremor * intensity * 3.0
         tx = self._tremor_x(self._t * 2.5) * tremor_px
         ty = self._tremor_y(self._t * 2.5 + 100.0) * tremor_px
 
-        # ----- 4. Breathing sway (slow sine) -----
-        breath_px = breathe * intensity * 2.0
-        bx = math.sin(now * 1.6) * breath_px  # ~0.25 Hz
+        breath_px = p.breathing * intensity * 2.0
+        bx = math.sin(now * 1.6) * breath_px
         by = math.cos(now * 1.1) * breath_px * 0.6
 
-        # ----- 5. Fatigue drift (accuracy degrades) -----
-        session_min = (now - self._boot) / 60.0
-        fatigue_scale = fatigue * min(session_min / 20.0, 1.0) * intensity
+        fatigue_scale = fatigue * intensity
         fx = random.gauss(0, fatigue_scale * 1.5)
         fy = random.gauss(0, fatigue_scale * 1.5)
 
-        # ----- Compose -----
         final_dx = base_dx + tx + bx + fx
         final_dy = base_dy + ty + by + fy
 
-        # Momentum smoothing (low-pass)
-        alpha = 0.3 + (1.0 - smooth * intensity) * 0.7
+        alpha = 0.3 + (1.0 - p.smoothing * intensity) * 0.7
         final_dx = self._last_dx * (1.0 - alpha) + final_dx * alpha
         final_dy = self._last_dy * (1.0 - alpha) + final_dy * alpha
         self._last_dx = final_dx

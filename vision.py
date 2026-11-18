@@ -176,5 +176,5 @@ class VisionEngine:
                     self._latest = result
 
                 # Yield to avoid pegging a core at 100 %
-                sleep_target = max(0.0, (1.0 / 240.0) - elapsed / 1000.0)
+                sleep_target = max(0.0, (1.0 / 60.0) - elapsed / 1000.0)
                 time.sleep(sleep_target)

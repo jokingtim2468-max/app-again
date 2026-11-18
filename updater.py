@@ -144,6 +144,41 @@ class AutoUpdater:
             date=date,
         )
 
+    # -------------------------------------------------------- kill others
+    @staticmethod
+    def kill_other_instances() -> int:
+        """Kill all other NeverMiss processes. Returns count killed."""
+        import signal as _sig
+        my_pid = os.getpid()
+        killed = 0
+        try:
+            if sys.platform == "win32":
+                out = subprocess.check_output(
+                    ["tasklist", "/FI", "IMAGENAME eq NeverMiss.exe", "/FO", "CSV", "/NH"],
+                    text=True, timeout=5,
+                )
+                for line in out.strip().splitlines():
+                    parts = line.strip('"').split('","')
+                    if len(parts) >= 2:
+                        pid = int(parts[1])
+                        if pid != my_pid:
+                            subprocess.call(["taskkill", "/F", "/PID", str(pid)], timeout=5)
+                            killed += 1
+            else:
+                import psutil
+                for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+                    if proc.pid == my_pid:
+                        continue
+                    cmdline = " ".join(proc.info.get("cmdline") or [])
+                    if "nevermiss" in cmdline.lower() or "main.py" in cmdline:
+                        proc.kill()
+                        killed += 1
+        except Exception:
+            log.debug("kill_other_instances error", exc_info=True)
+        if killed:
+            log.info("Killed %d other NeverMiss process(es)", killed)
+        return killed
+
     # ------------------------------------------------------------- install
     def download_and_install(self, info: UpdateInfo) -> bool:
         """Download the archive for info.remote and copy it over this checkout.
@@ -156,6 +191,7 @@ class AutoUpdater:
             log.warning("Refusing to install: tracked files have local changes")
             return False
 
+        self.kill_other_instances()
         tmp = Path(tempfile.mkdtemp(prefix="hud-update-"))
         try:
             archive = tmp / "source.zip"

@@ -36,6 +36,7 @@ from pathlib import Path
 # overlay_host must be imported before QApplication is created: it sets the
 # Chromium sandbox flag for root and binds the Qt modules.
 import overlay_host
+from fov_overlay import FovOverlayWindow
 
 if not overlay_host.HAS_QT:
     sys.stderr.write(
@@ -51,6 +52,8 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 from nl_logger import setup_logging  # noqa: E402
 from splash import SplashScreen  # noqa: E402
 from updater import AutoUpdater, UpdateInfo, ask_install  # noqa: E402
+from fov_overlay import FovOverlayWindow  # noqa: E402
+from fov_overlay import FovOverlayWindow  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 WS_PORT = 8767      # matches app.py
@@ -294,6 +297,11 @@ class _Hud(QObject):
         self.hotkeys.start()
 
         self._tray = overlay_host.build_tray(self.app, self.overlay)
+
+        # FOV circle overlay (transparent, click-through, always-on-top)
+        self._fov_overlay = FovOverlayWindow(lambda: config.active_profile)
+        self._fov_overlay.start()
+
         self._overlay_built = True
         log.info("Overlay ready. Hotkey toggles it; Escape hides it; quit from tray or Ctrl+C.")
 
@@ -303,6 +311,8 @@ class _Hud(QObject):
             self.hotkeys.stop()
         if self.overlay is not None:
             self.overlay.shutdown()
+        if hasattr(self, '_fov_overlay'):
+            self._fov_overlay.stop()
         self.startup.stop_backend()
         log.info("Shut down")
 
@@ -337,10 +347,22 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+_instance_lock_sock = None
+
 def main(argv: list[str] | None = None) -> int:
+    global _instance_lock_sock
     args = _parse_args(argv)
     log_file = setup_logging(verbose=args.verbose)
     log.info("Log file: %s", log_file)
+
+    # Single instance lock — prevent opening two copies
+    try:
+        _instance_lock_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        _instance_lock_sock.bind(("127.0.0.1", 18921))
+        _instance_lock_sock.listen(1)
+    except OSError:
+        print("NeverMiss is already running.")
+        return 0
 
     if overlay_host.ConfigManager is None:
         log.error("config_manager.py could not be imported: %s", overlay_host._CONFIG_IMPORT_ERROR)

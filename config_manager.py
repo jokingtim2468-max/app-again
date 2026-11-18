@@ -21,12 +21,6 @@ DEFAULT_PROFILE = {
     "enabled": False,
     # --- Human motion simulation ---
     "humanize_intensity": 0.6,
-    "tremor_amount": 0.4,
-    "overshoot_amount": 0.15,
-    "breathing_amount": 0.3,
-    "reaction_jitter": 0.3,
-    "fatigue_level": 0.0,
-    "smoothing": 0.7,
     # --- Visual overlay settings ---
     "show_box": True,
     "show_skeleton": True,

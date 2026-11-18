@@ -47,9 +47,10 @@
 
 * { box-sizing: border-box; }
 body {
-  margin: 0; min-height: 100vh; display: grid; place-items: center;
+  margin: 0; padding: 8px 0 0;
   background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-ui);
   -webkit-user-select: none; user-select: none;
+  display: flex; flex-direction: column; align-items: center;
 }
 /* Subtle noise grain */
 body::before {
@@ -154,10 +155,10 @@ body::after {
 
 /* ---- tab pages ---- */
 .tab-page {
-  display: none; padding: 18px;
+  display: none; padding: 12px 14px;
   animation: tabFadeIn .2s ease;
 }
-.tab-page.active { display: grid; gap: 14px; }
+.tab-page.active { display: grid; gap: 10px; }
 @keyframes tabFadeIn {
   from { opacity: 0; transform: translateY(4px); }
 }
@@ -255,12 +256,17 @@ body::after {
   background: var(--accent-soft); padding: 1px 6px; border-radius: 4px;
 }
 input[type=range] {
-  -webkit-appearance: none; appearance: none; width: 100%; height: 5px; margin: 0;
+  -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0;
   border-radius: 3px; cursor: pointer; outline: none;
+  background: transparent; touch-action: none; pointer-events: auto;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
   background: linear-gradient(var(--accent),var(--accent)) 0/var(--fill,50%) 100% no-repeat, var(--raised);
 }
 input[type=range]::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+  -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+  margin-top: -9px;
   background: var(--thumb);
   box-shadow: 0 1px 4px rgba(0,0,0,.4), 0 0 0 0 var(--accent-glow);
   transition: transform .15s var(--transition-spring), box-shadow .15s;
@@ -274,7 +280,7 @@ input[type=range]:active::-webkit-slider-thumb {
   box-shadow: 0 1px 4px rgba(0,0,0,.4), 0 0 20px var(--accent-glow);
 }
 input[type=range]::-moz-range-thumb {
-  width: 15px; height: 15px; border: 0; border-radius: 50%;
+  width: 22px; height: 22px; border: 0; border-radius: 50%;
   background: var(--thumb);
 }
 
@@ -318,17 +324,6 @@ input[type=range]::-moz-range-thumb {
 }
 .profile-bar select option { background: var(--panel-solid); }
 
-/* ---- stats footer ---- */
-.stats-bar {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 9px 18px;
-  border-top: 1px solid var(--line);
-  background: rgba(10, 8, 16, 0.4);
-}
-.stats-bar span {
-  font: 400 11px var(--font-num); color: var(--muted);
-  transition: color .3s;
-}
 
 .status {
   min-height: 16px; margin: -2px 0 0; color: var(--accent);
@@ -587,12 +582,7 @@ input[type=range]::-moz-range-thumb {
     <!-- Motion simulation -->
     <span class="section-label">Motion simulation</span>
     <div class="slider" id="humanizeSlider"></div>
-    <div class="slider" id="tremorSlider"></div>
-    <div class="slider" id="overshootSlider"></div>
-    <div class="slider" id="breathingSlider"></div>
-    <div class="slider" id="jitterSlider"></div>
-    <div class="slider" id="smoothingSlider"></div>
-    <div class="slider" id="fatigueSlider"></div>
+    <p style="font-size:11px;color:var(--muted);margin:0;line-height:1.4;">Tremor, breathing, overshoot, jitter &amp; fatigue auto-randomize per lock-on.</p>
 
     <p class="status" id="visStatus"></p>
   </div>
@@ -635,11 +625,6 @@ input[type=range]::-moz-range-thumb {
     </div>
   </div>
 
-  <!-- stats footer -->
-  <div class="stats-bar">
-    <span id="statFps">FPS: --</span>
-    <span id="statFrame">Frame: -- ms</span>
-  </div>
 </div>
 
 <script>
@@ -686,9 +671,6 @@ function wsConnect() {
     if (msg.type === "state_update") {
       state = msg.data;
       renderFromState();
-    } else if (msg.type === "stats") {
-      $("#statFps").textContent   = `FPS: ${msg.fps}`;
-      $("#statFrame").textContent = `Frame: ${msg.frame_time_ms} ms`;
     }
   };
 }
@@ -768,24 +750,6 @@ function renderFromState() {
   // --- Human motion sliders ---
   renderSlider("humanizeSlider", "Humanize Intensity", prof.humanize_intensity ?? 0.6, 0, 1.0, 0.01, "", (v) => {
     setField("humanize_intensity", v);
-  });
-  renderSlider("tremorSlider", "Hand Tremor", prof.tremor_amount ?? 0.4, 0, 1.0, 0.01, "", (v) => {
-    setField("tremor_amount", v);
-  });
-  renderSlider("overshootSlider", "Overshoot", prof.overshoot_amount ?? 0.15, 0, 0.5, 0.01, "", (v) => {
-    setField("overshoot_amount", v);
-  });
-  renderSlider("breathingSlider", "Breathing Sway", prof.breathing_amount ?? 0.3, 0, 1.0, 0.01, "", (v) => {
-    setField("breathing_amount", v);
-  });
-  renderSlider("jitterSlider", "Reaction Jitter", prof.reaction_jitter ?? 0.3, 0, 1.0, 0.01, "", (v) => {
-    setField("reaction_jitter", v);
-  });
-  renderSlider("smoothingSlider", "Path Smoothing", prof.smoothing ?? 0.7, 0, 1.0, 0.01, "", (v) => {
-    setField("smoothing", v);
-  });
-  renderSlider("fatigueSlider", "Fatigue Level", prof.fatigue_level ?? 0.0, 0, 1.0, 0.01, "", (v) => {
-    setField("fatigue_level", v);
   });
 
   // --- Visuals tab ---
@@ -1343,7 +1307,7 @@ $("#btnSave").addEventListener("click", () => {
 $("#btnReset").addEventListener("click", () => {
   wsSend({ type: "reset_profile" });
   if (state && state.profiles && state.active_profile) {
-    const defaults = { enabled:false,toggle_key:"RButton",toggle_mode:"hold",fov_radius:320,pull_strength:0.55,humanize_intensity:0.5,tremor_amount:0.3,overshoot_amount:0.2,breathing_amount:0.15,reaction_jitter:0.1,smoothing:0.6,fatigue_level:0,show_box:true,show_skeleton:true,show_fov:true,box_color:"#FF0040",skeleton_color:"#00FF88",fov_color:"#3dd8c5",box_thickness:2,skeleton_thickness:2,fov_opacity:0.25 };
+    const defaults = { enabled:false,toggle_key:"RButton",toggle_mode:"hold",fov_radius:320,pull_strength:0.55,humanize_intensity:0.5,show_box:true,show_skeleton:true,show_fov:true,box_color:"#FF0040",skeleton_color:"#00FF88",fov_color:"#3dd8c5",box_thickness:2,skeleton_thickness:2,fov_opacity:0.25 };
     state.profiles[state.active_profile] = defaults;
     renderFromState();
   }
@@ -1366,12 +1330,6 @@ if (!state) {
         fov_radius: 320,
         pull_strength: 0.55,
         humanize_intensity: 0.5,
-        tremor_amount: 0.3,
-        overshoot_amount: 0.2,
-        breathing_amount: 0.15,
-        reaction_jitter: 0.1,
-        smoothing: 0.6,
-        fatigue_level: 0,
         show_box: true,
         show_skeleton: true,
         show_fov: true,
