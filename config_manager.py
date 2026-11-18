@@ -143,6 +143,11 @@ class ConfigManager:
         with self._lock:
             return copy.deepcopy(self._data)
 
+    def reload(self) -> None:
+        """Re-read config from disk."""
+        with self._lock:
+            self._load()
+
     def reset_profile(self, name: str | None = None) -> None:
         """Reset a profile (or the active one) to defaults."""
         with self._lock:

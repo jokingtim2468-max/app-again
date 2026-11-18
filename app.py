@@ -118,6 +118,10 @@ async def _handle(ws):
                 config.reset_profile()
                 await _broadcast({"type": "state_update", "data": config.get_full_state()})
 
+            elif cmd == "load_config":
+                config.reload()
+                await _broadcast({"type": "state_update", "data": config.get_full_state()})
+
             elif cmd == "debug_capture":
                 if vision:
                     result = vision.latest_result

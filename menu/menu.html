@@ -1324,8 +1324,8 @@ $("#btnSave").addEventListener("click", () => {
 });
 
 $("#btnLoad").addEventListener("click", () => {
-  wsSend({ type: "get_state" });
-  flash("#configStatus", "Config loaded");
+  wsSend({ type: "load_config" });
+  flash("#configStatus", "Config loaded from disk");
 });
 
 // ---- boot ----

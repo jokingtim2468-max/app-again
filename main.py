@@ -280,7 +280,8 @@ class _Hud(QObject):
     # ------------------------------------------------------ overlay build
     def _build_overlay(self) -> None:
         """Same wiring as overlay_host.main(), on the QApplication that already exists."""
-        config = overlay_host.ConfigManager()
+        import app as backend
+        config = backend.config
         self.overlay = overlay_host.OverlayWindow(
             config, QUrl.fromLocalFile(str(overlay_host.MENU_HTML))
         )
