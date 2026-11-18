@@ -487,7 +487,8 @@ input[type=range]::-moz-range-thumb {
 
     <!-- Live Preview Canvas -->
     <div class="preview-wrap">
-      <canvas id="previewCanvas"></canvas>
+      <canvas id="previewCanvas3D" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+      <canvas id="previewCanvas" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
       <span class="preview-label">TO-SCALE PREVIEW</span>
     </div>
 
@@ -618,6 +619,109 @@ input[type=range]::-moz-range-thumb {
   </div>
 </div>
 
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const MODEL_URL = 'https://threejs.org/examples/models/gltf/Soldier.glb';
+
+const canvas3D = document.getElementById('previewCanvas3D');
+const wrap = canvas3D.parentElement;
+
+const renderer = new THREE.WebGLRenderer({ canvas: canvas3D, alpha: true, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+camera.position.set(0, 1.0, 3.2);
+
+// Lighting
+const ambient = new THREE.AmbientLight(0x8070a0, 0.6);
+scene.add(ambient);
+const key = new THREE.DirectionalLight(0xc084fc, 1.4);
+key.position.set(2, 3, 2);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0x34d399, 0.4);
+fill.position.set(-2, 1, -1);
+scene.add(fill);
+const rim = new THREE.DirectionalLight(0xf0e8ff, 0.6);
+rim.position.set(0, 2, -3);
+scene.add(rim);
+
+// Ground grid
+const gridHelper = new THREE.GridHelper(4, 20, 0x1a1630, 0x1a1630);
+gridHelper.position.y = 0;
+scene.add(gridHelper);
+
+let model = null;
+let mixer = null;
+const clock = new THREE.Clock();
+
+const loader = new GLTFLoader();
+loader.load(MODEL_URL, (gltf) => {
+  model = gltf.scene;
+  model.traverse((child) => {
+    if (child.isMesh) {
+      child.material.envMapIntensity = 0.5;
+    }
+  });
+  model.position.set(0, 0, 0);
+  scene.add(model);
+
+  // Play idle animation if available
+  if (gltf.animations.length > 0) {
+    mixer = new THREE.AnimationMixer(model);
+    const idle = gltf.animations.find(a => a.name.toLowerCase().includes('idle')) || gltf.animations[0];
+    mixer.clipAction(idle).play();
+  }
+
+  // Expose ready state
+  window._3dModelReady = true;
+}, undefined, (err) => {
+  console.warn('3D model load failed:', err);
+});
+
+function resize() {
+  const rect = wrap.getBoundingClientRect();
+  renderer.setSize(rect.width, rect.height);
+  camera.aspect = rect.width / rect.height;
+  camera.updateProjectionMatrix();
+}
+
+let autoRotate = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  if (mixer) mixer.update(delta);
+  if (model) {
+    autoRotate += delta * 0.15;
+    model.rotation.y = Math.sin(autoRotate) * 0.3;
+  }
+  renderer.render(scene, camera);
+}
+
+resize();
+animate();
+window.addEventListener('resize', resize);
+
+// Re-resize when visuals tab becomes visible
+const visTab = document.getElementById('tab-visuals');
+new MutationObserver(() => {
+  if (visTab.classList.contains('active')) requestAnimationFrame(resize);
+}).observe(visTab, { attributes: true, attributeFilter: ['class'] });
+</script>
 <script>
 /* ============================================================
    WebSocket Bridge + Menu Logic
@@ -1047,11 +1151,13 @@ function drawPreview() {
     ctx.stroke();
   }
 
-  // Character model (positioned slightly off-center for realism)
+  // Character positioning (3D model renders on canvas behind; silhouette as fallback)
   const charH = 180 * scale;
   const charCX = cx + 60 * scale;
   const charCY = cy + 10 * scale;
-  drawSilhouette(ctx, charCX, charCY, charH);
+  if (!window._3dModelReady) {
+    drawSilhouette(ctx, charCX, charCY, charH);
+  }
 
   // Bounding box around character
   const boxW = charH * 0.55;
