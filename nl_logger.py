@@ -1,9 +1,9 @@
 """
-nl_logger.py — centralized logging for NeverLose.
+nl_logger.py — centralized logging for NeverMiss.
 
 Writes logs to:
   1. Console (stderr)
-  2. A rotating file inside ~/Desktop/NeverLose_Logs/
+  2. A rotating file inside ~/Desktop/NeverMiss_Logs/
 
 Call setup_logging() once at startup. Every module then uses the standard
 logging module as usual (logging.getLogger(__name__)).
@@ -19,14 +19,14 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-APP_NAME = "NeverLose"
+APP_NAME = "NeverMiss"
 LOG_DIR_NAME = f"{APP_NAME}_Logs"
 MAX_BYTES = 5 * 1024 * 1024  # 5 MB per file
 BACKUP_COUNT = 5
 
 
 def _log_dir() -> Path:
-    """Return ~/Desktop/NeverLose_Logs/, creating it if needed."""
+    """Return ~/Desktop/NeverMiss_Logs/, creating it if needed."""
     desktop = Path.home() / "Desktop"
     if not desktop.exists():
         desktop = Path.home()
@@ -48,7 +48,7 @@ def setup_logging(*, verbose: bool = False) -> Path:
 
     log_dir = _log_dir()
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    log_file = log_dir / f"neverlose_{stamp}.log"
+    log_file = log_dir / f"nevermiss_{stamp}.log"
 
     root = logging.getLogger()
     root.setLevel(logging.DEBUG)
@@ -68,7 +68,7 @@ def setup_logging(*, verbose: bool = False) -> Path:
     root.addHandler(fh)
 
     log = logging.getLogger("nl_logger")
-    log.info("NeverLose v%s starting", _version())
+    log.info("NeverMiss v%s starting", _version())
     log.info("Log file: %s", log_file)
     log.info("Platform: %s %s", platform.system(), platform.release())
     log.info("Python: %s", sys.version.split()[0])

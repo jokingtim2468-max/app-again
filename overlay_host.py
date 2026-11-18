@@ -69,7 +69,7 @@ try:
         QUrl,
         pyqtSignal,
     )
-    from PyQt6.QtGui import QColor
+    from PyQt6.QtGui import QColor, QIcon
     from PyQt6.QtWidgets import (
         QApplication,
         QFrame,
@@ -429,7 +429,7 @@ class OverlayWindow(QWidget):
         self._styled_native = False
         self._was_active = False
 
-        self.setWindowTitle("NeverLose")
+        self.setWindowTitle("NeverMiss")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setStyleSheet(_QSS)
 
@@ -450,7 +450,7 @@ class OverlayWindow(QWidget):
         hl.setContentsMargins(14, 0, 8, 0)
         hl.setSpacing(4)
 
-        title = QLabel("NeverLose")
+        title = QLabel("NeverMiss")
         title.setObjectName("title")
         hl.addWidget(title)
         hl.addStretch(1)
@@ -677,9 +677,14 @@ def build_tray(app: "QApplication", overlay: OverlayWindow) -> "QSystemTrayIcon 
     if not QSystemTrayIcon.isSystemTrayAvailable():
         log.warning("No system tray available; use the hotkey and Ctrl+C in the terminal to quit")
         return None
-    icon = app.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
+    icon_path = Path(__file__).resolve().parent / "assets" / "nevermiss.png"
+    if icon_path.exists():
+        icon = QIcon(str(icon_path))
+    else:
+        icon = app.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
     tray = QSystemTrayIcon(icon)
-    tray.setToolTip("NeverLose")
+    app.setWindowIcon(icon)
+    tray.setToolTip("NeverMiss")
     menu = QMenu()
     menu.addAction("Show / Hide", overlay.toggle_overlay)
     menu.addSeparator()
@@ -755,7 +760,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     app = QApplication(sys.argv[:1])
-    app.setApplicationName("NeverLose")
+    app.setApplicationName("NeverMiss")
     app.setQuitOnLastWindowClosed(False)  # hiding the overlay must not quit the app
 
     overlay = OverlayWindow(config, QUrl.fromLocalFile(str(MENU_HTML)))

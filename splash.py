@@ -1,5 +1,5 @@
 """
-splash.py — frameless loading screen for NeverLose.
+splash.py — frameless loading screen for NeverMiss.
 
 Drawn entirely with QPainter (no image files). Fades in on show, animates the
 progress bar toward each new value, and fades out when finish() is called.
@@ -73,7 +73,7 @@ class SplashScreen(QWidget):
     FILL_MS = 350
     SHIMMER_TICK_MS = 33
 
-    def __init__(self, title: str = "NeverLose") -> None:
+    def __init__(self, title: str = "NeverMiss") -> None:
         super().__init__(
             None,
             Qt.WindowType.FramelessWindowHint

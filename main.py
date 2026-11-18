@@ -1,5 +1,5 @@
 """
-main.py — unified entry point for NeverLose.
+main.py — unified entry point for NeverMiss.
 
 Startup sequence:
   1. Splash screen fades in (splash.py).
@@ -328,7 +328,7 @@ def _install_signal_handlers(app: QApplication) -> QTimer:
 
 # ================================================================== main
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="NeverLose: splash, backend and overlay")
+    parser = argparse.ArgumentParser(description="NeverMiss: splash, backend and overlay")
     parser.add_argument("--show", action="store_true", help="start with the overlay visible")
     parser.add_argument("--attach", metavar="TITLE", help="dock beside a window whose title or exe name starts with TITLE")
     parser.add_argument("--no-vision", action="store_true", help="backend without screen capture")
@@ -350,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     app = QApplication(sys.argv[:1])
-    app.setApplicationName("NeverLose")
+    app.setApplicationName("NeverMiss")
     app.setQuitOnLastWindowClosed(False)  # closing the splash or hiding the overlay must not quit
 
     sigint_tick = _install_signal_handlers(app)

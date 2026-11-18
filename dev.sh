@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Quick dev launcher for NeverLose.
+# Quick dev launcher for NeverMiss.
 # Usage:  ./dev.sh [--show] [--no-vision] [-v]
 set -e
 cd "$(dirname "$0")"
@@ -16,5 +16,5 @@ if ! python -c "import PyQt6" 2>/dev/null; then
     pip install -q -r requirements.txt
 fi
 
-echo "[dev] Starting NeverLose..."
+echo "[dev] Starting NeverMiss..."
 exec python main.py --no-update -v "$@"

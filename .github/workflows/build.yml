@@ -1,4 +1,4 @@
-name: Build NeverLose
+name: Build NeverMiss
 
 on:
   push:
@@ -31,8 +31,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: neverlose-windows
-          path: dist/NeverLose.exe
+          name: nevermiss-windows
+          path: dist/NeverMiss.exe
           if-no-files-found: error
 
   build-linux:
@@ -64,8 +64,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: neverlose-linux
-          path: dist/NeverLose
+          name: nevermiss-linux
+          path: dist/NeverMiss
           if-no-files-found: error
 
   create-release:
@@ -77,17 +77,17 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: neverlose-windows
+          name: nevermiss-windows
           path: artifacts/windows
 
       - uses: actions/download-artifact@v4
         with:
-          name: neverlose-linux
+          name: nevermiss-linux
           path: artifacts/linux
 
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/windows/NeverLose.exe
-            artifacts/linux/NeverLose
+            artifacts/windows/NeverMiss.exe
+            artifacts/linux/NeverMiss
           generate_release_notes: true

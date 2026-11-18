@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Installs NeverLose for the current user on Linux.
-#   - venv:      ~/.neverlose/venv
-#   - app copy:  ~/.neverlose/app
-#   - launcher:  ~/.neverlose/neverlose
-#   - desktop:   ~/.local/share/applications/neverlose.desktop
-#   - command:   ~/.local/bin/neverlose
+# Installs NeverMiss for the current user on Linux.
+#   - venv:      ~/.nevermiss/venv
+#   - app copy:  ~/.nevermiss/app
+#   - launcher:  ~/.nevermiss/nevermiss
+#   - desktop:   ~/.local/share/applications/nevermiss.desktop
+#   - command:   ~/.local/bin/nevermiss
 # Run from the repository root:  ./install_linux.sh
 
 set -euo pipefail
 
-APP_NAME="NeverLose"
+APP_NAME="NeverMiss"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALL_DIR="$HOME/.neverlose"
+INSTALL_DIR="$HOME/.nevermiss"
 VENV_DIR="$INSTALL_DIR/venv"
 APP_DIR="$INSTALL_DIR/app"
-LAUNCHER="$INSTALL_DIR/neverlose"
-DESKTOP_FILE="$HOME/.local/share/applications/neverlose.desktop"
-BIN_LINK="$HOME/.local/bin/neverlose"
+LAUNCHER="$INSTALL_DIR/nevermiss"
+DESKTOP_FILE="$HOME/.local/share/applications/nevermiss.desktop"
+BIN_LINK="$HOME/.local/bin/nevermiss"
 
 info() { printf '==> %s\n' "$*"; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -97,11 +97,11 @@ mkdir -p "$HOME/.local/bin"
 ln -sfn "$LAUNCHER" "$BIN_LINK"
 case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
-    *) printf 'Note: %s is not on your PATH. Add it to run "neverlose" from a shell.\n' "$HOME/.local/bin" ;;
+    *) printf 'Note: %s is not on your PATH. Add it to run "nevermiss" from a shell.\n' "$HOME/.local/bin" ;;
 esac
 
 # 8. Done.
 printf '\n%s installed successfully.\n' "$APP_NAME"
-printf 'Start it with:  neverlose   (or from your application menu)\n'
+printf 'Start it with:  nevermiss   (or from your application menu)\n'
 printf 'Note: QtWebEngine needs system libraries such as libnss3, libxcomposite1,\n'
 printf 'libxdamage1, libxrandr2, libxkbcommon0 and libxcb-cursor0 on some distros.\n'

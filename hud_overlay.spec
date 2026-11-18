@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller spec for "NeverLose".
+# PyInstaller spec for "NeverMiss".
 # Build with:  pyinstaller hud_overlay.spec
-# Single-exe build -> dist/NeverLose.exe
+# Single-exe build -> dist/NeverMiss.exe
 
 import os
 import sys
@@ -52,7 +52,7 @@ a = Analysis(
     ["main.py"],
     pathex=["."],
     binaries=[],
-    datas=[("menu/menu.html", "menu")] + EXTRA_DATAS,
+    datas=[("menu/menu.html", "menu"), ("assets/nevermiss.ico", "assets"), ("assets/nevermiss.png", "assets")] + EXTRA_DATAS,
     hiddenimports=PROJECT_MODULES + PYQT_HIDDEN + PYNPUT_HIDDEN + OTHER_HIDDEN,
     hookspath=[],
     hooksconfig={},
@@ -73,7 +73,8 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name="NeverLose",
+    name="NeverMiss",
+    icon="assets/nevermiss.ico",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

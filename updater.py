@@ -43,7 +43,7 @@ DEFAULT_REPO = "jokingtim2468-max/app-again"
 DEFAULT_BRANCH = "vibe-coded/dazzling-rubin-8o1gtx"
 BRANCH_ENV_VAR = "HUD_UPDATE_BRANCH"   # optional override of DEFAULT_BRANCH
 API_BASE = "https://api.github.com"
-USER_AGENT = "neverlose-updater"
+USER_AGENT = "nevermiss-updater"
 REQUEST_TIMEOUT_S = 5.0
 MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
 
@@ -215,7 +215,7 @@ def ask_install(info: UpdateInfo, parent=None) -> bool:
     from PyQt6.QtWidgets import QMessageBox
 
     box = QMessageBox(parent)
-    box.setWindowTitle("NeverLose")
+    box.setWindowTitle("NeverMiss")
     box.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.WindowStaysOnTopHint)
     box.setIcon(QMessageBox.Icon.Information)
     box.setText("Update available. Install now?")
