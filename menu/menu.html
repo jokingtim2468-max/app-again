@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUD Settings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   THEME — edit colors / sizes here
+   ============================================================ */
+:root {
+  --bg:          #121018;   /* page behind the panel */
+  --panel:       #1a1722;   /* panel surface (solid, keeps text readable) */
+  --panel-head:  #15121c;
+  --raised:      #231f2e;   /* inputs, key box, secondary buttons */
+  --popup:       #2a2538;   /* floating popup sits one level higher */
+  --line:        #332d44;
+  --text:        #e6e1ef;
+  --muted:       #8b839c;
+  --accent:      #9d7bea;   /* purple accent */
+  --accent-ink:  #140f1f;   /* text on accent */
+  --thumb:       #f1ecfb;
+  --radius-panel: 12px;
+  --radius-ctrl:  6px;
+  --font-ui:   "Sora", "Segoe UI", sans-serif;
+  --font-num:  "JetBrains Mono", Consolas, monospace;
+}
+body.light { /* optional */ }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: grid; place-items: center;
+  background: var(--bg); color: var(--text); font: 14px/1.4 var(--font-ui);
+  -webkit-user-select: none; user-select: none;
+}
+/* subtle grain so large flats don't look sterile */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.panel {
+  width: min(420px, calc(100vw - 32px));
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 18px 50px rgba(0,0,0,.55);
+  animation: open .28s cubic-bezier(.2,.9,.3,1.2);
+}
+.panel.hidden { display: none; }
+@keyframes open { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+.head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 12px 16px; background: var(--panel-head);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+}
+.head h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.head small { color: var(--muted); font-size: 12px; }
+
+.body { padding: 16px; display: grid; gap: 18px; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+
+/* key box */
+.keywrap { position: relative; }
+.keybox {
+  min-width: 120px; padding: 6px 14px; text-align: center; cursor: pointer;
+  font: 13px var(--font-num); color: var(--accent);
+  background: var(--raised); border: 1px solid var(--accent);
+  border-radius: var(--radius-ctrl); transition: transform .12s, background .12s;
+}
+.keybox:hover  { background: #2b2539; }
+.keybox:active { transform: scale(.97); }
+.keybox.listening { color: var(--thumb); border-style: dashed; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.mode-tag { margin-left: 6px; color: var(--muted); font-size: 11px; }
+
+/* right-click popup */
+.popup {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 136px;
+  padding: 5px; background: var(--popup); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.6);
+}
+.popup[hidden] { display: none; }
+.popup p { margin: 2px 8px 6px; color: var(--muted); font-size: 11px; }
+.popup button {
+  display: block; width: 100%; text-align: left; padding: 6px 8px;
+  background: none; border: 0; border-radius: 5px; color: var(--text);
+  font: inherit; cursor: pointer;
+}
+.popup button:hover { background: var(--raised); }
+.popup button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* sliders */
+.slider .top { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.slider .val { font-family: var(--font-num); color: var(--accent); }
+input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0;
+  border-radius: 3px; cursor: pointer;
+  background: linear-gradient(var(--accent),var(--accent)) 0/var(--fill,50%) 100% no-repeat, var(--raised);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 16px; border-radius: 3px;
+  background: var(--thumb); box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: transform .12s;
+}
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 16px; border: 0; border-radius: 3px; background: var(--thumb); }
+
+/* buttons */
+.actions { display: flex; gap: 10px; }
+.btn {
+  flex: 1; padding: 9px; border: 0; border-radius: var(--radius-ctrl);
+  font: 600 14px var(--font-ui); cursor: pointer; transition: transform .1s, filter .1s;
+}
+.btn:hover  { filter: brightness(1.08); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.ghost   { background: var(--raised); color: var(--text); }
+.status { min-height: 16px; margin: -6px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="panel" id="panel">
+  <div class="head"><h1 id="title"></h1><small id="hint"></small></div>
+  <div class="body" id="body"></div>
+</div>
+
+<script>
+/* ============================================================
+   MENU CONFIG — add, remove or rename controls here
+   ============================================================ */
+const MENU = {
+  title: "HUD Settings",
+  hint:  "Right Shift hides this",
+  hideKey: "ShiftRight",
+  keybinds: [
+    { id: "toggleKey", label: "Toggle Key", default: "MOUSE 2", mode: "hold" },
+  ],
+  sliders: [
+    { id: "size",    label: "Crosshair Size", min: 2,   max: 64, step: 1,    default: 24,   unit: " px" },
+    { id: "opacity", label: "Opacity",        min: 0.1, max: 1,  step: 0.05, default: 0.75, unit: "" },
+  ],
+};
+const STORAGE_KEY = "hud-menu-settings";
+
+/* ============================================================
+   Below here: rendering + behaviour (no need to edit)
+   ============================================================ */
+const MOUSE_NAMES = ["MOUSE 1", "MOUSE 3", "MOUSE 2", "MOUSE 4", "MOUSE 5"];
+const $ = (t, a = {}, ...kids) => { const e = Object.assign(document.createElement(t), a); e.append(...kids); return e; };
+
+function defaults() {
+  const s = {};
+  MENU.keybinds.forEach(k => s[k.id] = { key: k.default, mode: k.mode });
+  MENU.sliders.forEach(sl => s[sl.id] = sl.default);
+  return s;
+}
+let state = defaults();
+try { Object.assign(state, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}")); } catch {}
+
+const body = document.getElementById("body");
+document.getElementById("title").textContent = MENU.title;
+document.getElementById("hint").textContent  = MENU.hint;
+let listening = null;
+
+function closePopups() { document.querySelectorAll(".popup").forEach(p => p.hidden = true); }
+
+MENU.keybinds.forEach(kb => {
+  const box  = $("div", { className: "keybox", tabIndex: 0 });
+  const tag  = $("span", { className: "mode-tag" });
+  const pop  = $("div", { className: "popup", hidden: true }, $("p", { textContent: "Bind mode" }));
+  const draw = () => {
+    box.textContent = `[ ${state[kb.id].key} ]`;
+    tag.textContent = state[kb.id].mode === "hold" ? "hold" : "toggle";
+    pop.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === state[kb.id].mode));
+  };
+  ["hold", "toggle"].forEach(m => {
+    const b = $("button", { textContent: m[0].toUpperCase() + m.slice(1) });
+    b.dataset.m = m;
+    b.onclick = e => { e.stopPropagation(); state[kb.id].mode = m; pop.hidden = true; draw(); };
+    pop.append(b);
+  });
+
+  box.addEventListener("mousedown", e => {
+    if (listening) return;                     // capture handled globally
+    if (e.button === 0) { e.stopPropagation(); closePopups(); listening = { kb, box, draw };
+      box.classList.add("listening"); box.textContent = "[ press a key ]"; }
+  });
+  box.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    if (listening) return;
+    const wasHidden = pop.hidden; closePopups(); pop.hidden = !wasHidden;
+  });
+
+  body.append($("div", { className: "row" },
+    $("span", {}, kb.label, tag),
+    $("div", { className: "keywrap" }, box, pop)));
+  draw();
+});
+
+MENU.sliders.forEach(sl => {
+  const val = $("span", { className: "val" });
+  const inp = $("input", { type: "range", min: sl.min, max: sl.max, step: sl.step, value: state[sl.id] });
+  const draw = () => {
+    const v = +inp.value; state[sl.id] = v;
+    val.textContent = (sl.step < 1 ? v.toFixed(2) : v) + sl.unit;
+    inp.style.setProperty("--fill", ((v - sl.min) / (sl.max - sl.min) * 100) + "%");
+  };
+  inp.oninput = draw;
+  body.append($("div", { className: "slider" },
+    $("div", { className: "top" }, $("span", { textContent: sl.label }), val), inp));
+  draw();
+});
+
+const status = $("p", { className: "status" });
+const flash = t => { status.textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => status.textContent = "", 1800); };
+body.append(
+  $("div", { className: "actions" },
+    $("button", { className: "btn primary", textContent: "Save",
+      onclick: () => { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); flash("Saved"); } }),
+    $("button", { className: "btn ghost", textContent: "Reset",
+      onclick: () => { localStorage.removeItem(STORAGE_KEY); location.reload(); } })),
+  status);
+
+function finishCapture(name) {
+  const { kb, box, draw } = listening;
+  if (name) state[kb.id].key = name;
+  box.classList.remove("listening"); listening = null; draw();
+}
+document.addEventListener("keydown", e => {
+  if (listening) {
+    e.preventDefault();
+    finishCapture(e.code === "Escape" ? null : e.code.replace(/^Key|^Digit/, "").toUpperCase());
+  } else if (e.code === MENU.hideKey) {
+    document.getElementById("panel").classList.toggle("hidden");
+  }
+});
+document.addEventListener("mousedown", e => {
+  if (listening) { e.preventDefault(); finishCapture(MOUSE_NAMES[e.button]); }
+  else if (!e.target.closest(".keywrap")) closePopups();
+});
+document.addEventListener("contextmenu", e => { if (listening) e.preventDefault(); });
+</script>
+</body>
+</html>
