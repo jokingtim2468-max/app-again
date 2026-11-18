@@ -270,6 +270,7 @@ input[type=range]::-webkit-slider-thumb {
   background: var(--thumb);
   box-shadow: 0 1px 4px rgba(0,0,0,.4), 0 0 0 0 var(--accent-glow);
   transition: transform .15s var(--transition-spring), box-shadow .15s;
+  cursor: grab; touch-action: none;
 }
 input[type=range]:hover::-webkit-slider-thumb {
   transform: scale(1.15);
@@ -888,6 +889,21 @@ function renderSlider(containerId, label, value, min, max, step, unit, onChange)
     inp.style.setProperty("--fill", ((v - min) / (max - min) * 100) + "%");
   };
   inp.oninput = () => { draw(); onChange(+inp.value); };
+  inp.onchange = () => { draw(); onChange(+inp.value); };
+
+  // QWebEngineView drag fix: manual pointer tracking when native drag fails
+  let dragging = false;
+  const setFromPointer = (e) => {
+    const rect = inp.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    inp.value = +min + pct * (+max - +min);
+    inp.value = Math.round(inp.value / +step) * +step;
+    draw(); onChange(+inp.value);
+  };
+  inp.addEventListener("pointerdown", (e) => { dragging = true; inp.setPointerCapture(e.pointerId); setFromPointer(e); });
+  inp.addEventListener("pointermove", (e) => { if (dragging) setFromPointer(e); });
+  inp.addEventListener("pointerup", (e) => { dragging = false; inp.releasePointerCapture(e.pointerId); });
+
   draw();
 
   container.append(top, inp);
