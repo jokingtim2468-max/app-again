@@ -617,9 +617,9 @@ class OverlayWindow(QWidget):
         self._attach_query = query
         self._last_target_rect = None
         self._attach_waiting_logged = False
+        log.info("Attaching overlay to window matching %r", query)
         self._sync_attach()
         self._attach_timer.start()
-        log.info("Attaching overlay to window matching %r", query)
         return True
 
     def shutdown(self) -> None:
@@ -773,8 +773,9 @@ def main(argv: list[str] | None = None) -> int:
     app.aboutToQuit.connect(hotkeys.stop)
     app.aboutToQuit.connect(overlay.shutdown)
 
-    tray = build_tray(app, overlay)  # keep a reference alive for the event loop
-    sigint_tick = _install_sigint_handler(app)  # keep a reference alive for the event loop
+    # Qt objects must stay referenced for the whole event loop; hang them on the overlay.
+    overlay._tray = build_tray(app, overlay)
+    overlay._sigint_tick = _install_sigint_handler(app)
 
     if args.show:
         overlay.show_overlay()
