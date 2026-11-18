@@ -584,19 +584,24 @@ input[type=range]::-moz-range-thumb {
   <div class="tab-page" id="tab-config">
 
     <div class="config-info">
-      <div class="ci-icon">⚙</div>
+      <div class="ci-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3"/><path d="M10 1.5v2M10 16.5v2M18.5 10h-2M3.5 10h-2M15.95 4.05l-1.41 1.41M5.46 14.54l-1.41 1.41M15.95 15.95l-1.41-1.41M5.46 5.46L4.05 4.05"/></svg></div>
       <div class="ci-text">
         Profiles store all your settings independently.
         Switch between them or create new ones for different scenarios.
       </div>
     </div>
 
-    <span class="section-label">Active profile</span>
+    <span class="section-label">New profile</span>
+    <div class="profile-bar" style="margin-bottom:10px;">
+      <input type="text" id="newProfileInput" placeholder="Profile name…" style="flex:1; background:var(--raised); border:1px solid var(--line); color:var(--text); font-family:var(--font-ui); font-size:0.85rem; padding:8px 12px; border-radius:var(--radius-ctrl); outline:none;" />
+      <button class="btn sm ghost" id="btnNewProfile" title="Create profile" style="display:flex;align-items:center;justify-content:center;padding:6px 10px;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2M6 8l5.5-5.5 2 2L8 10l-2.5.5L6 8z"/><path d="M2 14h12"/></svg>
+      </button>
+    </div>
 
-    <!-- Profile selector + buttons -->
+    <span class="section-label">Active profile</span>
     <div class="profile-bar">
       <select id="profileSelect"></select>
-      <button class="btn sm ghost" id="btnNewProfile" title="New profile">+</button>
       <button class="btn sm danger" id="btnDelProfile" title="Delete profile">&times;</button>
     </div>
 
@@ -906,10 +911,7 @@ const SKEL_BONES = [
 
 // Character figure — load image from online, fallback to procedural
 const _charImg = new Image();
-_charImg.crossOrigin = "anonymous";
-_charImg.src = "https://www.onlygfx.com/wp-content/uploads/2017/12/soldier-silhouette-1.png";
-let _charImgReady = false;
-_charImg.onload = () => { _charImgReady = true; drawPreview(); };
+let _charImgReady = false; // Always use procedural fallback
 
 function drawSilhouette(ctx, cx, cy, h) {
   if (_charImgReady) {
@@ -1244,21 +1246,34 @@ $("#profileSelect").addEventListener("change", (e) => {
 });
 
 $("#btnNewProfile").addEventListener("click", () => {
-  const name = prompt("Profile name:");
-  if (name && name.trim()) {
-    wsSend({ type: "create_profile", name: name.trim() });
-    wsSend({ type: "switch_profile", name: name.trim() });
-    flash("#configStatus", `Created "${name.trim()}"`);
+  const inp = $("#newProfileInput");
+  const name = (inp.value || "").trim();
+  if (!name) { flash("#configStatus", "Enter a profile name"); inp.focus(); return; }
+  if (state && state.profiles) {
+    if (state.profiles[name]) { flash("#configStatus", "Profile already exists"); return; }
+    state.profiles[name] = JSON.parse(JSON.stringify(state.profiles["default"] || {}));
+    if (!state.profile_names) state.profile_names = Object.keys(state.profiles);
+    if (!state.profile_names.includes(name)) state.profile_names.push(name);
+    state.active_profile = name;
   }
+  wsSend({ type: "create_profile", name });
+  wsSend({ type: "switch_profile", name });
+  flash("#configStatus", `Created "${name}"`);
+  inp.value = "";
+  renderFromState();
 });
 
 $("#btnDelProfile").addEventListener("click", () => {
   const name = $("#profileSelect").value;
   if (name === "default") { flash("#configStatus", "Cannot delete default"); return; }
-  if (confirm(`Delete profile "${name}"?`)) {
-    wsSend({ type: "delete_profile", name });
-    flash("#configStatus", `Deleted "${name}"`);
+  if (state && state.profiles) {
+    delete state.profiles[name];
+    if (state.profile_names) state.profile_names = state.profile_names.filter(n => n !== name);
+    state.active_profile = "default";
   }
+  wsSend({ type: "delete_profile", name });
+  flash("#configStatus", `Deleted "${name}"`);
+  renderFromState();
 });
 
 $("#btnSave").addEventListener("click", () => {
@@ -1267,15 +1282,52 @@ $("#btnSave").addEventListener("click", () => {
 });
 
 $("#btnReset").addEventListener("click", () => {
-  if (confirm("Reset active profile to defaults?")) {
-    wsSend({ type: "reset_profile" });
-    flash("#configStatus", "Reset to defaults");
+  wsSend({ type: "reset_profile" });
+  if (state && state.profiles && state.active_profile) {
+    const defaults = { enabled:false,toggle_key:"RButton",toggle_mode:"hold",fov_radius:320,pull_strength:0.55,humanize_intensity:0.5,tremor_amount:0.3,overshoot_amount:0.2,breathing_amount:0.15,reaction_jitter:0.1,smoothing:0.6,fatigue_level:0,show_box:true,show_skeleton:true,show_fov:true,box_color:"#FF0040",skeleton_color:"#00FF88",fov_color:"#3dd8c5",box_thickness:2,skeleton_thickness:2,fov_opacity:0.25 };
+    state.profiles[state.active_profile] = defaults;
+    renderFromState();
   }
+  flash("#configStatus", "Reset to defaults");
 });
 
 // ---- boot ----
 wireVisuals();
 wsConnect();
+
+// Standalone fallback — render with defaults if no backend
+if (!state) {
+  state = {
+    active_profile: "default",
+    profiles: {
+      "default": {
+        enabled: false,
+        toggle_key: "RButton",
+        toggle_mode: "hold",
+        fov_radius: 320,
+        pull_strength: 0.55,
+        humanize_intensity: 0.5,
+        tremor_amount: 0.3,
+        overshoot_amount: 0.2,
+        breathing_amount: 0.15,
+        reaction_jitter: 0.1,
+        smoothing: 0.6,
+        fatigue_level: 0,
+        show_box: true,
+        show_skeleton: true,
+        show_fov: true,
+        box_color: "#FF0040",
+        skeleton_color: "#00FF88",
+        fov_color: "#3dd8c5",
+        box_thickness: 2,
+        skeleton_thickness: 2,
+        fov_opacity: 0.25
+      }
+    },
+    profile_names: ["default"]
+  };
+  renderFromState();
+}
 
 // Redraw preview on resize or tab switch
 window.addEventListener("resize", drawPreview);
