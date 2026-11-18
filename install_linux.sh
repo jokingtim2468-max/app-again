@@ -82,13 +82,21 @@ cat > "$DESKTOP_FILE" <<EOF
 Type=Application
 Name=$APP_NAME
 Comment=Vision-driven HUD overlay
-Exec=$LAUNCHER
+Exec=$LAUNCHER --show
+Icon=$APP_DIR/assets/nevermiss.png
 Terminal=false
-Categories=Utility;
+Categories=Game;Utility;
 EOF
 chmod 644 "$DESKTOP_FILE"
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
+fi
+
+# 6b. Desktop shortcut on actual Desktop folder.
+if [ -d "$HOME/Desktop" ]; then
+    cp "$DESKTOP_FILE" "$HOME/Desktop/$APP_NAME.desktop"
+    chmod +x "$HOME/Desktop/$APP_NAME.desktop"
+    info "Desktop icon placed on ~/Desktop"
 fi
 
 # 7. Command-line symlink.

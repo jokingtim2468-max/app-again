@@ -25,6 +25,7 @@ PROJECT_MODULES = [
     "splash",
     "updater",
     "nl_logger",
+    "fov_overlay",
 ]
 
 PYQT_HIDDEN = [
