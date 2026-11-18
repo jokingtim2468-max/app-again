@@ -11,28 +11,28 @@
    THEME — edit colors / sizes here
    ============================================================ */
 :root {
-  --bg:          #0c0a12;
-  --panel:       rgba(18, 15, 26, 0.88);
-  --panel-solid: #120f1a;
-  --panel-head:  rgba(22, 18, 32, 0.72);
-  --raised:      #1e1a2a;
-  --raised-hover:#262138;
-  --popup:       #2a2538;
-  --line:        rgba(60, 50, 86, 0.35);
-  --line-solid:  #2a2440;
-  --text:        #e8e3f2;
-  --text-sec:    #b8b0cc;
-  --muted:       #7a7190;
-  --accent:      #c084fc;
-  --accent-soft: rgba(192, 132, 252, 0.12);
-  --accent-ink:  #0f0a1a;
-  --accent-dim:  #9b6dd7;
-  --accent-glow: rgba(192, 132, 252, 0.25);
+  --bg:          #0a0d10;
+  --panel:       rgba(14, 18, 22, 0.90);
+  --panel-solid: #0e1216;
+  --panel-head:  rgba(16, 20, 26, 0.75);
+  --raised:      #161c22;
+  --raised-hover:#1e262e;
+  --popup:       #1c2430;
+  --line:        rgba(50, 64, 78, 0.35);
+  --line-solid:  #222e38;
+  --text:        #e2e6ea;
+  --text-sec:    #a8b2bc;
+  --muted:       #6b7a88;
+  --accent:      #3dd8c5;
+  --accent-soft: rgba(61, 216, 197, 0.10);
+  --accent-ink:  #0a1a18;
+  --accent-dim:  #2bb3a3;
+  --accent-glow: rgba(61, 216, 197, 0.20);
   --green:       #34d399;
   --green-soft:  rgba(52, 211, 153, 0.12);
   --red:         #f87171;
   --red-soft:    rgba(248, 113, 113, 0.12);
-  --thumb:       #f4f0fb;
+  --thumb:       #eef2f4;
   --radius-panel: 16px;
   --radius-ctrl:  8px;
   --radius-sm:    6px;
@@ -57,12 +57,12 @@ body::before {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence baseFrequency='.75' numOctaves='3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   mix-blend-mode: overlay;
 }
-/* Ambient glow behind panel */
+/* Ambient light — just enough to lift the panel off pure black */
 body::after {
   content: ""; position: fixed;
-  width: 500px; height: 500px;
+  width: 600px; height: 400px;
   left: 50%; top: 45%; transform: translate(-50%, -50%);
-  background: radial-gradient(ellipse, rgba(192, 132, 252, 0.06) 0%, transparent 70%);
+  background: radial-gradient(ellipse, rgba(61, 216, 197, 0.025) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -171,6 +171,7 @@ body::after {
   transition: background .15s;
 }
 .row:hover { background: var(--raised-hover); }
+.row:active { transform: scale(.995); }
 .row > span:first-child { font-size: 13px; font-weight: 500; }
 
 /* Section labels — no more ALL-CAPS screaming */
@@ -205,13 +206,13 @@ body::after {
 .keybox {
   min-width: 120px; padding: 7px 14px; text-align: center; cursor: pointer;
   font: 500 13px var(--font-num); color: var(--accent);
-  background: var(--raised); border: 1px solid rgba(192, 132, 252, 0.3);
+  background: var(--raised); border: 1px solid rgba(61, 216, 197, 0.25);
   border-radius: var(--radius-ctrl);
   transition: transform .15s var(--transition-spring), background .15s, border-color .15s, box-shadow .15s;
 }
 .keybox:hover {
   background: var(--raised-hover);
-  border-color: rgba(192, 132, 252, 0.5);
+  border-color: rgba(61, 216, 197, 0.45);
   box-shadow: 0 0 16px var(--accent-glow);
 }
 .keybox:active { transform: scale(.96); }
@@ -290,7 +291,7 @@ input[type=range]::-moz-range-thumb {
   background: var(--accent); color: var(--accent-ink);
   box-shadow: 0 2px 12px var(--accent-glow);
 }
-.btn.primary:hover { box-shadow: 0 4px 20px rgba(192, 132, 252, 0.35); }
+.btn.primary:hover { box-shadow: 0 4px 20px rgba(61, 216, 197, 0.30); }
 .btn.ghost   { background: var(--raised); color: var(--text-sec); border: 1px solid var(--line-solid); }
 .btn.ghost:hover { background: var(--raised-hover); color: var(--text); }
 .btn.sm { padding: 7px 12px; font-size: 12px; flex: 0; min-width: 36px; }
@@ -310,7 +311,7 @@ input[type=range]::-moz-range-thumb {
   transition: border-color .15s, box-shadow .15s;
   cursor: pointer;
 }
-.profile-bar select:hover { border-color: rgba(192, 132, 252, 0.3); }
+.profile-bar select:hover { border-color: rgba(61, 216, 197, 0.3); }
 .profile-bar select:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -339,7 +340,7 @@ input[type=range]::-moz-range-thumb {
 /* ---- Visuals tab ---- */
 .preview-wrap {
   position: relative;
-  background: #08060e;
+  background: #080c10;
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
@@ -407,6 +408,7 @@ input[type=range]::-moz-range-thumb {
 .vis-colors {
   display: grid; gap: 10px; padding: 12px 14px;
   background: var(--raised); border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
 }
 
 /* ---- Config tab specifics ---- */
@@ -522,7 +524,7 @@ input[type=range]::-moz-range-thumb {
       </div>
 
       <div class="vis-toggle-row" id="toggleFovRow">
-        <div class="vis-icon" style="background:#c084fc20;color:#c084fc">◎</div>
+        <div class="vis-icon" style="background:#3dd8c520;color:#3dd8c5">◎</div>
         <div class="vis-info">
           <div class="vis-title">FOV Circle</div>
           <div class="vis-desc">Field of view radius overlay</div>
@@ -554,7 +556,7 @@ input[type=range]::-moz-range-thumb {
       <div class="color-row">
         <label>FOV Color</label>
         <div class="color-swatch-wrap">
-          <input type="color" id="fovColorPicker" value="#c084fc">
+          <input type="color" id="fovColorPicker" value="#3dd8c5">
         </div>
       </div>
     </div>
@@ -923,8 +925,8 @@ function drawSilhouette(ctx, cx, cy, h) {
   // Procedural fallback
   const w = h * 0.45;
   ctx.save();
-  ctx.fillStyle = "#2a2538";
-  ctx.strokeStyle = "#3d3650";
+  ctx.fillStyle = "#1c2630";
+  ctx.strokeStyle = "#2e3e4a";
   ctx.lineWidth = 1.5;
   const headR = w * 0.28;
   const headY = cy - h/2 + headR * 0.4;
@@ -1003,7 +1005,7 @@ function drawPreview() {
   const showFov = prof.show_fov !== undefined ? prof.show_fov : true;
   const boxColor = prof.box_color || "#FF0040";
   const skelColor = prof.skeleton_color || "#00FF88";
-  const fovColor = prof.fov_color || "#c084fc";
+  const fovColor = prof.fov_color || "#3dd8c5";
   const boxThick = prof.box_thickness || 2;
   const skelThick = prof.skeleton_thickness || 2;
   const fovOpacity = prof.fov_opacity !== undefined ? prof.fov_opacity : 0.25;
@@ -1016,7 +1018,7 @@ function drawPreview() {
   ctx.clearRect(0, 0, W, H);
 
   // Grid lines (subtle)
-  ctx.strokeStyle = "#1a1630";
+  ctx.strokeStyle = "#141c24";
   ctx.lineWidth = 1;
   const gridSize = 40 * scale;
   for (let x = 0; x < W; x += gridSize) {
@@ -1053,10 +1055,10 @@ function drawPreview() {
     ctx.stroke();
   }
 
-  // Character figure (image from online, procedural fallback)
+  // Character figure centered in canvas
   const charH = 180 * scale;
-  const charCX = cx + 60 * scale;
-  const charCY = cy + 10 * scale;
+  const charCX = cx;
+  const charCY = cy;
   drawSilhouette(ctx, charCX, charCY, charH);
 
   // Bounding box around character
@@ -1205,12 +1207,12 @@ function renderVisuals(prof) {
   // Colors
   $("#boxColorPicker").value = prof.box_color || "#FF0040";
   $("#skelColorPicker").value = prof.skeleton_color || "#00FF88";
-  $("#fovColorPicker").value = prof.fov_color || "#c084fc";
+  $("#fovColorPicker").value = prof.fov_color || "#3dd8c5";
 
   // Update icon colors to match
   const bc = prof.box_color || "#FF0040";
   const sc = prof.skeleton_color || "#00FF88";
-  const fc = prof.fov_color || "#c084fc";
+  const fc = prof.fov_color || "#3dd8c5";
   $("#toggleBoxRow .vis-icon").style.color = bc;
   $("#toggleBoxRow .vis-icon").style.background = hexToRgba(bc, 0.12);
   $("#toggleSkelRow .vis-icon").style.color = sc;
