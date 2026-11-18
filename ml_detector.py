@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 # ============================================================ paths / model
 ROOT = Path(__file__).resolve().parent
 DEFAULT_MODEL_PATH = ROOT / "models" / "yolov8n.onnx"
-MODEL_URL = "https://github.com/ultralytics/assets/releases/download/v8.2.0/yolov8n.onnx"
+PT_URL = "https://github.com/ultralytics/assets/releases/download/v8.2.0/yolov8n.pt"
 CA_BUNDLE = Path("/root/.ccr/ca-bundle.crt")
 MIN_MODEL_BYTES = 1_000_000  # guards against saving an HTML/"Not Found" body
 
@@ -63,10 +63,8 @@ MIN_BOX_PX = 8               # ignore boxes smaller than this after mapping back
 
 
 # ============================================================ helpers
-def _download(url: str, dest: Path) -> None:
-    """Download url to dest. Uses HTTPS_PROXY from the environment and the
-    proxy CA bundle when present. Writes via a .part file so a failed
-    transfer never leaves a truncated model behind."""
+def _fetch(url: str, dest: Path) -> None:
+    """Download a file. Uses HTTPS_PROXY and the proxy CA bundle when present."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     if CA_BUNDLE.exists():
         ctx = ssl.create_default_context(cafile=str(CA_BUNDLE))
@@ -77,7 +75,7 @@ def _download(url: str, dest: Path) -> None:
     logger.info("Downloading %s → %s", url, dest)
     req = urllib.request.Request(url, headers={"User-Agent": "nevermiss-ml-detector"})
     try:
-        with urllib.request.urlopen(req, context=ctx, timeout=60) as resp, open(tmp, "wb") as f:
+        with urllib.request.urlopen(req, context=ctx, timeout=120) as resp, open(tmp, "wb") as f:
             while True:
                 chunk = resp.read(1 << 16)
                 if not chunk:
@@ -89,7 +87,34 @@ def _download(url: str, dest: Path) -> None:
     finally:
         if tmp.exists():
             tmp.unlink()
-    logger.info("Model downloaded (%.1f MB)", dest.stat().st_size / 1e6)
+    logger.info("Downloaded (%.1f MB)", dest.stat().st_size / 1e6)
+
+
+def _ensure_onnx(onnx_path: Path) -> None:
+    """Get the ONNX model: download .pt and export if needed."""
+    if onnx_path.exists():
+        return
+    onnx_path.parent.mkdir(parents=True, exist_ok=True)
+    pt_path = onnx_path.with_suffix(".pt")
+    if not pt_path.exists():
+        _fetch(PT_URL, pt_path)
+    logger.info("Exporting %s → ONNX …", pt_path.name)
+    try:
+        from ultralytics import YOLO
+        model = YOLO(str(pt_path))
+        model.export(format="onnx", imgsz=INPUT_SIZE, simplify=True)
+        exported = pt_path.with_suffix(".onnx")
+        if exported != onnx_path:
+            exported.rename(onnx_path)
+    except ImportError:
+        raise RuntimeError(
+            "ultralytics is needed for one-time ONNX export — "
+            "run: pip install ultralytics"
+        )
+    finally:
+        if pt_path.exists():
+            pt_path.unlink()
+    logger.info("ONNX model ready (%.1f MB)", onnx_path.stat().st_size / 1e6)
 
 
 def _central_crop(img: np.ndarray, frac: float = REF_CROP_FRAC) -> np.ndarray:
@@ -138,8 +163,7 @@ class MLDetector(BaseDetector):
             raise RuntimeError("onnxruntime is required for MLDetector — pip install onnxruntime")
 
         path = Path(model_path) if model_path else DEFAULT_MODEL_PATH
-        if not path.exists():
-            _download(MODEL_URL, path)
+        _ensure_onnx(path)
 
         self._session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         self._input_name = self._session.get_inputs()[0].name
