@@ -429,7 +429,7 @@ class OverlayWindow(QWidget):
         self._styled_native = False
         self._was_active = False
 
-        self.setWindowTitle("HUD Settings")
+        self.setWindowTitle("NeverLose")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setStyleSheet(_QSS)
 
@@ -450,7 +450,7 @@ class OverlayWindow(QWidget):
         hl.setContentsMargins(14, 0, 8, 0)
         hl.setSpacing(4)
 
-        title = QLabel("HUD Settings")
+        title = QLabel("NeverLose")
         title.setObjectName("title")
         hl.addWidget(title)
         hl.addStretch(1)
@@ -679,7 +679,7 @@ def build_tray(app: "QApplication", overlay: OverlayWindow) -> "QSystemTrayIcon 
         return None
     icon = app.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
     tray = QSystemTrayIcon(icon)
-    tray.setToolTip("HUD Settings")
+    tray.setToolTip("NeverLose")
     menu = QMenu()
     menu.addAction("Show / Hide", overlay.toggle_overlay)
     menu.addSeparator()
@@ -755,7 +755,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     app = QApplication(sys.argv[:1])
-    app.setApplicationName("HUD Settings")
+    app.setApplicationName("NeverLose")
     app.setQuitOnLastWindowClosed(False)  # hiding the overlay must not quit the app
 
     overlay = OverlayWindow(config, QUrl.fromLocalFile(str(MENU_HTML)))

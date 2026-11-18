@@ -195,7 +195,7 @@ async def _main(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="HUD Settings Backend")
+    parser = argparse.ArgumentParser(description="NeverLose Backend")
     parser.add_argument("--no-vision", action="store_true", help="Skip vision capture (UI-only mode)")
     args = parser.parse_args()
 
