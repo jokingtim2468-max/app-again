@@ -29,6 +29,7 @@ from config_manager import ConfigManager
 from vision import VisionEngine
 from input_exec import InputEngine
 from color_detector import ColorDetector
+from ml_detector import MLDetector
 
 # ---------------------------------------------------------------- logging
 logging.basicConfig(
@@ -44,6 +45,17 @@ config = ConfigManager(ROOT / "config.json")
 
 WS_PORT = 8767
 HTTP_PORT = 8765
+
+
+def _build_detector():
+    """MLDetector when its model loads; ColorDetector if it cannot."""
+    ml = MLDetector()
+    try:
+        ml.load()
+        return ml
+    except Exception as e:
+        logger.warning("MLDetector unavailable (%s) — falling back to ColorDetector", e)
+        return ColorDetector()
 
 
 # ============================================================ WebSocket API
@@ -212,7 +224,7 @@ async def _main(args):
 
     # Vision + Input engines
     if not args.no_vision:
-        detector = ColorDetector()
+        detector = _build_detector()
         vision = VisionEngine(config_getter=_active, detector=detector)
         input_eng = InputEngine(vision_engine=vision, config_getter=_active)
         try:
