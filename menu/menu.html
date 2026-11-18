@@ -84,7 +84,8 @@ body::after {
 @supports not (backdrop-filter: blur(1px)) {
   .panel { background: var(--panel-solid); }
 }
-.panel.hidden { display: none; }
+.panel.hidden { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .15s, visibility .15s; }
+.panel { transition: opacity .15s, visibility .15s; }
 @keyframes panelOpen {
   from { opacity: 0; transform: translateY(10px) scale(.97); }
 }
@@ -155,10 +156,10 @@ body::after {
 
 /* ---- tab pages ---- */
 .tab-page {
-  display: none; padding: 12px 14px;
+  display: none; padding: 10px 14px 6px;
   animation: tabFadeIn .2s ease;
 }
-.tab-page.active { display: grid; gap: 10px; }
+.tab-page.active { display: grid; gap: 8px; }
 @keyframes tabFadeIn {
   from { opacity: 0; transform: translateY(4px); }
 }
@@ -476,7 +477,7 @@ input[type=range]::-moz-range-thumb {
       <div class="slider" id="fovSlider"></div>
 
       <!-- Show FOV Toggle (quick access) -->
-      <div class="vis-toggle-row" id="mainFovToggleRow" style="margin:6px 0 10px">
+      <div class="vis-toggle-row" id="mainFovToggleRow" style="margin:2px 0 4px">
         <div class="vis-icon" style="background:#3dd8c520;color:#3dd8c5;width:28px;height:28px;font-size:14px">◎</div>
         <div class="vis-info">
           <div class="vis-title" style="font-size:0.82rem">Show FOV</div>
@@ -494,7 +495,7 @@ input[type=range]::-moz-range-thumb {
     </div>
 
     <!-- Status -->
-    <p class="status" id="mainStatus"></p>
+    <p class="status" id="mainStatus" style="margin:0;min-height:0"></p>
   </div>
 
   <!-- ============ VISUALS TAB ============ -->
@@ -585,7 +586,7 @@ input[type=range]::-moz-range-thumb {
     <div class="slider" id="humanizeSlider"></div>
     <p style="font-size:11px;color:var(--muted);margin:0;line-height:1.4;">Tremor, breathing, overshoot, jitter &amp; fatigue auto-randomize per lock-on.</p>
 
-    <p class="status" id="visStatus"></p>
+    <p class="status" id="visStatus" style="margin:0;min-height:0"></p>
   </div>
 
   <!-- ============ CONFIG TAB ============ -->
@@ -613,15 +614,14 @@ input[type=range]::-moz-range-thumb {
       <button class="btn sm danger" id="btnDelProfile" title="Delete profile">&times;</button>
     </div>
 
-    <!-- Save / Reset -->
+    <!-- Save / Load -->
     <div class="actions">
       <button class="btn primary" id="btnSave">Save</button>
-      <button class="btn ghost" id="btnReset">Reset</button>
+      <button class="btn ghost" id="btnLoad">Load</button>
     </div>
 
-    <p class="status" id="configStatus"></p>
-
-    <div class="shortcut-hint">
+    <p class="status" id="configStatus" style="margin:0;min-height:0"></p>
+    <div class="shortcut-hint" style="padding:2px">
       <kbd>Right Shift</kbd> to toggle panel
     </div>
   </div>
@@ -640,6 +640,7 @@ const $$ = (sel) => document.querySelectorAll(sel);
 let ws = null;
 let state = null;    // full config from backend
 let listening = null;
+let _draggingSlider = null; // slider id currently being dragged — skip re-render
 
 // ---- Sliding tab indicator ----
 function updateTabIndicator() {
@@ -868,6 +869,7 @@ function finishCapture(name) {
 
 // ---- slider factory ----
 function renderSlider(containerId, label, value, min, max, step, unit, onChange) {
+  if (_draggingSlider === containerId) return;
   const container = $(`#${containerId}`);
   container.innerHTML = "";
   container.className = "slider";
@@ -900,9 +902,10 @@ function renderSlider(containerId, label, value, min, max, step, unit, onChange)
     inp.value = Math.round(inp.value / +step) * +step;
     draw(); onChange(+inp.value);
   };
-  inp.addEventListener("pointerdown", (e) => { dragging = true; inp.setPointerCapture(e.pointerId); setFromPointer(e); });
+  inp.addEventListener("pointerdown", (e) => { dragging = true; _draggingSlider = containerId; inp.setPointerCapture(e.pointerId); setFromPointer(e); });
   inp.addEventListener("pointermove", (e) => { if (dragging) setFromPointer(e); });
-  inp.addEventListener("pointerup", (e) => { dragging = false; inp.releasePointerCapture(e.pointerId); });
+  inp.addEventListener("pointerup", (e) => { dragging = false; _draggingSlider = null; inp.releasePointerCapture(e.pointerId); });
+  inp.addEventListener("pointercancel", () => { dragging = false; _draggingSlider = null; });
 
   draw();
 
@@ -1320,14 +1323,9 @@ $("#btnSave").addEventListener("click", () => {
   flash("#configStatus", "Saved");
 });
 
-$("#btnReset").addEventListener("click", () => {
-  wsSend({ type: "reset_profile" });
-  if (state && state.profiles && state.active_profile) {
-    const defaults = { enabled:false,toggle_key:"RButton",toggle_mode:"hold",fov_radius:320,pull_strength:0.55,humanize_intensity:0.5,show_box:true,show_skeleton:true,show_fov:true,box_color:"#FF0040",skeleton_color:"#00FF88",fov_color:"#3dd8c5",box_thickness:2,skeleton_thickness:2,fov_opacity:0.25 };
-    state.profiles[state.active_profile] = defaults;
-    renderFromState();
-  }
-  flash("#configStatus", "Reset to defaults");
+$("#btnLoad").addEventListener("click", () => {
+  wsSend({ type: "get_state" });
+  flash("#configStatus", "Config loaded");
 });
 
 // ---- boot ----
