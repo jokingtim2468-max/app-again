@@ -487,8 +487,7 @@ input[type=range]::-moz-range-thumb {
 
     <!-- Live Preview Canvas -->
     <div class="preview-wrap">
-      <canvas id="previewCanvas3D" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
-      <canvas id="previewCanvas" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+      <canvas id="previewCanvas"></canvas>
       <span class="preview-label">TO-SCALE PREVIEW</span>
     </div>
 
@@ -619,109 +618,6 @@ input[type=range]::-moz-range-thumb {
   </div>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-  }
-}
-</script>
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-const MODEL_URL = 'https://threejs.org/examples/models/gltf/Soldier.glb';
-
-const canvas3D = document.getElementById('previewCanvas3D');
-const wrap = canvas3D.parentElement;
-
-const renderer = new THREE.WebGLRenderer({ canvas: canvas3D, alpha: true, antialias: true });
-renderer.setPixelRatio(window.devicePixelRatio);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-camera.position.set(0, 1.0, 3.2);
-
-// Lighting
-const ambient = new THREE.AmbientLight(0x8070a0, 0.6);
-scene.add(ambient);
-const key = new THREE.DirectionalLight(0xc084fc, 1.4);
-key.position.set(2, 3, 2);
-scene.add(key);
-const fill = new THREE.DirectionalLight(0x34d399, 0.4);
-fill.position.set(-2, 1, -1);
-scene.add(fill);
-const rim = new THREE.DirectionalLight(0xf0e8ff, 0.6);
-rim.position.set(0, 2, -3);
-scene.add(rim);
-
-// Ground grid
-const gridHelper = new THREE.GridHelper(4, 20, 0x1a1630, 0x1a1630);
-gridHelper.position.y = 0;
-scene.add(gridHelper);
-
-let model = null;
-let mixer = null;
-const clock = new THREE.Clock();
-
-const loader = new GLTFLoader();
-loader.load(MODEL_URL, (gltf) => {
-  model = gltf.scene;
-  model.traverse((child) => {
-    if (child.isMesh) {
-      child.material.envMapIntensity = 0.5;
-    }
-  });
-  model.position.set(0, 0, 0);
-  scene.add(model);
-
-  // Play idle animation if available
-  if (gltf.animations.length > 0) {
-    mixer = new THREE.AnimationMixer(model);
-    const idle = gltf.animations.find(a => a.name.toLowerCase().includes('idle')) || gltf.animations[0];
-    mixer.clipAction(idle).play();
-  }
-
-  // Expose ready state
-  window._3dModelReady = true;
-}, undefined, (err) => {
-  console.warn('3D model load failed:', err);
-});
-
-function resize() {
-  const rect = wrap.getBoundingClientRect();
-  renderer.setSize(rect.width, rect.height);
-  camera.aspect = rect.width / rect.height;
-  camera.updateProjectionMatrix();
-}
-
-let autoRotate = 0;
-function animate() {
-  requestAnimationFrame(animate);
-  const delta = clock.getDelta();
-  if (mixer) mixer.update(delta);
-  if (model) {
-    autoRotate += delta * 0.15;
-    model.rotation.y = Math.sin(autoRotate) * 0.3;
-  }
-  renderer.render(scene, camera);
-}
-
-resize();
-animate();
-window.addEventListener('resize', resize);
-
-// Re-resize when visuals tab becomes visible
-const visTab = document.getElementById('tab-visuals');
-new MutationObserver(() => {
-  if (visTab.classList.contains('active')) requestAnimationFrame(resize);
-}).observe(visTab, { attributes: true, attributeFilter: ['class'] });
-</script>
 <script>
 /* ============================================================
    WebSocket Bridge + Menu Logic
@@ -1006,22 +902,35 @@ const SKEL_BONES = [
   ["r_hip","r_knee"],["r_knee","r_ankle"],
 ];
 
-// Character silhouette — simplified hazmat suit
+// Character figure — load image from online, fallback to procedural
+const _charImg = new Image();
+_charImg.crossOrigin = "anonymous";
+_charImg.src = "https://www.onlygfx.com/wp-content/uploads/2017/12/soldier-silhouette-1.png";
+let _charImgReady = false;
+_charImg.onload = () => { _charImgReady = true; drawPreview(); };
+
 function drawSilhouette(ctx, cx, cy, h) {
+  if (_charImgReady) {
+    const aspect = _charImg.naturalWidth / _charImg.naturalHeight;
+    const drawH = h;
+    const drawW = drawH * aspect;
+    ctx.save();
+    ctx.globalAlpha = 0.7;
+    ctx.drawImage(_charImg, cx - drawW/2, cy - drawH/2, drawW, drawH);
+    ctx.restore();
+    return;
+  }
+  // Procedural fallback
   const w = h * 0.45;
   ctx.save();
   ctx.fillStyle = "#2a2538";
   ctx.strokeStyle = "#3d3650";
   ctx.lineWidth = 1.5;
-
-  // Head (rounded rect)
   const headR = w * 0.28;
   const headY = cy - h/2 + headR * 0.4;
   ctx.beginPath();
   ctx.arc(cx, headY + headR * 0.6, headR, 0, Math.PI*2);
   ctx.fill(); ctx.stroke();
-
-  // Torso
   const torsoTop = headY + headR * 1.2;
   const torsoBot = cy + h * 0.04;
   const shoulderW = w * 0.52;
@@ -1033,8 +942,6 @@ function drawSilhouette(ctx, cx, cy, h) {
   ctx.lineTo(cx - waistW, torsoBot);
   ctx.closePath();
   ctx.fill(); ctx.stroke();
-
-  // Arms
   const armW = w * 0.12;
   ctx.beginPath();
   ctx.moveTo(cx - shoulderW, torsoTop);
@@ -1043,7 +950,6 @@ function drawSilhouette(ctx, cx, cy, h) {
   ctx.lineTo(cx - waistW, torsoBot);
   ctx.closePath();
   ctx.fill(); ctx.stroke();
-
   ctx.beginPath();
   ctx.moveTo(cx + shoulderW, torsoTop);
   ctx.lineTo(cx + shoulderW + armW, torsoBot - h*0.06);
@@ -1051,8 +957,6 @@ function drawSilhouette(ctx, cx, cy, h) {
   ctx.lineTo(cx + waistW, torsoBot);
   ctx.closePath();
   ctx.fill(); ctx.stroke();
-
-  // Legs
   const legBot = cy + h/2;
   const legW = w * 0.18;
   const legGap = w * 0.04;
@@ -1063,7 +967,6 @@ function drawSilhouette(ctx, cx, cy, h) {
   ctx.lineTo(cx - waistW - legW*0.3, legBot);
   ctx.closePath();
   ctx.fill(); ctx.stroke();
-
   ctx.beginPath();
   ctx.moveTo(cx + waistW, torsoBot);
   ctx.lineTo(cx + legGap, torsoBot);
@@ -1071,7 +974,6 @@ function drawSilhouette(ctx, cx, cy, h) {
   ctx.lineTo(cx + waistW + legW*0.3, legBot);
   ctx.closePath();
   ctx.fill(); ctx.stroke();
-
   ctx.restore();
 }
 
@@ -1151,13 +1053,11 @@ function drawPreview() {
     ctx.stroke();
   }
 
-  // Character positioning (3D model renders on canvas behind; silhouette as fallback)
+  // Character figure (image from online, procedural fallback)
   const charH = 180 * scale;
   const charCX = cx + 60 * scale;
   const charCY = cy + 10 * scale;
-  if (!window._3dModelReady) {
-    drawSilhouette(ctx, charCX, charCY, charH);
-  }
+  drawSilhouette(ctx, charCX, charCY, charH);
 
   // Bounding box around character
   const boxW = charH * 0.55;
