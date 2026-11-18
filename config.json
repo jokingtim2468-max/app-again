@@ -1,0 +1,19 @@
+{
+  "active_profile": "default",
+  "profiles": {
+    "default": {
+      "toggle_key": "MOUSE 2",
+      "toggle_mode": "hold",
+      "fov_radius": 320,
+      "pull_strength": 0.55,
+      "enabled": false,
+      "humanize_intensity": 0.6,
+      "tremor_amount": 0.4,
+      "overshoot_amount": 0.15,
+      "breathing_amount": 0.3,
+      "reaction_jitter": 0.3,
+      "fatigue_level": 0.0,
+      "smoothing": 0.7
+    }
+  }
+}
