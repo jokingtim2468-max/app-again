@@ -8,14 +8,18 @@ Embeds menu/menu.html via QWebEngineView.
 Usage:
     python overlay_host.py                    # start hidden, hotkey toggles it
     python overlay_host.py --show             # start visible
-    python overlay_host.py --attach "Title"   # dock beside a window whose title contains "Title"
+    python overlay_host.py --attach "Title"   # dock beside a window whose title (or exe name) starts with "Title"
     python overlay_host.py --set-hotkey F8    # store menu_hotkey in the active profile and exit
 
 Hotkey:
     The name comes from config.json -> active profile -> "menu_hotkey" (default "RShift").
-    Windows polls GetAsyncKeyState; Linux polls key state maintained by a pynput listener
-    (needs an X11 session, or XWayland). The poll loop runs at 60 Hz and fires on key-down
-    edges only, so holding the key does not flicker the overlay.
+    Windows reads GetAsyncKeyState; Linux reads a pynput listener (needs X11, or XWayland).
+    Both are polled at 60 Hz and use latched presses, so a quick tap is never missed, and
+    holding the key toggles once.
+
+Attach:
+    --attach or config key "attach_title" docks the overlay beside a target window using
+    app_launcher.py. Linux needs wmctrl and xdotool (X11 only).
 
 Closing:
     Escape, the header close button, or the hotkey again hides the overlay.
@@ -27,9 +31,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-import re
 import signal
-import subprocess
 import sys
 import threading
 import time
@@ -173,26 +175,36 @@ def resolve_hotkey(name: str | None) -> HotkeySpec | None:
 # ---------------------------------------------------------------------------
 
 class _WinKeyState:
-    """Windows: poll GetAsyncKeyState. Works without a window having focus."""
+    """Windows: GetAsyncKeyState works regardless of which window has focus.
+
+    Bit 0 of the return value is set when the key was pressed since the last call,
+    so a quick tap cannot slip between two 60 Hz polls.
+    """
 
     def __init__(self) -> None:
         self._get_state = ctypes.windll.user32.GetAsyncKeyState
 
-    def is_down(self, spec: HotkeySpec) -> bool:
-        return bool(self._get_state(spec.win_vk) & 0x8000)
+    def pressed_since_last(self, spec: HotkeySpec) -> bool:
+        return bool(self._get_state(spec.win_vk) & 0x0001)
 
     def close(self) -> None:
         pass
 
 
 class _PynputKeyState:
-    """Linux: a pynput listener keeps the set of held keys, read at 60 Hz by the poller."""
+    """Linux: a pynput listener queues one event per physical key-down.
+
+    Auto-repeat presses are ignored (the key is already in `_held`), so holding the
+    hotkey toggles once. Queued presses are consumed by the poller, so a tap that is
+    shorter than one poll interval is still seen.
+    """
 
     def __init__(self) -> None:
         from pynput import keyboard  # raises if no X display is available
 
         self._keyboard = keyboard
         self._held: set[str] = set()
+        self._pending: set[str] = set()
         self._lock = threading.Lock()
         self._listener = keyboard.Listener(on_press=self._on_press, on_release=self._on_release)
         self._listener.daemon = True
@@ -207,16 +219,22 @@ class _PynputKeyState:
         return f"vk{getattr(key, 'vk', None)}"
 
     def _on_press(self, key) -> None:
+        tok = self._token(key)
         with self._lock:
-            self._held.add(self._token(key))
+            if tok not in self._held:  # first down only, not auto-repeat
+                self._held.add(tok)
+                self._pending.add(tok)
 
     def _on_release(self, key) -> None:
+        tok = self._token(key)
         with self._lock:
-            self._held.discard(self._token(key))
+            self._held.discard(tok)
 
-    def is_down(self, spec: HotkeySpec) -> bool:
+    def pressed_since_last(self, spec: HotkeySpec) -> bool:
         with self._lock:
-            return any(tok in self._held for tok in spec.linux_tokens)
+            hit = self._pending.intersection(spec.linux_tokens)
+            self._pending.difference_update(hit)
+            return bool(hit)
 
     def close(self) -> None:
         self._listener.stop()
@@ -286,29 +304,20 @@ class HotkeyController:
     # -- poll loop
     def _run(self) -> None:
         interval = 1.0 / self.POLL_HZ
-        prev_toggle = False
-        prev_escape = False
         next_reload = 0.0
 
         while not self._stop.is_set():
             now = time.monotonic()
             if now >= next_reload:
-                new_spec = self._load_spec()
-                if self._spec is None or new_spec.name != self._spec.name:
-                    prev_toggle = False  # avoid a phantom edge when the key changes
-                self._spec = new_spec
+                self._spec = self._load_spec()
                 next_reload = now + self.CONFIG_RELOAD_S
 
             try:
-                down = self._reader.is_down(self._spec)
-                if down and not prev_toggle:
+                if self._reader.pressed_since_last(self._spec):
+                    log.debug("Hotkey %s pressed", self._spec.name)
                     self._signals.toggle.emit()
-                prev_toggle = down
-
-                esc = self._reader.is_down(ESCAPE_SPEC)
-                if esc and not prev_escape:
+                if self._reader.pressed_since_last(ESCAPE_SPEC):
                     self._signals.escape.emit()
-                prev_escape = esc
             except Exception:
                 log.exception("Key poll failed; retrying")
 
@@ -316,73 +325,15 @@ class HotkeyController:
 
 
 # ---------------------------------------------------------------------------
-# Attach: find a target window and dock the overlay beside it
+# Attach: window discovery and tracking come from app_launcher.py
 # ---------------------------------------------------------------------------
 
-class TargetWindowLocator:
-    """Returns (x, y, w, h) of the first visible window whose title contains the fragment."""
-
-    def __init__(self) -> None:
-        self._warned = False
-
-    def find(self, fragment: str) -> tuple[int, int, int, int] | None:
-        if IS_WINDOWS:
-            return self._find_windows(fragment)
-        if IS_LINUX:
-            return self._find_xdotool(fragment)
-        return None
-
-    def _find_windows(self, fragment: str) -> tuple[int, int, int, int] | None:
-        user32 = ctypes.windll.user32
-        needle = fragment.lower()
-        found: list[tuple[int, int, int, int]] = []
-
-        EnumProc = ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
-
-        def _cb(hwnd, _lparam):
-            if not user32.IsWindowVisible(hwnd):
-                return True
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length == 0:
-                return True
-            buf = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, buf, length + 1)
-            if needle in buf.value.lower():
-                rect = ctypes.wintypes.RECT()
-                if user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-                    found.append((rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top))
-                    return False  # stop enumerating
-            return True
-
-        callback = EnumProc(_cb)  # keep a reference alive for the synchronous call
-        user32.EnumWindows(callback, 0)
-        return found[0] if found else None
-
-    def _find_xdotool(self, fragment: str) -> tuple[int, int, int, int] | None:
-        try:
-            out = subprocess.run(
-                ["xdotool", "search", "--onlyvisible", "--name", re.escape(fragment)],
-                capture_output=True, text=True, timeout=1.0,
-            ).stdout.split()
-            if not out:
-                return None
-            geo = subprocess.run(
-                ["xdotool", "getwindowgeometry", "--shell", out[-1]],
-                capture_output=True, text=True, timeout=1.0,
-            ).stdout
-        except FileNotFoundError:
-            if not self._warned:
-                log.error("--attach on Linux needs xdotool (apt install xdotool)")
-                self._warned = True
-            return None
-        except subprocess.TimeoutExpired:
-            return None
-
-        vals = dict(line.split("=", 1) for line in geo.splitlines() if "=" in line)
-        try:
-            return (int(vals["X"]), int(vals["Y"]), int(vals["WIDTH"]), int(vals["HEIGHT"]))
-        except (KeyError, ValueError):
-            return None
+try:
+    from app_launcher import attach_overlay, search_windows
+    _ATTACH_IMPORT_ERROR: Exception | None = None
+except ImportError as exc:  # pragma: no cover - app_launcher.py ships with the repo
+    attach_overlay = search_windows = None  # type: ignore[assignment]
+    _ATTACH_IMPORT_ERROR = exc
 
 
 # ---------------------------------------------------------------------------
@@ -458,7 +409,7 @@ class OverlayWindow(QWidget):
     DOCK_GAP = 8
     FADE_IN_MS = 150
     FADE_OUT_MS = 100
-    ATTACH_POLL_MS = 500
+    ATTACH_POLL_MS = 100
 
     def __init__(self, config: "ConfigManager", menu_url: QUrl) -> None:
         flags = (
@@ -471,10 +422,10 @@ class OverlayWindow(QWidget):
         self._pinned = True          # pinned: stays open when focus moves elsewhere
         self._collapsed = False
         self._hide_pending = False
-        self._attach_title: str | None = None
-        self._attach_warned = False
+        self._attach_query: str | None = None   # title or exe-name prefix, see app_launcher.search_windows
+        self._tracker = None                    # app_launcher.WindowTracker once a target is found
+        self._attach_waiting_logged = False
         self._last_target_rect: tuple[int, int, int, int] | None = None
-        self._locator = TargetWindowLocator()
         self._styled_native = False
         self._was_active = False
 
@@ -654,27 +605,58 @@ class OverlayWindow(QWidget):
             self.setWindowOpacity(0.0)
 
     # ------------------------------------------------------------- attach
-    def attach_to_title(self, fragment: str) -> None:
-        self._attach_title = fragment
+    def attach_to_title(self, query: str) -> bool:
+        """Dock beside the first window whose title or exe name starts with ``query``.
+
+        Keeps looking while no match exists, so the target can be launched later.
+        Returns False only when window tracking is unavailable on this platform.
+        """
+        if search_windows is None:
+            log.error("Attach unavailable: app_launcher.py could not be imported (%s)", _ATTACH_IMPORT_ERROR)
+            return False
+        self._attach_query = query
         self._last_target_rect = None
-        self._attach_warned = False
+        self._attach_waiting_logged = False
         self._sync_attach()
         self._attach_timer.start()
-        log.info("Attaching overlay to window titled %r", fragment)
+        log.info("Attaching overlay to window matching %r", query)
+        return True
+
+    def shutdown(self) -> None:
+        self._attach_timer.stop()
+        if self._tracker is not None:
+            self._tracker.stop()
+            self._tracker = None
 
     def _position_default_if_unattached(self) -> None:
-        if self._attach_title is None or self._last_target_rect is None:
+        if self._attach_query is None or self._last_target_rect is None:
             self._position_default()
 
     def _sync_attach(self) -> None:
-        if self._attach_title is None:
+        if self._attach_query is None:
             return
-        rect = self._locator.find(self._attach_title)
-        if rect is None:
-            if self._last_target_rect is not None:
-                log.info("Attach target %r gone; overlay keeps its last position", self._attach_title)
-                self._last_target_rect = None
+
+        if self._tracker is None:
+            matches = search_windows(self._attach_query)
+            if not matches:
+                if not self._attach_waiting_logged:
+                    log.info("No window matches %r yet; will keep looking", self._attach_query)
+                    self._attach_waiting_logged = True
+                return
+            info = matches[0]
+            self._tracker = attach_overlay(info, poll_hz=30.0)
+            self._attach_waiting_logged = False
+            log.info("Attached to window %r (%s)", info.title, info.exe_name or "unknown exe")
+
+        if not self._tracker.is_alive:
+            log.info("Attach target closed; waiting for a window matching %r", self._attach_query)
+            self._tracker = None
+            self._last_target_rect = None
             return
+
+        rect = self._tracker.rect
+        if not rect or rect[2] <= 0 or rect[3] <= 0:
+            return  # no usable geometry yet
         if rect == self._last_target_rect:
             return  # target has not moved; leave any manual drag alone
         self._last_target_rect = rect
@@ -719,7 +701,7 @@ def build_tray(app: "QApplication", overlay: OverlayWindow) -> "QSystemTrayIcon 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="HUD settings overlay host")
     p.add_argument("--show", action="store_true", help="start visible instead of hidden")
-    p.add_argument("--attach", metavar="TITLE", help="dock beside a window whose title contains TITLE")
+    p.add_argument("--attach", metavar="TITLE", help="dock beside a window whose title or exe name starts with TITLE")
     p.add_argument("--set-hotkey", metavar="NAME", help="store menu_hotkey in the active profile and exit")
     p.add_argument("-v", "--verbose", action="store_true", help="debug logging")
     return p.parse_args(argv)
@@ -789,6 +771,7 @@ def main(argv: list[str] | None = None) -> int:
     hotkeys = HotkeyController(config, signals)
     hotkeys.start()
     app.aboutToQuit.connect(hotkeys.stop)
+    app.aboutToQuit.connect(overlay.shutdown)
 
     tray = build_tray(app, overlay)  # keep a reference alive for the event loop
     sigint_tick = _install_sigint_handler(app)  # keep a reference alive for the event loop
