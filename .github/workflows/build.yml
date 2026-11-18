@@ -29,15 +29,10 @@ jobs:
       - name: Build with PyInstaller
         run: pyinstaller hud_overlay.spec --noconfirm
 
-      - name: Zip build output
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "dist/NeverLose" -DestinationPath "NeverLose-windows.zip"
-
       - uses: actions/upload-artifact@v4
         with:
           name: neverlose-windows
-          path: NeverLose-windows.zip
+          path: dist/NeverLose.exe
           if-no-files-found: error
 
   build-linux:
@@ -67,14 +62,10 @@ jobs:
       - name: Build with PyInstaller
         run: pyinstaller hud_overlay.spec --noconfirm
 
-      - name: Create tarball
-        run: |
-          tar -C dist -czf NeverLose-linux.tar.gz "NeverLose"
-
       - uses: actions/upload-artifact@v4
         with:
           name: neverlose-linux
-          path: NeverLose-linux.tar.gz
+          path: dist/NeverLose
           if-no-files-found: error
 
   create-release:
@@ -97,6 +88,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/windows/NeverLose-windows.zip
-            artifacts/linux/NeverLose-linux.tar.gz
+            artifacts/windows/NeverLose.exe
+            artifacts/linux/NeverLose
           generate_release_notes: true
