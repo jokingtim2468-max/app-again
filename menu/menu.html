@@ -46,6 +46,7 @@
 }
 
 * { box-sizing: border-box; }
+html, body { height: auto; min-height: 0; overflow: hidden; }
 body {
   margin: 0; padding: 8px 0 0;
   background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-ui);
@@ -84,8 +85,7 @@ body::after {
 @supports not (backdrop-filter: blur(1px)) {
   .panel { background: var(--panel-solid); }
 }
-.panel.hidden { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .15s, visibility .15s; }
-.panel { transition: opacity .15s, visibility .15s; }
+.panel.hidden { display: none; }
 @keyframes panelOpen {
   from { opacity: 0; transform: translateY(10px) scale(.97); }
 }
@@ -847,7 +847,11 @@ document.addEventListener("keydown", (e) => {
     const name = e.code === "Escape" ? null : e.code.replace(/^Key|^Digit/, "").toUpperCase();
     finishCapture(name);
   } else if (e.code === "ShiftRight") {
-    $("#panel").classList.toggle("hidden");
+    const panel = $("#panel");
+    panel.classList.toggle("hidden");
+    if (!panel.classList.contains("hidden")) {
+      requestAnimationFrame(() => { updateTabIndicator(); drawPreview(); });
+    }
   }
 });
 document.addEventListener("mousedown", (e) => {
