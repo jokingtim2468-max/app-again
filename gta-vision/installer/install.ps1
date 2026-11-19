@@ -40,8 +40,7 @@ function HasCmd([string]$cmd) {
 Clear-Host
 Write-Host ''
 Write-Host '  ============================================' -ForegroundColor Red
-Write-Host '       AllWins Installer' -ForegroundColor Red
-Write-Host '       GTA San Andreas Aim Assistant' -ForegroundColor DarkRed
+Write-Host '              AllWins Installer               ' -ForegroundColor Red
 Write-Host '  ============================================' -ForegroundColor Red
 Write-Host ''
 
@@ -101,6 +100,12 @@ if (Test-Path "$AppDir\.git") {
     git fetch origin $Branch 2>&1 | ForEach-Object { Log $_ }
     git reset --hard "origin/$Branch" 2>&1 | ForEach-Object { Log $_ }
     Pop-Location
+} elseif (Test-Path $AppDir) {
+    Log 'Removing old non-git directory...' Yellow
+    Remove-Item -Recurse -Force $AppDir
+    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+    Log "Cloning repo (branch $Branch)..."
+    git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
 } else {
     Log "Cloning repo (branch $Branch)..."
     git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
