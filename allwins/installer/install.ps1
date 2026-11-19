@@ -8,7 +8,7 @@ $AppName = 'AllWins'
 $Repo    = 'https://github.com/jokingtim2468-max/app-again.git'
 $Branch  = 'vibe-coded/ecstatic-sagan-kp6l0q'
 $AppDir  = "$env:LOCALAPPDATA\AllWins"
-$SubDir  = 'gta-vision'
+$SubDir  = 'allwins'
 $LogFile = "$AppDir\install.log"
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -107,9 +107,13 @@ if (Test-Path "$AppDir\.git") {
 } elseif (Test-Path $AppDir) {
     Log 'Removing old directory...' Yellow
     cmd /c "rd /s /q `"$AppDir`"" 2>$null
-    Start-Sleep -Milliseconds 500
-    if (Test-Path $AppDir) { Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue }
-    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+    $retry = 0
+    while ((Test-Path $AppDir) -and $retry -lt 10) {
+        Start-Sleep -Milliseconds 300
+        Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue
+        $retry++
+    }
+    if (Test-Path $AppDir) { Fail "Could not remove old install directory: $AppDir" }
     Log "Cloning repo (branch $Branch)..."
     git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
 } else {
@@ -136,7 +140,7 @@ Log 'Dependencies installed' Green
 # ── 5. Icon + shortcuts ───────────────────────────────────────────────────────
 Step 'Step 5/5 - Desktop shortcut + icon'
 
-$iconPath = "$WorkDir\gta-vision\installer\AllWins.ico"
+$iconPath = "$WorkDir\installer\AllWins.ico"
 
 # Try to regenerate icon via Python + Pillow
 $makePy = Join-Path $env:TEMP 'aw_icon.py'
