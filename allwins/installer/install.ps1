@@ -1,12 +1,10 @@
 #Requires -Version 5.1
-param()
+param([string]$AppZipB64Path = '')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'
 
 # ── config ────────────────────────────────────────────────────────────────────
 $AppName = 'AllWins'
-$Repo    = 'https://github.com/jokingtim2468-max/app-again.git'
-$Branch  = 'vibe-coded/ecstatic-sagan-kp6l0q'
 $AppDir  = "$env:LOCALAPPDATA\AllWins"
 $SubDir  = 'allwins'
 $LogFile = "$AppDir\install.log"
@@ -49,7 +47,7 @@ New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
 Log 'Install started' Green
 
 # ── 1. Python ─────────────────────────────────────────────────────────────────
-Step 'Step 1/5 - Python 3.11+'
+Step 'Step 1/4 - Python 3.11+'
 
 $pyPath = ''
 foreach ($cmd in @('python','python3','py')) {
@@ -80,32 +78,22 @@ $pyDir = Split-Path $pyPath
 $pyW   = Join-Path $pyDir 'pythonw.exe'
 if (-not (Test-Path $pyW)) { $pyW = $pyPath }
 
-# ── 2. Git ────────────────────────────────────────────────────────────────────
-Step 'Step 2/5 - Git'
+# ── 2. Extract app files ───────────────────────────────────────────────────────
+Step 'Step 2/4 - Extracting app files'
 
-if (-not (HasCmd 'git')) {
-    Log 'Git not found - installing via winget...' Yellow
-    winget install --id Git.Git --silent --accept-package-agreements --accept-source-agreements
-    $env:PATH = [System.Environment]::GetEnvironmentVariable('PATH','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('PATH','User')
-    if (-not (HasCmd 'git')) { Fail 'Git install failed. Install from https://git-scm.com and re-run.' }
+if (-not $AppZipB64Path -or -not (Test-Path $AppZipB64Path)) {
+    Fail "App zip data not found. Run via the install command, not directly."
 }
-Log "Git: $(git --version)" Green
 
-# ── 3. Clone / update ─────────────────────────────────────────────────────────
-Step 'Step 3/5 - Clone / Update repo'
+Log 'Reading app data...'
+$b64 = [IO.File]::ReadAllText($AppZipB64Path).Trim()
+$zipBytes = [Convert]::FromBase64String($b64)
+$zipTmp = Join-Path $env:TEMP 'AllWins_app.zip'
+[IO.File]::WriteAllBytes($zipTmp, $zipBytes)
 
-$prevEAP = $ErrorActionPreference
-$ErrorActionPreference = 'Continue'
-$env:GIT_TERMINAL_PROMPT = '0'
-$env:GCM_INTERACTIVE = 'never'
-if (Test-Path "$AppDir\.git") {
-    Log 'Existing install found - pulling latest...' Yellow
-    Push-Location $AppDir
-    git fetch origin $Branch 2>&1 | ForEach-Object { Log $_ }
-    git reset --hard "origin/$Branch" 2>&1 | ForEach-Object { Log $_ }
-    Pop-Location
-} elseif (Test-Path $AppDir) {
-    Log 'Removing old directory...' Yellow
+# Clean out old install if present
+if (Test-Path $AppDir) {
+    Log 'Removing old install...' Yellow
     cmd /c "rd /s /q `"$AppDir`"" 2>$null
     $retry = 0
     while ((Test-Path $AppDir) -and $retry -lt 10) {
@@ -113,21 +101,21 @@ if (Test-Path "$AppDir\.git") {
         Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue
         $retry++
     }
-    if (Test-Path $AppDir) { Fail "Could not remove old install directory: $AppDir" }
-    Log "Cloning repo (branch $Branch)..."
-    git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
-} else {
-    Log "Cloning repo (branch $Branch)..."
-    git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
 }
-$ErrorActionPreference = $prevEAP
-Log 'Repo ready' Green
+New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+'' | Set-Content $LogFile -Encoding UTF8
+
+Log 'Extracting files...'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($zipTmp, $AppDir)
+Remove-Item $zipTmp -ErrorAction SilentlyContinue
 
 $WorkDir = "$AppDir\$SubDir"
-if (-not (Test-Path $WorkDir)) { Fail "Expected subfolder '$SubDir' not found after clone." }
+if (-not (Test-Path $WorkDir)) { Fail "Expected subfolder '$SubDir' not found after extraction." }
+Log 'App files extracted' Green
 
-# ── 4. pip install ────────────────────────────────────────────────────────────
-Step 'Step 4/5 - Python dependencies'
+# ── 3. pip install ────────────────────────────────────────────────────────────
+Step 'Step 3/4 - Python dependencies'
 
 Log 'Running pip install...'
 Push-Location $WorkDir
@@ -137,12 +125,11 @@ if ($LASTEXITCODE -ne 0) { Fail "pip install failed. Check $LogFile." }
 Pop-Location
 Log 'Dependencies installed' Green
 
-# ── 5. Icon + shortcuts ───────────────────────────────────────────────────────
-Step 'Step 5/5 - Desktop shortcut + icon'
+# ── 4. Icon + shortcuts ───────────────────────────────────────────────────────
+Step 'Step 4/4 - Desktop shortcut + icon'
 
 $iconPath = "$WorkDir\installer\AllWins.ico"
 
-# Try to regenerate icon via Python + Pillow
 $makePy = Join-Path $env:TEMP 'aw_icon.py'
 $iconScript = 'from PIL import Image,ImageDraw,sys' + "`n"
 $iconScript += 'def mk(o):' + "`n"
@@ -166,23 +153,19 @@ try {
     & $pyPath $makePy $iconPath 2>&1 | Out-Null
     Log 'Icon generated' Green
 } catch {
-    Log 'Icon generation skipped (Pillow not found - using default)' Yellow
+    Log 'Icon generation skipped (Pillow not ready - ok, will show after first launch)' Yellow
 }
 Remove-Item $makePy -ErrorAction SilentlyContinue
 
-# Registry entry for launcher
+# Registry
 New-Item -Path 'HKCU:\Software\AllWins' -Force | Out-Null
 Set-ItemProperty -Path 'HKCU:\Software\AllWins' -Name 'InstallDir' -Value $WorkDir
 
-# Write update_launch.bat
+# Write update_launch.bat (pulls latest from repo for future updates)
 $updateBat = "$AppDir\AllWins_Update_Launch.bat"
 $batLines = @(
     'ECHO OFF',
-    'SET BRANCH=vibe-coded/ecstatic-sagan-kp6l0q',
-    "CD /D `"$AppDir`"",
-    'ECHO [AllWins] Checking for updates...',
-    'git fetch origin %BRANCH% >NUL 2>&1',
-    'git reset --hard origin/%BRANCH% >NUL 2>&1',
+    "CD /D `"$WorkDir`"",
     'ECHO [AllWins] Launching...',
     "START `"`" wscript.exe `"$AppDir\AllWins_Launch.vbs`"",
     'EXIT /B 0'
@@ -205,7 +188,7 @@ $wsh      = New-Object -ComObject WScript.Shell
 $lnk      = $wsh.CreateShortcut($lnkPath)
 $lnk.TargetPath       = $updateBat
 $lnk.WorkingDirectory = $WorkDir
-$lnk.Description      = 'AllWins - GTA SA Aim Assistant'
+$lnk.Description      = 'AllWins Aim Assistant'
 $lnk.WindowStyle      = 7
 if (Test-Path $iconPath) { $lnk.IconLocation = "$iconPath,0" }
 $lnk.Save()
@@ -217,7 +200,7 @@ New-Item -ItemType Directory -Force -Path $smDir | Out-Null
 $sm = $wsh.CreateShortcut("$smDir\AllWins.lnk")
 $sm.TargetPath       = $updateBat
 $sm.WorkingDirectory = $WorkDir
-$sm.Description      = 'AllWins - GTA SA Aim Assistant'
+$sm.Description      = 'AllWins Aim Assistant'
 $sm.WindowStyle      = 7
 if (Test-Path $iconPath) { $sm.IconLocation = "$iconPath,0" }
 $sm.Save()
@@ -226,10 +209,9 @@ Log 'Start Menu shortcut created' Green
 # ── done ──────────────────────────────────────────────────────────────────────
 Write-Host ''
 Write-Host '  ============================================' -ForegroundColor Green
-Write-Host '       AllWins Installed Successfully!' -ForegroundColor Green
-Write-Host '       Desktop shortcut: AllWins.lnk' -ForegroundColor Green
-Write-Host '       Auto-updates on every launch' -ForegroundColor Green
-Write-Host "       Logs: $AppDir\logs\" -ForegroundColor Green
+Write-Host '       AllWins Installed Successfully!        ' -ForegroundColor Green
+Write-Host '       Desktop shortcut: AllWins.lnk          ' -ForegroundColor Green
+Write-Host "       Logs: $LogFile" -ForegroundColor Green
 Write-Host '  ============================================' -ForegroundColor Green
 Write-Host ''
 Log 'Install complete' Green
