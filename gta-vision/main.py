@@ -141,6 +141,10 @@ class BoxOverlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
 
+    def update_fov(self, fov: int):
+        self._fov = fov
+        self.update()
+
     def update_detections(self, detections, fov: int):
         self._detections = detections
         self._fov = fov
@@ -204,6 +208,9 @@ def main():
     _sel_ref: list = []  # DetectionThread appends TargetSelector once created
 
     det_thread = DetectionThread(bridge, menu, _sel_ref)
+
+    # Keep overlay FOV in sync with slider in real time
+    menu._fov_slider.slider.valueChanged.connect(overlay.update_fov)
 
     # Wire signals
     def on_detections(dets):
