@@ -147,7 +147,7 @@ class ControlMenu(QWidget):
 
         # Title bar
         title_row = QHBoxLayout()
-        title_lbl = QLabel("⊕  GTA SA Vision")
+        title_lbl = QLabel("⊕  BestAim")
         title_lbl.setStyleSheet(f"color: {ACCENT}; font-size: 13px; font-weight: bold; font-family: Consolas;")
         close_btn = QPushButton("✕")
         close_btn.setFixedSize(22, 22)
@@ -165,21 +165,47 @@ class ControlMenu(QWidget):
         layout.addWidget(self._status_bar)
 
         # Activation
-        act_lbl = QLabel("ACTIVATION")
+        act_lbl = QLabel("ACTIVATION KEY")
         act_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
         layout.addWidget(act_lbl)
 
+        # Keybind picker row
+        keybind_row = QHBoxLayout()
+        self._keybind_hint = QLabel("PRESS TO REBIND")
+        self._keybind_hint.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
+        self._keybind_pill = QPushButton("RMB")
+        self._keybind_pill.setFixedSize(60, 24)
+        self._keybind_pill.setStyleSheet(
+            f"QPushButton {{ background: rgba(233,69,96,0.15); border: 1px solid rgba(233,69,96,0.35); "
+            f"border-radius: 3px; color: {ACCENT}; font-weight: bold; font-size: 10px; }}"
+            f"QPushButton:hover {{ background: rgba(233,69,96,0.25); }}"
+        )
+        self._keybind_pill.clicked.connect(self._start_rebind)
+        self._bound_key = "RMB"
+        self._listening = False
+        keybind_row.addWidget(self._keybind_hint)
+        keybind_row.addStretch()
+        keybind_row.addWidget(self._keybind_pill)
+        layout.addLayout(keybind_row)
+
+        # Mode hint
+        self._mode_hint = QLabel("Hold key to aim · release to stop")
+        self._mode_hint.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; font-family: Consolas; qproperty-alignment: AlignCenter;")
+        layout.addWidget(self._mode_hint)
+
+        # Hold / Toggle mode buttons
         btn_row = QHBoxLayout()
-        self._toggle_btn = QPushButton("TOGGLE")
-        self._hold_btn   = QPushButton("HOLD")
-        for b in (self._toggle_btn, self._hold_btn):
-            b.setFixedHeight(32)
-            b.setStyleSheet(self._btn_style(False))
-        self._toggle_btn.clicked.connect(self._on_toggle)
-        self._hold_btn.pressed.connect(self._on_hold_press)
-        self._hold_btn.released.connect(self._on_hold_release)
-        btn_row.addWidget(self._toggle_btn)
-        btn_row.addWidget(self._hold_btn)
+        self._hold_mode_btn   = QPushButton("HOLD")
+        self._toggle_mode_btn = QPushButton("TOGGLE")
+        self._hold_mode_btn.setFixedHeight(32)
+        self._toggle_mode_btn.setFixedHeight(32)
+        self._hold_mode_btn.setStyleSheet(self._btn_style(True))
+        self._toggle_mode_btn.setStyleSheet(self._btn_style(False))
+        self._hold_mode_btn.clicked.connect(lambda: self._set_mode("hold"))
+        self._toggle_mode_btn.clicked.connect(lambda: self._set_mode("toggle"))
+        self._mode = "hold"
+        btn_row.addWidget(self._hold_mode_btn)
+        btn_row.addWidget(self._toggle_mode_btn)
         layout.addLayout(btn_row)
 
         self._divider(layout)
@@ -195,20 +221,28 @@ class ControlMenu(QWidget):
         self._divider(layout)
 
         # Target bone
-        bone_lbl = QLabel("TARGET BONE")
-        bone_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
-        layout.addWidget(bone_lbl)
+        aim_lbl = QLabel("AIM MODE")
+        aim_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
+        layout.addWidget(aim_lbl)
 
-        bone_row = QHBoxLayout()
-        self._bone_group = QButtonGroup(self)
-        for text in ("Head", "Chest", "Auto"):
-            rb = QRadioButton(text)
-            rb.setStyleSheet(f"color: {TEXT}; font-size: 11px;")
-            self._bone_group.addButton(rb)
-            bone_row.addWidget(rb)
-            if text == "Head":
+        self._aim_group = QButtonGroup(self)
+        aim_options = [
+            ("Head — Closest", "head", "Locks onto the head of the nearest NPC within FOV"),
+            ("Realistic",      "realistic", "Alternates targets each shot to simulate natural recoil & spread"),
+        ]
+        for label, value, desc in aim_options:
+            rb = QRadioButton(label)
+            rb.setProperty("aimValue", value)
+            rb.setToolTip(desc)
+            rb.setStyleSheet(f"color: {TEXT}; font-size: 12px; font-weight: bold;")
+            self._aim_group.addButton(rb)
+            layout.addWidget(rb)
+            desc_lbl = QLabel(desc)
+            desc_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; padding-left: 20px; font-family: Consolas;")
+            desc_lbl.setWordWrap(True)
+            layout.addWidget(desc_lbl)
+            if value == "head":
                 rb.setChecked(True)
-        layout.addLayout(bone_row)
 
         self._divider(layout)
 
@@ -274,20 +308,44 @@ class ControlMenu(QWidget):
                 f"QPushButton:hover {{ opacity: 0.85; }}")
 
     # ------------------------------------------------------------------ slots
-    def _on_toggle(self):
-        self._toggle_active = not self._toggle_active
-        self._toggle_btn.setStyleSheet(self._btn_style(self._toggle_active))
-        self.activation_changed.emit(self.is_active())
-
-    def _on_hold_press(self):
-        self._hold_active = True
-        self._hold_btn.setStyleSheet(self._btn_style(True))
-        self.activation_changed.emit(True)
-
-    def _on_hold_release(self):
+    def _set_mode(self, mode: str):
+        self._mode = mode
+        self._hold_mode_btn.setStyleSheet(self._btn_style(mode == "hold"))
+        self._toggle_mode_btn.setStyleSheet(self._btn_style(mode == "toggle"))
+        self._mode_hint.setText(
+            "Hold key to aim · release to stop" if mode == "hold"
+            else "Press key to aim · press again to stop"
+        )
+        # Reset active state on mode switch
+        self._toggle_active = False
         self._hold_active = False
-        self._hold_btn.setStyleSheet(self._btn_style(False))
-        self.activation_changed.emit(self.is_active())
+        self.activation_changed.emit(False)
+
+    def _start_rebind(self):
+        """Flash the pill and grab the next key/mouse press."""
+        self._listening = True
+        self._keybind_pill.setText("...")
+        self._keybind_hint.setText("PRESS A KEY OR BUTTON")
+        # Actual key capture is handled by keyPressEvent / mousePressEvent
+
+    def keyPressEvent(self, event):
+        if self._listening:
+            key_name = event.text().upper() or event.key()
+            from PyQt6.QtCore import Qt as _Qt
+            special = {
+                _Qt.Key.Key_Space: "SPACE", _Qt.Key.Key_Control: "CTRL",
+                _Qt.Key.Key_Shift: "SHIFT", _Qt.Key.Key_Alt: "ALT",
+                _Qt.Key.Key_Tab: "TAB", _Qt.Key.Key_Return: "ENTER",
+                _Qt.Key.Key_Escape: "ESC",
+            }
+            name = special.get(event.key(), event.text().upper() or f"KEY{event.key()}")
+            self._bound_key = name
+            self._keybind_pill.setText(name)
+            self._keybind_hint.setText("PRESS TO REBIND")
+            self._listening = False
+            self.add_log(f"[KEY] Bound to {name}")
+        else:
+            super().keyPressEvent(event)
 
     def _on_main_toggle(self):
         self._running = not self._running
@@ -307,8 +365,14 @@ class ControlMenu(QWidget):
         return self._smo_slider.value()
 
     def get_target_bone(self) -> str:
-        btn = self._bone_group.checkedButton()
-        return btn.text().lower() if btn else "head"
+        btn = self._aim_group.checkedButton()
+        return btn.property("aimValue") if btn else "head"
+
+    def get_mode(self) -> str:
+        return self._mode
+
+    def get_bound_key(self) -> str:
+        return self._bound_key
 
     def is_active(self) -> bool:
         return self._toggle_active or self._hold_active
