@@ -34,31 +34,43 @@ pub enum Curve {
 pub struct Look {
     pub gamma: f32,
     pub lift: f32,
+    /// 0 = none; S-curve strength from the Color tab
+    pub contrast: f32,
+    /// per-channel multiplier (warm / cool tone)
+    pub gain: [f32; 3],
 }
 
 impl Look {
-    pub const NONE: Look = Look { gamma: 1.0, lift: 0.0 };
+    pub const NONE: Look = Look { gamma: 1.0, lift: 0.0, contrast: 0.0, gain: [1.0; 3] };
     /// The full boost for a slider value 0..1.
     pub fn boost(strength: f32) -> Look {
         let s = strength.clamp(0.0, 1.0);
-        Look { gamma: 1.0 + 1.2 * s, lift: 0.10 * s }
+        Look { gamma: 1.0 + 1.2 * s, lift: 0.10 * s, ..Look::NONE }
     }
     /// `level` 0 = none, 1 = full boost.
     pub fn blend(strength: f32, level: f32) -> Look {
         let full = Look::boost(strength);
         let l = level.clamp(0.0, 1.0);
-        Look { gamma: 1.0 + (full.gamma - 1.0) * l, lift: full.lift * l }
+        Look { gamma: 1.0 + (full.gamma - 1.0) * l, lift: full.lift * l, ..Look::NONE }
+    }
+
+    /// The brightness boost combined with a Color-tab grade.
+    pub fn with_grade(self, g: &crate::color::Grade) -> Look {
+        Look { gamma: self.gamma * g.gamma, lift: (self.lift + g.lift).min(0.2), contrast: g.contrast, gain: g.gain }
     }
 }
 
 /// Applies a look on top of a baseline table (keeps the user's own calibration).
 #[cfg_attr(not(windows), allow(dead_code))]
-pub fn transform_table(base: &[f32], look: Look) -> Vec<f32> {
+pub fn transform_table(base: &[f32], look: Look, channel: usize) -> Vec<f32> {
     let n = base.len().max(2);
     (0..base.len())
         .map(|i| {
             let x = i as f32 / (n - 1) as f32;
+            let s = x * x * (3.0 - 2.0 * x); // S-curve for contrast
+            let x = x + (s - x) * look.contrast;
             let y = look.lift + (1.0 - look.lift) * x.powf(1.0 / look.gamma);
+            let y = y * look.gain[channel.min(2)];
             let pos = y.clamp(0.0, 1.0) * (n - 1) as f32;
             let (lo, frac) = (pos.floor() as usize, pos.fract());
             let hi = (lo + 1).min(n - 1);
@@ -177,7 +189,7 @@ mod os {
             let Curve::Table { r, g, b } = base else { return Err("wrong baseline type".into()) };
             let mut ramp = [0u16; 768];
             for (c, tab) in [r, g, b].into_iter().enumerate() {
-                for (i, v) in transform_table(tab, look).into_iter().enumerate() {
+                for (i, v) in transform_table(tab, look, c).into_iter().enumerate() {
                     ramp[c * 256 + i] = (v.clamp(0.0, 1.0) * 65535.0).round() as u16;
                 }
             }
@@ -283,8 +295,10 @@ mod os {
 
         pub fn write(&mut self, id: &str, base: &Curve, look: Look) -> Result<(), String> {
             let Curve::X { gamma, brightness } = base else { return Err("wrong baseline type".into()) };
-            let g: Vec<String> = gamma.iter().map(|g| format!("{:.3}", g * look.gamma)).collect();
+            // xrandr has no tables: approximate tone with per-channel gamma (contrast isn't available here).
+            let g: Vec<String> = gamma.iter().zip(look.gain).map(|(g, k)| format!("{:.3}", g * look.gamma * k)).collect();
             let b = (brightness * (1.0 + look.lift * 2.0)).min(2.0);
+            crate::ldebug!("xrandr --output {id} --gamma {} --brightness {b:.3}", g.join(":"));
             let out = Command::new("xrandr")
                 .args(["--output", id, "--gamma", &g.join(":"), "--brightness", &format!("{b:.3}")])
                 .output()
@@ -363,6 +377,10 @@ pub struct BrightStatus {
     pub recording: Option<Recording>,
     pub last_error: String,
     pub supported: bool,
+    /// Color tab is currently applied
+    pub color_on: bool,
+    /// NVIDIA Digital Vibrance available
+    pub vibrance_available: bool,
 }
 
 pub struct Bright {
@@ -372,9 +390,13 @@ pub struct Bright {
     res: Arc<Engine>,
     preview: AtomicBool,
     stop: AtomicBool,
+    vibrance: Mutex<crate::color::Vibrance>,
+    /// What is on screen now: (gamma look, vibrance amount)
+    last_look: Mutex<Option<(Look, f32)>>,
 }
 
 const APPLIED_FLAG: &str = "boost_active.flag";
+const VIBRANCE_FILE: &str = "vibrance_original.json";
 
 impl Bright {
     pub fn new(res: Arc<Engine>) -> Arc<Bright> {
@@ -386,7 +408,7 @@ impl Bright {
             supported: os::Os::SUPPORTED,
             ..Default::default()
         };
-        Arc::new(Bright { os: Mutex::new(os::Os::default()), status: Mutex::new(st), baseline: Mutex::new(baseline), res, preview: AtomicBool::new(false), stop: AtomicBool::new(false) })
+        Arc::new(Bright { os: Mutex::new(os::Os::default()), status: Mutex::new(st), baseline: Mutex::new(baseline), res, preview: AtomicBool::new(false), stop: AtomicBool::new(false), vibrance: Mutex::new(crate::color::Vibrance::new()), last_look: Mutex::new(None) })
     }
 
     pub fn status(&self) -> BrightStatus {
@@ -399,6 +421,11 @@ impl Bright {
 
     /// If a crash left the boost on, put the saved baseline back.
     pub fn recover(&self) {
+        if let Some(saved) = load::<BTreeMap<String, u32>>(VIBRANCE_FILE) {
+            lwarn!("A previous run left saturation changed; restoring it.");
+            self.vibrance.lock().unwrap().restore_from(&saved);
+            let _ = std::fs::remove_file(file(VIBRANCE_FILE));
+        }
         if file(APPLIED_FLAG).exists() {
             lwarn!("A previous run left the brightness boost on; restoring your normal settings.");
             self.restore();
@@ -482,12 +509,16 @@ impl Bright {
             }
         }
         drop(os);
+        self.vibrance.lock().unwrap().restore();
+        let _ = std::fs::remove_file(file(VIBRANCE_FILE));
         self.set_flag(false);
+        *self.last_look.lock().unwrap() = None;
         let mut st = self.status.lock().unwrap();
-        if st.applied {
-            linfo!("Brightness back to normal");
+        if st.applied || st.color_on {
+            linfo!("Brightness and color back to normal");
         }
         st.applied = false;
+        st.color_on = false;
         st.level = 0.0;
     }
 
@@ -517,46 +548,94 @@ impl Bright {
 
         let preview = self.preview.load(Ordering::Relaxed);
         let ready = st.baseline_saved && st.darkest.is_some() && st.brightest.is_some();
-        let active = preview || (cfg.bright_enabled && ready && game);
-        if !active {
-            let was = st.applied;
+        let boost_active = preview || (cfg.bright_enabled && ready && game);
+        // Color follows the same "Turn on" rule as the stretch.
+        let rs = self.res.status();
+        let color_active = cfg.color_preset != crate::color::ColorPreset::Off
+            && match cfg.mode {
+                crate::config::ApplyMode::Auto => rs.game_focused,
+                crate::config::ApplyMode::Running => rs.game_running,
+                crate::config::ApplyMode::Manual => true,
+            };
+        st.vibrance_available = self.vibrance.lock().unwrap().available();
+        if !boost_active && !color_active {
+            let on_screen = self.last_look.lock().unwrap().is_some() || st.applied;
             drop(st);
             *smooth = 0.0;
-            if was {
+            if on_screen {
                 self.restore();
+            }
+            return;
+        }
+        if !st.baseline_saved {
+            // Color needs no calibration: save the normal settings automatically the first time.
+            drop(st);
+            if let Err(e) = self.save_baseline() {
+                lerror!("Could not read the screen's normal settings: {e}");
             }
             return;
         }
         let target = if preview {
             1.0
-        } else {
+        } else if boost_active {
             match (luma, &st.darkest, &st.brightest) {
                 (Some(l), Some(d), Some(b)) => level_for(l, d.luma, b.luma),
                 _ => *smooth,
             }
+        } else {
+            0.0
         };
-        let prev = *smooth;
+        drop(st);
         // Ease toward the target so changes are gradual, not flashes.
         *smooth += (target - *smooth) * if preview { 1.0 } else { 0.3 };
-        let changed = (*smooth - prev).abs() > 0.015 || (!st.applied && *smooth > 0.01) || (target == 0.0 && st.applied && *smooth < 0.01);
-        drop(st);
-        if !changed {
+        let level = if *smooth < 0.01 { 0.0 } else { *smooth };
+        let grade = if color_active { cfg.color_preset.grade(cfg.color_intensity) } else { crate::color::Grade::NONE };
+        let look = Look::blend(cfg.bright_strength, level).with_grade(&grade);
+
+        let prev = *self.last_look.lock().unwrap();
+        let close = |a: &Look, b: &Look| {
+            (a.gamma - b.gamma).abs() < 0.01 && (a.lift - b.lift).abs() < 0.002 && (a.contrast - b.contrast).abs() < 0.005
+                && a.gain.iter().zip(b.gain).all(|(x, y)| (x - y).abs() < 0.003)
+        };
+        let gamma_changed = prev.map(|(l, _)| !close(&l, &look)).unwrap_or(true);
+        let vib_changed = prev.map(|(_, v)| (v - grade.vibrance).abs() > 0.005).unwrap_or(true);
+        if !gamma_changed && !vib_changed {
             return;
         }
-        let level = if *smooth < 0.01 { 0.0 } else { *smooth };
-        let result = if level == 0.0 { self.write_all(Look::NONE) } else { self.write_all(Look::blend(cfg.bright_strength, level)) };
+
+        let mut result = Ok(());
+        if gamma_changed {
+            result = self.write_all(look);
+        }
+        if vib_changed {
+            let ids: Vec<String> = self.res.targets(&cfg).into_iter().map(|m| m.id).collect();
+            let mut v = self.vibrance.lock().unwrap();
+            for id in &ids {
+                v.apply(id, grade.vibrance);
+            }
+            if v.originals().is_empty() {
+                let _ = std::fs::remove_file(file(VIBRANCE_FILE));
+            } else {
+                save(VIBRANCE_FILE, v.originals()); // for crash recovery
+            }
+        }
         let mut st = self.status.lock().unwrap();
         match result {
             Ok(()) => {
+                *self.last_look.lock().unwrap() = Some((look, grade.vibrance));
+                if st.color_on != color_active {
+                    linfo!("Color {}: {} at {:.0}%", if color_active { "on" } else { "off" }, cfg.color_preset.name(), cfg.color_intensity * 100.0);
+                }
                 st.applied = level > 0.0;
+                st.color_on = color_active;
                 st.level = level;
                 st.last_error.clear();
                 drop(st);
-                self.set_flag(level > 0.0);
+                self.set_flag(true);
             }
             Err(e) => {
                 if st.last_error != e {
-                    lerror!("Brightness: {e}");
+                    lerror!("Brightness/color: {e}");
                 }
                 st.last_error = e;
             }
@@ -593,14 +672,14 @@ mod tests {
     #[test]
     fn identity_look_keeps_baseline() {
         let base: Vec<f32> = (0..256).map(|i| (i as f32 / 255.0).powf(1.1)).collect();
-        let out = transform_table(&base, Look::NONE);
+        let out = transform_table(&base, Look::NONE, 0);
         assert!(base.iter().zip(&out).all(|(a, b)| (a - b).abs() < 1e-5));
     }
 
     #[test]
     fn boost_brightens_darks_and_keeps_white() {
         let base: Vec<f32> = (0..256).map(|i| i as f32 / 255.0).collect();
-        let out = transform_table(&base, Look::boost(0.7));
+        let out = transform_table(&base, Look::boost(0.7), 0);
         assert!(out[20] > base[20] + 0.1, "darks get brighter");
         assert!((out[255] - 1.0).abs() < 1e-4, "white stays white");
         assert!(out.windows(2).all(|w| w[1] >= w[0]), "curve stays increasing");

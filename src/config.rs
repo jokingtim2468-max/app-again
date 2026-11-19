@@ -83,6 +83,9 @@ pub struct Config {
     pub measured_dpi: f32,
     /// Best cm per 360 from the aim test (0 = not tested)
     pub best_cm360: f32,
+    /// Color tab
+    pub color_preset: crate::color::ColorPreset,
+    pub color_intensity: f32,
 }
 
 /// One saved setup: which game it is for, plus its resolution and brightness settings.
@@ -98,6 +101,8 @@ pub struct Profile {
     pub mode: ApplyMode,
     pub bright_enabled: bool,
     pub bright_strength: f32,
+    pub color_preset: crate::color::ColorPreset,
+    pub color_intensity: f32,
 }
 
 impl Default for Profile {
@@ -133,6 +138,8 @@ impl Default for Config {
             mouse_dpi: 800,
             measured_dpi: 0.0,
             best_cm360: 0.0,
+            color_preset: crate::color::ColorPreset::Off,
+            color_intensity: 0.5,
         }
     }
 }
@@ -150,6 +157,8 @@ impl Config {
             mode: self.mode,
             bright_enabled: self.bright_enabled,
             bright_strength: self.bright_strength,
+            color_preset: self.color_preset,
+            color_intensity: self.color_intensity,
         }
     }
 
@@ -163,6 +172,8 @@ impl Config {
         self.mode = p.mode;
         self.bright_enabled = p.bright_enabled;
         self.bright_strength = p.bright_strength;
+        self.color_preset = p.color_preset;
+        self.color_intensity = p.color_intensity;
         self.active_profile = p.name.clone();
     }
 

@@ -80,6 +80,7 @@ pub struct App {
 enum Tab {
     Resolution,
     Brightness,
+    Color,
     Sensitivity,
     Settings,
 }
@@ -257,6 +258,7 @@ impl App {
                     Tab::Resolution if !st.applied.is_empty() => (format!("On  {}\u{00d7}{}", self.cfg.width, self.cfg.height), WHITE, Color32::BLACK),
                     Tab::Brightness if bst.applied => (format!("Boost {:.0}%", bst.level * 100.0), WHITE, Color32::BLACK),
                     Tab::Brightness if bst.recording.is_some() => ("Recording".to_string(), WHITE, Color32::BLACK),
+                    Tab::Color if bst.color_on => (format!("{} {:.0}%", self.cfg.color_preset.name(), self.cfg.color_intensity * 100.0), WHITE, Color32::BLACK),
                     _ => ("Off".to_string(), FIELD, MUTED),
                 };
                 ui.label(RichText::new(format!(" {text} ")).monospace().size(13.0).color(fg).background_color(fill));
@@ -591,7 +593,7 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::hover());
         ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0_f32, EDGE));
         let mut x = rect.left();
-        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Sensitivity, "Sensitivity"), (Tab::Settings, "Settings")] {
+        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Color, "Color"), (Tab::Sensitivity, "Sensitivity"), (Tab::Settings, "Settings")] {
             let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(14.0), TEXT);
             let w = galley.size().x + 32.0;
             let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w, rect.height()));
@@ -1241,6 +1243,76 @@ impl App {
     }
 }
 
+
+impl App {
+    fn color_tab(&mut self, ui: &mut egui::Ui, bst: &BrightStatus) {
+        use crate::color::ColorPreset;
+        if !bst.supported {
+            ui.label(RichText::new("Color control isn't available on this system yet.").color(MUTED));
+            return;
+        }
+        let mut changed = false;
+        card(ui, |ui| {
+            ui.label(RichText::new("Look").color(WHITE));
+            let w = (ui.available_width() - 8.0) / 2.0;
+            for row in ColorPreset::ALL.chunks(2) {
+                ui.horizontal(|ui| {
+                    for p in row {
+                        let on = self.cfg.color_preset == *p;
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 50.0), egui::Sense::click());
+                        let fill = if on { WHITE } else if resp.hovered() { HOVER } else { FIELD };
+                        ui.painter().rect_filled(rect, 3.0, fill);
+                        ui.painter().rect_stroke(rect, 3.0, Stroke::new(1.0_f32, if on { WHITE } else { EDGE }));
+                        let (fg, sub) = if on { (Color32::BLACK, Color32::from_gray(0x40)) } else { (TEXT, MUTED) };
+                        let mut name = p.name().to_string();
+                        if *p == ColorPreset::Vivid { name.push_str("  (recommended)"); }
+                        ui.painter().text(rect.left_top() + Vec2::new(10.0, 9.0), egui::Align2::LEFT_TOP, name, egui::FontId::proportional(14.0), fg);
+                        ui.painter().text(rect.left_top() + Vec2::new(10.0, 29.0), egui::Align2::LEFT_TOP, p.blurb(), egui::FontId::proportional(11.0), sub);
+                        if resp.clicked() && !on {
+                            self.cfg.color_preset = *p;
+                            linfo!("Color look: {}", p.name());
+                            changed = true;
+                        }
+                    }
+                });
+            }
+        });
+        card(ui, |ui| {
+            ui.label(RichText::new("Intensity").color(WHITE));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().slider_width = ui.available_width() - 60.0;
+                let mut pct = (self.cfg.color_intensity * 100.0).round();
+                let r = ui.add_enabled(self.cfg.color_preset != ColorPreset::Off, egui::Slider::new(&mut pct, 0.0..=100.0).show_value(false));
+                ui.label(RichText::new(format!("{pct:.0}%")).monospace().size(13.0));
+                if r.changed() {
+                    self.cfg.color_intensity = pct / 100.0;
+                    if let Some(e) = &self.engine {
+                        e.cfg.lock().unwrap().color_intensity = self.cfg.color_intensity;
+                    }
+                }
+                if r.drag_stopped() || r.lost_focus() {
+                    changed = true;
+                }
+            });
+            ui.label(RichText::new("Everything else is automatic. It turns on with the same rule as the stretch (see Turn on in Resolution) and goes back to normal when you leave the game.").size(12.0).color(MUTED));
+        });
+        let status = if bst.vibrance_available {
+            "Saturation: NVIDIA Digital Vibrance, the same setting as NVIDIA Control Panel."
+        } else if cfg!(windows) {
+            "No NVIDIA driver found: you get contrast and tone, but stronger saturation needs an NVIDIA card. (AMD: use Saturation in AMD Software.)"
+        } else {
+            "Saturation needs the NVIDIA driver on Windows; this system gets contrast and tone only."
+        };
+        ui.label(RichText::new(status).size(12.0).color(if bst.vibrance_available { TEXT } else { MUTED }));
+        if !bst.last_error.is_empty() {
+            ui.label(RichText::new(&bst.last_error).size(12.0).color(WHITE));
+        }
+        if changed {
+            self.save();
+        }
+    }
+}
+
 fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).rounding(3.0).inner_margin(12.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1343,7 +1415,7 @@ impl eframe::App for App {
             self.aim_view(ctx);
             return;
         }
-        if matches!(self.tab, Tab::Resolution | Tab::Brightness) {
+        if matches!(self.tab, Tab::Resolution | Tab::Brightness | Tab::Color) {
         egui::TopBottomPanel::bottom("monitors")
             .frame(egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).inner_margin(egui::Margin::symmetric(18.0, 12.0)))
             .show(ctx, |ui| self.monitors(ui, &engine, &st));
@@ -1358,7 +1430,7 @@ impl eframe::App for App {
                     self.update_banner(ui);
                     self.tabs(ui);
                     ui.add_space(6.0);
-                    if matches!(self.tab, Tab::Resolution | Tab::Brightness) {
+                    if matches!(self.tab, Tab::Resolution | Tab::Brightness | Tab::Color) {
                         self.profile_row(ui, &engine);
                         ui.add_space(4.0);
                     }
@@ -1373,6 +1445,7 @@ impl eframe::App for App {
                                 self.brightness(ui, &b, &bst);
                             }
                         }
+                        Tab::Color => self.color_tab(ui, &bst),
                         Tab::Sensitivity => self.sensitivity(ui),
                         Tab::Settings => {
                             if let Some(b) = bright.clone() {

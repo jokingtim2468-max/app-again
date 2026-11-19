@@ -98,3 +98,13 @@ Apply stretched resolution (default 4:3 1440x1080) to chosen monitors, filling t
 - Aim test: rounds at 20/30/40/55 cm, then best ± 5. 8 targets per round, 15-70° yaw and ±18° pitch away. Projection uses 103° hfov. Square targets (no curves). Score = avg time * (1 + 0.25*misses + 0.15*overshoots per target). Raw input comes from egui Event::MouseMoved (WM_INPUT on Windows), falling back to cursor delta with a log warning. The test runs fullscreen with the cursor confined and hidden.
 - Bug found live: targets between the view edge and 80° were neither drawn nor indicated. Fixed by filtering on the screen rect and adding edge triangles for both axes.
 - Xvfb has no WM, so Fullscreen is ignored there (expected).
+
+## v2.4.0 Color tab (2026-11-19)
+- The user's real goal is "everything more vibrant / more colorful", so saturation (vibrance) is the core of every preset. Vivid is marked recommended. The default preset stays Off so nothing changes without a click.
+- Saturation can't be done with gamma ramps (they're per-channel). It uses NVIDIA NVAPI Digital Vibrance via nvapi64.dll nvapi_QueryInterface. IDs: Initialize 0x0150E828, EnumNvidiaDisplayHandle 0x9ABDD40D, GetAssociatedNvidiaDisplayName 0x22A78B05 (confirmed in NVIDIA's own nvapi_interface.h), GetDVCInfo 0x4085DE45 (struct {version=16|0x10000, current, min, max}), SetDVCLevel 0x172409B4 (handle, outputId 0, level). The first four besides the name ID come from the jNizM AHK_NVIDIA_NvAPI wrapper (as used by vibranceGUI). NOT tested on a real NVIDIA card yet. NVIDIA laptop GPUs may lack DVC (per the vibranceGUI README).
+- Vibrance level = original + (max - original) * preset.vibrance * intensity. Originals are saved to brightness/vibrance_original.json for crash recovery.
+- Gamma side: Look got contrast (smoothstep S-curve blend) and per-channel gain (warm/cool). Combined with the brightness boost as one Look (Look::with_grade), so the two never fight. The color baseline is auto-saved (no calibration needed).
+- Presets at 100% (vibrance / contrast / gamma / lift / gain rgb): Natural .30/.06; Vivid .65/.18/1.05; Competitive .80/.10/1.30/.035; Cinematic .25/.28/.95 with gain 1,.96,.88; Warm .15 with gain 1,.94,.80; Cool .15/.06 with gain .88,.95,1. Intensity lerps from identity; tested so that 0% changes nothing.
+- Color follows ApplyMode (Auto = focus, Running = process, Manual = always). Profiles store color_preset and color_intensity.
+- Xvfb's `xrandr --verbose` readback is unreliable: it showed "2.1:inf:inf" and brightness 0.0 after correct writes. The actual commands are now logged at debug level; verified Warm wrote 1:0.94:0.80 and recovery wrote 1:1:1 brightness 1.
+- SIGTERM/kill skips on_exit; next-launch recovery covers it.
