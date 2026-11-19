@@ -17,34 +17,58 @@ class TargetSelector:
     chosen bone, because that is where the aim will actually land.
     """
 
+    def __init__(self):
+        self._realistic_idx: int = 0
+
     def select_best_target(
         self,
         detections: Sequence[Detection],
         screen_center: Tuple[float, float],
         fov_radius: float,
         bone: str = "head",
+        aim_mode: str = "head",
     ) -> Optional[Detection]:
-        """Return the detection whose aim point is nearest ``screen_center`` within ``fov_radius``.
+        """Return the best target within fov_radius of screen_center.
 
-        Returns None when there are no detections, the FOV radius is not positive,
-        or no aim point falls inside the FOV.
+        aim_mode='head'    — always returns the nearest target in FOV.
+        aim_mode='realistic' — cycles through all in-FOV targets per call,
+                               simulating natural shot-to-shot target rotation.
+        Returns None when nothing is in FOV or inputs are invalid.
         """
         self._validate_bone(bone)
         if not detections or fov_radius <= 0:
             return None
 
         cx, cy = float(screen_center[0]), float(screen_center[1])
-        best: Optional[Detection] = None
-        best_distance = math.inf
 
+        # Collect all detections whose aim point falls inside the FOV.
+        in_fov = []
         for det in detections:
             ax, ay = self.get_aim_point(det, bone)
-            distance = math.hypot(ax - cx, ay - cy)
-            if distance <= fov_radius and distance < best_distance:
-                best = det
-                best_distance = distance
+            if math.hypot(ax - cx, ay - cy) <= fov_radius:
+                in_fov.append(det)
 
-        return best
+        if not in_fov:
+            return None
+
+        # Sort by distance so "closest" is deterministic.
+        in_fov.sort(key=lambda d: math.hypot(
+            self.get_aim_point(d, bone)[0] - cx,
+            self.get_aim_point(d, bone)[1] - cy,
+        ))
+
+        if aim_mode == "realistic":
+            # Wrap index to available targets; advance each call.
+            idx = self._realistic_idx % len(in_fov)
+            self._realistic_idx += 1
+            return in_fov[idx]
+
+        # Default: closest target.
+        return in_fov[0]
+
+    def reset_realistic_index(self) -> None:
+        """Reset the realistic-mode rotation counter (call on deactivation)."""
+        self._realistic_idx = 0
 
     def get_aim_point(self, detection: Detection, bone: str = "head") -> Tuple[float, float]:
         """Return the ``(x, y)`` aim point for ``bone``.

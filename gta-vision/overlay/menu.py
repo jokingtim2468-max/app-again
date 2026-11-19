@@ -104,6 +104,7 @@ class ControlMenu(QWidget):
         self._toggle_active = False
         self._setup_window()
         self._build_ui()
+        self._load_config()
 
     # ------------------------------------------------------------------ window
     def _setup_window(self):
@@ -287,6 +288,13 @@ class ControlMenu(QWidget):
 
         outer.addWidget(container)
 
+        # Wire auto-save to every control change
+        self._fov_slider.slider.valueChanged.connect(self._save_config)
+        self._hum_slider.slider.valueChanged.connect(self._save_config)
+        self._smo_slider.slider.valueChanged.connect(self._save_config)
+        for btn in self._aim_group.buttons():
+            btn.toggled.connect(self._save_config)
+
     # ------------------------------------------------------------------ helpers
     def _divider(self, layout):
         line = QFrame()
@@ -307,6 +315,45 @@ class ControlMenu(QWidget):
                 f"border-radius: 5px; font-weight: bold; font-size: 12px; }}"
                 f"QPushButton:hover {{ opacity: 0.85; }}")
 
+    # ------------------------------------------------------------------ config
+    def _load_config(self):
+        try:
+            import sys, os
+            sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+            from config import load as _load
+            cfg = _load()
+            self._fov_slider.slider.setValue(cfg.get("fov", 150))
+            self._hum_slider.slider.setValue(cfg.get("humanization", 50))
+            self._smo_slider.slider.setValue(cfg.get("smoothing", 8))
+            self._set_mode(cfg.get("mode", "hold"))
+            bound = cfg.get("keybind", "RMB")
+            self._bound_key = bound
+            self._keybind_pill.setText(bound)
+            aim = cfg.get("aim_mode", "head")
+            for btn in self._aim_group.buttons():
+                if btn.property("aimValue") == aim:
+                    btn.setChecked(True)
+                    break
+        except Exception as e:
+            self.add_log(f"[WARN] Config load: {e}")
+
+    def _save_config(self, *_):
+        try:
+            import sys, os
+            sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+            from config import save as _save
+            _save({
+                "fov":          self._fov_slider.value(),
+                "humanization": self._hum_slider.value(),
+                "smoothing":    self._smo_slider.value(),
+                "aim_mode":     self.get_target_bone(),
+                "keybind":      self._bound_key,
+                "mode":         self._mode,
+                "auto_start":   True,
+            })
+        except Exception:
+            pass  # non-fatal
+
     # ------------------------------------------------------------------ slots
     def _set_mode(self, mode: str):
         self._mode = mode
@@ -320,6 +367,7 @@ class ControlMenu(QWidget):
         self._toggle_active = False
         self._hold_active = False
         self.activation_changed.emit(False)
+        self._save_config()
 
     def _start_rebind(self):
         """Flash the pill and grab the next key/mouse press."""
@@ -344,6 +392,7 @@ class ControlMenu(QWidget):
             self._keybind_hint.setText("PRESS TO REBIND")
             self._listening = False
             self.add_log(f"[KEY] Bound to {name}")
+            self._save_config()
         else:
             super().keyPressEvent(event)
 
@@ -365,6 +414,11 @@ class ControlMenu(QWidget):
         return self._smo_slider.value()
 
     def get_target_bone(self) -> str:
+        """Return 'head' always — aim point is always the head."""
+        return "head"
+
+    def get_aim_mode(self) -> str:
+        """Return 'head' or 'realistic' based on the selected radio."""
         btn = self._aim_group.checkedButton()
         return btn.property("aimValue") if btn else "head"
 

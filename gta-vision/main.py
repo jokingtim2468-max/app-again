@@ -83,8 +83,12 @@ class DetectionThread(threading.Thread):
                     self.bridge.status_changed.emit("active" if not self.menu.is_active() else "locked")
 
                     if self.menu.is_active():
-                        bone   = self.menu.get_target_bone()
-                        target = sel.select_best_target(detections, screen_center, fov, bone)
+                        bone     = self.menu.get_target_bone()
+                        aim_mode = self.menu.get_aim_mode()
+                        target = sel.select_best_target(
+                            detections, screen_center, fov, bone,
+                            aim_mode=aim_mode,
+                        )
                         if target:
                             ax, ay = sel.get_aim_point(target, bone)
                             dx = ax - screen_center[0]
@@ -228,6 +232,10 @@ def main():
 
     menu.show()
     menu.add_log(f"[INFO] GTA SA Vision ready — {datetime.now().strftime('%H:%M:%S')}")
+
+    # Auto-start detection immediately on launch
+    menu._on_main_toggle()
+    menu.add_log("[INFO] Detection auto-started")
 
     logger.info("Application started")
     ret = app.exec()
