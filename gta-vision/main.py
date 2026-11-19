@@ -147,21 +147,22 @@ class BoxOverlay(QWidget):
         self.update()
 
     def paintEvent(self, _):
-        if not self._detections:
-            return
-
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         cx = self.width()  // 2
         cy = self.height() // 2
 
-        # FOV circle
-        pen = QPen(QColor(255, 255, 255, 60))
-        pen.setWidth(1)
-        painter.setPen(pen)
+        # FOV circle — always visible, purple
+        fov_pen = QPen(QColor(160, 50, 255, 200))
+        fov_pen.setWidth(2)
+        painter.setPen(fov_pen)
         r = self._fov
         painter.drawEllipse(cx - r, cy - r, r * 2, r * 2)
+
+        if not self._detections:
+            painter.end()
+            return
 
         # Boxes
         box_pen = QPen(QColor(231, 76, 60, 220))
