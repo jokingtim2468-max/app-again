@@ -101,8 +101,10 @@ if (Test-Path "$AppDir\.git") {
     git reset --hard "origin/$Branch" 2>&1 | ForEach-Object { Log $_ }
     Pop-Location
 } elseif (Test-Path $AppDir) {
-    Log 'Removing old non-git directory...' Yellow
-    Remove-Item -Recurse -Force $AppDir
+    Log 'Removing old directory...' Yellow
+    cmd /c "rd /s /q `"$AppDir`"" 2>$null
+    Start-Sleep -Milliseconds 500
+    if (Test-Path $AppDir) { Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue }
     New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
     Log "Cloning repo (branch $Branch)..."
     git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
