@@ -94,6 +94,8 @@ Log "Git: $(git --version)" Green
 # ── 3. Clone / update ─────────────────────────────────────────────────────────
 Step 'Step 3/5 - Clone / Update repo'
 
+$prevEAP = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 if (Test-Path "$AppDir\.git") {
     Log 'Existing install found - pulling latest...' Yellow
     Push-Location $AppDir
@@ -112,6 +114,7 @@ if (Test-Path "$AppDir\.git") {
     Log "Cloning repo (branch $Branch)..."
     git clone --depth 1 --branch $Branch $Repo $AppDir 2>&1 | ForEach-Object { Log $_ }
 }
+$ErrorActionPreference = $prevEAP
 Log 'Repo ready' Green
 
 $WorkDir = "$AppDir\$SubDir"
