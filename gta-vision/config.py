@@ -1,6 +1,6 @@
 """
-Persistent config for BestAim.
-Saves/loads JSON at ~/.bestaim_config.json.
+Persistent config for AllWins.
+Saves/loads JSON at ~/.allwins_config.json.
 """
 import json
 import pathlib
@@ -8,7 +8,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-CONFIG_PATH = pathlib.Path.home() / ".bestaim_config.json"
+CONFIG_PATH = pathlib.Path.home() / ".allwins_config.json"
 
 DEFAULTS: dict = {
     "fov":           150,

@@ -1,5 +1,5 @@
 """
-Global key/mouse-button listener for BestAim activation.
+Global key/mouse-button listener for AllWins activation.
 Uses pynput so it captures input even when the game window has focus.
 Falls back gracefully if pynput is not installed.
 """

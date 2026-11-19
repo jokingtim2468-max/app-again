@@ -1,5 +1,5 @@
 """
-GTA SA Vision — main entry point.
+AllWins — main entry point.
 Runs screen capture + detection in a background thread,
 renders boxes in a transparent overlay, and handles aim via mouse.
 """
@@ -22,7 +22,7 @@ from overlay.menu import ControlMenu
 from mouse.logitech_mouse import move
 from mouse.key_listener import ActivationListener
 
-LOG_PATH = "logs/gta_vision.log"
+LOG_PATH = "logs/allwins.log"
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -31,7 +31,7 @@ logging.basicConfig(
         logging.StreamHandler(sys.stdout),
     ],
 )
-logger = logging.getLogger("gta_vision")
+logger = logging.getLogger("allwins")
 
 
 # ─────────────────────────────────────────────── detection bridge
@@ -278,7 +278,7 @@ def main():
         menu.add_log("[WARN] pynput missing — install it: pip install pynput")
 
     menu.show()
-    menu.add_log(f"[INFO] GTA SA Vision ready — {datetime.now().strftime('%H:%M:%S')}")
+    menu.add_log(f"[INFO] AllWins ready — {datetime.now().strftime('%H:%M:%S')}")
 
     # Auto-start detection immediately on launch
     menu._on_main_toggle()

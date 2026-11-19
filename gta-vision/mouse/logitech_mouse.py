@@ -7,7 +7,7 @@ import ctypes
 import logging
 from mouse.humanizer import move_mouse_humanized
 
-logger = logging.getLogger("gta_vision.mouse")
+logger = logging.getLogger("allwins.mouse")
 
 IS_WINDOWS = platform.system() == "Windows"
 

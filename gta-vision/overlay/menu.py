@@ -1,5 +1,5 @@
 """
-GTA SA Vision — standalone control panel (PyQt6).
+AllWins — standalone control panel (PyQt6).
 Completely separate from the game window.
 """
 import sys
@@ -108,7 +108,7 @@ class ControlMenu(QWidget):
 
     # ------------------------------------------------------------------ window
     def _setup_window(self):
-        self.setWindowTitle("GTA SA Vision")
+        self.setWindowTitle("AllWins")
         self.setFixedSize(320, 600)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
@@ -148,7 +148,7 @@ class ControlMenu(QWidget):
 
         # Title bar
         title_row = QHBoxLayout()
-        title_lbl = QLabel("⊕  BestAim")
+        title_lbl = QLabel("⊕  AllWins")
         title_lbl.setStyleSheet(f"color: {ACCENT}; font-size: 13px; font-weight: bold; font-family: Consolas;")
         close_btn = QPushButton("✕")
         close_btn.setFixedSize(22, 22)
@@ -469,5 +469,5 @@ if __name__ == "__main__":
     app.setStyle("Fusion")
     w = ControlMenu()
     w.show()
-    w.add_log("[INFO] GTA SA Vision started")
+    w.add_log("[INFO] AllWins started")
     sys.exit(app.exec())

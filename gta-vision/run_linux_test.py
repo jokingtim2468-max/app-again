@@ -59,7 +59,7 @@ def test_menu_import():
         logger.warning(f"Menu import skipped: {e}")
 
 if __name__ == "__main__":
-    logger.info("GTA SA Vision — Linux test suite")
+    logger.info("AllWins — Linux test suite")
     test_mouse()
     test_detection()
     test_menu_import()
