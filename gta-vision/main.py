@@ -20,6 +20,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QFont
 
 from overlay.menu import ControlMenu
 from mouse.logitech_mouse import move
+from mouse.key_listener import ActivationListener
 
 LOG_PATH = "logs/gta_vision.log"
 logging.basicConfig(
@@ -41,11 +42,12 @@ class DetectionBridge(QObject):
 
 
 class DetectionThread(threading.Thread):
-    def __init__(self, bridge: DetectionBridge, menu: ControlMenu):
+    def __init__(self, bridge: DetectionBridge, menu: ControlMenu, sel_ref: list):
         super().__init__(daemon=True)
         self.bridge = bridge
         self.menu = menu
         self._stop_event = threading.Event()
+        self._sel_ref = sel_ref  # shared list; we append the TargetSelector once created
 
     def run(self):
         try:
@@ -60,6 +62,7 @@ class DetectionThread(threading.Thread):
         cap = ScreenCapture()
         det = CharacterDetector()
         sel = TargetSelector()
+        self._sel_ref.append(sel)   # let key listener call reset_realistic_index()
         sw, sh = cap.get_screen_size()
         screen_center = (sw // 2, sh // 2)
 
@@ -197,7 +200,9 @@ def main():
     overlay = BoxOverlay()
     bridge = DetectionBridge()
 
-    det_thread = DetectionThread(bridge, menu)
+    _sel_ref: list = []  # DetectionThread appends TargetSelector once created
+
+    det_thread = DetectionThread(bridge, menu, _sel_ref)
 
     # Wire signals
     def on_detections(dets):
@@ -229,6 +234,48 @@ def main():
     timer = QTimer()
     timer.timeout.connect(check_running)
     timer.start(500)
+
+    # ── Activation key listener ────────────────────────────────────────
+    # Hooks into OS input so the bound key fires even when the game has focus.
+
+    def _key_press():
+        if not menu.is_running():
+            return
+        if menu.get_mode() == "hold":
+            menu.set_hold_active(True)
+        else:  # toggle
+            currently = menu.is_active()
+            menu.set_toggle_active(not currently)
+            if currently and _sel_ref:
+                _sel_ref[0].reset_realistic_index()
+
+    def _key_release():
+        if menu.get_mode() == "hold":
+            menu.set_hold_active(False)
+            if _sel_ref:
+                _sel_ref[0].reset_realistic_index()
+
+    listener = ActivationListener(on_press=_key_press, on_release=_key_release)
+    listener.set_bound_key(menu.get_bound_key())
+    listener.start()
+
+    # Keep listener in sync when the user rebinds the key
+    _orig_on_main = menu._on_main_toggle
+
+    def _update_listener_key():
+        listener.set_bound_key(menu.get_bound_key())
+
+    # Patch keyPressEvent to also refresh listener after rebind
+    _orig_key_press = menu.keyPressEvent
+
+    def _patched_key_press(event):
+        _orig_key_press(event)
+        listener.set_bound_key(menu.get_bound_key())
+
+    menu.keyPressEvent = _patched_key_press
+
+    if not listener.is_available():
+        menu.add_log("[WARN] pynput missing — install it: pip install pynput")
 
     menu.show()
     menu.add_log(f"[INFO] GTA SA Vision ready — {datetime.now().strftime('%H:%M:%S')}")

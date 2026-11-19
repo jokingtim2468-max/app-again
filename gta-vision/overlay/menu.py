@@ -346,7 +346,7 @@ class ControlMenu(QWidget):
                 "fov":          self._fov_slider.value(),
                 "humanization": self._hum_slider.value(),
                 "smoothing":    self._smo_slider.value(),
-                "aim_mode":     self.get_target_bone(),
+                "aim_mode":     self.get_aim_mode(),   # "head" or "realistic"
                 "keybind":      self._bound_key,
                 "mode":         self._mode,
                 "auto_start":   True,
@@ -414,13 +414,21 @@ class ControlMenu(QWidget):
         return self._smo_slider.value()
 
     def get_target_bone(self) -> str:
-        """Return 'head' always — aim point is always the head."""
+        """Return 'head' — aim point is always the head."""
         return "head"
 
     def get_aim_mode(self) -> str:
         """Return 'head' or 'realistic' based on the selected radio."""
         btn = self._aim_group.checkedButton()
         return btn.property("aimValue") if btn else "head"
+
+    def set_hold_active(self, active: bool) -> None:
+        self._hold_active = active
+        self.activation_changed.emit(active)
+
+    def set_toggle_active(self, active: bool) -> None:
+        self._toggle_active = active
+        self.activation_changed.emit(active)
 
     def get_mode(self) -> str:
         return self._mode
