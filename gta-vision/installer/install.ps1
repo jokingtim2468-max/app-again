@@ -96,6 +96,8 @@ Step 'Step 3/5 - Clone / Update repo'
 
 $prevEAP = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
+$env:GIT_TERMINAL_PROMPT = '0'
+$env:GCM_INTERACTIVE = 'never'
 if (Test-Path "$AppDir\.git") {
     Log 'Existing install found - pulling latest...' Yellow
     Push-Location $AppDir
