@@ -1,0 +1,347 @@
+"""
+GTA SA Vision — standalone control panel (PyQt6).
+Completely separate from the game window.
+"""
+import sys
+from PyQt6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QSlider, QRadioButton, QButtonGroup,
+    QTextEdit, QFrame, QSizePolicy,
+)
+from PyQt6.QtCore import Qt, QPoint, pyqtSignal, QTimer
+from PyQt6.QtGui import QFont, QColor, QPalette, QIcon
+
+DARK_BG   = "#1a1a2e"
+PANEL_BG  = "#16213e"
+ACCENT    = "#e94560"
+TEXT      = "#eaeaea"
+DIM_TEXT  = "#888"
+GREEN     = "#00c853"
+YELLOW    = "#ffd600"
+RED       = "#ff1744"
+BORDER    = "#0f3460"
+
+
+def _style_slider(slider: QSlider):
+    slider.setStyleSheet(f"""
+        QSlider::groove:horizontal {{
+            background: {BORDER}; height: 4px; border-radius: 2px;
+        }}
+        QSlider::handle:horizontal {{
+            background: {ACCENT}; width: 14px; height: 14px;
+            margin: -5px 0; border-radius: 7px;
+        }}
+        QSlider::sub-page:horizontal {{
+            background: {ACCENT}; border-radius: 2px;
+        }}
+    """)
+
+
+class StatusBar(QLabel):
+    def __init__(self):
+        super().__init__("● INACTIVE")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setFont(QFont("Consolas", 11, QFont.Weight.Bold))
+        self.set_inactive()
+
+    def set_active(self):
+        self.setText("● ACTIVE")
+        self.setStyleSheet(f"color: {GREEN}; background: #0d2b1a; "
+                           f"border: 1px solid {GREEN}; border-radius: 4px; padding: 4px;")
+
+    def set_inactive(self):
+        self.setText("● INACTIVE")
+        self.setStyleSheet(f"color: {RED}; background: #2b0d0d; "
+                           f"border: 1px solid {RED}; border-radius: 4px; padding: 4px;")
+
+    def set_locked(self):
+        self.setText("◉ TARGET LOCKED")
+        self.setStyleSheet(f"color: {YELLOW}; background: #2b2200; "
+                           f"border: 1px solid {YELLOW}; border-radius: 4px; padding: 4px;")
+
+
+class SliderRow(QWidget):
+    def __init__(self, label: str, lo: int, hi: int, default: int, suffix: str = ""):
+        super().__init__()
+        self._suffix = suffix
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+
+        header = QHBoxLayout()
+        self._title = QLabel(label)
+        self._title.setStyleSheet(f"color: {DIM_TEXT}; font-size: 10px;")
+        self._value_lbl = QLabel(f"{default}{suffix}")
+        self._value_lbl.setStyleSheet(f"color: {ACCENT}; font-size: 10px; font-weight: bold;")
+        header.addWidget(self._title)
+        header.addStretch()
+        header.addWidget(self._value_lbl)
+        layout.addLayout(header)
+
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(lo, hi)
+        self.slider.setValue(default)
+        self.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        self.slider.setTickInterval(max(1, (hi - lo) // 10))
+        _style_slider(self.slider)
+        self.slider.valueChanged.connect(self._on_change)
+        layout.addWidget(self.slider)
+
+    def _on_change(self, v):
+        self._value_lbl.setText(f"{v}{self._suffix}")
+
+    def value(self) -> int:
+        return self.slider.value()
+
+
+class ControlMenu(QWidget):
+    activation_changed = pyqtSignal(bool)
+
+    def __init__(self):
+        super().__init__()
+        self._drag_pos = QPoint()
+        self._hold_active = False
+        self._toggle_active = False
+        self._setup_window()
+        self._build_ui()
+
+    # ------------------------------------------------------------------ window
+    def _setup_window(self):
+        self.setWindowTitle("GTA SA Vision")
+        self.setFixedSize(320, 600)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint |
+            Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setWindowOpacity(0.93)
+
+    # ------------------------------------------------------------------ drag
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._drag_pos = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, e):
+        if e.buttons() & Qt.MouseButton.LeftButton:
+            self.move(e.globalPosition().toPoint() - self._drag_pos)
+
+    # ------------------------------------------------------------------ UI
+    def _build_ui(self):
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        # Main container
+        container = QFrame()
+        container.setObjectName("container")
+        container.setStyleSheet(f"""
+            QFrame#container {{
+                background: {DARK_BG};
+                border: 1px solid {BORDER};
+                border-radius: 8px;
+            }}
+        """)
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(14, 10, 14, 14)
+        layout.setSpacing(10)
+
+        # Title bar
+        title_row = QHBoxLayout()
+        title_lbl = QLabel("⊕  GTA SA Vision")
+        title_lbl.setStyleSheet(f"color: {ACCENT}; font-size: 13px; font-weight: bold; font-family: Consolas;")
+        close_btn = QPushButton("✕")
+        close_btn.setFixedSize(22, 22)
+        close_btn.setStyleSheet(f"color: {DIM_TEXT}; background: transparent; border: none; font-size: 12px;")
+        close_btn.clicked.connect(self.close)
+        title_row.addWidget(title_lbl)
+        title_row.addStretch()
+        title_row.addWidget(close_btn)
+        layout.addLayout(title_row)
+
+        self._divider(layout)
+
+        # Status
+        self._status_bar = StatusBar()
+        layout.addWidget(self._status_bar)
+
+        # Activation
+        act_lbl = QLabel("ACTIVATION")
+        act_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
+        layout.addWidget(act_lbl)
+
+        btn_row = QHBoxLayout()
+        self._toggle_btn = QPushButton("TOGGLE")
+        self._hold_btn   = QPushButton("HOLD")
+        for b in (self._toggle_btn, self._hold_btn):
+            b.setFixedHeight(32)
+            b.setStyleSheet(self._btn_style(False))
+        self._toggle_btn.clicked.connect(self._on_toggle)
+        self._hold_btn.pressed.connect(self._on_hold_press)
+        self._hold_btn.released.connect(self._on_hold_release)
+        btn_row.addWidget(self._toggle_btn)
+        btn_row.addWidget(self._hold_btn)
+        layout.addLayout(btn_row)
+
+        self._divider(layout)
+
+        # Sliders
+        self._fov_slider  = SliderRow("FOV RADIUS", 10, 300, 150, " px")
+        self._hum_slider  = SliderRow("HUMANIZATION", 0, 100, 50, "%")
+        self._smo_slider  = SliderRow("SMOOTHING", 1, 20, 8, "")
+        layout.addWidget(self._fov_slider)
+        layout.addWidget(self._hum_slider)
+        layout.addWidget(self._smo_slider)
+
+        self._divider(layout)
+
+        # Target bone
+        bone_lbl = QLabel("TARGET BONE")
+        bone_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
+        layout.addWidget(bone_lbl)
+
+        bone_row = QHBoxLayout()
+        self._bone_group = QButtonGroup(self)
+        for text in ("Head", "Chest", "Auto"):
+            rb = QRadioButton(text)
+            rb.setStyleSheet(f"color: {TEXT}; font-size: 11px;")
+            self._bone_group.addButton(rb)
+            bone_row.addWidget(rb)
+            if text == "Head":
+                rb.setChecked(True)
+        layout.addLayout(bone_row)
+
+        self._divider(layout)
+
+        # Detection counter
+        det_row = QHBoxLayout()
+        det_lbl = QLabel("TARGETS DETECTED")
+        det_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 10px;")
+        self._target_count = QLabel("0")
+        self._target_count.setStyleSheet(f"color: {ACCENT}; font-weight: bold; font-size: 14px;")
+        det_row.addWidget(det_lbl)
+        det_row.addStretch()
+        det_row.addWidget(self._target_count)
+        layout.addLayout(det_row)
+
+        self._divider(layout)
+
+        # Log
+        log_lbl = QLabel("LOG")
+        log_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
+        layout.addWidget(log_lbl)
+        self._log = QTextEdit()
+        self._log.setReadOnly(True)
+        self._log.setFixedHeight(80)
+        self._log.setStyleSheet(f"""
+            QTextEdit {{
+                background: {PANEL_BG}; color: {DIM_TEXT};
+                border: 1px solid {BORDER}; border-radius: 4px;
+                font-family: Consolas; font-size: 9px;
+            }}
+        """)
+        layout.addWidget(self._log)
+
+        self._divider(layout)
+
+        # Start/Stop
+        self._main_btn = QPushButton("▶  START")
+        self._main_btn.setFixedHeight(38)
+        self._main_btn.setStyleSheet(self._main_btn_style(False))
+        self._main_btn.clicked.connect(self._on_main_toggle)
+        self._running = False
+        layout.addWidget(self._main_btn)
+
+        outer.addWidget(container)
+
+    # ------------------------------------------------------------------ helpers
+    def _divider(self, layout):
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setStyleSheet(f"color: {BORDER};")
+        layout.addWidget(line)
+
+    def _btn_style(self, active: bool) -> str:
+        bg = ACCENT if active else PANEL_BG
+        col = "#fff" if active else DIM_TEXT
+        return (f"QPushButton {{ background: {bg}; color: {col}; border: 1px solid {BORDER}; "
+                f"border-radius: 4px; font-weight: bold; font-size: 11px; }}"
+                f"QPushButton:hover {{ border-color: {ACCENT}; color: {TEXT}; }}")
+
+    def _main_btn_style(self, running: bool) -> str:
+        bg = RED if running else GREEN
+        return (f"QPushButton {{ background: {bg}; color: #fff; border: none; "
+                f"border-radius: 5px; font-weight: bold; font-size: 12px; }}"
+                f"QPushButton:hover {{ opacity: 0.85; }}")
+
+    # ------------------------------------------------------------------ slots
+    def _on_toggle(self):
+        self._toggle_active = not self._toggle_active
+        self._toggle_btn.setStyleSheet(self._btn_style(self._toggle_active))
+        self.activation_changed.emit(self.is_active())
+
+    def _on_hold_press(self):
+        self._hold_active = True
+        self._hold_btn.setStyleSheet(self._btn_style(True))
+        self.activation_changed.emit(True)
+
+    def _on_hold_release(self):
+        self._hold_active = False
+        self._hold_btn.setStyleSheet(self._btn_style(False))
+        self.activation_changed.emit(self.is_active())
+
+    def _on_main_toggle(self):
+        self._running = not self._running
+        self._main_btn.setText("■  STOP" if self._running else "▶  START")
+        self._main_btn.setStyleSheet(self._main_btn_style(self._running))
+        if not self._running:
+            self.update_status("inactive")
+
+    # ------------------------------------------------------------------ public API
+    def get_fov(self) -> int:
+        return self._fov_slider.value()
+
+    def get_humanization(self) -> float:
+        return self._hum_slider.value() / 100.0
+
+    def get_smoothing(self) -> int:
+        return self._smo_slider.value()
+
+    def get_target_bone(self) -> str:
+        btn = self._bone_group.checkedButton()
+        return btn.text().lower() if btn else "head"
+
+    def is_active(self) -> bool:
+        return self._toggle_active or self._hold_active
+
+    def is_running(self) -> bool:
+        return self._running
+
+    def update_status(self, status: str):
+        {"active": self._status_bar.set_active,
+         "inactive": self._status_bar.set_inactive,
+         "locked": self._status_bar.set_locked}.get(status, self._status_bar.set_inactive)()
+
+    def update_target_count(self, n: int):
+        self._target_count.setText(str(n))
+
+    def add_log(self, msg: str):
+        self._log.append(msg)
+        sb = self._log.verticalScrollBar()
+        sb.setValue(sb.maximum())
+        # Keep max 20 lines
+        doc = self._log.document()
+        while doc.blockCount() > 20:
+            cursor = self._log.textCursor()
+            cursor.movePosition(cursor.MoveOperation.Start)
+            cursor.select(cursor.SelectionType.BlockUnderCursor)
+            cursor.removeSelectedText()
+            cursor.deleteChar()
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    w = ControlMenu()
+    w.show()
+    w.add_log("[INFO] GTA SA Vision started")
+    sys.exit(app.exec())

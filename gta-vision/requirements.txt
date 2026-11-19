@@ -1,0 +1,16 @@
+# Core
+PyQt6>=6.6.0
+opencv-python>=4.9.0
+numpy>=1.26.0
+mss>=9.0.1
+
+# Detection
+ultralytics>=8.2.0        # YOLOv8 — downloads yolov8n.pt on first run
+torch>=2.2.0              # CPU build is fine; GPU optional
+
+# Mouse
+# Windows only (auto-skipped on Linux):
+# logitech-ghub>=0.1.0    # pip install logitech-ghub  (optional GHUB driver)
+
+# Linux testing helpers
+uinput; sys_platform == "linux"   # pip install python-uinput

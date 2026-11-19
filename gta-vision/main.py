@@ -1,0 +1,240 @@
+"""
+GTA SA Vision — main entry point.
+Runs screen capture + detection in a background thread,
+renders boxes in a transparent overlay, and handles aim via mouse.
+"""
+import sys
+import math
+import logging
+import threading
+import time
+from datetime import datetime
+
+import cv2
+import numpy as np
+
+# Qt imports for the box-draw overlay
+from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QObject
+from PyQt6.QtGui import QPainter, QColor, QPen, QFont
+
+from overlay.menu import ControlMenu
+from mouse.logitech_mouse import move
+
+LOG_PATH = "logs/gta_vision.log"
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[
+        logging.FileHandler(LOG_PATH),
+        logging.StreamHandler(sys.stdout),
+    ],
+)
+logger = logging.getLogger("gta_vision")
+
+
+# ─────────────────────────────────────────────── detection bridge
+class DetectionBridge(QObject):
+    detections_updated = pyqtSignal(list)  # list of Detection objects
+    status_changed     = pyqtSignal(str)
+    log_message        = pyqtSignal(str)
+
+
+class DetectionThread(threading.Thread):
+    def __init__(self, bridge: DetectionBridge, menu: ControlMenu):
+        super().__init__(daemon=True)
+        self.bridge = bridge
+        self.menu = menu
+        self._stop_event = threading.Event()
+
+    def run(self):
+        try:
+            from detection.screen_capture import ScreenCapture
+            from detection.detector import CharacterDetector
+            from detection.target_selector import TargetSelector
+        except ImportError as e:
+            self.bridge.log_message.emit(f"[ERROR] Import failed: {e}")
+            logger.error(f"Detection import error: {e}")
+            return
+
+        cap = ScreenCapture()
+        det = CharacterDetector()
+        sel = TargetSelector()
+        sw, sh = cap.get_screen_size()
+        screen_center = (sw // 2, sh // 2)
+
+        self.bridge.log_message.emit("[INFO] Detection thread started")
+        logger.info("Detection thread started")
+
+        while not self._stop_event.is_set():
+            if not self.menu.is_running():
+                time.sleep(0.05)
+                continue
+
+            try:
+                frame = cap.capture()
+                fov   = self.menu.get_fov()
+                detections = det.detect(frame)
+
+                self.bridge.detections_updated.emit(detections)
+
+                n = len(detections)
+                if n > 0:
+                    self.bridge.status_changed.emit("active" if not self.menu.is_active() else "locked")
+
+                    if self.menu.is_active():
+                        bone   = self.menu.get_target_bone()
+                        target = sel.select_best_target(detections, screen_center, fov, bone)
+                        if target:
+                            ax, ay = sel.get_aim_point(target, bone)
+                            dx = ax - screen_center[0]
+                            dy = ay - screen_center[1]
+                            # Only move if delta is non-trivial
+                            dist = math.sqrt(dx**2 + dy**2)
+                            if dist > 2.0:
+                                move(
+                                    dx, dy,
+                                    humanization=self.menu.get_humanization(),
+                                    smoothing=self.menu.get_smoothing(),
+                                )
+                            self.bridge.status_changed.emit("locked")
+                else:
+                    self.bridge.status_changed.emit("inactive")
+
+            except Exception as e:
+                logger.warning(f"Detection loop error: {e}")
+
+            time.sleep(0.016)  # ~60 fps cap
+
+    def stop(self):
+        self._stop_event.set()
+
+
+# ─────────────────────────────────────────────── box overlay window
+class BoxOverlay(QWidget):
+    """
+    Fullscreen transparent overlay that draws bounding boxes.
+    Click-through so the game is still playable.
+    """
+    def __init__(self):
+        super().__init__()
+        self._detections = []
+        self._fov = 150
+        self._setup_window()
+
+    def _setup_window(self):
+        screen = QApplication.primaryScreen().geometry()
+        self.setGeometry(screen)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint |
+            Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.WindowTransparentForInput |
+            Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
+
+    def update_detections(self, detections, fov: int):
+        self._detections = detections
+        self._fov = fov
+        self.update()
+
+    def paintEvent(self, _):
+        if not self._detections:
+            return
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        cx = self.width()  // 2
+        cy = self.height() // 2
+
+        # FOV circle
+        pen = QPen(QColor(255, 255, 255, 60))
+        pen.setWidth(1)
+        painter.setPen(pen)
+        r = self._fov
+        painter.drawEllipse(cx - r, cy - r, r * 2, r * 2)
+
+        # Boxes
+        box_pen = QPen(QColor(231, 76, 60, 220))
+        box_pen.setWidth(2)
+        head_pen = QPen(QColor(0, 229, 255, 220))
+        head_pen.setWidth(3)
+        label_font = QFont("Consolas", 8)
+        painter.setFont(label_font)
+
+        for d in self._detections:
+            painter.setPen(box_pen)
+            painter.drawRect(int(d.x1), int(d.y1),
+                             int(d.width), int(d.height))
+
+            # Label
+            label = f"NPC {d.confidence:.0%}"
+            painter.setPen(QPen(QColor(231, 76, 60, 200)))
+            painter.drawText(int(d.x1) + 2, int(d.y1) - 4, label)
+
+            # Head dot
+            painter.setPen(head_pen)
+            painter.drawEllipse(int(d.head_x) - 3, int(d.head_y) - 3, 6, 6)
+
+        painter.end()
+
+
+# ─────────────────────────────────────────────── entry point
+def main():
+    import os
+    os.makedirs("logs", exist_ok=True)
+
+    app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+
+    menu = ControlMenu()
+    overlay = BoxOverlay()
+    bridge = DetectionBridge()
+
+    det_thread = DetectionThread(bridge, menu)
+
+    # Wire signals
+    def on_detections(dets):
+        overlay.update_detections(dets, menu.get_fov())
+        menu.update_target_count(len(dets))
+
+    bridge.detections_updated.connect(on_detections)
+    bridge.status_changed.connect(menu.update_status)
+    bridge.log_message.connect(menu.add_log)
+
+    def on_activation(active: bool):
+        if not active:
+            menu.update_status("inactive")
+
+    menu.activation_changed.connect(on_activation)
+
+    # Start/stop detection thread on main button
+    _thread_started = [False]
+
+    def check_running():
+        if menu.is_running() and not _thread_started[0]:
+            det_thread.start()
+            _thread_started[0] = True
+            overlay.show()
+            menu.add_log("[INFO] Detection started")
+        elif not menu.is_running():
+            overlay.hide()
+
+    timer = QTimer()
+    timer.timeout.connect(check_running)
+    timer.start(500)
+
+    menu.show()
+    menu.add_log(f"[INFO] GTA SA Vision ready — {datetime.now().strftime('%H:%M:%S')}")
+
+    logger.info("Application started")
+    ret = app.exec()
+    det_thread.stop()
+    logger.info("Application exited")
+    sys.exit(ret)
+
+
+if __name__ == "__main__":
+    main()
