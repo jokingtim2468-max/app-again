@@ -59,9 +59,11 @@ class DetectionThread(threading.Thread):
             logger.error(f"Detection import error: {e}")
             return
 
+        from detection.nametag_filter import NametagFilter
         cap = ScreenCapture()
         det = CharacterDetector()
         sel = TargetSelector()
+        ntf = NametagFilter()
         self._sel_ref.append(sel)   # let key listener call reset_realistic_index()
         sw, sh = cap.get_screen_size()
         screen_center = (sw // 2, sh // 2)
@@ -77,26 +79,33 @@ class DetectionThread(threading.Thread):
             try:
                 frame = cap.capture()
                 fov   = self.menu.get_fov()
-                detections = det.detect(frame)
+                raw   = det.detect(frame)
 
-                self.bridge.detections_updated.emit(detections)
+                # Tag each detection: skip teammates, keep enemies/unknown
+                tagged = []
+                for d in raw:
+                    label = ntf.classify(frame, d)
+                    d.nametag = label          # attach label for overlay coloring
+                    tagged.append(d)
 
-                n = len(detections)
-                if n > 0:
+                enemies = [d for d in tagged if d.nametag != "teammate"]
+
+                self.bridge.detections_updated.emit(tagged)   # overlay shows all (color-coded)
+
+                if enemies:
                     self.bridge.status_changed.emit("active" if not self.menu.is_active() else "locked")
 
                     if self.menu.is_active():
                         bone     = self.menu.get_target_bone()
                         aim_mode = self.menu.get_aim_mode()
                         target = sel.select_best_target(
-                            detections, screen_center, fov, bone,
+                            enemies, screen_center, fov, bone,
                             aim_mode=aim_mode,
                         )
                         if target:
                             ax, ay = sel.get_aim_point(target, bone)
                             dx = ax - screen_center[0]
                             dy = ay - screen_center[1]
-                            # Only move if delta is non-trivial
                             dist = math.sqrt(dx**2 + dy**2)
                             if dist > 2.0:
                                 move(
@@ -168,25 +177,40 @@ class BoxOverlay(QWidget):
             painter.end()
             return
 
-        # Boxes
-        box_pen = QPen(QColor(231, 76, 60, 220))
-        box_pen.setWidth(2)
-        head_pen = QPen(QColor(0, 229, 255, 220))
-        head_pen.setWidth(3)
         label_font = QFont("Consolas", 8)
         painter.setFont(label_font)
 
+        # color palette per tag
+        _colors = {
+            "enemy":    QColor(231, 76,  60,  220),   # red
+            "unknown":  QColor(231, 76,  60,  220),   # red (treat unknown as enemy)
+            "teammate": QColor(50,  120, 255, 160),   # blue (dimmed — shouldn't be aimed at)
+        }
+        _head_colors = {
+            "enemy":    QColor(0,   229, 255, 220),   # teal
+            "unknown":  QColor(0,   229, 255, 220),
+            "teammate": QColor(50,  180, 255, 160),
+        }
+
         for d in self._detections:
+            tag   = getattr(d, 'nametag', 'unknown')
+            col   = _colors.get(tag,      _colors["unknown"])
+            hcol  = _head_colors.get(tag, _head_colors["unknown"])
+
+            box_pen = QPen(col)
+            box_pen.setWidth(2)
             painter.setPen(box_pen)
             painter.drawRect(int(d.x1), int(d.y1),
                              int(d.width), int(d.height))
 
             # Label
-            label = f"NPC {d.confidence:.0%}"
-            painter.setPen(QPen(QColor(231, 76, 60, 200)))
+            label = f"{'TEAM' if tag == 'teammate' else 'NPC'} {d.confidence:.0%}"
+            painter.setPen(QPen(col))
             painter.drawText(int(d.x1) + 2, int(d.y1) - 4, label)
 
             # Head dot
+            head_pen = QPen(hcol)
+            head_pen.setWidth(3)
             painter.setPen(head_pen)
             painter.drawEllipse(int(d.head_x) - 3, int(d.head_y) - 3, 6, 6)
 
