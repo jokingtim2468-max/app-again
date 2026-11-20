@@ -39,16 +39,15 @@ The app checks for updates on start (from the branch it was built from) and show
 
 Each profile keeps its own game, resolution, scaling, mode and brightness settings. Use the **Profile** row (New, Rename, Delete) on the Resolution and Brightness tabs. With *Switch to a game's profile when that game is in focus* on (Settings), Strecher switches automatically.
 
-### Color tab
+### Reshade tab
 
-Pick a look and set **Intensity**; everything else is automatic.
+- **Vivid colors** on/off switch, plus **Intensity**. Everything else is automatic.
+- On NVIDIA cards the extra color comes from NVIDIA Digital Vibrance, the same setting as NVIDIA Control Panel, with a little extra contrast on top. Other cards get the contrast only.
+- It turns on with the same **Turn on** rule as the stretch and goes back to normal when you leave the game.
+- Each profile remembers it.
+- Your original settings are restored on close, after a crash and on uninstall.
 
-- **Looks:** Off, Natural, **Vivid (recommended)**, Competitive (bright shadows, strong color), Cinematic, Warm, Cool.
-- **Saturation:** on NVIDIA cards this is NVIDIA Digital Vibrance, the same setting as NVIDIA Control Panel. Other cards get contrast and tone only (on AMD, use Saturation in AMD Software).
-- **When it's on:** it follows the same **Turn on** rule as the stretch, and goes back to normal when you leave the game.
-- **Profiles:** each profile remembers its own look and intensity.
-- **Combines with Brightness:** they share one color pipeline, so they don't fight.
-- **Safety:** your original vibrance and screen settings are restored when you close Strecher, and on the next launch if it ever crashes.
+(The tab is named Reshade, but it is not the ReShade injection tool: it never touches the game.)
 
 ### Performance tab
 

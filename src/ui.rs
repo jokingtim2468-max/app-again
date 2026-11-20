@@ -273,7 +273,7 @@ impl App {
                     Tab::Resolution if !st.applied.is_empty() => (format!("On  {}\u{00d7}{}", self.cfg.width, self.cfg.height), WHITE, Color32::BLACK),
                     Tab::Brightness if bst.applied => (format!("Boost {:.0}%", bst.level * 100.0), WHITE, Color32::BLACK),
                     Tab::Brightness if bst.recording.is_some() => ("Recording".to_string(), WHITE, Color32::BLACK),
-                    Tab::Color if bst.color_on => (format!("{} {:.0}%", self.cfg.color_preset.name(), self.cfg.color_intensity * 100.0), WHITE, Color32::BLACK),
+                    Tab::Color if bst.color_on => (format!("Vivid {:.0}%", self.cfg.color_intensity * 100.0), WHITE, Color32::BLACK),
                     _ => ("Off".to_string(), FIELD, MUTED),
                 };
                 ui.label(RichText::new(format!(" {text} ")).monospace().size(13.0).color(fg).background_color(fill));
@@ -608,7 +608,7 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::hover());
         ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0_f32, EDGE));
         let mut x = rect.left();
-        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Color, "Color"), (Tab::Performance, "Performance"), (Tab::Config, "Config"), (Tab::Settings, "Settings")] {
+        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Color, "Reshade"), (Tab::Performance, "Performance"), (Tab::Config, "Config"), (Tab::Settings, "Settings")] {
             let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(14.0), TEXT);
             let w = galley.size().x + 22.0;
             let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w, rect.height()));
@@ -1000,29 +1000,16 @@ impl App {
         }
         let mut changed = false;
         card(ui, |ui| {
-            ui.label(RichText::new("Look").color(WHITE));
-            let w = (ui.available_width() - 8.0) / 2.0;
-            for row in ColorPreset::ALL.chunks(2) {
-                ui.horizontal(|ui| {
-                    for p in row {
-                        let on = self.cfg.color_preset == *p;
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 50.0), egui::Sense::click());
-                        let fill = if on { WHITE } else if resp.hovered() { HOVER } else { FIELD };
-                        ui.painter().rect_filled(rect, 3.0, fill);
-                        ui.painter().rect_stroke(rect, 3.0, Stroke::new(1.0_f32, if on { WHITE } else { EDGE }));
-                        let (fg, sub) = if on { (Color32::BLACK, Color32::from_gray(0x40)) } else { (TEXT, MUTED) };
-                        let mut name = p.name().to_string();
-                        if *p == ColorPreset::Vivid { name.push_str("  (recommended)"); }
-                        ui.painter().text(rect.left_top() + Vec2::new(10.0, 9.0), egui::Align2::LEFT_TOP, name, egui::FontId::proportional(14.0), fg);
-                        ui.painter().text(rect.left_top() + Vec2::new(10.0, 29.0), egui::Align2::LEFT_TOP, p.blurb(), egui::FontId::proportional(11.0), sub);
-                        if resp.clicked() && !on {
-                            self.cfg.color_preset = *p;
-                            linfo!("Color look: {}", p.name());
-                            changed = true;
-                        }
-                    }
-                });
-            }
+            ui.horizontal(|ui| {
+                let mut on = self.cfg.color_preset != ColorPreset::Off;
+                if switch(ui, &mut on).changed() {
+                    self.cfg.color_preset = if on { ColorPreset::Vivid } else { ColorPreset::Off };
+                    linfo!("Vivid colors {}", if on { "on" } else { "off" });
+                    changed = true;
+                }
+                ui.label(RichText::new("Vivid colors").color(WHITE));
+            });
+            ui.label(RichText::new("Richer, more colorful picture with a little extra contrast while you play.").size(12.0).color(MUTED));
         });
         card(ui, |ui| {
             ui.label(RichText::new("Intensity").color(WHITE));

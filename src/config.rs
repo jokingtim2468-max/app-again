@@ -190,6 +190,12 @@ impl Config {
 
     /// First run (or a 1.x config): turn the current settings into a "ROB RUN" profile.
     pub fn ensure_profiles(&mut self) {
+        use crate::color::ColorPreset;
+        let only_vivid = |p: ColorPreset| if p == ColorPreset::Off { p } else { ColorPreset::Vivid };
+        self.color_preset = only_vivid(self.color_preset);
+        for p in &mut self.profiles {
+            p.color_preset = only_vivid(p.color_preset);
+        }
         if self.profiles.is_empty() {
             let name = if self.active_profile.is_empty() { "ROB RUN".to_string() } else { self.active_profile.clone() };
             self.profiles.push(self.snapshot(&name));

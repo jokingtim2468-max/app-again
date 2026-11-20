@@ -19,6 +19,7 @@ pub enum ColorPreset {
 }
 
 impl ColorPreset {
+    #[cfg(test)]
     pub const ALL: [ColorPreset; 7] =
         [ColorPreset::Off, ColorPreset::Natural, ColorPreset::Vivid, ColorPreset::Competitive, ColorPreset::Cinematic, ColorPreset::Warm, ColorPreset::Cool];
 
@@ -31,18 +32,6 @@ impl ColorPreset {
             ColorPreset::Cinematic => "Cinematic",
             ColorPreset::Warm => "Warm",
             ColorPreset::Cool => "Cool",
-        }
-    }
-
-    pub fn blurb(self) -> &'static str {
-        match self {
-            ColorPreset::Off => "Your normal colors",
-            ColorPreset::Natural => "A little richer, still true to life",
-            ColorPreset::Vivid => "Punchy color and contrast",
-            ColorPreset::Competitive => "Bright shadows, strong color",
-            ColorPreset::Cinematic => "Deeper contrast with a warm film tone",
-            ColorPreset::Warm => "Softer, warmer whites",
-            ColorPreset::Cool => "Crisp, cooler whites",
         }
     }
 
