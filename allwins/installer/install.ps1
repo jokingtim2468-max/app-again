@@ -1,223 +1,264 @@
 #Requires -Version 5.1
-param([string]$AppZipB64Path = '')
+<#
+.SYNOPSIS
+    AllWins installer logic (template).
+
+.DESCRIPTION
+    This file is the readable source of the installer. Do not hand it to users.
+    build_installer.py injects the zipped app (allwins/src + requirements + icon)
+    at the @@APP_B64@@ marker and writes the self-contained deliverables:
+        allwins/dist/AllWins_Install.ps1   (right-click > Run with PowerShell)
+        allwins/dist/AllWins_Install.cmd   (double-click)
+
+    For local testing without building, pass -AppZip <path-to-app.zip>.
+
+.PARAMETER Quiet
+    No prompts. Use -AutoStart / -NoLaunch to pick the answers.
+.PARAMETER AutoStart
+    Start AllWins when Windows starts (adds a Startup-folder shortcut).
+.PARAMETER NoLaunch
+    Do not launch AllWins when the install finishes.
+.PARAMETER AppZip
+    Development only: install from this zip instead of the embedded data.
+#>
+param(
+    [switch]$Quiet,
+    [switch]$AutoStart,
+    [switch]$NoLaunch,
+    [string]$AppZip = ''
+)
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'
 
-# ── config ────────────────────────────────────────────────────────────────────
-$AppName = 'AllWins'
-$AppDir  = "$env:LOCALAPPDATA\AllWins"
-$SubDir  = 'allwins'
-$LogFile = "$AppDir\install.log"
+# --- config ------------------------------------------------------------------
+$AppName  = 'AllWins'
+$AppDir   = Join-Path $env:LOCALAPPDATA 'AllWins'
+$WorkDir  = Join-Path $AppDir 'allwins'           # zip root folder
+$LogFile  = Join-Path $AppDir 'install.log'
+$KeepDirs = @('models', 'training_data', 'logs') # user data kept on reinstall
+$MinPy    = [version]'3.10'
 
-# ── helpers ───────────────────────────────────────────────────────────────────
-function Log([string]$msg, [string]$col = 'Cyan') {
+# --- helpers -----------------------------------------------------------------
+function Log([string]$Msg, [string]$Color = 'Gray') {
     $ts = Get-Date -Format 'HH:mm:ss'
-    Write-Host "  [$ts] $msg" -ForegroundColor $col
-    try { Add-Content -Path $LogFile -Value "[$ts] $msg" -Encoding UTF8 } catch {}
+    Write-Host "  $Msg" -ForegroundColor $Color
+    try { Add-Content -LiteralPath $LogFile -Value "[$ts] $Msg" -Encoding UTF8 } catch {}
 }
 
-function Step([string]$title) {
+function Step([int]$N, [string]$Title) {
     Write-Host ''
-    Write-Host ' ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' -ForegroundColor DarkCyan
-    Write-Host "  $title" -ForegroundColor White
-    Write-Host ' ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' -ForegroundColor DarkCyan
+    Write-Host "  [$N/5] $Title" -ForegroundColor White
+    Write-Host '  ------------------------------------------------' -ForegroundColor DarkGray
+    try { Add-Content -LiteralPath $LogFile -Value "== [$N/5] $Title" -Encoding UTF8 } catch {}
 }
 
-function Fail([string]$msg) {
-    Write-Host "`n  [FAIL] $msg" -ForegroundColor Red
-    Write-Host "  Log: $LogFile" -ForegroundColor Yellow
-    Read-Host '  Press Enter to exit'
+function Fail([string]$Msg) {
+    Write-Host ''
+    Write-Host "  [FAILED] $Msg" -ForegroundColor Red
+    Write-Host "  Log file: $LogFile" -ForegroundColor Yellow
+    try { Add-Content -LiteralPath $LogFile -Value "FAILED: $Msg" -Encoding UTF8 } catch {}
+    if (-not $Quiet) { [void](Read-Host '  Press Enter to close') }
     exit 1
 }
 
-function HasCmd([string]$cmd) {
-    return [bool](Get-Command $cmd -ErrorAction SilentlyContinue)
+function Ask([string]$Question, [bool]$Default) {
+    if ($Quiet) { return $Default }
+    $hint = if ($Default) { '[Y/n]' } else { '[y/N]' }
+    $a = Read-Host "  $Question $hint"
+    if ([string]::IsNullOrWhiteSpace($a)) { return $Default }
+    return ($a -match '^[Yy]')
 }
 
-# ── banner ────────────────────────────────────────────────────────────────────
-Clear-Host
-Write-Host ''
-Write-Host '  ============================================' -ForegroundColor Red
-Write-Host '              AllWins Installer               ' -ForegroundColor Red
-Write-Host '  ============================================' -ForegroundColor Red
-Write-Host ''
+# Run a native exe without PowerShell 5.1 turning stderr lines into
+# terminating errors. Output goes to the log; returns the exit code.
+function Invoke-Native([string]$Exe, [string[]]$ArgList, [switch]$Echo) {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Exe @ArgList 2>&1 | ForEach-Object {
+            $line = "$_"
+            try { Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8 } catch {}
+            if ($Echo -and $line.Trim()) { Write-Host "      $line" -ForegroundColor DarkGray }
+        }
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
 
-New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
-'' | Set-Content $LogFile -Encoding UTF8
-Log 'Install started' Green
-
-# ── 1. Python ─────────────────────────────────────────────────────────────────
-Step 'Step 1/4 - Python 3.11+'
-
-$pyPath = ''
-foreach ($cmd in @('python','python3','py')) {
-    if (HasCmd $cmd) {
-        $ver = (& $cmd --version 2>&1) -replace '[^0-9\.]',''
-        $parts = $ver -split '\.'
-        if ($parts.Count -ge 2 -and [int]$parts[0] -ge 3 -and [int]$parts[1] -ge 10) {
-            $pyPath = (Get-Command $cmd).Source
-            Log "Found Python $ver at $pyPath" Green
-            break
+# Returns @{ Exe = full path; Version = [version] } for a working Python, or $null.
+function Find-Python {
+    $probe = 'import sys; print(sys.executable); print("%d.%d" % sys.version_info[:2])'
+    $candidates = @()
+    foreach ($c in @('py', 'python', 'python3')) {
+        $cmd = Get-Command $c -ErrorAction SilentlyContinue
+        if ($cmd) { $candidates += , @($cmd.Source, $(if ($c -eq 'py') { '-3' } else { $null })) }
+    }
+    # winget/python.org per-user installs that are not on PATH yet
+    $roots = @("$env:LOCALAPPDATA\Programs\Python", "$env:ProgramFiles\Python*")
+    foreach ($r in $roots) {
+        Get-ChildItem -Path $r -Filter 'python.exe' -Recurse -Depth 1 -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | ForEach-Object { $candidates += , @($_.FullName, $null) }
+    }
+    foreach ($cand in $candidates) {
+        $exe, $pre = $cand
+        $argList = @()
+        if ($pre) { $argList += $pre }
+        $argList += @('-c', $probe)
+        try {
+            $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            $out = & $exe @argList 2>$null
+            $ErrorActionPreference = $old
+        } catch { continue }
+        if ($LASTEXITCODE -ne 0 -or -not $out -or $out.Count -lt 2) { continue }  # Store stub etc.
+        $ver = [version]$out[1].Trim()
+        if ($ver -ge $MinPy -and (Test-Path -LiteralPath $out[0].Trim())) {
+            return @{ Exe = $out[0].Trim(); Version = $ver }
         }
     }
+    return $null
 }
 
-if (-not $pyPath) {
-    Log 'Python 3.11+ not found - installing via winget...' Yellow
-    if (-not (HasCmd 'winget')) {
-        Fail 'winget not available. Install Python 3.11+ from https://python.org and re-run.'
+function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [string]$WorkingDir, [string]$Icon) {
+    $wsh = New-Object -ComObject WScript.Shell
+    $lnk = $wsh.CreateShortcut($Path)
+    $lnk.TargetPath       = $Target
+    $lnk.Arguments        = $Arguments
+    $lnk.WorkingDirectory = $WorkingDir
+    $lnk.Description      = 'AllWins'
+    if ($Icon -and (Test-Path -LiteralPath $Icon)) { $lnk.IconLocation = "$Icon,0" }
+    $lnk.Save()
+}
+
+# --- main --------------------------------------------------------------------
+function Install-AllWins([string]$B64) {
+    Clear-Host
+    Write-Host ''
+    Write-Host '  ================================================' -ForegroundColor Red
+    Write-Host '                 AllWins Installer                ' -ForegroundColor Red
+    Write-Host '  ================================================' -ForegroundColor Red
+    Write-Host "  Installs to: $WorkDir" -ForegroundColor DarkGray
+
+    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+    Set-Content -LiteralPath $LogFile -Value "AllWins install $(Get-Date -Format s)" -Encoding UTF8
+
+    # 1. Python ---------------------------------------------------------------
+    Step 1 'Python 3.10+'
+    $py = Find-Python
+    if ($py) {
+        Log "Found Python $($py.Version): $($py.Exe)" Green
+    } else {
+        Log 'Python 3.10+ not found. Installing Python 3.11 with winget...' Yellow
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Fail 'winget is not available. Install Python 3.11 from https://www.python.org/downloads/ (tick "Add python.exe to PATH") and run this installer again.'
+        }
+        $code = Invoke-Native 'winget' @('install', '--id', 'Python.Python.3.11', '-e', '--scope', 'user',
+                                         '--silent', '--accept-package-agreements', '--accept-source-agreements') -Echo
+        $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' +
+                    [Environment]::GetEnvironmentVariable('PATH', 'User')
+        $py = Find-Python
+        if (-not $py) { Fail "Python install did not succeed (winget exit code $code). Install Python 3.11 from https://www.python.org/downloads/ and run this installer again." }
+        Log "Installed Python $($py.Version): $($py.Exe)" Green
     }
-    winget install --id Python.Python.3.11 --silent --accept-package-agreements --accept-source-agreements
-    $env:PATH = [System.Environment]::GetEnvironmentVariable('PATH','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('PATH','User')
-    if (-not (HasCmd 'python')) { Fail 'Python install failed. Install manually from https://python.org.' }
-    $pyPath = (Get-Command 'python').Source
-    Log "Python installed at $pyPath" Green
-}
+    $pyExe = $py.Exe
+    $pyW   = Join-Path (Split-Path $pyExe) 'pythonw.exe'
+    if (-not (Test-Path -LiteralPath $pyW)) { $pyW = $pyExe }
 
-$pyDir = Split-Path $pyPath
-$pyW   = Join-Path $pyDir 'pythonw.exe'
-if (-not (Test-Path $pyW)) { $pyW = $pyPath }
+    # 2. App files -------------------------------------------------------------
+    Step 2 'Unpacking app files'
+    $zipTmp = Join-Path $env:TEMP "AllWins_$PID.zip"
+    try {
+        if ($AppZip) {
+            Copy-Item -LiteralPath $AppZip -Destination $zipTmp -Force
+        } elseif ($B64) {
+            [IO.File]::WriteAllBytes($zipTmp, [Convert]::FromBase64String(($B64 -replace '\s', '')))
+        } else {
+            Fail 'No app data embedded. Build the installer with build_installer.py, or pass -AppZip.'
+        }
 
-# ── 2. Extract app files ───────────────────────────────────────────────────────
-Step 'Step 2/4 - Extracting app files'
+        # Stop a running copy so its files are not locked.
+        Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -and $_.CommandLine -like "*$WorkDir*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
-if (-not $AppZipB64Path -or -not (Test-Path $AppZipB64Path)) {
-    Fail "App zip data not found. Run via the install command, not directly."
-}
+        if (Test-Path -LiteralPath $WorkDir) {
+            Log 'Removing previous version (keeping models, training data and logs)...' Yellow
+            Get-ChildItem -LiteralPath $WorkDir -Force |
+                Where-Object { $KeepDirs -notcontains $_.Name } |
+                Remove-Item -Recurse -Force
+        }
 
-Log 'Reading app data...'
-$b64 = [IO.File]::ReadAllText($AppZipB64Path).Trim()
-$zipBytes = [Convert]::FromBase64String($b64)
-$zipTmp = Join-Path $env:TEMP 'AllWins_app.zip'
-[IO.File]::WriteAllBytes($zipTmp, $zipBytes)
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($zipTmp)
+        try {
+            foreach ($entry in $zip.Entries) {
+                $dest = Join-Path $AppDir $entry.FullName
+                if ($entry.FullName.EndsWith('/')) { New-Item -ItemType Directory -Force -Path $dest | Out-Null; continue }
+                New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
+            }
+        } finally { $zip.Dispose() }
+    } catch {
+        Fail "Could not unpack app files: $($_.Exception.Message)"
+    } finally {
+        Remove-Item -LiteralPath $zipTmp -Force -ErrorAction SilentlyContinue
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $WorkDir 'main.py'))) { Fail "main.py missing from $WorkDir after unpacking." }
+    Log "App files unpacked to $WorkDir" Green
 
-# Clean out old install if present
-if (Test-Path $AppDir) {
-    Log 'Removing old install...' Yellow
-    cmd /c "rd /s /q `"$AppDir`"" 2>$null
-    $retry = 0
-    while ((Test-Path $AppDir) -and $retry -lt 10) {
-        Start-Sleep -Milliseconds 300
-        Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue
-        $retry++
+    # 3. Python packages ------------------------------------------------------
+    Step 3 'Python packages (first install downloads ~1 GB: torch, OpenCV, PyQt6)'
+    [void](Invoke-Native $pyExe @('-m', 'pip', 'install', '--upgrade', 'pip', '--disable-pip-version-check', '-q'))
+    $code = Invoke-Native $pyExe @('-m', 'pip', 'install', '--disable-pip-version-check',
+                                   '-r', (Join-Path $WorkDir 'requirements.txt')) -Echo
+    if ($code -ne 0) { Fail "pip install failed (exit code $code). Check your internet connection, then run the installer again." }
+    Log 'Packages installed' Green
+
+    # 4. Shortcuts --------------------------------------------------------------
+    Step 4 'Shortcuts'
+    $icon    = Join-Path $WorkDir 'AllWins.ico'
+    $mainArg = '"' + (Join-Path $WorkDir 'main.py') + '"'
+
+    New-Item -Path 'HKCU:\Software\AllWins' -Force | Out-Null
+    Set-ItemProperty -Path 'HKCU:\Software\AllWins' -Name 'InstallDir' -Value $WorkDir
+    Set-ItemProperty -Path 'HKCU:\Software\AllWins' -Name 'Python'     -Value $pyW
+
+    $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'AllWins.lnk'
+    New-Shortcut $desktopLnk $pyW $mainArg $WorkDir $icon
+    Log "Desktop:    $desktopLnk" Green
+
+    $smDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'AllWins'
+    New-Item -ItemType Directory -Force -Path $smDir | Out-Null
+    New-Shortcut (Join-Path $smDir 'AllWins.lnk') $pyW $mainArg $WorkDir $icon
+    Log "Start Menu: $smDir\AllWins.lnk" Green
+
+    # 5. Auto-start + launch ---------------------------------------------------
+    Step 5 'Finish'
+    $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'AllWins.lnk'
+    $wantAuto = $AutoStart -or (Ask 'Start AllWins automatically when Windows starts?' $false)
+    if ($wantAuto) {
+        New-Shortcut $startupLnk $pyW $mainArg $WorkDir $icon
+        Log 'Auto-start: on' Green
+    } else {
+        Remove-Item -LiteralPath $startupLnk -Force -ErrorAction SilentlyContinue
+        Log 'Auto-start: off'
+    }
+
+    Write-Host ''
+    Write-Host '  ================================================' -ForegroundColor Green
+    Write-Host '          AllWins installed successfully          ' -ForegroundColor Green
+    Write-Host '  ================================================' -ForegroundColor Green
+    Write-Host "  Log: $LogFile" -ForegroundColor DarkGray
+    Write-Host ''
+
+    if (-not $NoLaunch -and (Ask 'Launch AllWins now?' $true)) {
+        Start-Process -FilePath $pyW -ArgumentList $mainArg -WorkingDirectory $WorkDir
+        Log 'AllWins launched' Green
     }
 }
-New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
-'' | Set-Content $LogFile -Encoding UTF8
 
-Log 'Extracting files...'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::ExtractToDirectory($zipTmp, $AppDir)
-Remove-Item $zipTmp -ErrorAction SilentlyContinue
+$AppB64 = $null
+# @@APP_B64@@  (build_installer.py replaces this line with the embedded app zip)
 
-$WorkDir = "$AppDir\$SubDir"
-if (-not (Test-Path $WorkDir)) { Fail "Expected subfolder '$SubDir' not found after extraction." }
-Log 'App files extracted' Green
-
-# ── 3. pip install ────────────────────────────────────────────────────────────
-Step 'Step 3/4 - Python dependencies'
-
-Log 'Running pip install...'
-Push-Location $WorkDir
-& $pyPath -m pip install --upgrade pip --quiet 2>&1 | Out-Null
-& $pyPath -m pip install -r requirements.txt --quiet 2>&1 | ForEach-Object { Log $_ }
-if ($LASTEXITCODE -ne 0) { Fail "pip install failed. Check $LogFile." }
-Pop-Location
-Log 'Dependencies installed' Green
-
-# ── 4. Icon + shortcuts ───────────────────────────────────────────────────────
-Step 'Step 4/4 - Desktop shortcut + icon'
-
-$iconPath = "$WorkDir\installer\AllWins.ico"
-
-$makePy = Join-Path $env:TEMP 'aw_icon.py'
-$iconScript = 'from PIL import Image,ImageDraw,sys' + "`n"
-$iconScript += 'def mk(o):' + "`n"
-$iconScript += '    s=[16,32,48,64,128,256];fr=[]' + "`n"
-$iconScript += '    for n in s:' + "`n"
-$iconScript += '        img=Image.new("RGBA",(n,n),(4,8,16,255));d=ImageDraw.Draw(img)' + "`n"
-$iconScript += '        cx,cy=n//2,n//2;rw=max(1,n//20);r=int(n*0.42)' + "`n"
-$iconScript += '        d.ellipse([cx-r,cy-r,cx+r,cy+r],outline=(224,48,80,255),width=rw)' + "`n"
-$iconScript += '        g=int(n*0.15);lw=max(1,n//24)' + "`n"
-$iconScript += '        d.rectangle([cx-lw,cy-r+rw+1,cx+lw,cy-g],fill=(224,48,80,255))' + "`n"
-$iconScript += '        d.rectangle([cx-lw,cy+g,cx+lw,cy+r-rw-1],fill=(224,48,80,255))' + "`n"
-$iconScript += '        d.rectangle([cx-r+rw+1,cy-lw,cx-g,cy+lw],fill=(224,48,80,255))' + "`n"
-$iconScript += '        d.rectangle([cx+g,cy-lw,cx+r-rw-1,cy+lw],fill=(224,48,80,255))' + "`n"
-$iconScript += '        dr=max(1,n//14);d.ellipse([cx-dr,cy-dr,cx+dr,cy+dr],fill=(0,200,160,255))' + "`n"
-$iconScript += '        fr.append(img)' + "`n"
-$iconScript += '    fr[0].save(o,format="ICO",sizes=[(n,n) for n in s],append_images=fr[1:])' + "`n"
-$iconScript += 'mk(sys.argv[1])' + "`n"
-[System.IO.File]::WriteAllText($makePy, $iconScript)
-
-try {
-    & $pyPath $makePy $iconPath 2>&1 | Out-Null
-    Log 'Icon generated' Green
-} catch {
-    Log 'Icon generation skipped (Pillow not ready - ok, will show after first launch)' Yellow
-}
-Remove-Item $makePy -ErrorAction SilentlyContinue
-
-# Registry
-New-Item -Path 'HKCU:\Software\AllWins' -Force | Out-Null
-Set-ItemProperty -Path 'HKCU:\Software\AllWins' -Name 'InstallDir' -Value $WorkDir
-
-# Write update_launch.bat (pulls latest from repo for future updates)
-$updateBat = "$AppDir\AllWins_Update_Launch.bat"
-$batLines = @(
-    'ECHO OFF',
-    "CD /D `"$WorkDir`"",
-    'ECHO [AllWins] Launching...',
-    "START `"`" wscript.exe `"$AppDir\AllWins_Launch.vbs`"",
-    'EXIT /B 0'
-)
-[System.IO.File]::WriteAllText($updateBat, ($batLines -join "`r`n"))
-
-# Write launcher.vbs
-$launchVbs = "$AppDir\AllWins_Launch.vbs"
-$vbsLines = @(
-    'Dim sh : Set sh = CreateObject("WScript.Shell")',
-    "sh.CurrentDirectory = `"$WorkDir`"",
-    'sh.Run "pythonw main.py", 0, False'
-)
-[System.IO.File]::WriteAllText($launchVbs, ($vbsLines -join "`r`n"))
-
-# Desktop shortcut
-$desktop  = [Environment]::GetFolderPath('Desktop')
-$lnkPath  = "$desktop\AllWins.lnk"
-$wsh      = New-Object -ComObject WScript.Shell
-$lnk      = $wsh.CreateShortcut($lnkPath)
-$lnk.TargetPath       = $updateBat
-$lnk.WorkingDirectory = $WorkDir
-$lnk.Description      = 'AllWins Aim Assistant'
-$lnk.WindowStyle      = 7
-if (Test-Path $iconPath) { $lnk.IconLocation = "$iconPath,0" }
-$lnk.Save()
-Log "Desktop shortcut created: $lnkPath" Green
-
-# Start Menu shortcut
-$smDir = "$([Environment]::GetFolderPath('Programs'))\AllWins"
-New-Item -ItemType Directory -Force -Path $smDir | Out-Null
-$sm = $wsh.CreateShortcut("$smDir\AllWins.lnk")
-$sm.TargetPath       = $updateBat
-$sm.WorkingDirectory = $WorkDir
-$sm.Description      = 'AllWins Aim Assistant'
-$sm.WindowStyle      = 7
-if (Test-Path $iconPath) { $sm.IconLocation = "$iconPath,0" }
-$sm.Save()
-Log 'Start Menu shortcut created' Green
-
-# ── done ──────────────────────────────────────────────────────────────────────
-Write-Host ''
-Write-Host '  ============================================' -ForegroundColor Green
-Write-Host '       AllWins Installed Successfully!        ' -ForegroundColor Green
-Write-Host '       Desktop shortcut: AllWins.lnk          ' -ForegroundColor Green
-Write-Host "       Logs: $LogFile" -ForegroundColor Green
-Write-Host '  ============================================' -ForegroundColor Green
-Write-Host ''
-Log 'Install complete' Green
-
-$launch = Read-Host '  Launch AllWins now? [Y/n]'
-if ($launch -notmatch '^[Nn]') {
-    Log 'Launching AllWins...' Cyan
-    Start-Process $updateBat -WindowStyle Hidden
-}
+Install-AllWins $AppB64

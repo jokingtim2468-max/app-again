@@ -23,7 +23,9 @@ from overlay.menu import ControlMenu
 from mouse.logitech_mouse import move
 from mouse.key_listener import ActivationListener
 
-LOG_PATH = "logs/allwins.log"
+LOG_DIR = Path(__file__).resolve().parent / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+LOG_PATH = LOG_DIR / "allwins.log"
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
