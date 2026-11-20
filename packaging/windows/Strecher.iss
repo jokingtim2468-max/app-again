@@ -48,3 +48,10 @@ Name: "{autodesktop}\Strecher"; Filename: "{app}\Strecher.exe"
 Filename: "{app}\Strecher.exe"; Description: "Launch Strecher"; Flags: postinstall nowait skipifsilent
 ; Silent install (used by the in-app updater with /VERYSILENT): relaunch the app.
 Filename: "{app}\Strecher.exe"; Flags: nowait; Check: WizardSilent
+
+[UninstallRun]
+; Stop a running copy (it may be hidden in the tray), then put back everything Strecher changed:
+; resolution, gamma/brightness, color and vibrance, power plan and CPU settings, PC optimizations
+; (one admin prompt if GPU scheduling was turned on) and start-with-Windows.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM Strecher.exe"; Flags: runhidden; RunOnceId: "StopStrecher"
+Filename: "{app}\Strecher.exe"; Parameters: "--restore-all"; Flags: runhidden waituntilterminated; RunOnceId: "RestoreAll"

@@ -52,7 +52,7 @@ Pick a look and set **Intensity**; everything else is automatic.
 
 ### Performance tab
 
-- **While gaming (automatic):** the High performance power plan and high CPU priority for the game, following the same Turn on rule as the stretch. Your plan and priority come back when you leave the game. If the game's anti-cheat refuses the priority change, Strecher says so and leaves it alone.
+- **While gaming (automatic):** the High performance power plan, full CPU boost (the CPU stays at full speed and boosts right away; not overclocking) and high CPU priority for the game, following the same Turn on rule as the stretch. Your plan and priority come back when you leave the game. If the game's anti-cheat refuses the priority change, Strecher says so and leaves it alone.
 - **Optimize this PC for gaming:** one button for:
   - Game Mode on
   - background game recording off
@@ -71,18 +71,17 @@ Pick a look and set **Intensity**; everything else is automatic.
 - **Auto-load this config** pins it, so it's applied every time Strecher starts.
 - Configs are files in the configs folder (**Open folder**): back them up or send them to a friend.
 
+### First-run setup
+
+Three quick steps the first time Strecher opens: pick your game, pick your stretched resolution (with **Try it now**), and choose whether to turn on Vivid color. **Skip setup** is on every step.
+
+### Uninstalling
+
+The uninstaller first puts back everything Strecher changed: resolution, brightness and color (including NVIDIA vibrance), power plan and CPU settings, the PC optimizations (one admin prompt if GPU scheduling was turned on) and start-with-Windows. Your saved settings and configs stay in `%LOCALAPPDATA%\Strecher` in case you reinstall.
+
 ### Only one copy
 
 Starting Strecher while it's already running brings the open window to the front, and the new copy closes.
-
-### Sensitivity tab
-
-1. **Your mouse**: type the DPI set in your mouse software. **Measure real DPI** gives you the exact figure: hold the left button, slide the mouse exactly 10 cm along a ruler, and Strecher counts the raw mouse movement. Mice are often a few percent off.
-2. **Aim test** (about 3 minutes, full screen): flick to 8 targets per round at 20, 30, 40 and 55 cm per 360, then 2 more rounds around your best. It scores time, missed clicks and overshooting and saves your best cm/360. Esc stops.
-3. **In-game sensitivity**: your exact sensitivity for each game with a published formula (CS2, Apex, Valorant, Overwatch 2, Call of Duty, Rainbow Six Siege, Fortnite, Rust, Marvel Rivals, The Finals, Roblox), at your real DPI. Change your DPI any time and the numbers update.
-4. **Other games** (ROB RUN, PUBG, Tarkov and more): these games publish no formula. Measure how many cm a full in-game turn takes at your current sensitivity, and Strecher tells you what to set.
-
-Everything happens inside Strecher's own window; it never reads or changes a game.
 
 ### Settings tab
 

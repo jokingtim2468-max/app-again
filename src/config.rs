@@ -77,12 +77,6 @@ pub struct Config {
     pub close_to_tray: bool,
     pub hotkey_toggle: String,
     pub hotkey_revert: String,
-    /// Sensitivity tab: the DPI you set in your mouse software
-    pub mouse_dpi: u32,
-    /// DPI measured with the ruler test (0 = not measured)
-    pub measured_dpi: f32,
-    /// Best cm per 360 from the aim test (0 = not tested)
-    pub best_cm360: f32,
     /// Color tab
     pub color_preset: crate::color::ColorPreset,
     pub color_intensity: f32,
@@ -90,6 +84,10 @@ pub struct Config {
     pub perf_power: bool,
     /// Performance tab: while gaming, give the game high CPU priority
     pub perf_priority: bool,
+    /// Performance tab: while gaming, CPU at full boost (min state 100%, boost mode Aggressive)
+    pub perf_cpu: bool,
+    /// First-run setup finished or skipped
+    pub setup_done: bool,
 }
 
 /// One saved setup: which game it is for, plus its resolution and brightness settings.
@@ -139,13 +137,12 @@ impl Default for Config {
             close_to_tray: true,
             hotkey_toggle: "Ctrl+Alt+F9".into(),
             hotkey_revert: "Ctrl+Alt+F10".into(),
-            mouse_dpi: 800,
-            measured_dpi: 0.0,
-            best_cm360: 0.0,
             color_preset: crate::color::ColorPreset::Off,
             color_intensity: 0.5,
             perf_power: true,
             perf_priority: true,
+            perf_cpu: true,
+            setup_done: false,
         }
     }
 }

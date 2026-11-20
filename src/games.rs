@@ -2,30 +2,28 @@
 //! (used for auto-detect and the "while the game is running" mode). Matching is a
 //! case-insensitive "contains" on the program's file name.
 
-/// (display name, program-name patterns, sensitivity yaw in degrees per mouse count at sens 1)
-/// Yaw values are from published converters (senslab.pro, frameratetest.com, kristools.com, yawsens.com,
-/// which agree). `None` = no published value; use the measure-in-game helper.
-pub const KNOWN: &[(&str, &[&str], Option<f64>)] = &[
-    ("ROB RUN", &["robrun", "rob run"], None),
-    ("Rainbow Six Siege", &["rainbowsix"], Some(0.005_729_58)),
-    ("Rust", &["rustclient"], Some(0.112_47)),
-    ("Apex Legends", &["r5apex"], Some(0.022)),
-    ("Roblox", &["robloxplayerbeta"], Some(0.397_83)),
-    ("Fortnite", &["fortniteclient"], Some(0.005_555)),
-    ("Valorant", &["valorant-win64-shipping"], Some(0.07)),
-    ("Counter-Strike 2", &["cs2.exe"], Some(0.022)),
-    ("Overwatch 2", &["overwatch.exe"], Some(0.0066)),
-    ("Call of Duty", &["cod.exe", "cod24-cod.exe", "modernwarfare.exe"], Some(0.0066)),
-    ("PUBG: Battlegrounds", &["tslgame"], None),
-    ("Escape from Tarkov", &["escapefromtarkov"], None),
-    ("Dead by Daylight", &["deadbydaylight"], None),
-    ("The Finals", &["discovery.exe"], Some(0.001)),
-    ("Marvel Rivals", &["marvel-win64-shipping"], Some(0.0175)),
-    ("Grand Theft Auto V", &["gta5"], None),
-    ("Minecraft (Bedrock)", &["minecraft.windows"], None),
-    ("League of Legends", &["league of legends"], None),
-    ("Dota 2", &["dota2"], None),
-    ("Battlefield 2042", &["bf2042"], None),
+/// (display name, program-name patterns)
+pub const KNOWN: &[(&str, &[&str])] = &[
+    ("ROB RUN", &["robrun", "rob run"]),
+    ("Rainbow Six Siege", &["rainbowsix"]),
+    ("Rust", &["rustclient"]),
+    ("Apex Legends", &["r5apex"]),
+    ("Roblox", &["robloxplayerbeta"]),
+    ("Fortnite", &["fortniteclient"]),
+    ("Valorant", &["valorant-win64-shipping"]),
+    ("Counter-Strike 2", &["cs2.exe"]),
+    ("Overwatch 2", &["overwatch.exe"]),
+    ("Call of Duty", &["cod.exe", "cod24-cod.exe", "modernwarfare.exe"]),
+    ("PUBG: Battlegrounds", &["tslgame"]),
+    ("Escape from Tarkov", &["escapefromtarkov"]),
+    ("Dead by Daylight", &["deadbydaylight"]),
+    ("The Finals", &["discovery.exe"]),
+    ("Marvel Rivals", &["marvel-win64-shipping"]),
+    ("Grand Theft Auto V", &["gta5"]),
+    ("Minecraft (Bedrock)", &["minecraft.windows"]),
+    ("League of Legends", &["league of legends"]),
+    ("Dota 2", &["dota2"]),
+    ("Battlefield 2042", &["bf2042"]),
 ];
 
 /// The known game whose patterns are exactly `exes`, if any.
@@ -34,16 +32,16 @@ pub fn name_for(exes: &[String]) -> Option<&'static str> {
     if exes.is_empty() {
         return None;
     }
-    KNOWN.iter().find(|(_, pats, _)| exes.iter().all(|e| pats.iter().any(|p| p.eq_ignore_ascii_case(e.trim())))).map(|(n, _, _)| *n)
+    KNOWN.iter().find(|(_, pats)| exes.iter().all(|e| pats.iter().any(|p| p.eq_ignore_ascii_case(e.trim())))).map(|(n, _)| *n)
 }
 
 pub fn patterns(name: &str) -> Vec<String> {
-    KNOWN.iter().find(|(n, _, _)| *n == name).map(|(_, p, _)| p.iter().map(|s| s.to_string()).collect()).unwrap_or_default()
+    KNOWN.iter().find(|(n, _)| *n == name).map(|(_, p)| p.iter().map(|s| s.to_string()).collect()).unwrap_or_default()
 }
 
 /// Known games that are running right now.
 pub fn detect(procs: &[String]) -> Vec<&'static str> {
-    KNOWN.iter().filter(|(_, pats, _)| procs.iter().any(|p| pats.iter().any(|pat| p.contains(pat)))).map(|(n, _, _)| *n).collect()
+    KNOWN.iter().filter(|(_, pats)| procs.iter().any(|p| pats.iter().any(|pat| p.contains(pat)))).map(|(n, _)| *n).collect()
 }
 
 /// True if any running program matches `exes`.

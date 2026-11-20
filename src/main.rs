@@ -14,7 +14,6 @@ mod hotkeys;
 mod logx;
 mod paths;
 mod perf;
-mod sens;
 mod single;
 mod tray;
 mod ui;
@@ -106,6 +105,34 @@ fn desktop_shortcut() {
     }
 }
 
+/// Run by the uninstaller (`Strecher --restore-all`): undoes every change Strecher made.
+fn restore_all() {
+    linfo!("Uninstall: restoring everything Strecher changed");
+    let cfg = config::Config::load();
+    let engine = engine::Engine::new(display::backend(), Arc::new(Mutex::new(cfg)), paths::applied_state_file());
+    engine.refresh_monitors();
+    if engine.recover() {
+        linfo!("Uninstall: resolution restored");
+    }
+    let bright = brightness::Bright::new(Arc::clone(&engine));
+    bright.recover(); // saturation (vibrance) and an interrupted boost
+    if bright.status().baseline_saved {
+        bright.restore(); // gamma back to the saved normal settings
+        linfo!("Uninstall: brightness and color restored");
+    }
+    perf::Boost::new(Arc::clone(&engine)).recover(); // power plan and CPU settings
+    #[cfg(windows)]
+    match perf::undo_all() {
+        Ok((n, _)) if n > 0 => linfo!("Uninstall: {n} PC optimizations undone"),
+        Ok(_) => {}
+        Err(e) => lerror!("Uninstall: PC optimizations not undone: {e}"),
+    }
+    if autostart::is_enabled() {
+        let _ = autostart::set(false);
+    }
+    linfo!("Uninstall: done");
+}
+
 fn icon() -> egui::IconData {
     let img = image::load_from_memory(include_bytes!("../assets/icon.png")).expect("icon").to_rgba8();
     egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() }
@@ -115,6 +142,12 @@ fn main() {
     let log_path = logx::init(&paths::log_dir());
     linfo!("Strecher {} starting (branch {}, {})", updater::VERSION, updater::BUILD_BRANCH, std::env::consts::OS);
     linfo!("Log file: {}", log_path.display());
+
+    // Uninstall: put back everything Strecher changed, then exit (no window).
+    if std::env::args().any(|a| a == "--restore-all") {
+        restore_all();
+        return;
+    }
 
     // One copy at a time: the newest one hands over to the running one and closes.
     let _instance = match single::acquire() {

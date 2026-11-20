@@ -475,17 +475,27 @@ pub fn close_app(name: &str) {
     linfo!("Asked {name} to close");
 }
 
+/// The AC setting index from `powercfg /query` output (second-to-last 0x number; the last is DC).
+pub fn parse_ac_index(out: &str) -> Option<u32> {
+    let hex: Vec<u32> = out.split_whitespace().filter_map(|w| w.strip_prefix("0x")).filter_map(|h| u32::from_str_radix(h, 16).ok()).collect();
+    (hex.len() >= 2).then(|| hex[hex.len() - 2])
+}
+
 // ---------------------------------------------------------------- while gaming
 #[derive(Clone, Debug, Default)]
 pub struct BoostStatus {
     pub active: bool,
     pub power: String,
     pub priority: String,
+    pub cpu: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
 struct BoostSaved {
     scheme: Option<String>,
+    /// (plan GUID, min processor state %, boost mode) before full CPU boost
+    #[serde(default)]
+    cpu: Option<(String, u32, u32)>,
 }
 
 /// The running booster, for the UI.
@@ -496,6 +506,7 @@ pub struct Boost {
     status: Mutex<BoostStatus>,
     saved_scheme: Mutex<Option<String>>,
     boosted_pid: Mutex<Option<u32>>,
+    saved_cpu: Mutex<Option<(String, u32, u32)>>,
     stop: AtomicBool,
 }
 
@@ -508,6 +519,17 @@ mod win {
         let out = Command::new("powercfg").arg("/getactivescheme").creation_flags(0x0800_0000).output().ok()?;
         let s = String::from_utf8_lossy(&out.stdout);
         s.split_whitespace().find(|w| w.len() == 36 && w.matches('-').count() == 4).map(String::from)
+    }
+
+    /// AC value of a processor power setting (e.g. PROCTHROTTLEMIN, PERFBOOSTMODE) in a plan.
+    /// The output is localized, so take the AC index: the second-to-last hex number printed.
+    pub fn cpu_value(scheme: &str, setting: &str) -> Option<u32> {
+        let out = Command::new("powercfg").args(["/query", scheme, "SUB_PROCESSOR", setting]).creation_flags(0x0800_0000).output().ok()?;
+        super::parse_ac_index(&String::from_utf8_lossy(&out.stdout))
+    }
+
+    pub fn set_cpu_value(scheme: &str, setting: &str, v: u32) -> bool {
+        Command::new("powercfg").args(["/setacvalueindex", scheme, "SUB_PROCESSOR", setting, &v.to_string()]).creation_flags(0x0800_0000).status().map(|s| s.success()).unwrap_or(false)
     }
 
     pub fn set_scheme(guid: &str) -> bool {
@@ -537,7 +559,7 @@ mod win {
 
 impl Boost {
     pub fn new(res: Arc<Engine>) -> Arc<Boost> {
-        Arc::new(Boost { res, status: Mutex::new(BoostStatus::default()), saved_scheme: Mutex::new(None), boosted_pid: Mutex::new(None), stop: AtomicBool::new(false) })
+        Arc::new(Boost { res, status: Mutex::new(BoostStatus::default()), saved_scheme: Mutex::new(None), boosted_pid: Mutex::new(None), saved_cpu: Mutex::new(None), stop: AtomicBool::new(false) })
     }
 
     pub fn status(&self) -> BoostStatus {
@@ -547,10 +569,20 @@ impl Boost {
     /// A crash while boosted: put the power plan back.
     pub fn recover(&self) {
         let saved: Option<BoostSaved> = std::fs::read_to_string(data("power_plan_backup.json")).ok().and_then(|s| serde_json::from_str(&s).ok());
-        if let Some(BoostSaved { scheme: Some(_g) }) = saved {
-            lwarn!("A previous run left the High performance power plan on; putting your plan back.");
+        if let Some(b) = saved {
             #[cfg(windows)]
-            win::set_scheme(&_g);
+            if let Some((plan, min, boost)) = &b.cpu {
+                lwarn!("A previous run left full CPU boost on; putting your CPU settings back.");
+                win::set_cpu_value(plan, "PROCTHROTTLEMIN", *min);
+                win::set_cpu_value(plan, "PERFBOOSTMODE", *boost);
+                win::set_scheme(plan);
+            }
+            if let Some(_g) = &b.scheme {
+                lwarn!("A previous run left the High performance power plan on; putting your plan back.");
+                #[cfg(windows)]
+                win::set_scheme(_g);
+            }
+            let _ = &b;
         }
         let _ = std::fs::remove_file(data("power_plan_backup.json"));
     }
@@ -563,16 +595,25 @@ impl Boost {
             crate::config::ApplyMode::Running => st.game_running,
             crate::config::ApplyMode::Manual => st.game_focused,
         };
-        let want = gaming && (cfg.perf_power || cfg.perf_priority);
+        let want = gaming && (cfg.perf_power || cfg.perf_priority || cfg.perf_cpu);
         let was = self.status.lock().unwrap().active;
         if want && !was {
-            self.start_boost(cfg.perf_power, cfg.perf_priority);
+            self.start_boost(cfg.perf_power, cfg.perf_priority, cfg.perf_cpu);
         } else if !want && was {
             self.end_boost();
         }
     }
 
-    fn start_boost(&self, power: bool, priority: bool) {
+    fn write_backup(&self) {
+        let b = BoostSaved { scheme: self.saved_scheme.lock().unwrap().clone(), cpu: self.saved_cpu.lock().unwrap().clone() };
+        if b.scheme.is_none() && b.cpu.is_none() {
+            let _ = std::fs::remove_file(data("power_plan_backup.json"));
+        } else {
+            let _ = std::fs::write(data("power_plan_backup.json"), serde_json::to_string(&b).unwrap_or_default());
+        }
+    }
+
+    fn start_boost(&self, power: bool, priority: bool, cpu: bool) {
         let mut s = BoostStatus { active: true, ..Default::default() };
         #[cfg(windows)]
         {
@@ -581,16 +622,38 @@ impl Boost {
                 match win::active_scheme() {
                     Some(cur) if cur.eq_ignore_ascii_case(HIGH_PERFORMANCE) => s.power = "Already on High performance".into(),
                     Some(cur) => {
-                        let _ = std::fs::write(data("power_plan_backup.json"), serde_json::to_string(&BoostSaved { scheme: Some(cur.clone()) }).unwrap_or_default());
+                        *self.saved_scheme.lock().unwrap() = Some(cur.clone());
+                        self.write_backup(); // saved BEFORE changing, for crash recovery
                         if win::set_scheme(HIGH_PERFORMANCE) {
-                            *self.saved_scheme.lock().unwrap() = Some(cur);
                             s.power = "High performance".into();
                         } else {
-                            let _ = std::fs::remove_file(data("power_plan_backup.json"));
+                            *self.saved_scheme.lock().unwrap() = None;
+                            self.write_backup();
                             s.power = "High performance plan isn't available on this PC".into();
                         }
                     }
                     None => s.power = "Couldn't read the power plan".into(),
+                }
+            }
+            if cpu {
+                // Full boost: CPU never parks at low speed (min 100%) and boosts eagerly (Aggressive = 2).
+                match (win::active_scheme(), ) {
+                    (Some(plan),) => {
+                        let min = win::cpu_value(&plan, "PROCTHROTTLEMIN");
+                        let boost = win::cpu_value(&plan, "PERFBOOSTMODE");
+                        match (min, boost) {
+                            (Some(m), Some(b)) if m == 100 && b == 2 => s.cpu = "Already at full boost".into(),
+                            (Some(m), Some(b)) => {
+                                *self.saved_cpu.lock().unwrap() = Some((plan.clone(), m, b));
+                                self.write_backup();
+                                let ok = win::set_cpu_value(&plan, "PROCTHROTTLEMIN", 100) & win::set_cpu_value(&plan, "PERFBOOSTMODE", 2);
+                                win::set_scheme(&plan); // re-activate so the new values take effect
+                                s.cpu = if ok { "Full boost".into() } else { "Windows refused the CPU setting".into() };
+                            }
+                            _ => s.cpu = "Couldn't read the CPU power settings".into(),
+                        }
+                    }
+                    _ => s.cpu = "Couldn't read the power plan".into(),
                 }
             }
             if priority {
@@ -605,17 +668,25 @@ impl Boost {
         }
         #[cfg(not(windows))]
         {
-            let _ = (power, priority);
+            let _ = (power, priority, cpu);
             s.power = "Windows only".into();
+            s.cpu = "Windows only".into();
             s.priority = "Windows only".into();
         }
-        linfo!("Gaming boost on (power: {}, priority: {})", if s.power.is_empty() { "off" } else { &s.power }, if s.priority.is_empty() { "off" } else { &s.priority });
+        let show = |v: &String| if v.is_empty() { "off".to_string() } else { v.clone() };
+        linfo!("Gaming boost on (power: {}, CPU: {}, priority: {})", show(&s.power), show(&s.cpu), show(&s.priority));
         *self.status.lock().unwrap() = s;
     }
 
     fn end_boost(&self) {
         #[cfg(windows)]
         {
+            // CPU values first (on the plan they were changed in), then the plan itself.
+            if let Some((plan, min, boost)) = self.saved_cpu.lock().unwrap().take() {
+                win::set_cpu_value(&plan, "PROCTHROTTLEMIN", min);
+                win::set_cpu_value(&plan, "PERFBOOSTMODE", boost);
+                win::set_scheme(&plan);
+            }
             if let Some(g) = self.saved_scheme.lock().unwrap().take() {
                 win::set_scheme(&g);
             }
@@ -652,6 +723,14 @@ impl Boost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_ac_index_from_any_language() {
+        let en = "    Current AC Power Setting Index: 0x00000005\r\n    Current DC Power Setting Index: 0x00000001\r\n";
+        assert_eq!(parse_ac_index(en), Some(5));
+        let de = "Possible Settings: 0x00000000 ... \n Index der aktuellen Wechselstromeinstellung: 0x00000064\n Index der aktuellen Gleichstromeinstellung: 0x00000005";
+        assert_eq!(parse_ac_index(de), Some(100));
+    }
 
     #[test]
     fn pair_merge_keeps_other_settings() {

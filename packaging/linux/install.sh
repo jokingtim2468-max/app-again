@@ -65,6 +65,11 @@ cat > "$BASE/uninstall.sh" <<'UNINSTALL'
 set -euo pipefail
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 BASE="$DATA_HOME/strecher"
+# Stop Strecher and put back everything it changed (resolution, gamma, autostart).
+pkill -x Strecher 2>/dev/null || true
+sleep 1
+"$BASE/app/Strecher" --restore-all >/dev/null 2>&1 || true
+rm -rf "$BASE/app"
 rm -f "$DATA_HOME/applications/strecher.desktop"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
 if [[ -z "$DESKTOP_DIR" || "$DESKTOP_DIR" == "$HOME" ]]; then
