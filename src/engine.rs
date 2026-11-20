@@ -31,6 +31,8 @@ pub struct Engine {
     state_file: PathBuf,
     stop: AtomicBool,
     lost_since: Mutex<Option<Instant>>,
+    /// When an automatic apply last failed: wait before retrying instead of hammering the driver
+    failed_at: Mutex<Option<Instant>>,
     notify: Mutex<Option<Box<dyn Fn() + Send>>>,
     /// Bumped when the engine changes the settings itself (profile switch), so the UI reloads them.
     cfg_version: AtomicU64,
@@ -50,6 +52,7 @@ impl Engine {
             state_file,
             stop: AtomicBool::new(false),
             lost_since: Mutex::new(None),
+            failed_at: Mutex::new(None),
             notify: Mutex::new(None),
             cfg_version: AtomicU64::new(0),
         })
@@ -221,6 +224,36 @@ impl Engine {
         self.changed();
     }
 
+    /// Replaces the live settings with a saved config, keeping app-level settings
+    /// (startup, tray, hotkeys, which config to load) as they are.
+    fn load_launch_config(&self, name: &str) -> bool {
+        let loaded = match crate::configs::load(name) {
+            Ok(c) => c,
+            Err(e) => {
+                lerror!("Game started, but config \"{name}\" couldn't be loaded: {e}");
+                return false;
+            }
+        };
+        let mut cfg = self.cfg.lock().unwrap();
+        let keep = cfg.clone();
+        *cfg = loaded;
+        cfg.launch_config = keep.launch_config;
+        cfg.start_minimized = keep.start_minimized;
+        cfg.close_to_tray = keep.close_to_tray;
+        cfg.hotkeys = keep.hotkeys;
+        cfg.hotkey_toggle = keep.hotkey_toggle;
+        cfg.hotkey_revert = keep.hotkey_revert;
+        cfg.setup_done = true;
+        if !cfg!(test) {
+            cfg.save();
+        }
+        drop(cfg);
+        linfo!("Game started: loaded config \"{name}\"");
+        self.cfg_version.fetch_add(1, Ordering::Relaxed);
+        self.changed();
+        true
+    }
+
     #[cfg(test)]
     pub fn tick(&self, exe: String) {
         self.tick_with(exe, None);
@@ -233,8 +266,10 @@ impl Engine {
         }
         let cfg = self.cfg.lock().unwrap().clone();
         let focused = focus::matches(&exe, &cfg.game_exes);
+        let was_running;
         let running = {
             let mut st = self.status.lock().unwrap();
+            was_running = st.game_running;
             let mut changed = st.focused_exe != exe || st.game_focused != focused;
             if let Some(p) = procs {
                 let r = crate::games::is_running(p, &cfg.game_exes) || focused;
@@ -258,6 +293,10 @@ impl Engine {
             }
             r
         };
+        // The game just started: load the chosen launch config, then apply it on the next step.
+        if running && !was_running && !cfg.launch_config.is_empty() && self.load_launch_config(&cfg.launch_config) {
+            return;
+        }
         let want = match cfg.mode {
             ApplyMode::Auto => focused,
             ApplyMode::Running => running,
@@ -270,14 +309,22 @@ impl Engine {
         if want {
             *lost = None;
             drop(lost);
-            if !self.is_applied() {
+            let backing_off = self.failed_at.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_secs(30));
+            if !self.is_applied() && !backing_off {
                 match cfg.mode {
                     ApplyMode::Running => linfo!("Game running, turning stretch on"),
                     _ => linfo!("Game in focus ({exe}), turning stretch on"),
                 }
-                self.apply();
+                if self.apply() {
+                    *self.failed_at.lock().unwrap() = None;
+                } else {
+                    lwarn!("Will try again in 30 s (or when you switch back to the game)");
+                    *self.failed_at.lock().unwrap() = Some(Instant::now());
+                }
             }
-        } else if self.is_applied() {
+        } else if !self.is_applied() {
+            *self.failed_at.lock().unwrap() = None;
+        } else {
             // Grace period, so a quick alt-tab (or a game restarting) doesn't flicker the monitor.
             let now = Instant::now();
             match *lost {
@@ -442,6 +489,53 @@ mod tests {
         e.tick_with("discord.exe".into(), Some(&procs(&["explorer.exe"])));
         assert!(!e.is_applied(), "off once the game closes");
         assert_eq!(log(&c).len(), 2);
+    }
+
+    #[test]
+    fn game_start_loads_launch_config() {
+        let home = std::env::temp_dir().join(format!("strecher-launch-test-{}", std::process::id()));
+        std::env::set_var("STRECHER_HOME", &home);
+        let mut saved = Config { mode: ApplyMode::Running, width: 1280, height: 960, color_preset: crate::color::ColorPreset::Vivid, color_intensity: 1.0, ..Default::default() };
+        saved.ensure_profiles();
+        crate::configs::save("ROB RUN launch", &saved).unwrap();
+        let (e, c) = make(Config { launch_config: "ROB RUN launch".into(), revert_delay_ms: 50, ..Default::default() }, "launch");
+        let procs = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        e.tick_with("explorer.exe".into(), Some(&procs(&["explorer.exe"])));
+        assert!(log(&c).is_empty(), "nothing before the game starts");
+        e.tick_with("explorer.exe".into(), Some(&procs(&["explorer.exe", "rob run.exe"])));
+        {
+            let cfg = e.cfg.lock().unwrap();
+            assert_eq!((cfg.width, cfg.mode, cfg.color_intensity), (1280, ApplyMode::Running, 1.0), "config loaded on game start");
+            assert_eq!(cfg.launch_config, "ROB RUN launch", "launch setting kept");
+        }
+        e.tick_with("explorer.exe".into(), Some(&procs(&["explorer.exe", "rob run.exe"])));
+        assert_eq!(log(&c), vec!["apply A 1280x960 Stretch"], "applied right after, even unfocused");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn failed_apply_backs_off() {
+        struct Failing(Calls);
+        impl Backend for Failing {
+            fn name(&self) -> &'static str { "failing" }
+            fn list(&mut self) -> Result<Vec<Monitor>, String> { Fake(self.0.clone()).list() }
+            fn apply(&mut self, _: &Monitor, _: Mode, _: Scaling) -> Result<(), String> {
+                self.0 .0.lock().unwrap().push("try".into());
+                Err("driver said no".into())
+            }
+            fn revert(&mut self, _: &str, _: Option<Mode>) -> Result<(), String> { Ok(()) }
+        }
+        let calls = Calls::default();
+        let file = std::env::temp_dir().join(format!("stretchres-test-backoff-{}.json", std::process::id()));
+        let e = Engine::new(Box::new(Failing(calls.clone())), Arc::new(Mutex::new(Config::default())), file);
+        e.refresh_monitors();
+        for _ in 0..10 {
+            e.tick("RobRun.exe".into());
+        }
+        assert_eq!(log(&calls).len(), 1, "one attempt, then wait instead of retrying every tick");
+        e.tick("explorer.exe".into());
+        e.tick("RobRun.exe".into());
+        assert_eq!(log(&calls).len(), 2, "switching back to the game retries right away");
     }
 
     #[test]

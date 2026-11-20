@@ -853,6 +853,60 @@ impl App {
     fn settings_tab(&mut self, ui: &mut egui::Ui, engine: &Arc<Engine>, bright: &Arc<Bright>) {
         let os = if cfg!(windows) { "Windows" } else if cfg!(target_os = "macos") { "macOS" } else { "the computer" };
         card(ui, |ui| {
+            ui.label(RichText::new("When the game starts").color(WHITE));
+            ui.label(RichText::new("Strecher watches for the game from the tray and, the moment it starts, loads the config below and applies it.").size(12.0).color(MUTED));
+            let configs = crate::configs::list();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Load config").color(MUTED));
+                let shown = if self.cfg.launch_config.is_empty() { "Keep current settings".to_string() } else { self.cfg.launch_config.clone() };
+                egui::ComboBox::from_id_salt("launch-cfg").width(220.0).selected_text(shown).show_ui(ui, |ui| {
+                    if ui.selectable_label(self.cfg.launch_config.is_empty(), "Keep current settings").clicked() {
+                        self.cfg.launch_config.clear();
+                        self.save();
+                    }
+                    for c in &configs {
+                        if ui.selectable_label(&self.cfg.launch_config == c, c).clicked() {
+                            self.cfg.launch_config = c.clone();
+                            linfo!("Config \"{c}\" will load when the game starts");
+                            self.save();
+                        }
+                    }
+                });
+            });
+            if ui.add(egui::Button::new(RichText::new("Set up ROB RUN auto mode").color(Color32::BLACK)).fill(WHITE)).clicked() {
+                // One click: ROB RUN + current stretched resolution + Vivid 100%, on while the game runs,
+                // saved as a config that loads at game start, with Strecher waiting in the tray from startup.
+                self.cfg.game_exes = crate::games::patterns("ROB RUN");
+                self.game_text = self.cfg.game_exes.join(", ");
+                self.custom_game = false;
+                self.cfg.mode = ApplyMode::Running;
+                self.cfg.color_preset = crate::color::ColorPreset::Vivid;
+                self.cfg.color_intensity = 1.0;
+                self.cfg.start_minimized = true;
+                self.cfg.close_to_tray = true;
+                match crate::configs::save("ROB RUN launch", &self.cfg) {
+                    Ok(n) => self.cfg.launch_config = n,
+                    Err(e) => lerror!("Couldn't save the launch config: {e}"),
+                }
+                match crate::autostart::set(true) {
+                    Ok(()) => self.start_with_os = true,
+                    Err(e) => lerror!("Start with {os}: {e}"),
+                }
+                self.save();
+                self.settings_msg = format!(
+                    "Done. Strecher starts with {os} in the tray. When ROB RUN starts it applies {}\u{00d7}{} stretched and Vivid at 100%, and turns them off when the game closes.",
+                    self.cfg.width, self.cfg.height
+                );
+                linfo!("ROB RUN auto mode set up");
+            }
+            let watching = self.start_with_os && !self.cfg.launch_config.is_empty();
+            ui.label(RichText::new(if watching {
+                format!("Watching: loads \"{}\" when the game starts.", self.cfg.launch_config)
+            } else {
+                "Uses your current settings. Turn on Start with Windows below so Strecher is always waiting.".to_string()
+            }).size(12.0).color(if watching { TEXT } else { MUTED }));
+        });
+        card(ui, |ui| {
             ui.label(RichText::new("Startup").color(WHITE));
             ui.horizontal(|ui| {
                 let mut on = self.start_with_os;

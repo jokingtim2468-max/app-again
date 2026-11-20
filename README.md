@@ -82,6 +82,17 @@ The uninstaller first puts back everything Strecher changed: resolution, brightn
 
 Starting Strecher while it's already running brings the open window to the front, and the new copy closes.
 
+### ROB RUN auto mode (game start)
+
+Settings > **When the game starts** > **Set up ROB RUN auto mode** (one click):
+- sets the game to ROB RUN, **Turn on** to *Whenever the game is running*, and Vivid colors to 100%
+- saves that as the config **ROB RUN launch** and chooses it as the config to load at game start
+- turns on start with Windows in the tray
+
+Strecher then waits in the tray and checks running programs every 2 s. The moment `ROB RUN.exe` starts, it loads the config and applies the stretched resolution and Vivid; when the game closes, everything goes back to normal. You can pick any saved config in **Load config**.
+
+If applying fails (for example, the GPU refuses a resolution), Strecher tries again after 30 s, or straight away when you switch back to the game, instead of retrying constantly.
+
 ### Settings tab
 
 - Start Strecher with Windows (it starts with `--minimized`)

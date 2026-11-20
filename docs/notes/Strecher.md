@@ -135,3 +135,10 @@ Apply stretched resolution (default 4:3 1440x1080) to chosen monitors, filling t
 ## v2.6.1 Reshade tab (2026-11-20)
 - The Color tab was renamed to **Reshade** (user's name, corrected from an autocorrected "Reshape"). It's only a label, not the ReShade injector.
 - It now has only a **Vivid colors** switch (the 2nd-row-left tile the user liked) plus Intensity. The other presets are hidden. Old configs and profiles with any non-Off preset are coerced to Vivid in Config::ensure_profiles (verified: "cinematic" loads as Vivid on).
+
+## v2.7.0 Game-start config + ROB RUN auto mode (2026-11-20)
+- User request: when ROB RUN.exe starts, load the config, apply stretched res and 100% vibrance; Strecher waits as a process watcher. The watcher is Strecher itself in the tray from startup (process scan every 2 s, about 35 MB).
+- Config.launch_config: on the not-running to running transition (proc scan), engine.load_launch_config replaces the live cfg with the saved config, keeping app-level fields (launch_config, start_minimized, close_to_tray, hotkeys, setup_done). It saves, bumps cfg_version (the UI reloads) and returns; the next tick applies. Unit-tested.
+- Settings card "When the game starts": Load config dropdown plus a one-click "Set up ROB RUN auto mode" (game = ROB RUN patterns, mode Running, Vivid 1.0, tray and start minimized, saves config "ROB RUN launch", sets launch_config, autostart on). Verified on Linux with a fake "ROB RUN.exe" process: config loaded, Vivid 100% on, boost on; off on close.
+- **BUG FOUND by the test:** the default game_exes was ["robrun"], but the exe is "ROB RUN.exe" (space), so ROB RUN would never have been detected. The default is now ["robrun","rob run"], and ensure_profiles upgrades old ["robrun"] lists.
+- **BUG FOUND live:** a failed auto-apply retried every 0.4 s forever (log flood). Added a 30 s back-off (failed_at), cleared when the game loses focus or stops. Unit-tested.

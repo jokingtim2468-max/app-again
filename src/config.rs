@@ -88,6 +88,8 @@ pub struct Config {
     pub perf_cpu: bool,
     /// First-run setup finished or skipped
     pub setup_done: bool,
+    /// Saved config to load the moment the game starts ("" = keep current settings)
+    pub launch_config: String,
 }
 
 /// One saved setup: which game it is for, plus its resolution and brightness settings.
@@ -122,7 +124,7 @@ impl Default for Config {
             scaling: Scaling::Stretch,
             monitors: vec![],
             mode: ApplyMode::Auto,
-            game_exes: vec!["robrun".into()],
+            game_exes: vec!["robrun".into(), "rob run".into()], // ROB RUN.exe has a space
             revert_delay_ms: 1200,
             hotkeys: true,
             auto_check_updates: true,
@@ -143,6 +145,7 @@ impl Default for Config {
             perf_priority: true,
             perf_cpu: true,
             setup_done: false,
+            launch_config: String::new(),
         }
     }
 }
@@ -193,6 +196,16 @@ impl Config {
         use crate::color::ColorPreset;
         let only_vivid = |p: ColorPreset| if p == ColorPreset::Off { p } else { ColorPreset::Vivid };
         self.color_preset = only_vivid(self.color_preset);
+        // Older settings only knew "robrun"; the real program is "ROB RUN.exe" (with a space).
+        let fix_rob = |g: &mut Vec<String>| {
+            if g.len() == 1 && g[0].eq_ignore_ascii_case("robrun") {
+                g.push("rob run".into());
+            }
+        };
+        fix_rob(&mut self.game_exes);
+        for p in &mut self.profiles {
+            fix_rob(&mut p.game_exes);
+        }
         for p in &mut self.profiles {
             p.color_preset = only_vivid(p.color_preset);
         }
