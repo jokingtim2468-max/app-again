@@ -1,0 +1,5 @@
+__pycache__/
+*.py[co]
+allwins/src/logs/
+allwins/src/models/
+allwins/src/training_data/
