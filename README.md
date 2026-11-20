@@ -50,6 +50,31 @@ Pick a look and set **Intensity**; everything else is automatic.
 - **Combines with Brightness:** they share one color pipeline, so they don't fight.
 - **Safety:** your original vibrance and screen settings are restored when you close Strecher, and on the next launch if it ever crashes.
 
+### Performance tab
+
+- **While gaming (automatic):** the High performance power plan and high CPU priority for the game, following the same Turn on rule as the stretch. Your plan and priority come back when you leave the game. If the game's anti-cheat refuses the priority change, Strecher says so and leaves it alone.
+- **Optimize this PC for gaming:** one button for:
+  - Game Mode on
+  - background game recording off
+  - optimizations for windowed games
+  - mouse acceleration off
+  - Sticky Keys pop-up off
+  - hardware-accelerated GPU scheduling (needs admin and a restart)
+- Every change is backed up first, and **Undo all** puts the originals back. **Restart now** appears when a change needs it (15 s countdown, can be cancelled), or you can just restart later.
+- **Background apps:** see the heaviest apps (memory and CPU). **Close** asks an app to exit normally; Strecher never closes anything by itself.
+- **Temporary files:** deletes temp files older than a day, skipping anything in use.
+
+### Config tab
+
+- Type a name and press **Save** to store every setting, profiles included.
+- Click a saved config to load it. Saved configs change only when you press Save; nothing autosaves into them.
+- **Auto-load this config** pins it, so it's applied every time Strecher starts.
+- Configs are files in the configs folder (**Open folder**): back them up or send them to a friend.
+
+### Only one copy
+
+Starting Strecher while it's already running brings the open window to the front, and the new copy closes.
+
 ### Sensitivity tab
 
 1. **Your mouse**: type the DPI set in your mouse software. **Measure real DPI** gives you the exact figure: hold the left button, slide the mouse exactly 10 cm along a ruler, and Strecher counts the raw mouse movement. Mice are often a few percent off.

@@ -86,6 +86,10 @@ pub struct Config {
     /// Color tab
     pub color_preset: crate::color::ColorPreset,
     pub color_intensity: f32,
+    /// Performance tab: while gaming, use the High performance power plan
+    pub perf_power: bool,
+    /// Performance tab: while gaming, give the game high CPU priority
+    pub perf_priority: bool,
 }
 
 /// One saved setup: which game it is for, plus its resolution and brightness settings.
@@ -140,6 +144,8 @@ impl Default for Config {
             best_cm360: 0.0,
             color_preset: crate::color::ColorPreset::Off,
             color_intensity: 0.5,
+            perf_power: true,
+            perf_priority: true,
         }
     }
 }

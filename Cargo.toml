@@ -1,6 +1,6 @@
 [package]
 name = "strecher"
-version = "2.4.0"
+version = "2.5.0"
 edition = "2021"
 description = "Stretched resolution for your monitors, on only while your game is focused"
 publish = false
@@ -16,6 +16,7 @@ serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 dirs = "5"
 image = { version = "0.25", default-features = false, features = ["png"] }
+sysinfo = { version = "0.32", default-features = false, features = ["system"] }
 
 # HTTPS for the updater: the OS's own TLS on Windows/macOS (smaller, no C build), rustls on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]

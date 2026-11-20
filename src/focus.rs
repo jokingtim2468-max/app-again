@@ -51,6 +51,18 @@ mod imp {
         if hwnd == 0 { String::new() } else { exe_of(hwnd) }
     }
 
+    /// Process id of the focused window (0 if none).
+    pub fn foreground_pid() -> u32 {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            let mut pid = 0u32;
+            if hwnd != 0 {
+                GetWindowThreadProcessId(hwnd, &mut pid);
+            }
+            pid
+        }
+    }
+
     extern "system" fn collect(hwnd: isize, lparam: isize) -> i32 {
         // SAFETY: lparam is the &mut Vec passed by window_programs below, valid for the call.
         let list = unsafe { &mut *(lparam as *mut Vec<String>) };
@@ -140,6 +152,8 @@ mod imp {
 }
 
 pub use imp::{foreground_exe, window_programs};
+#[cfg(windows)]
+pub use imp::foreground_pid;
 
 #[cfg(test)]
 mod tests {

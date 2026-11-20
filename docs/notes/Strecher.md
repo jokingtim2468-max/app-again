@@ -108,3 +108,20 @@ Apply stretched resolution (default 4:3 1440x1080) to chosen monitors, filling t
 - Color follows ApplyMode (Auto = focus, Running = process, Manual = always). Profiles store color_preset and color_intensity.
 - Xvfb's `xrandr --verbose` readback is unreliable: it showed "2.1:inf:inf" and brightness 0.0 after correct writes. The actual commands are now logged at debug level; verified Warm wrote 1:0.94:0.80 and recovery wrote 1:1:1 brightness 1.
 - SIGTERM/kill skips on_exit; next-launch recovery covers it.
+
+## v2.5.0 Performance tab, Config tab, single instance (2026-11-20)
+- **Single instance:** std File::try_lock (Rust 1.89+) on data_dir/strecher.lock. The second copy calls FindWindowW("Strecher"), then ShowWindow and SetForegroundWindow, and exits (the newest closes, as the user asked). Verified: second launch exit 0, one process left.
+- **While gaming:** perf::Boost thread, 1 s tick, same Turn on rule (Manual uses focus). Power: powercfg /getactivescheme, then /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c (High performance); the original GUID goes to power_plan_backup.json for crash recovery. Priority: OpenProcess(PROCESS_SET_INFORMATION) on the foreground pid with SetPriorityClass(HIGH 0x80), restored to NORMAL 0x20. EAC games may refuse; the UI says "Not allowed by this game".
+- **PC tweaks** (all via reg.exe with CREATE_NO_WINDOW; first-time originals backed up to pc_tweaks_backup.json; Undo restores or deletes):
+  - HKCU GameBar AutoGameModeEnabled=1
+  - GameConfigStore GameDVR_Enabled=0 and GameDVR AppCaptureEnabled=0
+  - DirectX UserGpuPreferences DirectXUserGlobalSettings: merge SwapEffectUpgradeEnable=1 (other pairs kept)
+  - Mouse MouseSpeed / Threshold1 / Threshold2 = "0", applied live via SPI_SETMOUSE
+  - StickyKeys Flags="506"
+  - HKLM GraphicsDrivers HwSchMode=2 (admin via one elevated cmd from PowerShell Start-Process -Verb RunAs; needs a restart)
+- Restart: shutdown /r /t 15, which can be cancelled (shutdown /a).
+- **Background apps:** sysinfo 0.32 with two refreshes 500 ms apart for CPU; Linux threads skipped via thread_kind(); system / anti-cheat / game / Strecher excluded; grouped by name; top 8. Close = taskkill /IM (graceful, no /F).
+- **Temp cleanup:** files older than 24 h in temp_dir; symlinks are never followed; emptied dirs removed. Not clicked in the cloud test (it would wipe the sandbox's working files); covered by a unit test.
+- **Config tab** (user spec): name + Save; a clickable list loads and shows a config; no autosave into named configs (verified md5 unchanged); "Auto-load this config" pins it via configs/autoload.txt, applied at startup before ensure_profiles (verified in the log). Files are in data_dir/configs/<name>.json for sharing.
+- Window widened to 640 for 7 tabs (tab padding 22).
+- NOT tested on real Windows: registry tweaks, elevation prompt, powercfg, SetPriorityClass, FindWindow focus.

@@ -5,6 +5,7 @@ mod brightness;
 mod color;
 mod autostart;
 mod config;
+mod configs;
 mod display;
 mod engine;
 mod focus;
@@ -12,7 +13,9 @@ mod games;
 mod hotkeys;
 mod logx;
 mod paths;
+mod perf;
 mod sens;
+mod single;
 mod tray;
 mod ui;
 mod updater;
@@ -35,6 +38,16 @@ fn load(l: Arc<Mutex<ui::Loading>>) {
     let started = std::time::Instant::now();
     step(&l, 0.10, "Loading settings");
     let mut cfg = config::Config::load();
+    if let Some(name) = configs::autoload() {
+        step(&l, 0.15, "Loading your pinned config");
+        match configs::load(&name) {
+            Ok(c) => {
+                linfo!("Auto-loaded config \"{name}\"");
+                cfg = c;
+            }
+            Err(e) => lerror!("Could not auto-load config \"{name}\": {e}"),
+        }
+    }
     cfg.ensure_profiles();
     step(&l, 0.25, "Starting display control");
     let be = display::backend();
@@ -51,6 +64,10 @@ fn load(l: Arc<Mutex<ui::Loading>>) {
     let bright = brightness::Bright::new(Arc::clone(&engine));
     let _ = BRIGHT.set(Arc::clone(&bright));
     bright.recover();
+    let boost = perf::Boost::new(Arc::clone(&engine));
+    boost.recover();
+    boost.start();
+    let _ = perf::BOOST.set(Arc::clone(&boost));
     step(&l, 0.65, "Setting up shortcuts");
     desktop_shortcut();
     let update = if cfg.auto_check_updates {
@@ -99,9 +116,22 @@ fn main() {
     linfo!("Strecher {} starting (branch {}, {})", updater::VERSION, updater::BUILD_BRANCH, std::env::consts::OS);
     linfo!("Log file: {}", log_path.display());
 
+    // One copy at a time: the newest one hands over to the running one and closes.
+    let _instance = match single::acquire() {
+        Ok(g) => g,
+        Err(()) => {
+            linfo!("Strecher is already running; bringing it to the front and closing this copy.");
+            single::focus_existing();
+            return;
+        }
+    };
+
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         lerror!("Crash: {info}");
+        if let Some(p) = perf::BOOST.get() {
+            p.shutdown();
+        }
         if let Some(b) = BRIGHT.get() {
             b.shutdown();
         }
@@ -127,6 +157,9 @@ fn main() {
     };
     if let Err(e) = eframe::run_native("Strecher", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, loading, minimized))))) {
         lerror!("Window failed to start: {e}");
+    }
+    if let Some(p) = perf::BOOST.get() {
+        p.shutdown();
     }
     if let Some(b) = BRIGHT.get() {
         b.shutdown();

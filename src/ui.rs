@@ -20,7 +20,7 @@ const MUTED: Color32 = Color32::from_rgb(0x8C, 0x8C, 0x8C);
 const TEXT: Color32 = Color32::from_rgb(0xE8, 0xE8, 0xE8);
 const WHITE: Color32 = Color32::WHITE;
 
-const MAIN: Vec2 = Vec2::new(500.0, 760.0);
+const MAIN: Vec2 = Vec2::new(640.0, 780.0);
 
 const PRESETS: &[(u32, u32, &str)] = &[
     (1440, 1080, "4:3"),
@@ -74,6 +74,17 @@ pub struct App {
     dpi_cm: f32,
     other_sens: f64,
     other_cm: f64,
+    perf_states: Vec<crate::perf::TweakState>,
+    perf_msg: Arc<Mutex<String>>,
+    perf_restart: Arc<std::sync::atomic::AtomicBool>,
+    perf_busy: Arc<std::sync::atomic::AtomicBool>,
+    perf_refresh: Arc<std::sync::atomic::AtomicBool>,
+    restart_pending: bool,
+    apps: Arc<Mutex<Option<Vec<crate::perf::AppUse>>>>,
+    temp_msg: Arc<Mutex<String>>,
+    cfg_name: String,
+    cfg_selected: Option<String>,
+    cfg_msg: String,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -82,6 +93,8 @@ enum Tab {
     Brightness,
     Color,
     Sensitivity,
+    Performance,
+    Config,
     Settings,
 }
 
@@ -161,6 +174,17 @@ impl App {
             dpi_cm: 10.0,
             other_sens: 1.0,
             other_cm: 30.0,
+            perf_states: vec![],
+            perf_msg: Default::default(),
+            perf_restart: Default::default(),
+            perf_busy: Default::default(),
+            perf_refresh: Default::default(),
+            restart_pending: false,
+            apps: Default::default(),
+            temp_msg: Default::default(),
+            cfg_name: String::new(),
+            cfg_selected: None,
+            cfg_msg: String::new(),
         }
     }
 
@@ -593,9 +617,9 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::hover());
         ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0_f32, EDGE));
         let mut x = rect.left();
-        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Color, "Color"), (Tab::Sensitivity, "Sensitivity"), (Tab::Settings, "Settings")] {
+        for (t, name) in [(Tab::Resolution, "Resolution"), (Tab::Brightness, "Brightness"), (Tab::Color, "Color"), (Tab::Sensitivity, "Sensitivity"), (Tab::Performance, "Performance"), (Tab::Config, "Config"), (Tab::Settings, "Settings")] {
             let galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(14.0), TEXT);
-            let w = galley.size().x + 32.0;
+            let w = galley.size().x + 22.0;
             let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w, rect.height()));
             let resp = ui.interact(r, ui.id().with(name), egui::Sense::click());
             let active = self.tab == t;
@@ -1313,6 +1337,288 @@ impl App {
     }
 }
 
+impl App {
+    fn performance(&mut self, ui: &mut egui::Ui) {
+        use crate::perf;
+        let win = cfg!(windows);
+        // ---- While gaming
+        card(ui, |ui| {
+            ui.label(RichText::new("While gaming (automatic)").color(WHITE));
+            let mut changed = false;
+            ui.horizontal(|ui| {
+                changed |= switch(ui, &mut self.cfg.perf_power).changed();
+                ui.label("High performance power plan");
+            });
+            ui.horizontal(|ui| {
+                changed |= switch(ui, &mut self.cfg.perf_priority).changed();
+                ui.label("High CPU priority for the game");
+            });
+            if changed {
+                self.save();
+            }
+            let st = perf::BOOST.get().map(|b| b.status()).unwrap_or_default();
+            let line = if !win {
+                "These work on Windows.".to_string()
+            } else if st.active {
+                format!("On now.  Power plan: {}.  Game priority: {}.", if st.power.is_empty() { "unchanged" } else { &st.power }, if st.priority.is_empty() { "unchanged" } else { &st.priority })
+            } else {
+                "Turns on with the same rule as the stretch, and everything goes back to normal when you leave the game.".to_string()
+            };
+            ui.label(RichText::new(line).size(12.0).color(if st.active { TEXT } else { MUTED }));
+        });
+
+        // ---- Optimize this PC
+        if self.perf_states.is_empty() {
+            self.perf_states = perf::tweak_states();
+        }
+        card(ui, |ui| {
+            ui.label(RichText::new("Optimize this PC for gaming").color(WHITE));
+            if !win {
+                ui.label(RichText::new("These are Windows settings.").size(12.0).color(MUTED));
+                return;
+            }
+            for t in perf::TWEAKS {
+                let done = self.perf_states.iter().any(|s| s.id == t.id && s.done);
+                ui.horizontal_top(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
+                    if done {
+                        ui.painter().rect_filled(r.shrink(1.0), 0.0, WHITE);
+                    } else {
+                        ui.painter().rect_stroke(r.shrink(1.5), 0.0, Stroke::new(1.0_f32, MUTED));
+                    }
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        let mut title = t.title.to_string();
+                        if t.admin { title.push_str("   admin"); }
+                        if t.restart { title.push_str("   restart"); }
+                        ui.label(RichText::new(title).size(13.0).color(if done { TEXT } else { WHITE }));
+                        ui.label(RichText::new(t.why).size(11.0).color(MUTED));
+                    });
+                });
+            }
+            let busy = self.perf_busy.load(std::sync::atomic::Ordering::Relaxed);
+            let any_backup = self.perf_states.iter().any(|s| s.backed_up);
+            let all_done = self.perf_states.iter().all(|s| s.done);
+            ui.horizontal(|ui| {
+                let label = if all_done { "Everything is optimized" } else { "Optimize my PC" };
+                if ui.add_enabled(!busy && !all_done, egui::Button::new(RichText::new(label).color(Color32::BLACK)).fill(WHITE)).clicked() {
+                    self.perf_job(|| perf::optimize_pc().map(|(applied, restart)| {
+                        let msg = if applied.is_empty() { "Nothing to change.".to_string() } else { format!("Done: {}.", applied.join(", ")) };
+                        (msg, restart)
+                    }));
+                }
+                if ui.add_enabled(!busy && any_backup, egui::Button::new("Undo all")).clicked() {
+                    self.perf_job(|| perf::undo_all().map(|(n, restart)| (format!("Put back {n} settings."), restart)));
+                }
+            });
+            let msg = self.perf_msg.lock().unwrap().clone();
+            if !msg.is_empty() {
+                ui.label(RichText::new(msg).size(12.0));
+            }
+            if self.perf_restart.load(std::sync::atomic::Ordering::Relaxed) {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Some changes finish after a restart.").size(12.0).color(WHITE));
+                    if self.restart_pending {
+                        if ui.button("Cancel restart").clicked() {
+                            perf::cancel_restart();
+                            self.restart_pending = false;
+                        }
+                    } else if ui.button("Restart now").clicked() {
+                        match perf::restart_pc() {
+                            Ok(()) => self.restart_pending = true,
+                            Err(e) => *self.perf_msg.lock().unwrap() = e,
+                        }
+                    }
+                });
+                if self.restart_pending {
+                    ui.label(RichText::new("Restarting in 15 seconds. Save anything you have open.").size(12.0).color(WHITE));
+                } else {
+                    ui.label(RichText::new("Or just restart later; nothing breaks in the meantime.").size(11.0).color(MUTED));
+                }
+            }
+            ui.label(RichText::new("Every change is backed up first. Undo all puts your original settings back.").size(11.0).color(MUTED));
+        });
+
+        // ---- Background apps
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Background apps").color(WHITE));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Scan").clicked() {
+                        let out = Arc::clone(&self.apps);
+                        let games = self.cfg.game_exes.clone();
+                        let ctx = ui.ctx().clone();
+                        std::thread::spawn(move || {
+                            *out.lock().unwrap() = Some(perf::heavy_apps(&games));
+                            ctx.request_repaint();
+                        });
+                    }
+                });
+            });
+            let apps = self.apps.lock().unwrap().clone();
+            match apps {
+                None => { ui.label(RichText::new("Scan to see which apps use the most memory and CPU. You choose what to close; Strecher never closes anything on its own.").size(12.0).color(MUTED)); }
+                Some(list) if list.is_empty() => { ui.label(RichText::new("Nothing heavy is running.").size(12.0).color(MUTED)); }
+                Some(list) => {
+                    egui::Grid::new("apps").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
+                        for a in &list {
+                            ui.label(&a.name);
+                            ui.label(RichText::new(format!("{:.0} MB", a.mem_mb)).monospace().size(12.0).color(MUTED));
+                            ui.label(RichText::new(format!("{:.1}% CPU", a.cpu)).monospace().size(12.0).color(MUTED));
+                            if ui.small_button("Close").clicked() {
+                                let n = a.name.clone();
+                                std::thread::spawn(move || perf::close_app(&n));
+                                if let Some(v) = self.apps.lock().unwrap().as_mut() {
+                                    v.retain(|x| x.name != a.name);
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+                    ui.label(RichText::new("Close asks the app to exit normally, like clicking its X, so it can save first.").size(11.0).color(MUTED));
+                }
+            }
+        });
+
+        // ---- Temp files
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Temporary files").color(WHITE));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Clean up").clicked() {
+                        let msg = Arc::clone(&self.temp_msg);
+                        let ctx = ui.ctx().clone();
+                        std::thread::spawn(move || {
+                            let freed = perf::clean_temp();
+                            *msg.lock().unwrap() = format!("Freed {:.1} MB.", freed as f64 / 1e6);
+                            ctx.request_repaint();
+                        });
+                    }
+                });
+            });
+            let m = self.temp_msg.lock().unwrap().clone();
+            ui.label(RichText::new(if m.is_empty() { "Deletes temporary files older than a day. Files in use are skipped.".to_string() } else { m }).size(12.0).color(MUTED));
+        });
+    }
+
+    /// Runs a PC-settings job in the background; the result shows under the buttons.
+    fn perf_job(&mut self, job: impl FnOnce() -> Result<(String, bool), String> + Send + 'static) {
+        let (msg, restart, busy) = (Arc::clone(&self.perf_msg), Arc::clone(&self.perf_restart), Arc::clone(&self.perf_busy));
+        busy.store(true, std::sync::atomic::Ordering::Relaxed);
+        *msg.lock().unwrap() = "Working... (Windows may ask for administrator permission)".into();
+        let done = Arc::clone(&self.perf_refresh);
+        std::thread::spawn(move || {
+            match job() {
+                Ok((m, r)) => {
+                    *msg.lock().unwrap() = m;
+                    if r {
+                        restart.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
+                Err(e) => *msg.lock().unwrap() = e,
+            }
+            busy.store(false, std::sync::atomic::Ordering::Relaxed);
+            done.store(true, std::sync::atomic::Ordering::Relaxed);
+        });
+    }
+
+    fn configs_tab(&mut self, ui: &mut egui::Ui) {
+        use crate::configs;
+        card(ui, |ui| {
+            ui.label(RichText::new("Save current settings").color(WHITE));
+            ui.horizontal(|ui| {
+                let r = ui.add(egui::TextEdit::singleline(&mut self.cfg_name).desired_width(260.0).hint_text("Name, e.g. ROB RUN ranked"));
+                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if (ui.add_enabled(!self.cfg_name.trim().is_empty(), egui::Button::new(RichText::new("Save").color(Color32::BLACK)).fill(WHITE)).clicked() || enter)
+                    && !self.cfg_name.trim().is_empty()
+                {
+                    let replaced = configs::exists(&self.cfg_name);
+                    match configs::save(&self.cfg_name, &self.cfg) {
+                        Ok(n) => {
+                            self.cfg_msg = format!("{} \"{n}\".", if replaced { "Updated" } else { "Saved" });
+                            self.cfg_selected = Some(n);
+                        }
+                        Err(e) => self.cfg_msg = format!("Couldn't save: {e}"),
+                    }
+                }
+            });
+            ui.label(RichText::new("Saves everything: resolution, brightness, color, sensitivity, performance and profiles. Saved configs only change when you press Save.").size(11.0).color(MUTED));
+        });
+
+        let list = configs::list();
+        let pinned = configs::autoload();
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Saved configs").color(WHITE));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Open folder").clicked() {
+                        open_path(&configs::dir());
+                    }
+                });
+            });
+            if list.is_empty() {
+                ui.label(RichText::new("No saved configs yet.").size(12.0).color(MUTED));
+            }
+            for name in &list {
+                let selected = self.cfg_selected.as_deref() == Some(name.as_str());
+                let is_pinned = pinned.as_deref() == Some(name.as_str());
+                let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), egui::Sense::click());
+                let fill = if selected { WHITE } else if resp.hovered() { HOVER } else { FIELD };
+                ui.painter().rect_filled(rect, 3.0, fill);
+                ui.painter().rect_stroke(rect, 3.0, Stroke::new(1.0_f32, if selected { WHITE } else { EDGE }));
+                let fg = if selected { Color32::BLACK } else { TEXT };
+                ui.painter().text(rect.left_center() + Vec2::new(12.0, 0.0), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(14.0), fg);
+                if is_pinned {
+                    ui.painter().text(rect.right_center() - Vec2::new(12.0, 0.0), egui::Align2::RIGHT_CENTER, "auto-loads at start", egui::FontId::proportional(11.0), if selected { Color32::from_gray(0x40) } else { MUTED });
+                }
+                if resp.clicked() {
+                    // Clicking loads the config and shows it. Nothing is written back to it.
+                    match configs::load(name) {
+                        Ok(c) => {
+                            self.cfg = c;
+                            self.custom = !PRESETS.iter().any(|(w, h, _)| *w == self.cfg.width && *h == self.cfg.height);
+                            self.game_text = self.cfg.game_exes.join(", ");
+                            self.cfg_selected = Some(name.clone());
+                            self.cfg_name = name.clone();
+                            self.cfg_msg = format!("Loaded \"{name}\".");
+                            linfo!("Loaded config \"{name}\"");
+                            self.save(); // live settings only; the saved config file is untouched
+                            self.reapply();
+                        }
+                        Err(e) => self.cfg_msg = format!("Couldn't load \"{name}\": {e}"),
+                    }
+                }
+            }
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let sel = self.cfg_selected.clone().filter(|s| list.contains(s));
+                let sel_pinned = sel.is_some() && sel == pinned;
+                let label = if sel_pinned { "Stop auto-loading" } else { "Auto-load this config" };
+                if ui.add_enabled(sel.is_some(), egui::Button::new(label)).on_disabled_hover_text("Click a config first").clicked() {
+                    if sel_pinned {
+                        configs::set_autoload(None);
+                        self.cfg_msg = "Auto-load is off.".into();
+                    } else if let Some(n) = &sel {
+                        configs::set_autoload(Some(n));
+                        self.cfg_msg = format!("\"{n}\" will load every time Strecher starts.");
+                    }
+                }
+                if ui.add_enabled(sel.is_some(), egui::Button::new("Delete")).clicked() {
+                    if let Some(n) = &sel {
+                        configs::delete(n);
+                        self.cfg_msg = format!("Deleted \"{n}\".");
+                        self.cfg_selected = None;
+                    }
+                }
+            });
+            ui.label(RichText::new("To share a config, send its file from the folder. To use one you got, put it in the folder and it shows up here.").size(11.0).color(MUTED));
+        });
+        if !self.cfg_msg.is_empty() {
+            ui.label(RichText::new(&self.cfg_msg).size(12.0).color(WHITE));
+        }
+    }
+}
+
 fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, EDGE)).rounding(3.0).inner_margin(12.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1447,6 +1753,13 @@ impl eframe::App for App {
                         }
                         Tab::Color => self.color_tab(ui, &bst),
                         Tab::Sensitivity => self.sensitivity(ui),
+                        Tab::Performance => {
+                            if self.perf_refresh.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                                self.perf_states.clear(); // re-read after a job
+                            }
+                            self.performance(ui);
+                        }
+                        Tab::Config => self.configs_tab(ui),
                         Tab::Settings => {
                             if let Some(b) = bright.clone() {
                                 self.settings_tab(ui, &engine, &b);
