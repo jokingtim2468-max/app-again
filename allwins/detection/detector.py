@@ -1,13 +1,17 @@
-"""YOLOv8 person detection and debug overlay drawing for NPC targeting.
+"""YOLOv8 person and car detection, online fine-tuning and debug overlay drawing.
 
-Only COCO class 0 ("person") is requested from the model. GTA San Andreas NPCs
-are rendered as people, so this is the class that maps to them.
+COCO classes 0 ("person") and 2 ("car") are requested from the model. GTA San
+Andreas NPCs are rendered as people and vehicles are rendered as cars.
 """
 
 from __future__ import annotations
 
 import logging
+import shutil
+import threading
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 import cv2
@@ -25,8 +29,19 @@ except ImportError:
 
 log = logging.getLogger(__name__)
 
-PERSON_CLASS_ID = 0
+TARGET_TYPES = {0: "person", 2: "car"}
+TARGET_CLASS_IDS = {name: cls_id for cls_id, name in TARGET_TYPES.items()}
 HEAD_FRACTION = 0.15  # top 15% of the bounding box is treated as the head
+AUTO_LABEL_CONFIDENCE = 0.75
+FINE_TUNE_BATCH_FRAMES = 50
+FINE_TUNE_EPOCHS = 10
+
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
+TRAINING_DIR = PACKAGE_DIR / "training_data"
+IMAGES_DIR = TRAINING_DIR / "images"
+LABELS_DIR = TRAINING_DIR / "labels"
+MODELS_DIR = PACKAGE_DIR / "models"
+FINE_TUNED_WEIGHTS = MODELS_DIR / "allwins_ft.pt"
 
 # OpenCV uses BGR.
 COLOR_RED = (0, 0, 255)
@@ -50,10 +65,14 @@ class Detection:
     head_y: float
     width: float
     height: float
+    target_type: str
+    aim_point: Tuple[float, float]
 
     @classmethod
-    def from_bbox(cls, x1: float, y1: float, x2: float, y2: float, confidence: float) -> "Detection":
-        """Build a Detection from corner coordinates, deriving centre and head points."""
+    def from_bbox(
+        cls, x1: float, y1: float, x2: float, y2: float, confidence: float, target_type: str
+    ) -> "Detection":
+        """Build a Detection from corner coordinates, deriving centre, head and aim points."""
         width = x2 - x1
         height = y2 - y1
         center_x = x1 + width / 2.0
@@ -61,6 +80,10 @@ class Detection:
         # Head = centre of the top HEAD_FRACTION band of the box.
         head_x = center_x
         head_y = y1 + height * HEAD_FRACTION / 2.0
+        if target_type == "car":
+            aim_point = (x1 + width * 0.25, y1 + height * 0.3)
+        else:
+            aim_point = (center_x, y1 + height * 0.25)
         return cls(
             x1=x1,
             y1=y1,
@@ -73,6 +96,8 @@ class Detection:
             head_y=head_y,
             width=width,
             height=height,
+            target_type=target_type,
+            aim_point=aim_point,
         )
 
 
@@ -98,7 +123,7 @@ def resolve_device(requested: Optional[str], force_cpu: bool = False) -> str:
 
 
 class CharacterDetector:
-    """Detects people in BGR frames with a YOLOv8 model and draws debug overlays."""
+    """Detects people and cars in BGR frames with a YOLOv8 model and draws debug overlays."""
 
     def __init__(
         self,
@@ -106,6 +131,7 @@ class CharacterDetector:
         confidence: float = 0.4,
         device: str = "cpu",
         force_cpu: bool = False,
+        online_learn: bool = False,
     ) -> None:
         if YOLO is None:
             raise ImportError("ultralytics is required for CharacterDetector: pip install ultralytics")
@@ -114,7 +140,14 @@ class CharacterDetector:
         self._confidence = self._validate_confidence(confidence)
         self.device = resolve_device(device, force_cpu=force_cpu)
         self.model = YOLO(model_path)
+        self.online_learn = online_learn
+        self._new_frames = 0
+        self._tuning = False
         log.info("CharacterDetector loaded %s on %s", model_path, self.device)
+
+    def set_online_learn(self, state: bool) -> None:
+        """Enable or disable saving auto-labelled frames for online fine-tuning."""
+        self.online_learn = bool(state)
 
     @property
     def confidence(self) -> float:
@@ -133,13 +166,13 @@ class CharacterDetector:
         return value
 
     def detect(self, frame: np.ndarray) -> List[Detection]:
-        """Return person detections whose confidence is strictly above the threshold."""
+        """Return person and car detections whose confidence is strictly above the threshold."""
         if frame is None or frame.size == 0:
             return []
 
         results = self.model.predict(
             frame,
-            classes=[PERSON_CLASS_ID],
+            classes=list(TARGET_TYPES),
             conf=self._confidence,
             device=self.device,
             verbose=False,
@@ -153,12 +186,72 @@ class CharacterDetector:
                 continue
             xyxy = boxes.xyxy.cpu().numpy()
             confs = boxes.conf.cpu().numpy()
-            for (x1, y1, x2, y2), conf in zip(xyxy, confs):
+            clss = boxes.cls.cpu().numpy()
+            for (x1, y1, x2, y2), conf, cls_id in zip(xyxy, confs, clss):
                 if float(conf) > threshold:
                     detections.append(
-                        Detection.from_bbox(float(x1), float(y1), float(x2), float(y2), float(conf))
+                        Detection.from_bbox(
+                            float(x1), float(y1), float(x2), float(y2), float(conf),
+                            TARGET_TYPES[int(cls_id)],
+                        )
                     )
+
+        if self.online_learn and any(d.confidence >= AUTO_LABEL_CONFIDENCE for d in detections):
+            self._save_sample(frame, detections)
         return detections
+
+    def _save_sample(self, frame: np.ndarray, detections: Sequence[Detection]) -> None:
+        """Save the frame and its YOLO-format labels, then start a fine-tune every batch."""
+        IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        LABELS_DIR.mkdir(parents=True, exist_ok=True)
+        stem = str(time.time_ns())
+        h, w = frame.shape[:2]
+        cv2.imwrite(str(IMAGES_DIR / f"{stem}.jpg"), frame)
+
+        lines = []
+        for d in detections:
+            cx = (d.x1 + d.x2) / 2.0 / w
+            cy = (d.y1 + d.y2) / 2.0 / h
+            lines.append(
+                f"{TARGET_CLASS_IDS[d.target_type]} {cx:.6f} {cy:.6f} {d.width / w:.6f} {d.height / h:.6f}"
+            )
+        (LABELS_DIR / f"{stem}.txt").write_text("\n".join(lines) + "\n")
+
+        self._new_frames += 1
+        if self._new_frames >= FINE_TUNE_BATCH_FRAMES and not self._tuning:
+            self._new_frames = 0
+            self._tuning = True
+            threading.Thread(target=self._fine_tune, daemon=True).start()
+
+    def _write_data_yaml(self) -> Path:
+        data_yaml = TRAINING_DIR / "data.yaml"
+        names = "\n".join(f"  {cls_id}: {name}" for cls_id, name in self.model.names.items())
+        data_yaml.write_text(f"path: {TRAINING_DIR}\ntrain: images\nval: images\nnames:\n{names}\n")
+        return data_yaml
+
+    def _fine_tune(self) -> None:
+        try:
+            data_yaml = self._write_data_yaml()
+            model = YOLO(self.model_path)
+            model.train(
+                data=str(data_yaml),
+                epochs=FINE_TUNE_EPOCHS,
+                imgsz=640,
+                device=self.device,
+                project=str(MODELS_DIR / "runs"),
+                name="allwins_ft",
+                exist_ok=True,
+                verbose=False,
+            )
+            MODELS_DIR.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(model.trainer.best, FINE_TUNED_WEIGHTS)
+            self.model = YOLO(str(FINE_TUNED_WEIGHTS))
+            self.model_path = str(FINE_TUNED_WEIGHTS)
+            log.info("Fine-tuned weights saved to %s and reloaded", FINE_TUNED_WEIGHTS)
+        except Exception as e:
+            log.warning("Fine-tune failed: %s", e)
+        finally:
+            self._tuning = False
 
     def draw_boxes(
         self,

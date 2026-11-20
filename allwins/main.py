@@ -9,6 +9,7 @@ import logging
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -33,6 +34,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("allwins")
 
+FT_MODEL_PATH = Path(__file__).resolve().parent / "models" / "allwins_ft.pt"
+
 
 # ─────────────────────────────────────────────── detection bridge
 class DetectionBridge(QObject):
@@ -42,12 +45,20 @@ class DetectionBridge(QObject):
 
 
 class DetectionThread(threading.Thread):
-    def __init__(self, bridge: DetectionBridge, menu: ControlMenu, sel_ref: list):
+    def __init__(self, bridge: DetectionBridge, menu: ControlMenu, sel_ref: list, model_path: str):
         super().__init__(daemon=True)
         self.bridge = bridge
         self.menu = menu
         self._stop_event = threading.Event()
         self._sel_ref = sel_ref  # shared list; we append the TargetSelector once created
+        self._model_path = model_path
+        self._detector = None
+        self._online_learn = False
+
+    def set_online_learn(self, state: bool) -> None:
+        self._online_learn = state
+        if self._detector is not None:
+            self._detector.set_online_learn(state)
 
     def run(self):
         try:
@@ -61,7 +72,8 @@ class DetectionThread(threading.Thread):
 
         from detection.nametag_filter import NametagFilter
         cap = ScreenCapture()
-        det = CharacterDetector()
+        det = CharacterDetector(model_path=self._model_path, online_learn=self._online_learn)
+        self._detector = det
         sel = TargetSelector()
         ntf = NametagFilter()
         self._sel_ref.append(sel)   # let key listener call reset_realistic_index()
@@ -231,7 +243,9 @@ def main():
 
     _sel_ref: list = []  # DetectionThread appends TargetSelector once created
 
-    det_thread = DetectionThread(bridge, menu, _sel_ref)
+    model_path = str(FT_MODEL_PATH) if FT_MODEL_PATH.exists() else "yolov8n.pt"
+    det_thread = DetectionThread(bridge, menu, _sel_ref, model_path)
+    menu.learn_toggled.connect(det_thread.set_online_learn)
 
     # Keep overlay FOV in sync with slider in real time
     menu._fov_slider.slider.valueChanged.connect(overlay.update_fov)

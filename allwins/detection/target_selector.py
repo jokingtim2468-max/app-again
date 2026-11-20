@@ -71,14 +71,9 @@ class TargetSelector:
         self._realistic_idx = 0
 
     def get_aim_point(self, detection: Detection, bone: str = "head") -> Tuple[float, float]:
-        """Return the ``(x, y)`` aim point for ``bone``.
-
-        ``'head'`` and ``'auto'`` return the head point; ``'chest'`` returns the box centre.
-        """
-        bone = self._validate_bone(bone)
-        if bone == "chest":
-            return detection.center_x, detection.center_y
-        return detection.head_x, detection.head_y
+        """Return the detection's ``aim_point`` after validating ``bone``."""
+        self._validate_bone(bone)
+        return detection.aim_point
 
     @staticmethod
     def _validate_bone(bone: str) -> str:

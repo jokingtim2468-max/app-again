@@ -17,6 +17,7 @@ ACCENT    = "#e94560"
 TEXT      = "#eaeaea"
 DIM_TEXT  = "#888"
 GREEN     = "#00c853"
+TEAL      = "#00c8a0"
 YELLOW    = "#ffd600"
 RED       = "#ff1744"
 BORDER    = "#0f3460"
@@ -96,6 +97,7 @@ class SliderRow(QWidget):
 
 class ControlMenu(QWidget):
     activation_changed = pyqtSignal(bool)
+    learn_toggled = pyqtSignal(bool)
 
     def __init__(self):
         super().__init__()
@@ -260,6 +262,16 @@ class ControlMenu(QWidget):
 
         self._divider(layout)
 
+        # Online learning
+        self._learn_btn = QPushButton("Learning: OFF")
+        self._learn_btn.setCheckable(True)
+        self._learn_btn.setFixedHeight(32)
+        self._learn_btn.setStyleSheet(self._learn_btn_style(False))
+        self._learn_btn.toggled.connect(self._on_learn_toggled)
+        layout.addWidget(self._learn_btn)
+
+        self._divider(layout)
+
         # Log
         log_lbl = QLabel("LOG")
         log_lbl.setStyleSheet(f"color: {DIM_TEXT}; font-size: 9px; letter-spacing: 1px;")
@@ -308,6 +320,17 @@ class ControlMenu(QWidget):
         return (f"QPushButton {{ background: {bg}; color: {col}; border: 1px solid {BORDER}; "
                 f"border-radius: 4px; font-weight: bold; font-size: 11px; }}"
                 f"QPushButton:hover {{ border-color: {ACCENT}; color: {TEXT}; }}")
+
+    def _learn_btn_style(self, on: bool) -> str:
+        bg = TEAL if on else DARK_BG
+        return (f"QPushButton {{ background: {bg}; color: {TEXT}; border: 1px solid {BORDER}; "
+                f"border-radius: 4px; font-weight: bold; font-size: 11px; }}"
+                f"QPushButton:hover {{ border-color: {ACCENT}; }}")
+
+    def _on_learn_toggled(self, on: bool):
+        self._learn_btn.setText("Learning: ON" if on else "Learning: OFF")
+        self._learn_btn.setStyleSheet(self._learn_btn_style(on))
+        self.learn_toggled.emit(on)
 
     def _main_btn_style(self, running: bool) -> str:
         bg = RED if running else GREEN
