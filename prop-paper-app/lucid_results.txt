@@ -1,0 +1,11 @@
+Lucid 50K, no time limit: each start date runs until PASSED or STUCK (OPEN = still going when the data ends)
+plan                      risk | full year: pass/stuck/open     | recent half: pass/stuck/open   | fee per pass (recent)
+LucidPro (no consist.)   $ 500 |  54.2% /  28.5% /  17.3% d=70 |   1.6% /  61.2% /  37.2% d=22 | $4,946
+LucidPro (no consist.)   $ 750 |  24.5% /  58.8% /  16.6% d=28 |  10.1% /  55.8% /  34.1% d=17 | $822
+LucidPro (no consist.)   $1000 |  25.3% /  63.2% /  11.6% d=13 |  11.6% /  63.6% /  24.8% d=10 | $817
+LucidFlex 40%            $ 500 |  54.2% /  28.5% /  17.3% d=70 |   1.6% /  61.2% /  37.2% d=22 | $4,946
+LucidFlex 40%            $ 750 |  22.0% /  59.9% /  18.1% d=28 |   4.7% /  58.1% /  37.2% d=34 | $1,684
+LucidFlex 40%            $1000 |  18.4% /  68.6% /  13.0% d=15 |   6.2% /  65.9% /  27.9% d=16 | $1,465
+LucidFlex 50% add-on     $ 500 |  54.2% /  28.5% /  17.3% d=70 |   1.6% /  61.2% /  37.2% d=22 | $4,946
+LucidFlex 50% add-on     $ 750 |  24.5% /  58.8% /  16.6% d=28 |  10.1% /  55.8% /  34.1% d=17 | $822
+LucidFlex 50% add-on     $1000 |  22.7% /  64.6% /  12.6% d=14 |   9.3% /  63.6% /  27.1% d=10 | $988

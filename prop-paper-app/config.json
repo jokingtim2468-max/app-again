@@ -4,12 +4,12 @@
   "nq_per_qqq": 41.0,
   "accounts": [
     {
-      "name": "Account-A",
+      "name": "LucidPro-50K",
       "risk_usd": 750,
       "start_date": ""
     },
     {
-      "name": "Account-B",
+      "name": "LucidPro-50K-B",
       "risk_usd": 500,
       "start_date": ""
     }
@@ -18,9 +18,10 @@
     "start": 50000,
     "profit_target": 3000,
     "max_drawdown": 2000,
-    "daily_loss_limit": 1000,
-    "consistency": 0.5,
-    "max_contracts_nq": 5
+    "daily_loss_limit": 1200,
+    "consistency": 0.0,
+    "max_contracts_nq": 4,
+    "lock_offset": 100
   },
   "costs": {
     "commission_rt": 1.2,
@@ -29,5 +30,6 @@
     "slip_exit_ticks": 1
   },
   "min_room": 150,
-  "replay_csv": "qqq_5m_1y.csv"
+  "replay_csv": "qqq_5m_1y.csv",
+  "firm": "Lucid Trading 50K (rules from lucidtrading.com / support.lucidtrading.com, checked 2026-11-29)"
 }

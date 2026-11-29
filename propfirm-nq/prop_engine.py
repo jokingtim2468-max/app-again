@@ -29,6 +29,7 @@ class PropRules:
     daily_loss_limit: float = 1_000
     consistency: float = 0.5
     max_contracts_nq: int = 5          # 5 NQ = 50 MNQ
+    lock_offset: float = 0.0           # trailing floor stops at start + lock_offset (Lucid: +$100)
 
 
 class PropGuard:
@@ -39,7 +40,7 @@ class PropGuard:
 
     @property
     def floor(self):
-        return min(self.hwm - self.r.max_drawdown, self.r.start)  # trailing, locks at start
+        return min(self.hwm - self.r.max_drawdown, self.r.start + self.r.lock_offset)  # EOD trailing, then locks
 
     def room(self):
         """Largest loss allowed right now without breaking any rule."""

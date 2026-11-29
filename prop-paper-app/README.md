@@ -87,3 +87,24 @@ Each trade is tagged with conditions known at entry. A filter counts only if it 
   - pass stays at about 10%, but **stuck falls from 50% to 26%**, so far fewer blown accounts;
   - more challenges run out the 60 days without finishing.
   - Resampled full-year pass rises from 36% to 47% (partly in-sample).
+
+## Lucid Trading 50K setup (`config.json`, `lucid_results.txt`)
+Rules (lucidtrading.com and support.lucidtrading.com, checked 2026-11-29):
+- **Target and drawdown:** $3,000 target; $2,000 max loss, trailing at end of day (4:45 PM ET) and locking at start + $100 ($50,100).
+- **Daily loss limit:** optional $1,200, a soft breach (pause for the day).
+- **Size:** max 4 NQ / 40 MNQ.
+- **Consistency:** LucidPro evaluation has none; LucidFlex evaluation is 40% (50% add-on).
+- **Time limit:** none; accounts are deleted after 30 days without a trade.
+
+`PropRules.lock_offset=100` models the +$100 lock.
+
+**Odds** (rolling starts through the real day sequence, run until passed or stuck):
+
+| Plan / risk | Full year: pass / stuck | Recent half (Apr–Nov 2026): pass / stuck | Fees per funded account (recent, $126 fee) |
+|---|---|---|---|
+| LucidPro, $500 | 54% / 29% | 2% / 61% | about $4,900 |
+| **LucidPro, $750** | 25% / 59% | **10% / 56%** | **about $820** |
+| LucidPro, $1,000 | 25% / 63% | 12% / 64% | about $820 |
+| LucidFlex 40%, $750 | 22% / 60% | 5% / 58% | about $1,700 |
+
+The full-year $500 figure is inflated by starts that ride the strong first half; the recent half is the realistic guide.
