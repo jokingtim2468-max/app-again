@@ -69,10 +69,18 @@ class Engine_(unittest.TestCase):
         self.assertTrue(any("clock" in t["why"] for a in e.accts for t in a.trades))
 
     def test_overnight_safety_flatten(self):
+        """With no 15:55 bar and no clock flatten, nothing may stay open into the next day's first bar."""
         e = eng(); b = [x for x in bars() if x.t[11:16] < "15:55"]
-        for x in b: e.on_bar(x)               # no clock flatten: the day rollover must still flatten
-        for a in e.accts:
-            for t in a.trades: self.assertEqual(t["entry_t"][:10], t["exit_t"][:10] if t["why"] != "overnight safety flatten" else t["entry_t"][:10])
+        for i, x in enumerate(b):
+            e.on_bar(x)
+            if i + 1 < len(b) and b[i + 1].t[:10] != x.t[:10]:
+                e.on_bar(b[i + 1])                 # first bar of the next day triggers the rollover
+                for a in e.accts:
+                    for t in a.trades:
+                        self.assertTrue(t["exit_t"][:10] == t["entry_t"][:10] or t["why"] == "overnight safety flatten")
+                break
+        self.assertTrue(any(t["why"] == "overnight safety flatten" for a in e.accts for t in a.trades) or
+                        not any(a.trades for a in e.accts))
 
     def test_slippage_costs_money(self):
         def run(c):

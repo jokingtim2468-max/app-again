@@ -1,6 +1,6 @@
-298 tradable days, 207 trades; per contract: avg risk $422, avg P&L $+22, win 55%
+297 tradable days, 206 trades; per contract: avg risk $421, avg P&L $+21, win 55%
 risk/trade  pass%  fail%  stuck% timeout%  median days
-$      300    0.2    0.0     0.8     99.0           54
-$      500   25.9    0.0    17.9     56.2           41
-$      750   36.3    0.0    42.5     21.2           26
-$     1000   32.7    0.0    51.2     16.1           18
+$      300    0.1    0.0     0.9     99.0           52
+$      500   26.0    0.0    18.0     55.9           41
+$      750   36.1    0.0    42.9     21.0           26
+$     1000   32.4    0.0    51.8     15.9           19

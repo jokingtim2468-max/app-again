@@ -27,7 +27,7 @@ Replay is the current mode. To switch to live, copy `.env.example` to `.env`, ad
 ## Results with the real engine (QQQ 5m, 2025-08-08 to 2026-11-12, 319 days)
 Costs: whole MNQ contracts, $1.20 per contract round trip, slippage of 1 tick on entries, 2 on stops, 1 on flattens.
 
-**Strategy edge:** 207 trades, win 55%, average **+0.06R per trade** (+$22 per contract against $422 risk), t-stat 1.08 (not significant).
+**Strategy edge:** 206 trades, win 55%, average **+0.06R per trade** (+$21 per contract against $421 risk), t-stat about 1.1 (not significant).
 The edge weakened over time: +0.10R in the first half, +0.02R in the second.
 
 **Challenge odds** (`mc_app.py`, `mc_results.txt`; 20,000 resampled 60-day challenges, default 50K rules):
@@ -36,6 +36,21 @@ The edge weakened over time: +0.10R in the first half, +0.02R in the second.
 | $500 | 26% | 18% | 56% | 16% |
 | **$750** | **36%** | 43% | 21% | 24% |
 | $1,000 | 33% | 51% | 16% | 23% |
+
+**Recent data is worse.** In the second half (2026-04-14 onward) the edge is only +0.02R:
+| Risk/trade | Resampled recent days: pass | Rolling 60-day starts, full year: pass | Rolling starts, recent half: pass |
+|---|---|---|---|
+| $500 | 19% | 21% | 1% |
+| $750 | 26% | 25% | 9% |
+| $1,000 | 23% | 22% | 12% |
+
+**Bottom line: right now the strategy adds little or nothing over a zero-edge coin flip (about 24% pass).**
+Do not buy challenge accounts on these odds.
+
+The odds assume one rule set: end-of-day trailing drawdown, a daily limit that only blocks new trades, and checks on realized P&L only.
+Firms that trail intraday on unrealized equity would turn some "stuck" outcomes into outright failures, which lowers the odds further.
+STUCK at $150 room is lenient (one contract averages $420 of risk): accounts with $150-400 of room count as "not finished" though they rarely trade.
+2026-08-13 was dropped from the data because a seam left that day with a one-bar opening range.
 
 "Failed" is always 0%, because the guard sizes every trade so that a full stop cannot cross the floor; accounts get stuck instead.
 The earlier 51% estimate came from only 23 trades and was too optimistic.
