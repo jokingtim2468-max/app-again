@@ -46,16 +46,23 @@ class Costs:
 
 
 class Strategy:
-    def __init__(self):
-        self.ema = None; self.a = 2 / (EMA_N + 1); self.n = 0
+    def __init__(self, ema_n=EMA_N, vol_max=None):
+        """vol_max: skip days whose prior-20-day average daily range (fraction of open) exceeds this (None = off)."""
+        self.ema = None; self.a = 2 / (ema_n + 1); self.n = 0; self.vol_max = vol_max
         self.day = None; self.orh = self.orl = None; self.done = False
+        self.ranges = []; self.dh = self.dl = self.do = None
 
     def on_bar(self, b: Bar):
         """Update with a CLOSED bar. Returns ('L'|'S', stop_dist_qqq) or None."""
         self.ema = b.c if self.ema is None else self.ema + self.a * (b.c - self.ema); self.n += 1
         d, hm = b.t[:10], b.t[11:16]
         if d != self.day:
+            if self.do: self.ranges = (self.ranges + [(self.dh - self.dl) / self.do])[-20:]
             self.day, self.orh, self.orl, self.done = d, None, None, False
+            self.dh, self.dl, self.do = b.h, b.l, b.o
+            if self.vol_max and self.ranges and sum(self.ranges) / len(self.ranges) > self.vol_max:
+                self.done = True          # high-volatility regime: no trade today
+        self.dh, self.dl = max(self.dh, b.h), min(self.dl, b.l)
         if hm < "10:00":
             if "09:30" <= hm:
                 self.orh = b.h if self.orh is None else max(self.orh, b.h)
@@ -69,7 +76,7 @@ class Strategy:
             self.done = True; return ("S", self.orh - b.c)
         return None
 
-    def to_dict(self): return {k: getattr(self, k) for k in ("ema", "n", "day", "orh", "orl", "done")}
+    def to_dict(self): return {k: getattr(self, k) for k in ("ema", "n", "day", "orh", "orl", "done", "ranges", "dh", "dl", "do")}
 
     def load(self, d):
         for k, v in d.items(): setattr(self, k, v)
@@ -87,8 +94,9 @@ class Account:
 
 
 class Engine:
-    def __init__(self, accounts, rules: PropRules, nq_per_qqq=41.0, costs: Costs = None, min_room=0.0, log=print):
-        self.s = Strategy(); self.rules = rules; self.k = nq_per_qqq; self.costs = costs or Costs(); self.log = log
+    def __init__(self, accounts, rules: PropRules, nq_per_qqq=41.0, costs: Costs = None, min_room=0.0, log=print,
+                 ema_n=EMA_N, rr=2.0, vol_max=None):
+        self.s = Strategy(ema_n, vol_max); self.rr = rr; self.rules = rules; self.k = nq_per_qqq; self.costs = costs or Costs(); self.log = log
         self.min_room = min_room          # if room < this after a day closes the account is STUCK (cannot size 1 MNQ)
         self.accts = [Account(c, PropGuard(rules)) for c in accounts]
         self.pending = None; self.bars = []; self.events = []; self.closed_days = set()
@@ -129,7 +137,13 @@ class Engine:
             if a.pos: self._exit(a, price, t, why, slip=self.costs.slip_exit_ticks)
 
     # ---------- main bar handler ----------
+    @staticmethod
+    def valid(b: Bar):
+        return min(b.o, b.h, b.l, b.c) > 0 and b.h >= max(b.o, b.c, b.l) and b.l <= min(b.o, b.c)
+
     def on_bar(self, b: Bar):
+        if not self.valid(b):
+            self._ev(f"BAD BAR ignored: {b}"); return
         self.bars.append(b); self.bars = self.bars[-600:]
         d, hm = b.t[:10], b.t[11:16]
         # day rollover (if the clock did not close the previous day already)
@@ -163,6 +177,8 @@ class Engine:
 
     def _enter(self, side, sd, b):
         d = b.t[:10]
+        if self.kill_switch():
+            self._ev("KILL SWITCH active (file STOP exists): no new entries"); return
         for a in self.accts:
             if a.pos or a.guard.status != "ACTIVE" or (a.cfg.start_date and d < a.cfg.start_date) or not a.guard.can_trade():
                 continue
@@ -173,7 +189,7 @@ class Engine:
                 self._ev(f"{a.cfg.name}: skip - 1 MNQ would risk ${pts*MNQ_PER_POINT:,.0f} > allowed "
                          f"(risk ${a.cfg.risk_usd:,.0f}, room ${a.guard.room():,.0f})"); continue
             stop = b.o - sd if side == "L" else b.o + sd
-            tgt = b.o + 2 * sd if side == "L" else b.o - 2 * sd
+            tgt = b.o + self.rr * sd if side == "L" else b.o - self.rr * sd
             a.pos = dict(side=side, e=fill, stop=stop, tgt=tgt, n=n, t=b.t, last=b.o, risk_per_contract=round(pts * MNQ_PER_POINT, 2))
             self._ev(f"{a.cfg.name}: {'BUY' if side=='L' else 'SELL'} {n} MNQ @QQQ {fill:.2f} stop {stop:.2f} tgt {tgt:.2f} "
                      f"(risk ${n*pts*MNQ_PER_POINT:,.0f})")
@@ -182,14 +198,22 @@ class Engine:
         p = a.pos
         x = x - self._slip(slip) if p["side"] == "L" else x + self._slip(slip)
         mv = (x - p["e"]) if p["side"] == "L" else (p["e"] - x)
-        pnl = mv * self.k * MNQ_PER_POINT * p["n"] - self.costs.commission_rt * p["n"]
+        comm = self.costs.commission_rt * p["n"]
+        slip_usd = (self.costs.slip_entry_ticks + slip) * NQ_TICK * MNQ_PER_POINT * p["n"]
+        pnl = mv * self.k * MNQ_PER_POINT * p["n"] - comm
         a.guard.on_trade(pnl); a.pos = None
         a.trades.append(dict(entry_t=p["t"], exit_t=t, side=p["side"], n=p["n"], entry=round(p["e"], 2),
                              exit=round(x, 2), pnl=round(pnl, 2), why=why, bal=round(a.guard.bal, 2),
-                             risk_per_contract=p.get("risk_per_contract", 0), pnl_per_contract=round(pnl / p["n"], 2)))
+                             risk_per_contract=p.get("risk_per_contract", 0), pnl_per_contract=round(pnl / p["n"], 2),
+                             fees=round(comm + slip_usd, 2)))
         self._ev(f"{a.cfg.name}: EXIT {why} @ {x:.2f}  P&L ${pnl:+,.2f}  balance ${a.guard.bal:,.2f}")
         if a.guard.status == "FAILED":
             self._ev(f"{a.cfg.name}: challenge FAILED (drawdown floor ${a.guard.floor:,.2f})")
+
+    kill_file = None
+
+    def kill_switch(self):
+        return bool(self.kill_file) and Path(self.kill_file).exists()
 
     # ---------- persistence ----------
     def to_state(self):

@@ -90,6 +90,37 @@ class Engine_(unittest.TestCase):
         self.assertLess(run(Costs(1.2, 2, 4, 2)), run(Costs(0, 0, 0, 0)))
 
 
+class ReviewFixes(unittest.TestCase):
+    def test_vol_filter_skips_high_vol_days(self):
+        def n(v):
+            e = Engine([AccountCfg("A", 1e9)], PropRules(start=1e9, profit_target=1e12, max_drawdown=1e12, daily_loss_limit=1e12,
+                                                          consistency=0, max_contracts_nq=10**6), 41.0, Costs(), 0,
+                       log=lambda m: None, vol_max=v)
+            for x in bars(): e.on_bar(x)
+            return len(e.accts[0].trades)
+        self.assertLess(n(0.010), n(None))
+
+    def test_kill_switch_blocks_entries(self):
+        import tempfile, os
+        e = eng(); f = tempfile.NamedTemporaryFile(delete=False); f.close(); e.kill_file = f.name
+        for x in bars(): e.on_bar(x)
+        self.assertTrue(all(a.trades == [] for a in e.accts)); os.unlink(f.name)
+
+    def test_fees_reported(self):
+        e = eng()
+        for x in bars(): e.on_bar(x)
+        t = [t for a in e.accts for t in a.trades]
+        self.assertTrue(t and all(x["fees"] > 0 for x in t))
+
+    def test_bad_bars_ignored(self):
+        e = eng(); e.on_bar(Bar("2026-01-02 09:30", 0, 1, -1, 1)); e.on_bar(Bar("2026-01-02 09:35", 5, 4, 6, 5))
+        self.assertEqual(e.bars, [])
+
+    def test_half_day_close_helpers(self):
+        import app
+        self.assertEqual(app.minus("13:00", 2), "12:58"); self.assertEqual(app.minus("16:00", -1), "16:01")
+
+
 class Guard(unittest.TestCase):
     def test_trailing_locks_at_start(self):
         g = PropGuard(PropRules(start=50_000, max_drawdown=2_000))

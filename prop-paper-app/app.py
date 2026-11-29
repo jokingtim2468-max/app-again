@@ -44,7 +44,8 @@ def load_cfg():
 def make_engine(cfg, lg):
     accts = [AccountCfg(a["name"], a["risk_usd"], a.get("start_date", "")) for a in cfg["accounts"]]
     return Engine(accts, PropRules(**cfg["rules"]), cfg.get("nq_per_qqq", 41.0), Costs(**cfg.get("costs", {})),
-                  cfg.get("min_room", 150.0), log=lg.info)
+                  cfg.get("min_room", 150.0), log=lg.info, ema_n=cfg.get("ema_n", 1560), rr=cfg.get("rr", 2.0),
+                  vol_max=cfg.get("vol_max"))
 
 
 def save_all(eng, last_t):
@@ -80,6 +81,26 @@ def alpaca_bars(symbol, start, feed):
         if not tok: return out
 
 
+def market_close_today(ny):
+    """Today's real close time from Alpaca's market clock (handles 13:00 half days); 16:00 ET fallback."""
+    key, sec = os.environ.get("ALPACA_KEY_ID"), os.environ.get("ALPACA_SECRET_KEY")
+    try:
+        r = urllib.request.Request("https://paper-api.alpaca.markets/v2/clock",
+                                   headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": sec})
+        j = json.loads(urllib.request.urlopen(r, timeout=15).read())
+        nc = datetime.fromisoformat(j["next_close"]).astimezone(ny)
+        if nc.date() == datetime.now(ny).date():
+            return nc.strftime("%H:%M")
+    except Exception:
+        pass
+    return "16:00"
+
+
+def minus(hm, mins):
+    h, m = map(int, hm.split(":")); t = h * 60 + m - mins
+    return f"{t // 60:02d}:{t % 60:02d}"
+
+
 def run_live(cfg, lg):
     """Live paper trading. Warm-up history only primes the strategy (EMA, opening range); accounts never trade it.
     Restarts resume from state.json. Positions are flattened by wall clock at 15:58 ET and the day is closed at
@@ -87,6 +108,7 @@ def run_live(cfg, lg):
     from zoneinfo import ZoneInfo
     ny = ZoneInfo("America/New_York")
     eng = make_engine(cfg, lg); STATE["mode"] = "LIVE (paper)"
+    eng.kill_file = HERE / "STOP"
     st_file = HERE / "state.json"; resume = None
     if st_file.exists():
         resume = json.loads(st_file.read_text()); eng.load_state(resume)
@@ -112,19 +134,22 @@ def run_live(cfg, lg):
         STATE["progress"] = (i + 1) / len(hist)
     STATE["progress"] = 1.0; save_all(eng, last_t)
     lg.info(f"Warm-up done ({len(done)} bars). Watching live bars ...")
-    flattened, day_closed = None, None
+    flattened, day_closed, close_hm, close_day_for = None, None, "16:00", None
     while True:
         try:
             now = datetime.now(ny); today = now.strftime("%Y-%m-%d"); hm = now.strftime("%H:%M")
+            if close_day_for != today: close_hm, close_day_for = market_close_today(ny), today
+            if eng.kill_switch() and any(a.pos for a in eng.accts):
+                eng.force_flat(eng.bars[-1].c, f"{today} {hm}", "KILL SWITCH flatten")
             since = (datetime.now(timezone.utc) - timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
             for b in alpaca_bars(cfg["symbol"], since, cfg.get("feed", "iex")):
                 if b.t not in done and closed(b) and (not last_t or b.t > last_t):
                     eng.on_bar(b); done.add(b.t); last_t = b.t
-            if hm >= "15:58" and flattened != today and any(a.pos for a in eng.accts):
+            if hm >= minus(close_hm, 2) and flattened != today and any(a.pos for a in eng.accts):
                 px = eng.bars[-1].c if eng.bars else None
                 if px: eng.force_flat(px, f"{today} {hm}")
                 flattened = today
-            if hm >= "16:01" and day_closed != today and now.weekday() < 5 and last_t and last_t[:10] == today:
+            if hm >= minus(close_hm, -1) and day_closed != today and now.weekday() < 5 and last_t and last_t[:10] == today:
                 eng.close_day(today); day_closed = today
             STATE["snap"] = eng.snapshot(); save_all(eng, last_t)
         except Exception as e:
