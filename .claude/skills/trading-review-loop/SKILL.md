@@ -43,6 +43,9 @@ Trading code fails silently: a backtest that looks great is usually a bug. Run t
 ## Profitability gate
 Only call a strategy "profitable" if, after all costs, it beats buy-and-hold out-of-sample. Otherwise say plainly it is not profitable yet and what to try next. Never present a backtest as a guarantee; past results don't predict future returns.
 
+## Advisor mode
+When the task is finished (or the user asks for a review/advisor mode), run the multi-agent review in [ADVISOR.md](ADVISOR.md): an Error Hunter with full context, a Blind Auditor with zero context who sees only the stats, then a debate over problems, fixes and what's already good.
+
 ## Report format
 - Passes run, issues found per pass, fixes made
 - Final metrics table (in-sample vs out-of-sample vs benchmark)
