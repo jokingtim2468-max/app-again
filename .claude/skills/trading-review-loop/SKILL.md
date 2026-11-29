@@ -41,6 +41,7 @@ Trading code fails silently: a backtest that looks great is usually a bug. Run t
 - Every order, fill, and error logged.
 
 ## Profitability gate
+**Minimum test length: at least 1 full year of data.** A result from less than a year never counts as proof of profit, no matter how good it looks. The one exception: shorter windows are allowed only as pieces of one combined test, where the year (or more) is split into several back-to-back windows (e.g. 4 quarters or 12 months walk-forward) that together cover at least 12 months. Report every window's result separately AND the combined total; the strategy must hold up across most windows, not win because of one lucky stretch. Flag it if the period has only one market regime (e.g. only a bull run).
 Only call a strategy "profitable" if, after all costs, it beats buy-and-hold out-of-sample. Otherwise say plainly it is not profitable yet and what to try next. Never present a backtest as a guarantee; past results don't predict future returns.
 
 ## Advisor mode

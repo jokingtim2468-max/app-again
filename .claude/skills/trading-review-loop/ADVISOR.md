@@ -3,9 +3,9 @@
 Run this after the main agent finishes a trading task. Up to two Haiku subagents at once (user's rule). The main agent orchestrates and judges; it does not grade its own work.
 
 ## Roles
-1. **Builder (main agent)**: finishes the task, then writes `review/results.md`: metrics table (in-sample, out-of-sample, benchmark), trade count, fees, equity-curve summary, and the settings used. No explanations, no reasoning, no code.
+1. **Builder (main agent)**: finishes the task, then writes `review/results.md`: metrics table (in-sample, out-of-sample, benchmark), trade count, fees, equity-curve summary, and the settings used, plus the test start/end dates and the per-window results if the test was split. No explanations, no reasoning, no code.
 2. **Error Hunter (subagent A, full context)**: gets the code, the data paths and the SKILL.md checklist. Goes through every checklist item and writes `review/errors.md`: each problem with file:line, severity (critical/major/minor), the proof, and a proposed fix.
-3. **Blind Auditor (subagent B, ZERO context)**: gets ONLY `review/results.md`. Do not give it the code, the strategy idea, the chat or the Hunter's findings. Tell it: "You are a skeptical quant. Judge these numbers alone. What looks too good, inconsistent or suspicious? What would you need to see before trusting it?" It writes `review/blind.md`.
+3. **Blind Auditor (subagent B, ZERO context)**: gets ONLY `review/results.md`. Do not give it the code, the strategy idea, the chat or the Hunter's findings. Tell it: "You are a skeptical quant. Judge these numbers alone. What looks too good, inconsistent or suspicious? What would you need to see before trusting it? Reject any profit claim from under 1 year of data, or from split windows that don't add up to at least 12 months." It writes `review/blind.md`.
    - A and B run at the same time (two agents max).
 
 ## Debate (round 2)
