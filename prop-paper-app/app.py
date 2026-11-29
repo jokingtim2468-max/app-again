@@ -18,7 +18,7 @@ from prop_engine import PropRules  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 LOGS = HERE / "logs"
-REPLAY_CSV = HERE.parent / "mt5-scalper/backtest/idx/qqq_5m.csv"
+DATA_DIR = HERE.parent / "mt5-scalper/backtest/idx"
 STATE = {"snap": {}, "progress": 0.0, "mode": ""}
 
 
@@ -55,7 +55,7 @@ def save_all(eng, last_t):
 def write_trades(eng):
     for a in eng.accts:
         with open(LOGS / f"trades_{a.cfg.name}.csv", "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["entry_t", "exit_t", "side", "n", "entry", "exit", "pnl", "why", "bal"])
+            w = csv.DictWriter(f, fieldnames=["entry_t", "exit_t", "side", "n", "entry", "exit", "pnl", "why", "bal", "risk_per_contract", "pnl_per_contract"], extrasaction="ignore")
             w.writeheader(); w.writerows(a.trades)
 
 
@@ -134,7 +134,7 @@ def run_live(cfg, lg):
 
 def run_replay(cfg, lg, speed, serve):
     eng = make_engine(cfg, lg); STATE["mode"] = "REPLAY (real historical bars)"
-    rows = list(csv.DictReader(open(REPLAY_CSV)))
+    rows = list(csv.DictReader(open(DATA_DIR / cfg.get("replay_csv", "qqq_5m_1y.csv"))))
     bars = [Bar(r["t"][:16], float(r["o"]), float(r["h"]), float(r["l"]), float(r["c"])) for r in rows]
     for i, b in enumerate(bars):
         eng.on_bar(b); STATE["progress"] = (i + 1) / len(bars)

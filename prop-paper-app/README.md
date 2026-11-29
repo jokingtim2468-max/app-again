@@ -24,13 +24,38 @@ Replay is the current mode. To switch to live, copy `.env.example` to `.env`, ad
 - **Instrument:** prices are QQQ; P&L is converted to MNQ ($2/pt) using `nq_per_qqq` (default 41 NQ points per QQQ dollar), with $1.20 commission per contract round trip.
 - **Logs:** `logs/app.log` (every signal, order, exit and rule event), `logs/trades_<account>.csv`, and `state.json` (snapshot).
 
-## Replay result (2026-08-13 to 2026-11-12, default 50K rules)
-| Account | Risk/trade | Trades | End balance | Status |
-|---|---|---|---|---|
-| A | $750 | 13 | $49,412.78 | Active but only $82 above the floor (effectively blown) |
-| B | $500 | 20 | $52,331.22 | Active, +$2,331 (78% of the way to the $3,000 target) |
+## Results with the real engine (QQQ 5m, 2025-08-08 to 2026-11-12, 319 days)
+Costs: whole MNQ contracts, $1.20 per contract round trip, slippage of 1 tick on entries, 2 on stops, 1 on flattens.
 
-This is one 65-day path, so it is a single sample of the 51% / 46% Monte Carlo pass odds.
-With wide opening ranges, 1 MNQ can risk more than $500; account B then skips the trade.
+**Strategy edge:** 207 trades, win 55%, average **+0.06R per trade** (+$22 per contract against $422 risk), t-stat 1.08 (not significant).
+The edge weakened over time: +0.10R in the first half, +0.02R in the second.
+
+**Challenge odds** (`mc_app.py`, `mc_results.txt`; 20,000 resampled 60-day challenges, default 50K rules):
+| Risk/trade | Pass | Stuck (effectively blown) | Not finished | Zero-edge pass rate |
+|---|---|---|---|---|
+| $500 | 26% | 18% | 56% | 16% |
+| **$750** | **36%** | 43% | 21% | 24% |
+| $1,000 | 33% | 51% | 16% | 23% |
+
+"Failed" is always 0%, because the guard sizes every trade so that a full stop cannot cross the floor; accounts get stuck instead.
+The earlier 51% estimate came from only 23 trades and was too optimistic.
+
+**Full replay** (one path through the year): A ($750) PASSED at $54,229.56 after 24 trades; B ($500) PASSED at $53,215.22 after 44 trades.
+Many other start dates fail, which is what the odds table measures.
+
+## Tests
+`python -m unittest test_app.py` runs 11 tests:
+- signal parity with the backtest;
+- warm-up never trades;
+- restart persistence;
+- flatten when the 15:55 bar is missing, and the overnight safety flatten;
+- slippage costs money;
+- prop-guard rules: trailing lock, daily limit, fail, consistency, stuck.
+
+## Engine safeguards
+- **Live warm-up:** primes only the strategy; accounts start trading on the live start date (or `start_date`).
+- **Restarts:** resume from `state.json` (balances, high-water mark, day history, open positions) and catch up any bars missed while stopped.
+- **Close of day:** positions are flattened by wall clock at 15:58 ET and the day is closed at 16:01 ET, even if the 15:55 bar is missing from the feed. A day rollover also flattens anything left open.
+- **STUCK:** an account less than `min_room` ($150) above its floor is marked STUCK and stops trading. It can no longer size even 1 MNQ.
 
 The chart library (lightweight-charts 4.1.3, Apache-2.0) is bundled in `web/`, so the dashboard works offline.

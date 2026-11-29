@@ -174,7 +174,7 @@ class Engine:
                          f"(risk ${a.cfg.risk_usd:,.0f}, room ${a.guard.room():,.0f})"); continue
             stop = b.o - sd if side == "L" else b.o + sd
             tgt = b.o + 2 * sd if side == "L" else b.o - 2 * sd
-            a.pos = dict(side=side, e=fill, stop=stop, tgt=tgt, n=n, t=b.t, last=b.o)
+            a.pos = dict(side=side, e=fill, stop=stop, tgt=tgt, n=n, t=b.t, last=b.o, risk_per_contract=round(pts * MNQ_PER_POINT, 2))
             self._ev(f"{a.cfg.name}: {'BUY' if side=='L' else 'SELL'} {n} MNQ @QQQ {fill:.2f} stop {stop:.2f} tgt {tgt:.2f} "
                      f"(risk ${n*pts*MNQ_PER_POINT:,.0f})")
 
@@ -185,7 +185,8 @@ class Engine:
         pnl = mv * self.k * MNQ_PER_POINT * p["n"] - self.costs.commission_rt * p["n"]
         a.guard.on_trade(pnl); a.pos = None
         a.trades.append(dict(entry_t=p["t"], exit_t=t, side=p["side"], n=p["n"], entry=round(p["e"], 2),
-                             exit=round(x, 2), pnl=round(pnl, 2), why=why, bal=round(a.guard.bal, 2)))
+                             exit=round(x, 2), pnl=round(pnl, 2), why=why, bal=round(a.guard.bal, 2),
+                             risk_per_contract=p.get("risk_per_contract", 0), pnl_per_contract=round(pnl / p["n"], 2)))
         self._ev(f"{a.cfg.name}: EXIT {why} @ {x:.2f}  P&L ${pnl:+,.2f}  balance ${a.guard.bal:,.2f}")
         if a.guard.status == "FAILED":
             self._ev(f"{a.cfg.name}: challenge FAILED (drawdown floor ${a.guard.floor:,.2f})")

@@ -28,5 +28,6 @@
     "slip_stop_ticks": 2,
     "slip_exit_ticks": 1
   },
-  "min_room": 150
+  "min_room": 150,
+  "replay_csv": "qqq_5m_1y.csv"
 }
