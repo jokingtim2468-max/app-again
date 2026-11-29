@@ -1,0 +1,34 @@
+
+== qqq_1h  (2024-01-05 -> 2026-11-12; halves split at 2025-06-11)
+  Base turtle long-only      FULL n= 67 PF= 1.46 avgR=+0.171 t= 1.14 ret=  11.6% DD= 4.2%
+                             1st  n= 32 PF= 1.42 avgR=+0.164 t= 0.78 ret=   5.1% DD= 2.8%
+                             2nd  n= 34 PF= 1.64 avgR=+0.212 t= 0.97 ret=   7.2% DD= 4.2%
+  V1 + daily regime          FULL n= 52 PF= 1.41 avgR=+0.145 t= 0.87 ret=   7.4% DD= 4.2%
+                             1st  n= 17 PF= 1.22 avgR=+0.078 t= 0.30 ret=   1.2% DD= 2.7%
+                             2nd  n= 34 PF= 1.64 avgR=+0.212 t= 0.97 ret=   7.2% DD= 4.2%
+  V2 chandelier exit         FULL n= 57 PF= 1.52 avgR=+0.212 t= 1.22 ret=  12.3% DD= 4.8%
+                             1st  n= 25 PF= 1.77 avgR=+0.291 t= 1.17 ret=   7.3% DD= 2.7%
+                             2nd  n= 31 PF= 1.30 avgR=+0.135 t= 0.54 ret=   4.0% DD= 4.8%
+  V3 RSI2 pullback + regime  FULL n=177 PF= 1.12 avgR=+0.024 t= 0.54 ret=   4.0% DD= 6.5%
+                             1st  n= 47 PF= 0.81 avgR=-0.060 t=-0.53 ret=  -2.9% DD= 6.1%
+                             2nd  n=130 PF= 1.35 avgR=+0.054 t= 1.23 ret=   7.1% DD= 5.0%
+  V4 regime + chandelier     FULL n= 44 PF= 1.35 avgR=+0.152 t= 0.76 ret=   6.5% DD= 4.8%
+                             1st  n= 12 PF= 1.38 avgR=+0.160 t= 0.44 ret=   1.9% DD= 2.7%
+                             2nd  n= 31 PF= 1.30 avgR=+0.135 t= 0.54 ret=   4.0% DD= 4.8%
+
+== spy_1h  (2024-01-05 -> 2026-11-12; halves split at 2025-06-11)
+  Base turtle long-only      FULL n= 75 PF= 1.26 avgR=+0.103 t= 0.80 ret=   7.6% DD= 6.7%
+                             1st  n= 31 PF= 1.62 avgR=+0.257 t= 1.10 ret=   8.0% DD= 2.9%
+                             2nd  n= 43 PF= 1.00 avgR=+0.001 t= 0.01 ret=  -0.1% DD= 6.7%
+  V1 + daily regime          FULL n= 57 PF= 1.10 avgR=+0.039 t= 0.29 ret=   2.0% DD= 6.7%
+                             1st  n= 13 PF= 1.56 avgR=+0.188 t= 0.56 ret=   2.4% DD= 3.0%
+                             2nd  n= 43 PF= 1.00 avgR=+0.001 t= 0.01 ret=  -0.1% DD= 6.7%
+  V2 chandelier exit         FULL n= 65 PF= 1.30 avgR=+0.133 t= 0.87 ret=   8.5% DD= 4.2%
+                             1st  n= 28 PF= 1.41 avgR=+0.196 t= 0.79 ret=   5.4% DD= 3.9%
+                             2nd  n= 36 PF= 1.16 avgR=+0.071 t= 0.36 ret=   2.3% DD= 4.2%
+  V3 RSI2 pullback + regime  FULL n=178 PF= 1.00 avgR=-0.001 t=-0.01 ret=  -0.4% DD= 7.7%
+                             1st  n= 45 PF= 0.56 avgR=-0.145 t=-1.38 ret=  -6.4% DD= 7.7%
+                             2nd  n=133 PF= 1.30 avgR=+0.048 t= 1.10 ret=   6.4% DD= 4.0%
+  V4 regime + chandelier     FULL n= 47 PF= 1.23 avgR=+0.101 t= 0.57 ret=   4.5% DD= 4.2%
+                             1st  n= 10 PF= 1.33 avgR=+0.162 t= 0.36 ret=   1.5% DD= 3.9%
+                             2nd  n= 36 PF= 1.16 avgR=+0.071 t= 0.36 ret=   2.3% DD= 4.2%

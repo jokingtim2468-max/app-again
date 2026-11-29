@@ -124,3 +124,18 @@ Verdict: no edge over this period. A longer sample (a year or more of NQ 1m/5m) 
   This matches the MT5-data result (PF 1.40) on a second, independent data feed.
 - The same rules long-only: PF 0.59, -10%. Gold's swings in this period needed shorts.
 - NY open ORB on gold 5m: only 13 trading days of data (3-6 trades), so it cannot be judged.
+
+## Round 10: Nasdaq swing improvements (run 2026-11-29)
+Script: `idx/nq_improve.py`. Output: `idx/nq_improve_results.txt`. QQQ and SPY 1h, 2024-01 to 2026-11, each split into halves at 2025-06-11.
+
+| Variant | QQQ PF (1st / 2nd half) | SPY PF (1st / 2nd half) |
+|---|---|---|
+| Base turtle long-only | 1.46 (1.42 / 1.64) | 1.26 (1.62 / 1.00) |
+| V1 + daily regime filter | 1.41 | 1.10 |
+| **V2 chandelier exit (3xATR trailing)** | **1.52 (1.77 / 1.30)** | **1.30 (1.41 / 1.16)** |
+| V3 RSI2 1h pullback | 1.12 (0.81 / 1.35) | 1.00 (0.56 / 1.30) |
+| V4 regime + chandelier | 1.35 | 1.23 |
+
+- Only V2 improves both markets and stays profitable in all four half-samples. It also cuts the SPY max drawdown from 6.7% to 4.2%.
+- The regime filter removes good trades (and needs about 200 days of warm-up). RSI2 does not work on 1h.
+- Still not statistically significant (QQQ t=1.22); the fix for that is a longer history, not more rules.
