@@ -107,3 +107,14 @@ Rules (`idx/tjr.py`):
 Full table: `idx/tjr_results.txt`. 5m QQQ/SPY: 3-23 trades per variant, PF 0.26-0.85, every variant loses.
 1h SPY: 9-10 trades, PF 2.0-2.4, t-stat under 1, so the result is not significant. 1h QQQ: 1-3 trades.
 Verdict: no evidence of an edge. Mechanical setups are rare (about one every 3-4 sessions on 5m), the 5m results are negative, and the positive 1h sample is too small to mean anything.
+
+## Round 8: NY open 15-min range breakout + 5m momentum confirmation (run 2026-11-29)
+Rules (`idx/nyorb.py`):
+- Range: the 09:30-09:45 high/low.
+- Break: a 5m close beyond the range by at least 0 / 0.10 / 0.25 / 0.45% (0.45% is about 100 NQ points).
+- Confirmation: the next 5m candle closes further in the break direction. Enter at the next open; no entries after 12:00; one trade a day.
+- Stop at the range midpoint or the opposite side; exit at 2R or the 15:55 close. 1% risk, 0.02% cost.
+Data: QQQ/SPY 5m, 65 trading days (2026-08-13 to 2026-11-12). Full grid: `idx/nyorb_results.txt`.
+Result: 30 of 32 variants lose (PF 0.43-0.96). The two positive ones are QQQ with no threshold, mid stop and 2R (PF 1.06, 54 trades, t=0.17) and SPY at 0.45% (6 trades), both noise.
+The 100-point (0.45%) filter fires about once every 3-10 days.
+Verdict: no edge over this period. A longer sample (a year or more of NQ 1m/5m) would be needed to rule it out fully.
