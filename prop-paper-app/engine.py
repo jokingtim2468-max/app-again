@@ -161,6 +161,14 @@ class Engine:
             p = a.pos
             if not p: continue
             p["last"] = b.c
+            fav = (b.h - p["e"]) if p["side"] == "L" else (p["e"] - b.l)
+            adv = (p["e"] - b.l) if p["side"] == "L" else (b.h - p["e"])
+            adv = min(adv, abs(p["e"] - p["stop"]) + self._slip(self.costs.slip_stop_ticks))   # the stop fills first
+            p["mfe"] = max(p.get("mfe", 0.0), fav); p["mae"] = max(p.get("mae", 0.0), adv)
+            usd = self.k * MNQ_PER_POINT * p["n"]
+            a.guard.mark(a.guard.bal + fav * usd, a.guard.bal - adv * usd)
+            if a.guard.status == "FAILED":
+                self._exit(a, (p["e"] - adv) if p["side"] == "L" else (p["e"] + adv), b.t, "rule breach (intraday)", 0); continue
             if p["side"] == "L":
                 if b.l <= p["stop"]: self._exit(a, min(b.o, p["stop"]), b.t, "stop", self.costs.slip_stop_ticks); continue
                 if b.h >= p["tgt"]: self._exit(a, max(b.o, p["tgt"]), b.t, "target", 0); continue
@@ -207,7 +215,9 @@ class Engine:
         a.trades.append(dict(entry_t=p["t"], exit_t=t, side=p["side"], n=p["n"], entry=round(p["e"], 2),
                              exit=round(x, 2), pnl=round(pnl, 2), why=why, bal=round(a.guard.bal, 2),
                              risk_per_contract=p.get("risk_per_contract", 0), pnl_per_contract=round(pnl / p["n"], 2),
-                             fees=round(comm + slip_usd, 2)))
+                             fees=round(comm + slip_usd, 2),
+                             mfe_per_contract=round(p.get("mfe", 0.0) * self.k * MNQ_PER_POINT, 2),
+                             mae_per_contract=round(p.get("mae", 0.0) * self.k * MNQ_PER_POINT, 2)))
         self._ev(f"{a.cfg.name}: EXIT {why} @ {x:.2f}  P&L ${pnl:+,.2f}  balance ${a.guard.bal:,.2f}")
         if a.guard.status == "FAILED":
             self._ev(f"{a.cfg.name}: challenge FAILED (drawdown floor ${a.guard.floor:,.2f})")

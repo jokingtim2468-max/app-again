@@ -126,6 +126,32 @@ class ReviewFixes(unittest.TestCase):
         self.assertEqual(app.minus("13:00", 2), "12:58"); self.assertEqual(app.minus("16:00", -1), "16:01")
 
 
+class FirmRules(unittest.TestCase):
+    def test_intraday_trailing_raises_floor_on_unrealized_peak(self):
+        g = PropGuard(PropRules(start=50_000, max_drawdown=2_000, dd_type="intraday"))
+        g.mark(51_500, 50_000)                         # unrealized peak +1.5k, then back to flat
+        self.assertEqual(g.floor, 49_500); self.assertEqual(g.status, "ACTIVE")
+        g.mark(50_000, 49_400); self.assertEqual(g.status, "FAILED")
+
+    def test_eod_trailing_ignores_unrealized_peak(self):
+        g = PropGuard(PropRules(start=50_000, max_drawdown=2_000, dd_type="eod"))
+        g.mark(51_500, 50_000); self.assertEqual(g.floor, 48_000)
+
+    def test_hard_daily_limit_fails_account(self):
+        g = PropGuard(PropRules(daily_loss_limit=1_000, dll_type="hard")); g.on_trade(-1_000)
+        self.assertEqual(g.status, "FAILED")
+        s = PropGuard(PropRules(daily_loss_limit=1_000, dll_type="soft")); s.on_trade(-1_000)
+        self.assertEqual(s.status, "ACTIVE"); self.assertFalse(s.can_trade())
+
+    def test_static_drawdown(self):
+        g = PropGuard(PropRules(start=50_000, max_drawdown=2_000, dd_type="static"))
+        g.on_trade(3_000); g.on_close_day(); self.assertEqual(g.floor, 48_000)
+
+    def test_lucid_lock_offset(self):
+        g = PropGuard(PropRules(start=50_000, max_drawdown=2_000, lock_offset=100, consistency=0, profit_target=10_000))
+        g.on_trade(2_500); g.on_close_day(); self.assertEqual(g.floor, 50_100)
+
+
 class Guard(unittest.TestCase):
     def test_trailing_locks_at_start(self):
         g = PropGuard(PropRules(start=50_000, max_drawdown=2_000))

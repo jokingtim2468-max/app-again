@@ -30,6 +30,8 @@ class PropRules:
     consistency: float = 0.5
     max_contracts_nq: int = 5          # 5 NQ = 50 MNQ
     lock_offset: float = 0.0           # trailing floor stops at start + lock_offset (Lucid: +$100)
+    dd_type: str = "eod"               # "eod" (trail on closing balance), "intraday" (trail on unrealized equity peaks), "static"
+    dll_type: str = "soft"             # "soft" = stop for the day; "hard" = breaching the daily loss limit fails the account
 
 
 class PropGuard:
@@ -40,7 +42,18 @@ class PropGuard:
 
     @property
     def floor(self):
-        return min(self.hwm - self.r.max_drawdown, self.r.start + self.r.lock_offset)  # EOD trailing, then locks
+        if self.r.dd_type == "static":
+            return self.r.start - self.r.max_drawdown
+        return min(self.hwm - self.r.max_drawdown, self.r.start + self.r.lock_offset)  # trailing, then locks
+
+    def mark(self, eq_high, eq_low):
+        """Intraday check with unrealized equity inside a bar or trade. Worst order: the peak first (raises an
+        intraday-trailing floor), then the trough (tests the floor and a hard daily limit)."""
+        if self.status != "ACTIVE": return
+        if self.r.dd_type == "intraday": self.hwm = max(self.hwm, eq_high)
+        if eq_low <= self.floor: self.status = "FAILED"
+        elif self.r.dll_type == "hard" and self.r.daily_loss_limit and self.day_pnl + (eq_low - self.bal) <= -self.r.daily_loss_limit:
+            self.status = "FAILED"
 
     def room(self):
         """Largest loss allowed right now without breaking any rule."""
@@ -58,7 +71,10 @@ class PropGuard:
 
     def on_trade(self, pnl):
         self.bal += pnl; self.day_pnl += pnl
+        if self.r.dd_type == "intraday": self.hwm = max(self.hwm, self.bal)
         if self.bal <= self.floor: self.status = "FAILED"
+        elif self.r.dll_type == "hard" and self.r.daily_loss_limit and self.day_pnl <= -self.r.daily_loss_limit:
+            self.status = "FAILED"
 
     def on_close_day(self):
         self.days.append(self.day_pnl); self.day_pnl = 0.0
