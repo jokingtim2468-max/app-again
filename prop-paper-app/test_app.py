@@ -112,6 +112,11 @@ class ReviewFixes(unittest.TestCase):
         t = [t for a in e.accts for t in a.trades]
         self.assertTrue(t and all(x["fees"] > 0 for x in t))
 
+    def test_catch_up_never_opens_trades(self):
+        e = eng(); e.catching_up = True
+        for x in bars(): e.on_bar(x)
+        self.assertTrue(all(a.trades == [] for a in e.accts))
+
     def test_bad_bars_ignored(self):
         e = eng(); e.on_bar(Bar("2026-01-02 09:30", 0, 1, -1, 1)); e.on_bar(Bar("2026-01-02 09:35", 5, 4, 6, 5))
         self.assertEqual(e.bars, [])

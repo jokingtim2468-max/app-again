@@ -128,7 +128,8 @@ def run_live(cfg, lg):
     for i, b in enumerate(hist):
         if closed(b):
             if last_t and b.t <= last_t: done.add(b.t); continue      # already processed before the restart
-            if resume: eng.on_bar(b)                                    # catch up bars missed while stopped
+            if resume:                                                  # catch up bars missed while stopped:
+                eng.catching_up = True; eng.on_bar(b); eng.catching_up = False   # manage exits only, no new entries
             else: eng.warm(b)
             done.add(b.t); last_t = b.t
         STATE["progress"] = (i + 1) / len(hist)

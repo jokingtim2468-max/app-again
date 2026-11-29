@@ -179,6 +179,8 @@ class Engine:
         d = b.t[:10]
         if self.kill_switch():
             self._ev("KILL SWITCH active (file STOP exists): no new entries"); return
+        if self.catching_up:
+            self._ev(f"catch-up: signal at {b.t} not traded (stale bar after restart)"); return
         for a in self.accts:
             if a.pos or a.guard.status != "ACTIVE" or (a.cfg.start_date and d < a.cfg.start_date) or not a.guard.can_trade():
                 continue
@@ -211,6 +213,7 @@ class Engine:
             self._ev(f"{a.cfg.name}: challenge FAILED (drawdown floor ${a.guard.floor:,.2f})")
 
     kill_file = None
+    catching_up = False
 
     def kill_switch(self):
         return bool(self.kill_file) and Path(self.kill_file).exists()
