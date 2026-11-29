@@ -1,0 +1,12 @@
+Strategy sample: 23 trades, 0.35 trades/day, avg +0.214R, win 57%
+Rules: 50K, target $3,000, trailing DD $2,000, daily limit $1,000, consistency 50%, 60 trading days
+risk/trade  pass%  fail% timeout%  median days to pass
+$      250    9.0    0.8     90.2                   49
+$      500   45.5   12.6     42.0                   34
+$      750   51.3   23.2     25.5                   22
+$     1000   45.2   30.1     24.6                   18
+$     1500   45.2   30.1     24.6                   18
+
+Coin-flip baseline (same win/loss sizes, zero edge):
+$      500   17.8   59.1     23.1
+$     1000   25.2   74.0      0.9
