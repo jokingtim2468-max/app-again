@@ -1,9 +1,13 @@
 """Prop paper-trading engine: NY-open swing strategy on 5m bars + one PropGuard per simulated account.
-Strategy (same as propfirm-nq/prop_engine.py and backtest bt.ORB(with_swing=True)):
-  opening range 09:30-10:00 ET; after 10:00 and before 15:00, the first 5m close beyond the range in the direction
-  of the swing EMA (1560 x 5m bars, about 20 sessions) -> enter at the next bar's open; stop distance = close - range
-  low (long) / range high - close (short); target 2R; flat at the 15:55 bar; max one trade per day.
-Prices come from QQQ (the Nasdaq-100 ETF); P&L is converted to MNQ futures with NQ_PER_QQQ (NQ points per QQQ dollar)."""
+
+Strategy (must match backtest bt.ORB(with_swing=True); checked by test_app.test_signal_parity):
+  opening range 09:30-10:00 ET; after 10:00 and before 15:00, the first 5m close beyond the range in the
+  direction of the swing EMA (1560 x 5m bars, about 20 sessions) -> enter at the next bar's open; stop distance =
+  close - range low (long) / range high - close (short); target 2R; flat at 15:55 (bar or wall clock);
+  max one signal per day.
+Prices come from QQQ; P&L is converted to MNQ futures with nq_per_qqq (NQ points per QQQ dollar).
+Realism: whole contracts, commission per contract, slippage in NQ ticks on entries and stops.
+"""
 import json, sys
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -12,8 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "propfirm-nq"))
 from prop_engine import PropRules, PropGuard  # noqa: E402
 
 EMA_N = 1560
+WARM = 1600
 MNQ_PER_POINT = 2.0
-COMMISSION_RT = 1.20      # $ per MNQ round trip (typical)
+NQ_TICK = 0.25
 
 
 @dataclass
@@ -29,7 +34,15 @@ class Bar:
 class AccountCfg:
     name: str
     risk_usd: float
-    start_date: str = ""            # YYYY-MM-DD; the account only trades from this date (staggered starts)
+    start_date: str = ""            # YYYY-MM-DD; trades only from this date (staggered starts)
+
+
+@dataclass
+class Costs:
+    commission_rt: float = 1.20     # $ per MNQ round trip
+    slip_entry_ticks: float = 1     # NQ ticks against us on market entries
+    slip_stop_ticks: float = 2      # NQ ticks against us on stop fills
+    slip_exit_ticks: float = 1      # on 15:55 flatten (targets are limits: no slippage)
 
 
 class Strategy:
@@ -45,15 +58,21 @@ class Strategy:
             self.day, self.orh, self.orl, self.done = d, None, None, False
         if hm < "10:00":
             if "09:30" <= hm:
-                self.orh = max(self.orh or -1e18, b.h); self.orl = min(self.orl or 1e18, b.l)
+                self.orh = b.h if self.orh is None else max(self.orh, b.h)
+                self.orl = b.l if self.orl is None else min(self.orl, b.l)
             return None
-        if self.done or self.orh is None or hm >= "15:00" or self.n < 1600:
+        if self.done or self.orh is None or hm >= "15:00" or self.n < WARM:
             return None
         if b.c > self.orh and b.c > self.ema:
             self.done = True; return ("L", b.c - self.orl)
         if b.c < self.orl and b.c < self.ema:
             self.done = True; return ("S", self.orh - b.c)
         return None
+
+    def to_dict(self): return {k: getattr(self, k) for k in ("ema", "n", "day", "orh", "orl", "done")}
+
+    def load(self, d):
+        for k, v in d.items(): setattr(self, k, v)
 
 
 @dataclass
@@ -64,62 +83,77 @@ class Account:
     trades: list = field(default_factory=list)
     equity_curve: list = field(default_factory=list)
     last_day: str = ""
+    stuck_logged: bool = False
 
 
 class Engine:
-    def __init__(self, accounts, rules: PropRules, nq_per_qqq=41.0, log=print):
-        self.s = Strategy(); self.rules = rules; self.k = nq_per_qqq; self.log = log
+    def __init__(self, accounts, rules: PropRules, nq_per_qqq=41.0, costs: Costs = None, min_room=0.0, log=print):
+        self.s = Strategy(); self.rules = rules; self.k = nq_per_qqq; self.costs = costs or Costs(); self.log = log
+        self.min_room = min_room          # if room < this after a day closes the account is STUCK (cannot size 1 MNQ)
         self.accts = [Account(c, PropGuard(rules)) for c in accounts]
-        self.pending = None; self.bars = []; self.events = []
+        self.pending = None; self.bars = []; self.events = []; self.closed_days = set()
 
+    # ---------- helpers ----------
     def _ev(self, msg):
         self.events.append(msg); self.events = self.events[-200:]; self.log(msg)
 
+    def _slip(self, ticks):  # NQ ticks -> QQQ dollars
+        return ticks * NQ_TICK / self.k
+
+    def warm(self, b: Bar):
+        """Warm-up: update strategy state only. Accounts never trade on warm-up history."""
+        self.bars.append(b); self.bars = self.bars[-600:]
+        self.pending = None
+        self.s.on_bar(b)
+        self.pending = None
+
+    # ---------- day boundaries ----------
+    def close_day(self, d):
+        """End of trading day d (call once; from the bar stream or the 16:00 wall clock)."""
+        if d in self.closed_days: return
+        self.closed_days.add(d)
+        for a in self.accts:
+            if a.guard.status != "ACTIVE" or (a.cfg.start_date and d < a.cfg.start_date):
+                continue
+            a.guard.on_close_day(); a.equity_curve.append((d, round(a.guard.bal, 2)))
+            if a.guard.status != "ACTIVE":
+                self._ev(f"{a.cfg.name}: challenge {a.guard.status} at ${a.guard.bal:,.2f}")
+            elif self.min_room and a.guard.bal - a.guard.floor < self.min_room:
+                a.guard.status = "STUCK"
+                self._ev(f"{a.cfg.name}: STUCK - only ${a.guard.bal - a.guard.floor:,.0f} above the drawdown floor; "
+                         f"cannot size even 1 MNQ on a normal stop. Treat as failed.")
+
+    def force_flat(self, price, t, why="flat 15:58 (clock)"):
+        """Close every open position at `price` (wall-clock flatten when the 15:55 bar is missing)."""
+        for a in self.accts:
+            if a.pos: self._exit(a, price, t, why, slip=self.costs.slip_exit_ticks)
+
+    # ---------- main bar handler ----------
     def on_bar(self, b: Bar):
         self.bars.append(b); self.bars = self.bars[-600:]
         d, hm = b.t[:10], b.t[11:16]
-        for a in self.accts:
-            if a.last_day and a.last_day != d and a.guard.status == "ACTIVE":
-                a.guard.on_close_day(); a.equity_curve.append((a.last_day, round(a.guard.bal, 2)))
-                if a.guard.status != "ACTIVE":
-                    self._ev(f"{a.cfg.name}: challenge {a.guard.status} at ${a.guard.bal:,.2f}")
-            a.last_day = d
+        # day rollover (if the clock did not close the previous day already)
+        prev = self.s.day
+        if prev and prev != d:
+            for a in self.accts:   # safety: never carry a position overnight
+                if a.pos: self._exit(a, a.pos.get("last", a.pos["e"]), b.t, "overnight safety flatten", slip=self.costs.slip_exit_ticks)
+            self.close_day(prev)
         # 1) fill a pending signal at this bar's open
         if self.pending:
             side, sd = self.pending; self.pending = None
-            for a in self.accts:
-                if a.pos or a.guard.status != "ACTIVE" or (a.cfg.start_date and d < a.cfg.start_date) or not a.guard.can_trade():
-                    continue
-                pts = sd * self.k
-                n = a.guard.size(a.cfg.risk_usd, pts, MNQ_PER_POINT)
-                if n <= 0:
-                    self._ev(f"{a.cfg.name}: skip - size 0 (room ${a.guard.room():,.0f})"); continue
-                stop = b.o - sd if side == "L" else b.o + sd
-                tgt = b.o + 2 * sd if side == "L" else b.o - 2 * sd
-                a.pos = dict(side=side, e=b.o, stop=stop, tgt=tgt, n=n, t=b.t)
-                self._ev(f"{a.cfg.name}: {'BUY' if side=='L' else 'SELL'} {n} MNQ @QQQ {b.o:.2f} stop {stop:.2f} tgt {tgt:.2f} "
-                         f"(risk ${n*pts*MNQ_PER_POINT:,.0f})")
+            self._enter(side, sd, b)
         # 2) manage open positions on this bar
         for a in self.accts:
             p = a.pos
             if not p: continue
-            x = None; why = ""
+            p["last"] = b.c
             if p["side"] == "L":
-                if b.l <= p["stop"]: x, why = min(b.o, p["stop"]), "stop"
-                elif b.h >= p["tgt"]: x, why = max(b.o, p["tgt"]), "target"
+                if b.l <= p["stop"]: self._exit(a, min(b.o, p["stop"]), b.t, "stop", self.costs.slip_stop_ticks); continue
+                if b.h >= p["tgt"]: self._exit(a, max(b.o, p["tgt"]), b.t, "target", 0); continue
             else:
-                if b.h >= p["stop"]: x, why = max(b.o, p["stop"]), "stop"
-                elif b.l <= p["tgt"]: x, why = min(b.o, p["tgt"]), "target"
-            if x is None and hm >= "15:55": x, why = b.c, "flat 15:55"
-            if x is not None:
-                mv = (x - p["e"]) if p["side"] == "L" else (p["e"] - x)
-                pnl = mv * self.k * MNQ_PER_POINT * p["n"] - COMMISSION_RT * p["n"]
-                a.guard.on_trade(pnl); a.pos = None
-                a.trades.append(dict(entry_t=p["t"], exit_t=b.t, side=p["side"], n=p["n"], entry=round(p["e"], 2),
-                                     exit=round(x, 2), pnl=round(pnl, 2), why=why, bal=round(a.guard.bal, 2)))
-                self._ev(f"{a.cfg.name}: EXIT {why} @ {x:.2f}  P&L ${pnl:+,.2f}  balance ${a.guard.bal:,.2f}")
-                if a.guard.status == "FAILED":
-                    self._ev(f"{a.cfg.name}: challenge FAILED (drawdown floor ${a.guard.floor:,.2f})")
+                if b.h >= p["stop"]: self._exit(a, max(b.o, p["stop"]), b.t, "stop", self.costs.slip_stop_ticks); continue
+                if b.l <= p["tgt"]: self._exit(a, min(b.o, p["tgt"]), b.t, "target", 0); continue
+            if hm >= "15:55": self._exit(a, b.c, b.t, "flat 15:55", self.costs.slip_exit_ticks)
         # 3) new signal from this closed bar
         sig = self.s.on_bar(b)
         if sig:
@@ -127,11 +161,60 @@ class Engine:
             self._ev(f"SIGNAL {b.t}: {'LONG' if sig[0]=='L' else 'SHORT'} break of opening range "
                      f"[{self.s.orl:.2f}-{self.s.orh:.2f}], swing EMA {self.s.ema:.2f}")
 
+    def _enter(self, side, sd, b):
+        d = b.t[:10]
+        for a in self.accts:
+            if a.pos or a.guard.status != "ACTIVE" or (a.cfg.start_date and d < a.cfg.start_date) or not a.guard.can_trade():
+                continue
+            fill = b.o + self._slip(self.costs.slip_entry_ticks) * (1 if side == "L" else -1)
+            pts = (sd + self._slip(self.costs.slip_stop_ticks)) * self.k     # size for the slipped stop
+            n = a.guard.size(a.cfg.risk_usd, pts, MNQ_PER_POINT)
+            if n <= 0:
+                self._ev(f"{a.cfg.name}: skip - 1 MNQ would risk ${pts*MNQ_PER_POINT:,.0f} > allowed "
+                         f"(risk ${a.cfg.risk_usd:,.0f}, room ${a.guard.room():,.0f})"); continue
+            stop = b.o - sd if side == "L" else b.o + sd
+            tgt = b.o + 2 * sd if side == "L" else b.o - 2 * sd
+            a.pos = dict(side=side, e=fill, stop=stop, tgt=tgt, n=n, t=b.t, last=b.o)
+            self._ev(f"{a.cfg.name}: {'BUY' if side=='L' else 'SELL'} {n} MNQ @QQQ {fill:.2f} stop {stop:.2f} tgt {tgt:.2f} "
+                     f"(risk ${n*pts*MNQ_PER_POINT:,.0f})")
+
+    def _exit(self, a, x, t, why, slip=0):
+        p = a.pos
+        x = x - self._slip(slip) if p["side"] == "L" else x + self._slip(slip)
+        mv = (x - p["e"]) if p["side"] == "L" else (p["e"] - x)
+        pnl = mv * self.k * MNQ_PER_POINT * p["n"] - self.costs.commission_rt * p["n"]
+        a.guard.on_trade(pnl); a.pos = None
+        a.trades.append(dict(entry_t=p["t"], exit_t=t, side=p["side"], n=p["n"], entry=round(p["e"], 2),
+                             exit=round(x, 2), pnl=round(pnl, 2), why=why, bal=round(a.guard.bal, 2)))
+        self._ev(f"{a.cfg.name}: EXIT {why} @ {x:.2f}  P&L ${pnl:+,.2f}  balance ${a.guard.bal:,.2f}")
+        if a.guard.status == "FAILED":
+            self._ev(f"{a.cfg.name}: challenge FAILED (drawdown floor ${a.guard.floor:,.2f})")
+
+    # ---------- persistence ----------
+    def to_state(self):
+        return {"strategy": self.s.to_dict(), "pending": self.pending, "closed_days": sorted(self.closed_days)[-30:],
+                "accounts": [{"name": a.cfg.name, "bal": a.guard.bal, "hwm": a.guard.hwm, "day_pnl": a.guard.day_pnl,
+                              "days": a.guard.days, "status": a.guard.status, "pos": a.pos, "trades": a.trades,
+                              "equity": a.equity_curve} for a in self.accts]}
+
+    def load_state(self, st):
+        self.s.load(st["strategy"]); self.pending = tuple(st["pending"]) if st.get("pending") else None
+        self.closed_days = set(st.get("closed_days", []))
+        by = {x["name"]: x for x in st["accounts"]}
+        for a in self.accts:
+            x = by.get(a.cfg.name)
+            if not x: continue
+            g = a.guard; g.bal, g.hwm, g.day_pnl, g.days, g.status = x["bal"], x["hwm"], x["day_pnl"], x["days"], x["status"]
+            a.pos, a.trades, a.equity_curve = x["pos"], x["trades"], [tuple(e) for e in x["equity"]]
+
+    def save(self, path):
+        Path(path).write_text(json.dumps(self.to_state(), indent=1))
+
     def snapshot(self):
         return {
             "last_bar": asdict(self.bars[-1]) if self.bars else None,
             "bars": [asdict(b) for b in self.bars[-300:]],
-            "opening_range": [self.s.orl, self.s.orh], "ema": self.s.ema, "warmup": min(self.s.n / 1600, 1.0),
+            "opening_range": [self.s.orl, self.s.orh], "ema": self.s.ema, "warmup": min(self.s.n / WARM, 1.0),
             "rules": asdict(self.rules),
             "accounts": [{
                 "name": a.cfg.name, "risk": a.cfg.risk_usd, "start_date": a.cfg.start_date, "status": a.guard.status,
@@ -140,6 +223,3 @@ class Engine:
                 "position": a.pos, "trades": a.trades[-50:], "equity": a.equity_curve[-200:]} for a in self.accts],
             "events": self.events[-60:],
         }
-
-    def save(self, path):
-        Path(path).write_text(json.dumps(self.snapshot(), indent=1))

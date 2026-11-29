@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from engine import Engine, Bar, AccountCfg
+from engine import Engine, Bar, AccountCfg, Costs
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "propfirm-nq"))
 from prop_engine import PropRules  # noqa: E402
 
@@ -43,7 +43,13 @@ def load_cfg():
 
 def make_engine(cfg, lg):
     accts = [AccountCfg(a["name"], a["risk_usd"], a.get("start_date", "")) for a in cfg["accounts"]]
-    return Engine(accts, PropRules(**cfg["rules"]), cfg.get("nq_per_qqq", 41.0), log=lg.info)
+    return Engine(accts, PropRules(**cfg["rules"]), cfg.get("nq_per_qqq", 41.0), Costs(**cfg.get("costs", {})),
+                  cfg.get("min_room", 150.0), log=lg.info)
+
+
+def save_all(eng, last_t):
+    st = eng.to_state(); st["last_bar_t"] = last_t
+    (HERE / "state.json").write_text(json.dumps(st, indent=1)); write_trades(eng)
 
 
 def write_trades(eng):
@@ -75,28 +81,52 @@ def alpaca_bars(symbol, start, feed):
 
 
 def run_live(cfg, lg):
-    eng = make_engine(cfg, lg); STATE["mode"] = "LIVE (paper)"
-    start = (datetime.now(timezone.utc) - timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    lg.info("Loading 45 days of 5m history for warm-up ...")
-    hist = alpaca_bars(cfg["symbol"], start, cfg.get("feed", "iex"))
+    """Live paper trading. Warm-up history only primes the strategy (EMA, opening range); accounts never trade it.
+    Restarts resume from state.json. Positions are flattened by wall clock at 15:58 ET and the day is closed at
+    16:01 ET even if the 15:55 bar never arrives."""
     from zoneinfo import ZoneInfo
     ny = ZoneInfo("America/New_York")
+    eng = make_engine(cfg, lg); STATE["mode"] = "LIVE (paper)"
+    st_file = HERE / "state.json"; resume = None
+    if st_file.exists():
+        resume = json.loads(st_file.read_text()); eng.load_state(resume)
+        lg.info(f"Resumed from state.json (last bar {resume.get('last_bar_t')}): "
+                + ", ".join(f"{a.cfg.name} ${a.guard.bal:,.2f} {a.guard.status}" for a in eng.accts))
+    for a in eng.accts:   # accounts start trading today unless a later start_date is set
+        if not a.cfg.start_date: a.cfg.start_date = datetime.now(ny).strftime("%Y-%m-%d")
+    start = (datetime.now(timezone.utc) - timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    lg.info("Loading 45 days of 5m history for warm-up (strategy only, no trades) ...")
+    hist = alpaca_bars(cfg["symbol"], start, cfg.get("feed", "iex"))
 
-    def closed(b):  # a 5m bar is closed once its end time has passed
+    def closed(b):
         end = datetime.strptime(b.t, "%Y-%m-%d %H:%M").replace(tzinfo=ny) + timedelta(minutes=5)
         return datetime.now(ny) >= end + timedelta(seconds=20)
+    last_t = resume.get("last_bar_t") if resume else None
     done = set()
     for i, b in enumerate(hist):
-        if closed(b): eng.on_bar(b); done.add(b.t)
+        if closed(b):
+            if last_t and b.t <= last_t: done.add(b.t); continue      # already processed before the restart
+            if resume: eng.on_bar(b)                                    # catch up bars missed while stopped
+            else: eng.warm(b)
+            done.add(b.t); last_t = b.t
         STATE["progress"] = (i + 1) / len(hist)
-    STATE["progress"] = 1.0; lg.info(f"Warm-up done ({len(done)} bars). Watching live bars ...")
+    STATE["progress"] = 1.0; save_all(eng, last_t)
+    lg.info(f"Warm-up done ({len(done)} bars). Watching live bars ...")
+    flattened, day_closed = None, None
     while True:
         try:
-            today = (datetime.now(timezone.utc) - timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
-            for b in alpaca_bars(cfg["symbol"], today, cfg.get("feed", "iex")):
-                if b.t not in done and closed(b):
-                    eng.on_bar(b); done.add(b.t)
-            STATE["snap"] = eng.snapshot(); eng.save(HERE / "state.json"); write_trades(eng)
+            now = datetime.now(ny); today = now.strftime("%Y-%m-%d"); hm = now.strftime("%H:%M")
+            since = (datetime.now(timezone.utc) - timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for b in alpaca_bars(cfg["symbol"], since, cfg.get("feed", "iex")):
+                if b.t not in done and closed(b) and (not last_t or b.t > last_t):
+                    eng.on_bar(b); done.add(b.t); last_t = b.t
+            if hm >= "15:58" and flattened != today and any(a.pos for a in eng.accts):
+                px = eng.bars[-1].c if eng.bars else None
+                if px: eng.force_flat(px, f"{today} {hm}")
+                flattened = today
+            if hm >= "16:01" and day_closed != today and now.weekday() < 5 and last_t and last_t[:10] == today:
+                eng.close_day(today); day_closed = today
+            STATE["snap"] = eng.snapshot(); save_all(eng, last_t)
         except Exception as e:
             lg.exception(f"data error: {e}")
         time.sleep(30)
@@ -110,9 +140,8 @@ def run_replay(cfg, lg, speed, serve):
         eng.on_bar(b); STATE["progress"] = (i + 1) / len(bars)
         if serve and i % 25 == 0: STATE["snap"] = eng.snapshot()
         if serve and speed and i > 1600: time.sleep(speed)
-    for a in eng.accts:  # close the final day
-        if a.guard.status == "ACTIVE": a.guard.on_close_day()
-    STATE["snap"] = eng.snapshot(); eng.save(HERE / "state.json"); write_trades(eng)
+    if bars: eng.close_day(bars[-1].t[:10])
+    STATE["snap"] = eng.snapshot(); write_trades(eng)
     lg.info("Replay finished: " + " | ".join(f"{a.cfg.name} ${a.guard.bal:,.2f} {a.guard.status} ({len(a.trades)} trades)" for a in eng.accts))
     return eng
 

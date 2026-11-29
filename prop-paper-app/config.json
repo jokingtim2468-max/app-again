@@ -3,8 +3,30 @@
   "feed": "iex",
   "nq_per_qqq": 41.0,
   "accounts": [
-    {"name": "Account-A", "risk_usd": 750, "start_date": ""},
-    {"name": "Account-B", "risk_usd": 500, "start_date": ""}
+    {
+      "name": "Account-A",
+      "risk_usd": 750,
+      "start_date": ""
+    },
+    {
+      "name": "Account-B",
+      "risk_usd": 500,
+      "start_date": ""
+    }
   ],
-  "rules": {"start": 50000, "profit_target": 3000, "max_drawdown": 2000, "daily_loss_limit": 1000, "consistency": 0.5, "max_contracts_nq": 5}
+  "rules": {
+    "start": 50000,
+    "profit_target": 3000,
+    "max_drawdown": 2000,
+    "daily_loss_limit": 1000,
+    "consistency": 0.5,
+    "max_contracts_nq": 5
+  },
+  "costs": {
+    "commission_rt": 1.2,
+    "slip_entry_ticks": 1,
+    "slip_stop_ticks": 2,
+    "slip_exit_ticks": 1
+  },
+  "min_room": 150
 }
