@@ -1,0 +1,2 @@
+# HOLDOUT DATA - DO NOT RUN ANY STRATEGY ON THIS UNTIL THE RULES ARE FROZEN
+Sealed 2026-11-29. QQQ 5m regular hours, 2024-04 to 2025-08-07. Used once, for the final test.
