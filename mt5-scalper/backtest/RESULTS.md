@@ -118,3 +118,9 @@ Data: QQQ/SPY 5m, 65 trading days (2026-08-13 to 2026-11-12). Full grid: `idx/ny
 Result: 30 of 32 variants lose (PF 0.43-0.96). The two positive ones are QQQ with no threshold, mid stop and 2R (PF 1.06, 54 trades, t=0.17) and SPY at 0.45% (6 trades), both noise.
 The 100-point (0.45%) filter fires about once every 3-10 days.
 Verdict: no edge over this period. A longer sample (a year or more of NQ 1m/5m) would be needed to rule it out fully.
+
+## Round 9: gold check (run 2026-11-29, Twelve Data XAU/USD, NY time)
+- GoldSwingTrend logic (turtle, long+short), 1h, 2026-05-04 to 11-29: 96 trades, win 35.4%, **PF 1.38**, +17.2% at 1% risk, max DD 11.4%.
+  This matches the MT5-data result (PF 1.40) on a second, independent data feed.
+- The same rules long-only: PF 0.59, -10%. Gold's swings in this period needed shorts.
+- NY open ORB on gold 5m: only 13 trading days of data (3-6 trades), so it cannot be judged.
