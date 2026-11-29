@@ -74,3 +74,16 @@ Many other start dates fail, which is what the odds table measures.
 - **STUCK:** an account less than `min_room` ($150) above its floor is marked STUCK and stops trading. It can no longer size even 1 MNQ.
 
 The chart library (lightweight-charts 4.1.3, Apache-2.0) is bundled in `web/`, so the dashboard works offline.
+
+## What to avoid (`filters.py`, `filters_results.txt`)
+Each trade is tagged with conditions known at entry. A filter counts only if it was bad on the first half of the year **and** still bad on the second half, which it was not chosen on.
+- **Holds, with a reason: skip high-volatility regimes** (prior-20-day average daily range > 1.6%; threshold picked once and not tuned).
+  - High-vol trades: discovery −0.10R, validation −0.17R.
+  - Without them, the validation half improves from +0.02R to **+0.12R**.
+  - It removes 60 of 206 trades.
+- **Also "held", but probably noise:** skip Tuesdays. There is no market reason for it, so it is not used.
+- **Flipped between halves (do not use):** gap with or against the trade, gap size, long vs short, opening-range width.
+- **Odds with the volatility filter** at $750, rolling starts on the recent half:
+  - pass stays at about 10%, but **stuck falls from 50% to 26%**, so far fewer blown accounts;
+  - more challenges run out the 60 days without finishing.
+  - Resampled full-year pass rises from 36% to 47% (partly in-sample).
