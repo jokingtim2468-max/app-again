@@ -46,9 +46,10 @@ class Costs:
 
 
 class Strategy:
-    def __init__(self, ema_n=EMA_N, vol_max=None):
+    def __init__(self, ema_n=EMA_N, vol_max=None, or_end="10:00", last_entry="15:00", stop_mode="range"):
         """vol_max: skip days whose prior-20-day average daily range (fraction of open) exceeds this (None = off)."""
         self.ema = None; self.a = 2 / (ema_n + 1); self.n = 0; self.vol_max = vol_max
+        self.or_end, self.last_entry, self.stop_mode = or_end, last_entry, stop_mode
         self.day = None; self.orh = self.orl = None; self.done = False
         self.ranges = []; self.dh = self.dl = self.do = None
 
@@ -63,17 +64,18 @@ class Strategy:
             if self.vol_max and self.ranges and sum(self.ranges) / len(self.ranges) > self.vol_max:
                 self.done = True          # high-volatility regime: no trade today
         self.dh, self.dl = max(self.dh, b.h), min(self.dl, b.l)
-        if hm < "10:00":
+        if hm < self.or_end:
             if "09:30" <= hm:
                 self.orh = b.h if self.orh is None else max(self.orh, b.h)
                 self.orl = b.l if self.orl is None else min(self.orl, b.l)
             return None
-        if self.done or self.orh is None or hm >= "15:00" or self.n < WARM:
+        if self.done or self.orh is None or hm >= self.last_entry or self.n < WARM:
             return None
+        mid = (self.orh + self.orl) / 2
         if b.c > self.orh and b.c > self.ema:
-            self.done = True; return ("L", b.c - self.orl)
+            self.done = True; return ("L", b.c - (mid if self.stop_mode == "mid" else self.orl))
         if b.c < self.orl and b.c < self.ema:
-            self.done = True; return ("S", self.orh - b.c)
+            self.done = True; return ("S", (mid if self.stop_mode == "mid" else self.orh) - b.c)
         return None
 
     def to_dict(self): return {k: getattr(self, k) for k in ("ema", "n", "day", "orh", "orl", "done", "ranges", "dh", "dl", "do")}
@@ -95,8 +97,8 @@ class Account:
 
 class Engine:
     def __init__(self, accounts, rules: PropRules, nq_per_qqq=41.0, costs: Costs = None, min_room=0.0, log=print,
-                 ema_n=EMA_N, rr=2.0, vol_max=None):
-        self.s = Strategy(ema_n, vol_max); self.rr = rr; self.rules = rules; self.k = nq_per_qqq; self.costs = costs or Costs(); self.log = log
+                 ema_n=EMA_N, rr=2.0, vol_max=None, or_end="10:00", last_entry="15:00", stop_mode="range"):
+        self.s = Strategy(ema_n, vol_max, or_end, last_entry, stop_mode); self.rr = rr if rr else 1e6; self.rules = rules; self.k = nq_per_qqq; self.costs = costs or Costs(); self.log = log
         self.min_room = min_room          # if room < this after a day closes the account is STUCK (cannot size 1 MNQ)
         self.accts = [Account(c, PropGuard(rules)) for c in accounts]
         self.pending = None; self.bars = []; self.events = []; self.closed_days = set()
