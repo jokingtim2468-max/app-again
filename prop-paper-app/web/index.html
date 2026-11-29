@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prop Paper Trader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#0b0f14;--panel:#121922;--line:#1f2a36;--text:#d7e0ea;--dim:#7d8a99;--em:#2ee6a6;--cy:#36c5f0;--am:#f5b942;--red:#ff5d6c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px 'Space Grotesk',system-ui,sans-serif}
+.mono{font-family:'JetBrains Mono',monospace}
+#loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:9;transition:opacity .4s}
+#loader svg{width:84px;height:84px}
+.bar{width:280px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--em));transition:width .3s}
+#loader small{color:var(--dim)}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0}header .tag{font-size:11px;padding:3px 8px;border-radius:10px;background:#1d2a38;color:var(--cy)}
+main{display:grid;grid-template-columns:2fr 1fr;gap:14px;padding:14px 20px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;color:var(--dim);margin:0 0 10px;font-weight:500;text-transform:uppercase;letter-spacing:.08em}
+#chart{height:420px}
+.acct{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.acct:last-child{border:0;margin:0;padding:0}.acct .nm{grid-column:1/-1;display:flex;justify-content:space-between;font-weight:700}
+.k{color:var(--dim);font-size:12px}.v{text-align:right}
+.st-ACTIVE{color:var(--cy)}.st-PASSED{color:var(--em)}.st-FAILED{color:var(--red)}
+.prog{grid-column:1/-1;height:8px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
+.prog i{position:absolute;top:0;bottom:0;background:var(--em)}
+#events{height:260px;overflow:auto;font-size:12px;line-height:1.55}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--dim);font-weight:500}td:first-child,th:first-child{text-align:left}
+.pos{color:var(--em)}.neg{color:var(--red)}
+</style>
+</head>
+<body>
+<div id="loader">
+  <svg viewBox="0 0 64 64" fill="none"><path d="M8 50 L22 30 L32 38 L46 16 L56 24" stroke="#2ee6a6" stroke-width="5" stroke-linejoin="bevel"/><path d="M40 16 H46 V22" stroke="#36c5f0" stroke-width="5" stroke-linejoin="bevel"/><rect x="4" y="4" width="56" height="56" rx="6" stroke="#1f2a36" stroke-width="3"/></svg>
+  <div class="bar"><i id="lb"></i></div><small id="lt">Starting engine…</small>
+</div>
+<header><svg viewBox="0 0 64 64" width="26" height="26" fill="none"><path d="M8 50 L22 30 L32 38 L46 16 L56 24" stroke="#2ee6a6" stroke-width="6" stroke-linejoin="bevel"/></svg>
+  <h1>Prop Paper Trader</h1><span class="tag" id="mode">…</span><span class="k mono" id="last" style="margin-left:auto"></span></header>
+<main>
+  <section class="card"><h2>QQQ 5m · opening range &amp; swing EMA</h2><div id="chart"></div></section>
+  <section class="card"><h2>Prop accounts</h2><div id="accts"></div></section>
+  <section class="card"><h2>Trades</h2><div style="max-height:260px;overflow:auto"><table id="trades"></table></div></section>
+  <section class="card"><h2>Engine log</h2><div id="events" class="mono"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>n==null?'–':'$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const ts=t=>Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10),+t.slice(11,13),+t.slice(14,16))/1000;
+let chart,candles,emaLine,orH,orL,ready=false;
+function initChart(){
+  chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#121922'},textColor:'#7d8a99'},grid:{vertLines:{color:'#1a232e'},horzLines:{color:'#1a232e'}},timeScale:{timeVisible:true},rightPriceScale:{borderColor:'#1f2a36'}});
+  candles=chart.addCandlestickSeries({upColor:'#2ee6a6',downColor:'#ff5d6c',borderVisible:false,wickUpColor:'#2ee6a6',wickDownColor:'#ff5d6c'});
+  emaLine=chart.addLineSeries({color:'#f5b942',lineWidth:1});
+  new ResizeObserver(()=>chart.applyOptions({width:$('chart').clientWidth})).observe($('chart'));
+}
+async function tick(){
+  let s; try{s=await (await fetch('/api/state')).json()}catch(e){return}
+  if($('lb')){$('lb').style.width=Math.round((s.progress||0)*100)+'%';
+  $('lt').textContent=s.progress<1?`Loading market data… ${Math.round((s.progress||0)*100)}%`:'Ready';}
+  if(!ready&&s.bars&&s.bars.length){ready=true;$('loader').style.opacity=0;setTimeout(()=>$('loader').remove(),400)}
+  $('mode').textContent=s.mode||'';
+  if(!s.bars)return;
+  $('last').textContent='last bar '+(s.last_bar?s.last_bar.t:'');
+  candles.setData(s.bars.map(b=>({time:ts(b.t),open:b.o,high:b.h,low:b.l,close:b.c})));
+  if(s.ema){emaLine.update({time:ts(s.last_bar.t),value:s.ema})}
+  if(orH){candles.removePriceLine(orH);candles.removePriceLine(orL);orH=orL=null}
+  if(s.opening_range&&s.opening_range[0]){
+    orH=candles.createPriceLine({price:s.opening_range[1],color:'#36c5f0',lineStyle:2,title:'OR high'});
+    orL=candles.createPriceLine({price:s.opening_range[0],color:'#36c5f0',lineStyle:2,title:'OR low'});
+  }
+  const r=s.rules;
+  $('accts').innerHTML=s.accounts.map(a=>{
+    const span=a.target-a.floor, pct=Math.max(0,Math.min(100,(a.balance-a.floor)/span*100));
+    return `<div class="acct"><div class="nm"><span>${a.name} · risk $${a.risk}</span><span class="st-${a.status}">${a.status}</span></div>
+      <span class="k">Balance</span><span class="v mono">${fmt(a.balance)}</span>
+      <span class="k">Today</span><span class="v mono ${a.day_pnl>=0?'pos':'neg'}">${fmt(a.day_pnl)}</span>
+      <span class="k">Drawdown floor</span><span class="v mono">${fmt(a.floor)}</span>
+      <span class="k">Target</span><span class="v mono">${fmt(a.target)}</span>
+      <span class="k">Room to risk</span><span class="v mono">${fmt(a.room)}</span>
+      <span class="k">Position</span><span class="v mono">${a.position?(a.position.side==='L'?'LONG ':'SHORT ')+a.position.n+' MNQ':'flat'}</span>
+      <div class="prog" title="floor → target"><i style="left:0;width:${pct}%"></i></div></div>`}).join('');
+  const rows=s.accounts.flatMap(a=>a.trades.map(t=>({...t,acct:a.name}))).sort((x,y)=>y.exit_t.localeCompare(x.exit_t)).slice(0,60);
+  $('trades').innerHTML='<tr><th>Exit</th><th>Acct</th><th>Side</th><th>MNQ</th><th>Why</th><th>P&L</th></tr>'+rows.map(t=>
+    `<tr><td class="mono">${t.exit_t}</td><td>${t.acct.slice(-1)}</td><td>${t.side}</td><td>${t.n}</td><td>${t.why}</td><td class="mono ${t.pnl>=0?'pos':'neg'}">${fmt(t.pnl)}</td></tr>`).join('');
+  $('events').innerHTML=(s.events||[]).slice().reverse().map(e=>`<div>${e.replace(/</g,'&lt;')}</div>`).join('');
+}
+initChart();tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
