@@ -97,3 +97,13 @@ Findings:
 - Most robust: **long-only turtle swing, QQQ 1h**, with a low 4.2% drawdown.
 - Small-account fit: one MNQ contract ($2/pt) with a 3×ATR 1h stop risks about $400-500, so futures are not possible at $100.
   QQQ via **fractional shares** at a US stock broker (cash account, no PDT issue for swing trades) can trade this at 1% risk with $100.
+
+## Round 7: TJR liquidity-sweep model, mechanical (run 2026-11-29)
+Rules (`idx/tjr.py`):
+- Sweep of the prior-day high/low (and optionally the 30-min opening range) that closes back inside the level.
+- BOS within 12 bars, breaking the 6-bar swing point.
+- Limit entry at the FVG midpoint; stop beyond the sweep wick; 2R target; flat by 15:55; one trade a day; 1% risk; 0.02% cost.
+
+Full table: `idx/tjr_results.txt`. 5m QQQ/SPY: 3-23 trades per variant, PF 0.26-0.85, every variant loses.
+1h SPY: 9-10 trades, PF 2.0-2.4, t-stat under 1, so the result is not significant. 1h QQQ: 1-3 trades.
+Verdict: no evidence of an edge. Mechanical setups are rare (about one every 3-4 sessions on 5m), the 5m results are negative, and the positive 1h sample is too small to mean anything.
