@@ -25,6 +25,9 @@ Game cycle: betting camera → pan → wheel spins/stops → result banner at to
 - The question shows a snapshot of what was captured.
 - Verified with a canvas simulation of 6 full rounds: 17, 5, 32, 17, 0, 5 recorded exactly; 25 non-result screens skipped; zero false questions.
 
+## Diamond badge
+The result badge is a diamond. Only pixels inside the box's centred diamond (|2x/w-1| + |2y/h-1| ≤ 0.92) are read, for both the badge check (≥ 50% one colour, 2–45% white) and the fingerprint, so live video in the corners is ignored. A rectangular badge still works. Draw the watch box tightly around the diamond.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

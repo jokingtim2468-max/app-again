@@ -2,87 +2,114 @@ use serde::{Deserialize, Serialize};
 
 pub const FP_W: usize = 32;
 pub const FP_H: usize = 16;
-const SHAPE_LEN: usize = FP_W * FP_H;
 const CHANGE_THRESHOLD: f32 = 0.25;
 pub const MATCH_THRESHOLD: f32 = 0.25;
 const MIN_MARGIN: f32 = 1.3;
 const COLOR_TOLERANCE: f32 = 40.0;
 const BLANK_STD: f32 = 4.0;
+/// Slightly inside the diamond's edge so anti-aliased borders and the video behind are excluded.
+const DIAMOND: f32 = 0.92;
 pub const STABLE_FRAMES: u32 = 3;
 
 pub type Fingerprint = Vec<f32>;
 
-/// Downscale an RGBA region to a brightness-normalised grayscale shape, followed by the
-/// region's mean R, G, B (so a green 0 never matches a red 5). None when the region is blank.
+/// The result badge is a diamond centred in the watch box. Only pixels inside it are read,
+/// so the live video showing in the box's corners never matters. A rectangular badge
+/// still works because the diamond lies inside it and covers the number.
+fn in_diamond(x: f32, y: f32, w: f32, h: f32) -> bool {
+    ((2.0 * x / w) - 1.0).abs() + ((2.0 * y / h) - 1.0).abs() <= DIAMOND
+}
+
+fn diamond_cells() -> Vec<(usize, usize)> {
+    (0..FP_H)
+        .flat_map(|fy| (0..FP_W).map(move |fx| (fx, fy)))
+        .filter(|&(fx, fy)| in_diamond(fx as f32 + 0.5, fy as f32 + 0.5, FP_W as f32, FP_H as f32))
+        .collect()
+}
+
+/// Brightness-normalised grayscale shape of the diamond, followed by its mean R, G, B
+/// (so a green 0 never matches a red 5). None when the diamond is blank.
 pub fn fingerprint(rgba: &[u8], w: usize, h: usize) -> Option<Fingerprint> {
     if w == 0 || h == 0 || rgba.len() < w * h * 4 {
         return None;
     }
-    let mut out = vec![0f32; SHAPE_LEN];
-    let mut rgb = [0f64; 3];
-    for px in rgba[..w * h * 4].chunks_exact(4) {
-        for c in 0..3 {
-            rgb[c] += px[c] as f64;
-        }
-    }
-    for fy in 0..FP_H {
-        let y0 = fy * h / FP_H;
-        let y1 = ((fy + 1) * h / FP_H).max(y0 + 1);
-        for fx in 0..FP_W {
-            let x0 = fx * w / FP_W;
-            let x1 = ((fx + 1) * w / FP_W).max(x0 + 1);
-            let (mut sum, mut cnt) = (0f32, 0f32);
-            for y in y0..y1.min(h) {
-                for x in x0..x1.min(w) {
-                    let i = (y * w + x) * 4;
-                    sum += 0.299 * rgba[i] as f32 + 0.587 * rgba[i + 1] as f32 + 0.114 * rgba[i + 2] as f32;
-                    cnt += 1.0;
+    let (wf, hf) = (w as f32, h as f32);
+    let mut out = Vec::new();
+    let (mut rgb, mut n_rgb) = ([0f64; 3], 0f64);
+    for (fx, fy) in diamond_cells() {
+        let (y0, x0) = (fy * h / FP_H, fx * w / FP_W);
+        let y1 = ((fy + 1) * h / FP_H).max(y0 + 1).min(h);
+        let x1 = ((fx + 1) * w / FP_W).max(x0 + 1).min(w);
+        let (mut sum, mut cnt) = (0f32, 0f32);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if !in_diamond(x as f32 + 0.5, y as f32 + 0.5, wf, hf) {
+                    continue;
                 }
+                let i = (y * w + x) * 4;
+                sum += 0.299 * rgba[i] as f32 + 0.587 * rgba[i + 1] as f32 + 0.114 * rgba[i + 2] as f32;
+                cnt += 1.0;
+                for c in 0..3 {
+                    rgb[c] += rgba[i + c] as f64;
+                }
+                n_rgb += 1.0;
             }
-            out[fy * FP_W + fx] = if cnt > 0.0 { sum / cnt } else { 0.0 };
         }
+        if cnt == 0.0 {
+            let i = (((y0 + y1) / 2).min(h - 1) * w + ((x0 + x1) / 2).min(w - 1)) * 4;
+            sum = 0.299 * rgba[i] as f32 + 0.587 * rgba[i + 1] as f32 + 0.114 * rgba[i + 2] as f32;
+            cnt = 1.0;
+        }
+        out.push(sum / cnt);
     }
     let mean = out.iter().sum::<f32>() / out.len() as f32;
     let std = (out.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / out.len() as f32).sqrt();
-    if std < BLANK_STD {
+    if std < BLANK_STD || n_rgb == 0.0 {
         return None;
     }
     let mut fp: Fingerprint = out.iter().map(|v| (v - mean) / std).collect();
-    fp.extend(rgb.iter().map(|c| (*c / (w * h) as f64) as f32));
+    fp.extend(rgb.iter().map(|c| (*c / n_rgb) as f32));
     Some(fp)
 }
 
-/// True when the area looks like a result badge: mostly one flat red, green or near-black
-/// colour with some white (the number) on it. Live video, the wheel and the table fail this.
+/// True when the diamond is mostly one flat red, green or near-black colour with some white
+/// (the number) on it. Live video, the wheel and the table fail this.
 pub fn looks_like_result(rgba: &[u8], w: usize, h: usize) -> bool {
-    let total = w * h;
-    if total == 0 || rgba.len() < total * 4 {
+    if w == 0 || h == 0 || rgba.len() < w * h * 4 {
         return false;
     }
-    let (mut red, mut green, mut dark, mut white) = (0usize, 0usize, 0usize, 0usize);
-    for px in rgba[..total * 4].chunks_exact(4) {
-        let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
-        if r.min(g).min(b) > 190 {
-            white += 1;
-        } else if r > 130 && g < 90 && b < 100 && r > g + 60 {
-            red += 1;
-        } else if g > 110 && r < 100 && g > r + 40 && g > b + 20 {
-            green += 1;
-        } else if r.max(g).max(b) < 70 {
-            dark += 1;
+    let (wf, hf) = (w as f32, h as f32);
+    let (mut red, mut green, mut dark, mut white, mut total) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            if !in_diamond(x as f32 + 0.5, y as f32 + 0.5, wf, hf) {
+                continue;
+            }
+            total += 1;
+            let i = (y * w + x) * 4;
+            let (r, g, b) = (rgba[i] as i32, rgba[i + 1] as i32, rgba[i + 2] as i32);
+            if r.min(g).min(b) > 190 {
+                white += 1;
+            } else if r > 130 && g < 90 && b < 100 && r > g + 60 {
+                red += 1;
+            } else if g > 110 && r < 100 && g > r + 40 && g > b + 20 {
+                green += 1;
+            } else if r.max(g).max(b) < 70 {
+                dark += 1;
+            }
         }
     }
-    let t = total as f32;
+    let t = total.max(1) as f32;
     let badge = red.max(green).max(dark) as f32 / t;
     let white = white as f32 / t;
-    badge >= 0.40 && (0.02..=0.40).contains(&white)
+    badge >= 0.50 && (0.02..=0.45).contains(&white)
 }
 
 pub fn distance(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return f32::MAX;
     }
-    let n = a.len().min(SHAPE_LEN);
+    let n = a.len().saturating_sub(3);
     let shape = a[..n].iter().zip(&b[..n]).map(|(x, y)| (x - y).abs()).sum::<f32>() / n as f32;
     let color_off = a[n..].iter().zip(&b[n..]).any(|(x, y)| (x - y).abs() > COLOR_TOLERANCE);
     if color_off { shape + 10.0 } else { shape }
@@ -243,6 +270,43 @@ mod tests {
             }
         }
         v
+    }
+
+    /// Diamond badge with a white "digit" bar in the middle; corners filled by `corner(x, y)`.
+    fn diamond(w: usize, h: usize, bg: [u8; 3], corner: impl Fn(usize, usize) -> [u8; 3]) -> Vec<u8> {
+        let mut v = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let c = if !in_diamond(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32) {
+                    corner(x, y)
+                } else if (w * 2 / 5..w / 2).contains(&x) && (h / 3..h * 2 / 3).contains(&y) {
+                    [255, 255, 255]
+                } else {
+                    bg
+                };
+                v.extend([c[0], c[1], c[2], 255]);
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn diamond_badge_over_live_video_is_a_result() {
+        let video = |x: usize, y: usize| [(x * 37 % 255) as u8, (y * 91 % 255) as u8, ((x + y) * 13 % 255) as u8];
+        for bg in [[200, 30, 45], [22, 163, 74], [30, 30, 36]] {
+            assert!(looks_like_result(&diamond(160, 160, bg, video), 160, 160), "{bg:?}");
+        }
+    }
+
+    #[test]
+    fn same_diamond_matches_whatever_video_is_in_the_corners() {
+        let a = diamond(160, 160, [200, 30, 45], |x, y| [(x * 37 % 255) as u8, (y * 91 % 255) as u8, 90]);
+        let b = diamond(160, 160, [200, 30, 45], |x, y| [(y * 11 % 255) as u8, 250, (x * 5 % 255) as u8]);
+        let (fa, fb) = (fingerprint(&a, 160, 160).unwrap(), fingerprint(&b, 160, 160).unwrap());
+        assert!(distance(&fa, &fb) < 0.05, "{}", distance(&fa, &fb));
+        let mut t = Templates::default();
+        t.add(5, fa);
+        assert_eq!(t.classify(&fb).map(|r| r.0), Some(5));
     }
 
     #[test]
