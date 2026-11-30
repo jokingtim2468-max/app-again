@@ -1,0 +1,879 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod recog;
+mod stats;
+mod updater;
+mod util;
+
+use eframe::egui::{self, Color32, RichText, Vec2};
+use recog::{Detector, Fingerprint, Templates};
+use stats::{Spin, Verdict};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use updater::UpdateState;
+use util::{log, Region, Settings};
+
+const LOGO: &[u8] = include_bytes!("../assets/icon-256.png");
+const GOLD: Color32 = Color32::from_rgb(201, 162, 39);
+const EMERALD: Color32 = Color32::from_rgb(22, 163, 74);
+const RED: Color32 = Color32::from_rgb(200, 30, 45);
+const BLACK: Color32 = Color32::from_rgb(30, 30, 36);
+const PANEL: Color32 = Color32::from_rgb(20, 24, 30);
+
+fn main() -> eframe::Result {
+    std::panic::set_hook(Box::new(|info| {
+        log(&format!("CRASH {info}"));
+    }));
+
+    let lock_path = util::data_dir().join("app.lock");
+    let lock_file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&lock_path).ok();
+    if let Some(f) = &lock_file {
+        if f.try_lock().is_err() {
+            let _ = std::fs::write(util::data_dir().join("show.flag"), b"1");
+            log("Second launch: asked the running window to come to the front");
+            return Ok(());
+        }
+    }
+
+    log(&format!("Start v{} branch {} on {} {}", updater::VERSION, updater::BRANCH, std::env::consts::OS, std::env::consts::ARCH));
+
+    let icon = image::load_from_memory(LOGO).ok().map(|i| {
+        let i = i.to_rgba8();
+        egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }
+    });
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("Roulette Tracker")
+        .with_inner_size([460.0, 330.0])
+        .with_decorations(false)
+        .with_resizable(false);
+    if let Some(icon) = icon {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    let res = eframe::run_native("Roulette Tracker", options, Box::new(|cc| Ok(Box::new(App::new(cc)))));
+    drop(lock_file);
+    log("Exit");
+    res
+}
+
+// ---------------- screen watcher ----------------
+
+#[derive(Default)]
+struct Watch {
+    watching: bool,
+    monitor: usize,
+    region: Region,
+    interval_ms: u64,
+    preview: Option<(usize, usize, Vec<u8>)>,
+    events: Vec<Fingerprint>,
+    error: Option<String>,
+}
+
+fn spawn_watcher(shared: Arc<Mutex<Watch>>, ctx: egui::Context) {
+    std::thread::spawn(move || {
+        let mut det = Detector::default();
+        loop {
+            let (watching, mon, reg, interval) = {
+                let w = shared.lock().unwrap();
+                (w.watching, w.monitor, w.region, w.interval_ms.max(50))
+            };
+            if !watching {
+                det = Detector::default();
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
+            match capture_region(mon, reg) {
+                Ok((w, h, px)) => {
+                    let ev = det.feed(recog::fingerprint(&px, w, h));
+                    let mut s = shared.lock().unwrap();
+                    s.preview = Some((w, h, px));
+                    s.error = None;
+                    if let Some(fp) = ev {
+                        s.events.push(fp);
+                    }
+                }
+                Err(e) => {
+                    let mut s = shared.lock().unwrap();
+                    if s.error.is_none() {
+                        log(&format!("ERROR screen capture: {e}"));
+                    }
+                    s.error = Some(e);
+                }
+            }
+            ctx.request_repaint();
+            std::thread::sleep(Duration::from_millis(interval));
+        }
+    });
+}
+
+fn monitors() -> Vec<xcap::Monitor> {
+    xcap::Monitor::all().unwrap_or_default()
+}
+
+fn capture_region(mon: usize, r: Region) -> Result<(usize, usize, Vec<u8>), String> {
+    let mons = monitors();
+    let m = mons.get(mon).or(mons.first()).ok_or("No screen found")?;
+    let (mw, mh) = (m.width().unwrap_or(0), m.height().unwrap_or(0));
+    if r.w == 0 || r.h == 0 || r.x + r.w > mw || r.y + r.h > mh {
+        return Err(format!("The watch area is outside the screen ({mw}x{mh}). Pick the area again."));
+    }
+    let img = m.capture_region(r.x, r.y, r.w, r.h).map_err(|e| format!("Could not capture the screen: {e}"))?;
+    Ok((img.width() as usize, img.height() as usize, img.into_raw()))
+}
+
+fn capture_full(mon: usize) -> Result<(usize, usize, Vec<u8>), String> {
+    let mons = monitors();
+    let m = mons.get(mon).or(mons.first()).ok_or("No screen found")?;
+    let img = m.capture_image().map_err(|e| format!("Could not capture the screen: {e}"))?;
+    Ok((img.width() as usize, img.height() as usize, img.into_raw()))
+}
+
+// ---------------- app ----------------
+
+#[derive(PartialEq, Clone, Copy)]
+enum Tab {
+    Tracker,
+    Stats,
+    Settings,
+}
+
+struct Picker {
+    tex: egui::TextureHandle,
+    size: (usize, usize),
+    drag_start: Option<egui::Pos2>,
+    rect: Option<egui::Rect>,
+}
+
+struct App {
+    loading: Option<(Instant, usize)>,
+    logo: egui::TextureHandle,
+    tab: Tab,
+    settings: Settings,
+    history: Vec<Spin>,
+    templates: Templates,
+    guess: Vec<u8>,
+    pending: std::collections::VecDeque<Fingerprint>,
+    asked: bool,
+    last_seen: Option<String>,
+    watch: Arc<Mutex<Watch>>,
+    preview_tex: Option<egui::TextureHandle>,
+    picker: Option<Picker>,
+    update: Arc<Mutex<UpdateState>>,
+    config_name: String,
+    confirm_clear: bool,
+    rebinding: Option<u8>,
+    last_flag_check: Instant,
+    recenter: u8,
+}
+
+const STAGES: [&str; 5] = [
+    "Loading settings",
+    "Loading spin history",
+    "Loading learned numbers",
+    "Checking screen access",
+    "Checking for updates",
+];
+
+impl App {
+    fn new(cc: &eframe::CreationContext) -> Self {
+        let mut visuals = egui::Visuals::dark();
+        visuals.panel_fill = PANEL;
+        visuals.selection.bg_fill = EMERALD;
+        cc.egui_ctx.set_visuals(visuals);
+        let img = image::load_from_memory(LOGO).unwrap().to_rgba8();
+        let logo = cc.egui_ctx.load_texture(
+            "logo",
+            egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], &img),
+            egui::TextureOptions::LINEAR,
+        );
+        let watch = Arc::new(Mutex::new(Watch::default()));
+        spawn_watcher(watch.clone(), cc.egui_ctx.clone());
+        App {
+            loading: Some((Instant::now(), 0)),
+            logo,
+            tab: Tab::Tracker,
+            settings: Settings::default(),
+            history: Vec::new(),
+            templates: Templates::default(),
+            guess: Vec::new(),
+            pending: Default::default(),
+            asked: false,
+            last_seen: None,
+            watch,
+            preview_tex: None,
+            picker: None,
+            update: Arc::new(Mutex::new(UpdateState::Idle)),
+            config_name: String::new(),
+            confirm_clear: false,
+            rebinding: None,
+            last_flag_check: Instant::now(),
+            recenter: 0,
+        }
+    }
+
+    fn history_path() -> std::path::PathBuf {
+        util::data_dir().join("history.json")
+    }
+    fn templates_path() -> std::path::PathBuf {
+        util::data_dir().join("templates.json")
+    }
+
+    fn save_data(&self) {
+        if let Err(e) = util::save_json(&Self::history_path(), &self.history) {
+            log(&format!("ERROR could not save history: {e}"));
+        }
+        if let Err(e) = util::save_json(&Self::templates_path(), &self.templates) {
+            log(&format!("ERROR could not save learned numbers: {e}"));
+        }
+    }
+
+    fn run_stage(&mut self, stage: usize, ctx: &egui::Context) {
+        match stage {
+            0 => {
+                util::macos_first_run_shortcut();
+                self.settings = Settings::load();
+                if let Some(name) = self.settings.pinned_config.clone() {
+                    let p = util::configs_dir().join(format!("{name}.json"));
+                    if p.exists() {
+                        let mut s: Settings = util::load_json(&p);
+                        s.pinned_config = Some(name.clone());
+                        self.settings = s;
+                        log(&format!("Loaded pinned config '{name}'"));
+                    }
+                }
+            }
+            1 => self.history = util::load_json(&Self::history_path()),
+            2 => self.templates = util::load_json(&Self::templates_path()),
+            3 => {
+                let n = monitors().len();
+                log(&format!("Screens found: {n}"));
+            }
+            _ => {
+                if self.settings.check_updates {
+                    updater::check(self.update.clone(), ctx.clone());
+                }
+                self.guess = stats::next_guess(&self.history);
+                self.sync_watch();
+                if self.settings.watch_on_start {
+                    self.set_watching(true);
+                }
+                log(&format!("Loaded {} spins, {} learned numbers", self.history.len(), self.templates.known_numbers()));
+            }
+        }
+    }
+
+    fn sync_watch(&self) {
+        let mut w = self.watch.lock().unwrap();
+        w.monitor = self.settings.monitor;
+        w.region = self.settings.region;
+        w.interval_ms = self.settings.interval_ms;
+    }
+
+    fn watching(&self) -> bool {
+        self.watch.lock().unwrap().watching
+    }
+
+    fn set_watching(&mut self, on: bool) {
+        self.sync_watch();
+        self.watch.lock().unwrap().watching = on;
+        log(if on { "Started watching the screen" } else { "Stopped watching the screen" });
+    }
+
+    fn add_spin(&mut self, n: u8, source: &str) {
+        let spin = Spin { number: n, predicted: self.guess.clone(), time: chrono::Local::now().format("%H:%M:%S").to_string() };
+        let hit = spin.predicted.contains(&n);
+        log(&format!("Spin {n} ({source}){}", if spin.predicted.is_empty() { String::new() } else { format!(" guess {:?} -> {}", spin.predicted, if hit { "HIT" } else { "miss" }) }));
+        self.history.push(spin);
+        self.guess = stats::next_guess(&self.history);
+        self.save_data();
+    }
+
+    fn undo(&mut self) {
+        if let Some(s) = self.history.pop() {
+            log(&format!("Undo spin {}", s.number));
+            self.guess = stats::next_guess(&self.history);
+            self.save_data();
+        }
+    }
+
+    fn handle_events(&mut self) {
+        let events: Vec<Fingerprint> = std::mem::take(&mut self.watch.lock().unwrap().events);
+        if events.is_empty() {
+            return;
+        }
+        let waiting = !self.pending.is_empty();
+        self.pending.extend(events);
+        if waiting {
+            return;
+        }
+        self.drain_recognised();
+    }
+
+    /// Add queued screen results in order until one needs the user to say which number it is.
+    fn drain_recognised(&mut self) {
+        while let Some(fp) = self.pending.front() {
+            match self.templates.classify(fp).filter(|_| self.settings.auto_add) {
+                Some((n, d)) => {
+                    let fp = self.pending.pop_front().unwrap();
+                    self.last_seen = Some(format!("Read {n} from the screen (match {:.0}%)", (1.0 - d / 0.3).clamp(0.0, 1.0) * 100.0));
+                    self.templates.add(n, fp);
+                    self.add_spin(n, "screen");
+                }
+                None => {
+                    if !self.asked {
+                        log("New result on screen that I don't recognise yet, asking which number it is");
+                        self.asked = true;
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    fn label_pending(&mut self, n: u8) {
+        if let Some(fp) = self.pending.pop_front() {
+            self.templates.add(n, fp);
+            log(&format!("Learned what {n} looks like"));
+            self.last_seen = Some(format!("Learned {n}"));
+            self.asked = false;
+            self.add_spin(n, "labelled");
+            self.drain_recognised();
+        }
+    }
+
+    fn save_config(&mut self) {
+        let name = util::sanitize_name(&self.config_name);
+        if name.is_empty() {
+            return;
+        }
+        let p = util::configs_dir().join(format!("{name}.json"));
+        match util::save_json(&p, &self.settings) {
+            Ok(()) => log(&format!("Saved config '{name}'")),
+            Err(e) => log(&format!("ERROR could not save config '{name}': {e}")),
+        }
+    }
+
+    fn load_config(&mut self, name: &str) {
+        let pinned = self.settings.pinned_config.clone();
+        let mut s: Settings = util::load_json(&util::configs_dir().join(format!("{name}.json")));
+        s.pinned_config = pinned;
+        self.settings = s;
+        self.settings.save();
+        self.sync_watch();
+        log(&format!("Loaded config '{name}'"));
+    }
+
+    fn hotkeys(&mut self, ctx: &egui::Context) {
+        if let Some(slot) = self.rebinding {
+            let key = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                    _ => None,
+                })
+            });
+            if let Some(k) = key {
+                let name = k.name().to_string();
+                if slot == 0 { self.settings.hotkey_watch = name.clone() } else { self.settings.hotkey_undo = name.clone() }
+                self.settings.save();
+                log(&format!("Hotkey {} set to {name}", if slot == 0 { "watch" } else { "undo" }));
+                self.rebinding = None;
+            }
+            return;
+        }
+        let pressed = |name: &str| egui::Key::from_name(name).is_some_and(|k| ctx.input(|i| i.key_pressed(k)));
+        if pressed(&self.settings.hotkey_watch.clone()) {
+            let on = !self.watching();
+            self.set_watching(on);
+        }
+        if pressed(&self.settings.hotkey_undo.clone()) {
+            self.undo();
+        }
+    }
+
+    fn check_show_flag(&mut self, ctx: &egui::Context) {
+        if self.last_flag_check.elapsed() < Duration::from_millis(500) {
+            return;
+        }
+        self.last_flag_check = Instant::now();
+        let f = util::data_dir().join("show.flag");
+        if f.exists() {
+            let _ = std::fs::remove_file(f);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            log("Brought window to front for a second launch");
+        }
+    }
+
+    // ---------- UI ----------
+
+    fn ui_loading(&mut self, ui: &mut egui::Ui) {
+        let (start, stage) = self.loading.unwrap();
+        if stage < STAGES.len() {
+            self.run_stage(stage, ui.ctx());
+            self.loading = Some((start, stage + 1));
+        }
+        let progress = (start.elapsed().as_secs_f32() / 1.2).min((stage + 1) as f32 / STAGES.len() as f32).min(1.0);
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, GOLD))).show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space(28.0);
+                ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(140.0)));
+                ui.add_space(10.0);
+                ui.label(RichText::new("Roulette Tracker").size(22.0).strong().color(GOLD));
+                ui.add_space(12.0);
+                ui.add(egui::ProgressBar::new(progress).desired_width(340.0).fill(EMERALD));
+                ui.label(RichText::new(STAGES[stage.min(STAGES.len() - 1)]).color(Color32::GRAY));
+            });
+            let r = ui.max_rect();
+            ui.painter().text(r.right_bottom() - Vec2::new(8.0, 6.0), egui::Align2::RIGHT_BOTTOM, format!("v{}", updater::VERSION), egui::FontId::monospace(11.0), Color32::GRAY);
+        });
+        if stage >= STAGES.len() && start.elapsed() >= Duration::from_millis(1200) {
+            self.loading = None;
+            let ctx = ui.ctx();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(980.0, 720.0)));
+            self.recenter = 3;
+            log("Startup finished");
+        } else {
+            ui.ctx().request_repaint_after(Duration::from_millis(30));
+        }
+    }
+
+    fn number_button(ui: &mut egui::Ui, n: u8, size: f32, highlight: bool) -> egui::Response {
+        let fill = match stats::color(n) {
+            stats::Color::Red => RED,
+            stats::Color::Black => BLACK,
+            stats::Color::Green => EMERALD,
+        };
+        let b = egui::Button::new(RichText::new(n.to_string()).monospace().strong().color(Color32::WHITE))
+            .fill(fill)
+            .min_size(Vec2::splat(size));
+        let b = if highlight { b.stroke(egui::Stroke::new(2.5, GOLD)) } else { b };
+        ui.add(b)
+    }
+
+    /// Classic table layout: 0 on the left, then 3 rows of 12. Returns the clicked number.
+    fn number_table(ui: &mut egui::Ui, highlight: &[u8]) -> Option<u8> {
+        let mut clicked = None;
+        ui.horizontal(|ui| {
+            if Self::number_button(ui, 0, 34.0, highlight.contains(&0)).clicked() {
+                clicked = Some(0);
+            }
+            ui.vertical(|ui| {
+                for row in 0..3u8 {
+                    ui.horizontal(|ui| {
+                        for col in 0..12u8 {
+                            let n = col * 3 + (3 - row);
+                            if Self::number_button(ui, n, 34.0, highlight.contains(&n)).clicked() {
+                                clicked = Some(n);
+                            }
+                        }
+                    });
+                }
+            });
+        });
+        clicked
+    }
+
+    fn ui_tracker(&mut self, ui: &mut egui::Ui) {
+        let a = stats::analyze(&self.history);
+        let watching = self.watching();
+        let err = self.watch.lock().unwrap().error.clone();
+
+        ui.horizontal(|ui| {
+            let label = if watching { "Stop watching" } else { "Start watching screen" };
+            let btn = egui::Button::new(RichText::new(label).strong()).fill(if watching { RED } else { EMERALD }).min_size(Vec2::new(190.0, 32.0));
+            if ui.add(btn).on_hover_text(format!("Hotkey: {}", self.settings.hotkey_watch)).clicked() {
+                self.set_watching(!watching);
+            }
+            if ui.button("Pick watch area…").on_hover_text("Take a screenshot and drag a box around where the winning number appears").clicked() {
+                match capture_full(self.settings.monitor) {
+                    Ok((w, h, px)) => {
+                        let tex = ui.ctx().load_texture("pick", egui::ColorImage::from_rgba_unmultiplied([w, h], &px), egui::TextureOptions::LINEAR);
+                        self.picker = Some(Picker { tex, size: (w, h), drag_start: None, rect: None });
+                        log("Opened watch-area picker");
+                    }
+                    Err(e) => {
+                        log(&format!("ERROR {e}"));
+                        self.last_seen = Some(e);
+                    }
+                }
+            }
+            if ui.button("Undo last").on_hover_text(format!("Hotkey: {}", self.settings.hotkey_undo)).clicked() {
+                self.undo();
+            }
+            if let Some(s) = &self.last_seen {
+                ui.label(RichText::new(s).color(Color32::LIGHT_GRAY));
+            }
+        });
+        if let Some(e) = err {
+            ui.colored_label(Color32::from_rgb(255, 120, 120), e);
+        }
+        ui.add_space(6.0);
+
+        ui.columns(2, |cols| {
+            let ui = &mut cols[0];
+            ui.group(|ui| {
+                ui.label(RichText::new("WATCH AREA").small().color(GOLD));
+                let preview = self.watch.lock().unwrap().preview.take();
+                if let Some((w, h, px)) = preview {
+                    let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
+                    match &mut self.preview_tex {
+                        Some(t) => t.set(img, egui::TextureOptions::LINEAR),
+                        None => self.preview_tex = Some(ui.ctx().load_texture("preview", img, egui::TextureOptions::LINEAR)),
+                    }
+                }
+                match &self.preview_tex {
+                    Some(t) => {
+                        ui.add(egui::Image::new(t).max_size(Vec2::new(300.0, 140.0)));
+                    }
+                    None => {
+                        ui.label("Press \"Start watching\" to see the area here.");
+                    }
+                }
+                let r = self.settings.region;
+                ui.label(RichText::new(format!("x {} y {}  {}×{}  ·  {} numbers learned", r.x, r.y, r.w, r.h, self.templates.known_numbers())).small().monospace());
+            });
+            let ui = &mut cols[1];
+            ui.group(|ui| {
+                ui.label(RichText::new("NEXT GUESS").small().color(GOLD));
+                if self.guess.is_empty() {
+                    ui.label("Need at least 10 spins before guessing.");
+                } else {
+                    ui.horizontal(|ui| {
+                        for &n in &self.guess {
+                            Self::number_button(ui, n, 40.0, true);
+                        }
+                    });
+                    ui.label(RichText::new("Wheel neighbours of the hottest sector").small());
+                }
+                let (msg, col) = match a.verdict {
+                    Verdict::Collecting { needed } => (format!("Collecting data: {needed} more spins before the bias test means anything."), Color32::LIGHT_GRAY),
+                    Verdict::Fair => ("No bias found. The wheel looks fair, so these guesses have NO edge — don't bet on them.".into(), Color32::from_rgb(255, 190, 90)),
+                    Verdict::Biased => (format!("Possible bias: sector hit {:.1}% vs 13.5% normal ({:.1}σ). Keep tracking to confirm.", a.sector_rate * 100.0, a.sector_z), EMERALD),
+                };
+                ui.colored_label(col, msg);
+            });
+        });
+
+        ui.add_space(6.0);
+        if !self.pending.is_empty() {
+            ui.group(|ui| {
+                ui.label(RichText::new(format!("New result on screen — which number is it? I'll remember it next time. ({} waiting)", self.pending.len())).strong().color(GOLD));
+                if let Some(n) = Self::number_table(ui, &[]) {
+                    self.label_pending(n);
+                }
+                if ui.button("Skip, that wasn't a result").clicked() {
+                    self.pending.pop_front();
+                    self.asked = false;
+                    log("Skipped an unrecognised screen change");
+                    self.drain_recognised();
+                }
+            });
+        } else {
+            ui.label(RichText::new("ADD A RESULT BY HAND").small().color(GOLD));
+            if let Some(n) = Self::number_table(ui, &self.guess.clone()) {
+                self.add_spin(n, "manual");
+            }
+        }
+
+        ui.add_space(6.0);
+        ui.label(RichText::new(format!("RECENT SPINS  ·  guesses hit {}/{} ({:.1}%, luck alone ≈ {:.1}%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses), stats::Analysis::expected_guess_rate() * 100.0)).small().color(GOLD));
+        egui::ScrollArea::horizontal().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                for s in self.history.iter().rev().take(40) {
+                    let hit = s.predicted.contains(&s.number);
+                    Self::number_button(ui, s.number, 28.0, hit).on_hover_text(format!("{}  guess {:?}{}", s.time, s.predicted, if hit { "  HIT" } else { "" }));
+                }
+            });
+        });
+    }
+
+    fn ui_stats(&mut self, ui: &mut egui::Ui) {
+        let a = stats::analyze(&self.history);
+        egui::Grid::new("stats").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
+            ui.label("Spins recorded");
+            ui.monospace(a.spins.to_string());
+            ui.end_row();
+            ui.label("Chi-square (36 df)");
+            ui.monospace(format!("{:.2}", a.chi2));
+            ui.end_row();
+            ui.label("p-value (low = less likely fair; unreliable under 185 spins)");
+            ui.monospace(format!("{:.4}", a.p_value));
+            ui.end_row();
+            ui.label("Hottest wheel sector");
+            ui.monospace(format!("around {}: {:?}  {:.1}%  ({:+.2}σ)", a.best_center, a.best_sector, a.sector_rate * 100.0, a.sector_z));
+            ui.end_row();
+            ui.label("Break-even hit rate for 5 numbers");
+            ui.monospace(format!("{:.1}%", stats::Analysis::break_even_rate() * 100.0));
+            ui.end_row();
+            ui.label("Guess hit rate");
+            ui.monospace(format!("{}/{}  {:.1}%  (luck ≈ {:.1}%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses), stats::Analysis::expected_guess_rate() * 100.0));
+            ui.end_row();
+        });
+        ui.add_space(10.0);
+        ui.label(RichText::new("HITS PER NUMBER, IN WHEEL ORDER").small().color(GOLD));
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 200.0), egui::Sense::hover());
+        let p = ui.painter_at(rect);
+        let max = (*a.counts.iter().max().unwrap_or(&1)).max(1) as f32;
+        let bw = rect.width() / stats::POCKETS as f32;
+        let exp = a.spins as f32 / stats::POCKETS as f32;
+        for (i, &n) in stats::WHEEL_ORDER.iter().enumerate() {
+            let c = a.counts[n as usize] as f32;
+            let h = (rect.height() - 18.0) * c / max;
+            let x0 = rect.left() + i as f32 * bw;
+            let col = match stats::color(n) {
+                stats::Color::Red => RED,
+                stats::Color::Black => Color32::from_gray(110),
+                stats::Color::Green => EMERALD,
+            };
+            p.rect_filled(egui::Rect::from_min_max(egui::pos2(x0 + 1.0, rect.bottom() - 18.0 - h), egui::pos2(x0 + bw - 1.0, rect.bottom() - 18.0)), 1.0, col);
+            p.text(egui::pos2(x0 + bw / 2.0, rect.bottom() - 2.0), egui::Align2::CENTER_BOTTOM, n.to_string(), egui::FontId::monospace(9.0), Color32::GRAY);
+        }
+        if a.spins > 0 {
+            let y = rect.bottom() - 18.0 - (rect.height() - 18.0) * exp / max;
+            p.hline(rect.x_range(), y, egui::Stroke::new(1.0, GOLD));
+        }
+        ui.label(RichText::new("Gold line = what a fair wheel would give on average.").small());
+        ui.add_space(10.0);
+        if self.confirm_clear {
+            ui.horizontal(|ui| {
+                ui.colored_label(RED, "Delete all recorded spins? Learned numbers are kept.");
+                if ui.button("Yes, delete").clicked() {
+                    self.history.clear();
+                    self.guess.clear();
+                    self.save_data();
+                    self.confirm_clear = false;
+                    log("Cleared spin history");
+                }
+                if ui.button("Cancel").clicked() {
+                    self.confirm_clear = false;
+                }
+            });
+        } else if ui.button("Clear spin history…").clicked() {
+            self.confirm_clear = true;
+        }
+    }
+
+    fn ui_settings(&mut self, ui: &mut egui::Ui) {
+        let before = self.settings.clone();
+        ui.heading("Screen");
+        let mons = monitors();
+        egui::ComboBox::from_label("Screen to watch").selected_text(format!("Screen {}", self.settings.monitor + 1)).show_ui(ui, |ui| {
+            for (i, m) in mons.iter().enumerate() {
+                ui.selectable_value(&mut self.settings.monitor, i, format!("Screen {} ({}x{})", i + 1, m.width().unwrap_or(0), m.height().unwrap_or(0)));
+            }
+        });
+        ui.horizontal(|ui| {
+            let r = &mut self.settings.region;
+            ui.label("Area x");
+            ui.add(egui::DragValue::new(&mut r.x));
+            ui.label("y");
+            ui.add(egui::DragValue::new(&mut r.y));
+            ui.label("width");
+            ui.add(egui::DragValue::new(&mut r.w).range(4..=4000));
+            ui.label("height");
+            ui.add(egui::DragValue::new(&mut r.h).range(4..=4000));
+        });
+        ui.add(egui::Slider::new(&mut self.settings.interval_ms, 100..=2000).text("ms between screen checks"));
+        ui.checkbox(&mut self.settings.auto_add, "Add recognised numbers automatically");
+        if ui.button("Forget all learned numbers").clicked() {
+            self.templates = Templates::default();
+            self.save_data();
+            log("Forgot all learned numbers");
+        }
+
+        ui.separator();
+        ui.heading("Startup");
+        ui.checkbox(&mut self.settings.watch_on_start, "Start watching the screen when the app opens");
+        if ui.checkbox(&mut self.settings.start_with_os, "Start with my computer").changed() {
+            util::set_start_with_os(self.settings.start_with_os);
+        }
+
+        ui.separator();
+        ui.heading("Hotkeys (when this window is focused)");
+        for (slot, label) in [(0u8, "Start / stop watching"), (1u8, "Undo last spin")] {
+            ui.horizontal(|ui| {
+                ui.label(label);
+                let cur = if slot == 0 { &self.settings.hotkey_watch } else { &self.settings.hotkey_undo };
+                let text = if self.rebinding == Some(slot) { "Press a key…".to_string() } else { cur.clone() };
+                if ui.button(text).clicked() {
+                    self.rebinding = Some(slot);
+                }
+            });
+        }
+
+        ui.separator();
+        ui.heading("Saved configs");
+        ui.horizontal(|ui| {
+            ui.text_edit_singleline(&mut self.config_name).on_hover_text("e.g. the casino site name");
+            if ui.button("Save current as").clicked() {
+                self.save_config();
+            }
+            if ui.button("Open configs folder").clicked() {
+                util::open_folder(&util::configs_dir());
+            }
+        });
+        for name in util::list_configs() {
+            ui.horizontal(|ui| {
+                if ui.button(format!("Load {name}")).clicked() {
+                    self.load_config(&name);
+                }
+                let pinned = self.settings.pinned_config.as_deref() == Some(name.as_str());
+                if ui.selectable_label(pinned, if pinned { "★ loads at start" } else { "☆ pin" }).clicked() {
+                    self.settings.pinned_config = if pinned { None } else { Some(name.clone()) };
+                    log(&format!("Pinned config: {:?}", self.settings.pinned_config));
+                }
+            });
+        }
+
+        ui.separator();
+        ui.heading("Updates");
+        ui.label(format!("Version {}  ·  branch {}", updater::VERSION, updater::BRANCH));
+        ui.checkbox(&mut self.settings.check_updates, "Check for updates when the app starts");
+        if ui.button("Check now").clicked() {
+            updater::check(self.update.clone(), ui.ctx().clone());
+        }
+        ui.label(match &*self.update.lock().unwrap() {
+            UpdateState::Idle => "".into(),
+            UpdateState::Checking => "Checking…".into(),
+            UpdateState::UpToDate => "You have the latest version.".into(),
+            UpdateState::Available(v) => format!("Version {v} is available."),
+            UpdateState::Downloading(p) => format!("Downloading {:.0}%", p * 100.0),
+            UpdateState::Failed(e) => e.clone(),
+        });
+
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui.button("Open log folder").clicked() {
+                util::open_folder(&util::log_dir());
+            }
+            if ui.button("Open data folder").clicked() {
+                util::open_folder(&util::data_dir());
+            }
+        });
+
+        if self.settings != before {
+            self.settings.save();
+            self.sync_watch();
+            log("Settings changed");
+        }
+    }
+
+    fn ui_picker(&mut self, ctx: &egui::Context) {
+        let Some(pk) = &mut self.picker else { return };
+        let mut done: Option<Option<Region>> = None;
+        egui::Window::new("Drag a box around the winning-number display").collapsible(false).default_size([900.0, 560.0]).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("Use this area").clicked() {
+                    done = Some(pk.rect.map(|r| {
+                        let p0 = r.min.max(egui::pos2(0.0, 0.0));
+                        let p1 = r.max.min(egui::pos2(pk.size.0 as f32, pk.size.1 as f32));
+                        Region { x: p0.x as u32, y: p0.y as u32, w: (p1.x - p0.x).max(4.0) as u32, h: (p1.y - p0.y).max(4.0) as u32 }
+                    }));
+                }
+                if ui.button("Cancel").clicked() {
+                    done = Some(None);
+                }
+            });
+            let avail = ui.available_size();
+            let scale = (avail.x / pk.size.0 as f32).min(avail.y / pk.size.1 as f32).min(1.0);
+            let resp = ui.add(egui::Image::new(&pk.tex).fit_to_exact_size(Vec2::new(pk.size.0 as f32 * scale, pk.size.1 as f32 * scale)).sense(egui::Sense::drag()));
+            let to_img = |p: egui::Pos2| ((p - resp.rect.min) / scale).to_pos2();
+            if resp.drag_started() {
+                pk.drag_start = resp.interact_pointer_pos().map(to_img);
+            }
+            if let (Some(s), Some(cur)) = (pk.drag_start, resp.interact_pointer_pos()) {
+                if resp.dragged() {
+                    pk.rect = Some(egui::Rect::from_two_pos(s, to_img(cur)));
+                }
+            }
+            if let Some(r) = pk.rect {
+                let sr = egui::Rect::from_min_max(resp.rect.min + r.min.to_vec2() * scale, resp.rect.min + r.max.to_vec2() * scale);
+                ui.painter().rect_stroke(sr, 0.0, egui::Stroke::new(2.0, GOLD), egui::StrokeKind::Outside);
+            }
+        });
+        if let Some(res) = done {
+            if let Some(r) = res {
+                self.settings.region = r;
+                self.settings.save();
+                self.sync_watch();
+                self.preview_tex = None;
+                log(&format!("Watch area set to {r:?}"));
+            }
+            self.picker = None;
+        }
+    }
+}
+
+fn pct(a: usize, b: usize) -> f64 {
+    if b == 0 { 0.0 } else { a as f64 * 100.0 / b as f64 }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if self.loading.is_some() {
+            self.ui_loading(ui);
+            return;
+        }
+        let ctx = ui.ctx().clone();
+        if self.recenter > 0 {
+            self.recenter -= 1;
+            if self.recenter == 0 {
+                if let Some(cmd) = egui::ViewportCommand::center_on_screen(&ctx) {
+                    ctx.send_viewport_cmd(cmd);
+                }
+            } else {
+                ctx.request_repaint_after(Duration::from_millis(50));
+            }
+        }
+        self.check_show_flag(&ctx);
+        self.handle_events();
+        self.hotkeys(&ctx);
+
+        let upd = self.update.lock().unwrap().clone();
+        egui::Panel::top("top").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(26.0)));
+                ui.label(RichText::new("Roulette Tracker").strong().size(17.0).color(GOLD));
+                ui.add_space(16.0);
+                ui.selectable_value(&mut self.tab, Tab::Tracker, "Tracker");
+                ui.selectable_value(&mut self.tab, Tab::Stats, "Stats");
+                ui.selectable_value(&mut self.tab, Tab::Settings, "Settings");
+            });
+            match upd {
+                UpdateState::Available(v) => {
+                    ui.horizontal(|ui| {
+                        ui.colored_label(EMERALD, format!("Update available: v{v}"));
+                        if ui.button("Install update").clicked() {
+                            log("User started update");
+                            updater::download_and_install(self.update.clone(), v, ctx.clone());
+                        }
+                    });
+                }
+                UpdateState::Downloading(p) => {
+                    ui.add(egui::ProgressBar::new(p).text("Downloading update…"));
+                }
+                _ => {}
+            }
+        });
+        egui::Panel::bottom("log").show(ui, |ui| {
+            egui::CollapsingHeader::new("Log").show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(140.0).stick_to_bottom(true).show(ui, |ui| {
+                    for l in util::mem_log().lock().unwrap().iter() {
+                        ui.label(RichText::new(l).monospace().small());
+                    }
+                });
+            });
+        });
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
+                Tab::Tracker => self.ui_tracker(ui),
+                Tab::Stats => self.ui_stats(ui),
+                Tab::Settings => self.ui_settings(ui),
+            });
+        });
+        self.ui_picker(&ctx);
+        ctx.request_repaint_after(Duration::from_millis(500));
+    }
+}

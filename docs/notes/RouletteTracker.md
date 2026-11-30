@@ -1,0 +1,36 @@
+---
+title: Roulette Tracker
+tags: [app, rust, egui, screen-capture, statistics]
+status: v1.0.0
+---
+
+# Roulette Tracker
+
+Rust + eframe 0.37 (glow) desktop app. It reads roulette results from a screen region, records them, and runs bias statistics. See [[Desktop App Build Standard]].
+
+## Architecture
+- `src/stats.rs`: European wheel order, colours, `sector(center, 5)`, chi-square vs uniform (df 36) using regularized upper incomplete gamma `gamma_q`, `analyze()`, `next_guess()` (hottest 5-pocket wheel sector, after 10 spins).
+- `src/recog.rs`: fingerprint = 32×16 grayscale downscale, normalised (mean 0, std 1), plus mean R,G,B. Blank if std < 4. Distance = mean abs diff of the shape; +10 if any colour channel differs by more than 40. Match if distance < 0.25 AND the next different number is more than 1.3× further away; otherwise ask the user. Up to 5 templates per number. `Detector`: emits when the region changes (Δ ≥ 0.25) and then holds for 3 frames; a blank frame resets it, so the same number twice in a row still counts.
+- `src/main.rs`: watcher thread (xcap `Monitor::capture_region`) → events → ordered `VecDeque` of pending results. The queue drains automatically until an unknown arrives. UI tabs: Tracker / Stats / Settings, plus a collapsible log, an area-picker window and an update banner.
+- `src/util.rs`: data dirs, atomic JSON (tmp + rename), `#[serde(default)]` settings, named configs, rotating log (1 MB × 5) + in-memory log, start-with-OS (HKCU Run / autostart / LaunchAgent), macOS first-run desktop symlink.
+- `src/updater.rs`: `raw.githubusercontent.com/jokingtim2468-max/app-again/<BUILD_BRANCH>/version.json`; tag rule main→`vX.Y.Z`, else `vX.Y.Z-<branch / → ->`; assets `RouletteTracker-Setup.exe`, `RouletteTracker.dmg`, `RouletteTracker-linux.tar.gz`.
+- Single instance: `File::try_lock` on `app.lock`; a second launch writes `show.flag`, which the first instance polls every 500 ms and then focuses.
+
+## Decisions
+- Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
+- Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.
+- No system settings are changed, so there is no backup/restore layer.
+
+## Design tokens
+Gold `#C9A227`, emerald `#16A34A`, red `#C81E2D`, black `#1E1E24`, panel `#14181E`. Icon: 16-segment faceted wheel, octagon gold hub, faceted ball (`assets/icon.*`).
+
+## Verified (Linux, Xvfb 1920×1080)
+- 20 unit tests pass.
+- Live test against a Chromium page cycling 14 results (17,5,32,11,17,0,5,13,32,11,17,0,13,5): all 14 recorded correctly in order; only the first appearance of each number needed a label. An ambiguous 17 vs 11 was asked about rather than guessed.
+- Loading screen, all tabs, area picker (within 1 px), second-launch focus, crash log (panic hook caught a missing libxkbcommon-x11).
+- Release binary 11.6 MB, RSS ≈ 120 MB, about 12% CPU under Xvfb software rendering (no GPU), so that number is not representative.
+
+## Not verified
+- Windows: `cargo check` passes; the installer, updater and HKCU Run are untested.
+- macOS: Rust check blocked locally (the `ring` crate needs the Apple toolchain); built only by CI.
+- Real casino sites: animations or overlays may need a tighter watch area or a slower interval.

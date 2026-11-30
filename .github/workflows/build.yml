@@ -1,0 +1,95 @@
+name: Build installers
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BUILD_BRANCH: ${{ github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $env:APP_VERSION = (Get-Content version.json | ConvertFrom-Json).version
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\RouletteTracker.iss
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/RouletteTracker-Setup.exe }
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "x86_64-apple-darwin,aarch64-apple-darwin" }
+      - run: cargo test --release
+      - name: Build universal binary and DMG
+        run: |
+          cargo build --release --target x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          APP="dmg/Roulette Tracker.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" dist
+          lipo -create -output "$APP/Contents/MacOS/RouletteTracker" target/x86_64-apple-darwin/release/roulette-tracker target/aarch64-apple-darwin/release/roulette-tracker
+          cp assets/icon.icns "$APP/Contents/Resources/icon.icns"
+          cat > "$APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleName</key><string>Roulette Tracker</string>
+          <key>CFBundleExecutable</key><string>RouletteTracker</string>
+          <key>CFBundleIdentifier</key><string>com.roulettetracker.app</string>
+          <key>CFBundleIconFile</key><string>icon</string>
+          <key>CFBundleShortVersionString</key><string>$V</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Roulette Tracker" -srcfolder dmg -ov -format UDZO dist/RouletteTracker.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist/RouletteTracker.dmg }
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev libclang-dev libxcb1-dev libdbus-1-dev libegl1-mesa-dev libgbm-dev libxkbcommon-dev
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: Package tarball
+        run: |
+          mkdir -p pkg/RouletteTracker dist
+          cp target/release/roulette-tracker assets/icon.png packaging/install.sh pkg/RouletteTracker/
+          tar -czf dist/RouletteTracker-linux.tar.gz -C pkg RouletteTracker
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dist/RouletteTracker-linux.tar.gz }
+
+  release:
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          B="${GITHUB_REF_NAME}"
+          if [ "$B" = "main" ]; then TAG="v$V"; else TAG="v$V-${B//\//-}"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Roulette Tracker $TAG" --notes "Automatic build of branch $B" $([ "$B" = "main" ] || echo --prerelease)
+          gh release upload "$TAG" out/* --clobber
