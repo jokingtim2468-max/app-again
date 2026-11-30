@@ -76,18 +76,19 @@ def evaluate(b, trades, d0, d1):
     """Daily equity curve inside [d0, d1]: invested from the entry open to the exit open, else cash."""
     idx = [i for i, x in enumerate(b) if d0 <= x["t"] <= d1]
     if len(idx) < 30: return None
-    inpos = {}
+    # daily return segments: entry day = open->close (minus cost); full days = close->close; exit day = prev close->exit open
+    seg = {}
     for e, x in trades:
-        for k in range(e, x): inpos[k] = (e, x)
+        if x <= e: continue
+        seg.setdefault(e, []).append(b[e]["c"] / b[e]["o"] - 1 - COST)
+        for k in range(e + 1, x): seg.setdefault(k, []).append(b[k]["c"] / b[k - 1]["c"] - 1)
+        seg.setdefault(x, []).append(b[x]["o"] / b[x - 1]["c"] - 1)
+    inpos = seg
     eq, peak, mdd, rets, n_tr, wins = 1.0, 1.0, 0.0, [], 0, 0
     for k in idx[1:]:
-        r = 0.0
-        if k in inpos:
-            e, x = inpos[k]
-            prev = b[k - 1]["c"] if k > e else b[e]["o"]
-            cur = b[k]["c"] if k < x else b[x]["o"]
-            r = cur / prev - 1
-            if k == e: r -= COST
+        r = 1.0
+        for g in seg.get(k, []): r *= 1 + g
+        r -= 1
         rets.append(r); eq *= 1 + r; peak = max(peak, eq); mdd = max(mdd, 1 - eq / peak)
     for e, x in trades:
         if d0 <= b[e]["t"] <= d1:

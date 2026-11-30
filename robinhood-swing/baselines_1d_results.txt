@@ -1,0 +1,8 @@
+ALL-DAYS  train     CAGR    3.9% MDD  68.9% Sharpe  0.19 trades  3429 | B&H CAGR  18.5% MDD  62.0% Sharpe 0.66 | beat B&H Sharpe 0/16
+ALL-DAYS  validate  CAGR    0.7% MDD  48.4% Sharpe  0.09 trades  1125 | B&H CAGR  14.4% MDD  39.7% Sharpe 0.59 | beat B&H Sharpe 0/16
+DIP-1D    train     CAGR    3.2% MDD  37.7% Sharpe  0.19 trades  1081 | B&H CAGR  18.5% MDD  62.0% Sharpe 0.66 | beat B&H Sharpe 0/16
+DIP-1D    validate  CAGR    5.1% MDD  24.0% Sharpe  0.25 trades   333 | B&H CAGR  14.4% MDD  39.7% Sharpe 0.59 | beat B&H Sharpe 3/16
+RSI2-1D   train     CAGR    2.6% MDD  19.8% Sharpe  0.33 trades   206 | B&H CAGR  18.5% MDD  62.0% Sharpe 0.66 | beat B&H Sharpe 3/16
+RSI2-1D   validate  CAGR    3.2% MDD  11.7% Sharpe  0.36 trades    67 | B&H CAGR  14.4% MDD  39.7% Sharpe 0.59 | beat B&H Sharpe 5/16
+UP-1D     train     CAGR   -0.2% MDD  45.5% Sharpe -0.01 trades  1366 | B&H CAGR  18.5% MDD  62.0% Sharpe 0.66 | beat B&H Sharpe 0/16
+UP-1D     validate  CAGR   -3.9% MDD  32.1% Sharpe -0.21 trades   420 | B&H CAGR  14.4% MDD  39.7% Sharpe 0.59 | beat B&H Sharpe 0/16
