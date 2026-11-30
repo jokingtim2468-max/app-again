@@ -20,7 +20,7 @@ Rust + eframe 0.37 (glow) desktop app. It reads roulette results from a screen r
 Game cycle: betting camera → pan → wheel spins/stops → result banner at top (colour + number, sides open) → winners → board clears.
 - Fixed background check every 150 ms (`CHECK_EVERY`); the user-facing interval setting was removed.
 - `looks_like_result`: pixel classes white (min > 190), red (r > 130, g < 90, b < 100, r > g + 60), green (g > 110, r < 100, g > r + 40, g > b + 20), dark (max < 70). A result needs one badge class ≥ 40% of pixels and white between 2% and 40%.
-- `ROUND_QUIET` = 20 s: after a recorded result, screens whose capture time falls inside that window are skipped (this covers the winners screen, which is dark with white text).
+- `ROUND_QUIET` = 6 s (was 20 s; Rob Run rounds are about 10-15 s per vidIQ): after a recorded result, screens whose capture time falls inside that window are skipped (this covers the winners screen, which is dark with white text).
 - `Templates.ignored`: "Not a result" fingerprints (up to 50) are skipped silently from then on.
 - The question shows a snapshot of what was captured.
 - Verified with a canvas simulation of 6 full rounds: 17, 5, 32, 17, 0, 5 recorded exactly; 25 non-result screens skipped; zero false questions.

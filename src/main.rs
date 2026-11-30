@@ -69,8 +69,8 @@ type Thumb = (usize, usize, Vec<u8>);
 const CHECK_EVERY: Duration = Duration::from_millis(150);
 
 /// After a result is recorded, screens seen within this time (winners list, board clearing)
-/// belong to the same round and are skipped. A roulette round is longer than this.
-const ROUND_QUIET: Duration = Duration::from_secs(20);
+/// belong to the same round and are skipped. Rob Run rounds take about 10-15 s.
+const ROUND_QUIET: Duration = Duration::from_secs(6);
 
 struct Seen {
     fp: Fingerprint,
