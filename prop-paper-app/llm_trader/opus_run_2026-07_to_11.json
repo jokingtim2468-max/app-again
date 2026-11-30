@@ -1,0 +1,758 @@
+{
+ "i": 93,
+ "log": [
+  {
+   "day": "2026-07-01",
+   "side": "LONG",
+   "reason": "gap-down reversal, close at OR high",
+   "R": -1.01,
+   "entry": 730.246,
+   "stop": 727.5,
+   "target": null,
+   "exit": 727.488,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-02",
+   "side": "LONG",
+   "reason": "opening drive up, higher lows",
+   "R": -1.007,
+   "entry": 729.976,
+   "stop": 725.9,
+   "target": null,
+   "exit": 725.888,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-06",
+   "side": "NONE",
+   "reason": "choppy, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-07",
+   "side": "SHORT",
+   "reason": "gap down, lower lows below OR",
+   "R": 0.49,
+   "entry": 711.074,
+   "stop": 714.5,
+   "target": null,
+   "exit": 709.38,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-07-08",
+   "side": "NONE",
+   "reason": "gap fill vs downtrend, mixed",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-09",
+   "side": "LONG",
+   "reason": "gap up and go, steady higher",
+   "R": -1.007,
+   "entry": 722.216,
+   "stop": 718.4,
+   "target": null,
+   "exit": 718.388,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-10",
+   "side": "NONE",
+   "reason": "inside, range-bound",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-13",
+   "side": "LONG",
+   "reason": "gap down, reversal bar, fade toward gap fill",
+   "R": -1.009,
+   "entry": 715.856,
+   "stop": 712.7,
+   "target": 722.0,
+   "exit": 712.688,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-14",
+   "side": "NONE",
+   "reason": "tight range, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-15",
+   "side": "SHORT",
+   "reason": "gap up faded, below prior close area",
+   "R": 1.783,
+   "entry": 720.694,
+   "stop": 725.0,
+   "target": 713.0,
+   "exit": 713.0,
+   "why": "target"
+  },
+  {
+   "day": "2026-07-16",
+   "side": "SHORT",
+   "reason": "gap down + down drive, lower highs",
+   "R": -1.006,
+   "entry": 709.084,
+   "stop": 713.7,
+   "target": 700.0,
+   "exit": 713.712,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-17",
+   "side": "LONG",
+   "reason": "big gap down, V reversal to OR high",
+   "R": 0.389,
+   "entry": 693.356,
+   "stop": 688.4,
+   "target": 703.0,
+   "exit": 695.3,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-07-20",
+   "side": "SHORT",
+   "reason": "gap up failed, new OR low",
+   "R": 1.452,
+   "entry": 701.094,
+   "stop": 704.6,
+   "target": 695.5,
+   "exit": 695.99,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-07-21",
+   "side": "SHORT",
+   "reason": "gap up stalling, fade",
+   "R": -1.01,
+   "entry": 704.964,
+   "stop": 707.6,
+   "target": 698.5,
+   "exit": 707.612,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-22",
+   "side": "NONE",
+   "reason": "gap nearly filled, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-23",
+   "side": "NONE",
+   "reason": "gap down, choppy OR",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-24",
+   "side": "SHORT",
+   "reason": "downtrend, breaking to new lows",
+   "R": -1.006,
+   "entry": 685.164,
+   "stop": 689.8,
+   "target": 676.0,
+   "exit": 689.812,
+   "why": "stop"
+  },
+  {
+   "day": "2026-07-27",
+   "side": "SHORT",
+   "reason": "gap up fading to OR low, downtrend",
+   "R": 1.391,
+   "entry": 685.824,
+   "stop": 690.0,
+   "target": 680.0,
+   "exit": 680.0,
+   "why": "target"
+  },
+  {
+   "day": "2026-07-28",
+   "side": "NONE",
+   "reason": "extended gap down, continuation shorts unreliable",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-29",
+   "side": "NONE",
+   "reason": "flat open, chop in downtrend",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-30",
+   "side": "NONE",
+   "reason": "big gap up driving; conflicting signals",
+   "R": 0.0
+  },
+  {
+   "day": "2026-07-31",
+   "side": "NONE",
+   "reason": "gap fade mostly done",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-03",
+   "side": "NONE",
+   "reason": "upside breakout but longs failing in this tape",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-04",
+   "side": "LONG",
+   "reason": "gap and go, rally regime, holding highs",
+   "R": 3.649,
+   "entry": 713.646,
+   "stop": 710.9,
+   "target": null,
+   "exit": 723.68,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-08-05",
+   "side": "LONG",
+   "reason": "strong uptrend, holding above OR low",
+   "R": -1.008,
+   "entry": 727.906,
+   "stop": 724.5,
+   "target": null,
+   "exit": 724.488,
+   "why": "stop"
+  },
+  {
+   "day": "2026-08-06",
+   "side": "NONE",
+   "reason": "gap nearly filled",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-07",
+   "side": "SHORT",
+   "reason": "gap up failing below OR low",
+   "R": -1.007,
+   "entry": 719.294,
+   "stop": 722.9,
+   "target": 714.0,
+   "exit": 722.912,
+   "why": "stop"
+  },
+  {
+   "day": "2026-08-10",
+   "side": "NONE",
+   "reason": "flat, tight range",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-11",
+   "side": "NONE",
+   "reason": "small range chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-12",
+   "side": "SHORT",
+   "reason": "gap up stalling below open, fade",
+   "R": 0.526,
+   "entry": 725.034,
+   "stop": 727.6,
+   "target": 719.0,
+   "exit": 723.67,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-08-14",
+   "side": "NONE",
+   "reason": "gap up to new highs, tight OR, no signal",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-17",
+   "side": "NONE",
+   "reason": "tight range",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-18",
+   "side": "SHORT",
+   "reason": "gap down, no fill attempt, at lows",
+   "R": 0.483,
+   "entry": 719.134,
+   "stop": 722.3,
+   "target": 712.5,
+   "exit": 717.59,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-08-19",
+   "side": "SHORT",
+   "reason": "broke prior-day low, lower highs",
+   "R": -1.008,
+   "entry": 715.504,
+   "stop": 718.9,
+   "target": 708.5,
+   "exit": 718.912,
+   "why": "stop"
+  },
+  {
+   "day": "2026-08-20",
+   "side": "NONE",
+   "reason": "chop near lows",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-21",
+   "side": "NONE",
+   "reason": "gap already filled",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-24",
+   "side": "NONE",
+   "reason": "gap down drive stalled, unclear",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-25",
+   "side": "NONE",
+   "reason": "range, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-26",
+   "side": "LONG",
+   "reason": "gap filled, pressing OR high",
+   "R": -1.01,
+   "entry": 712.186,
+   "stop": 709.4,
+   "target": null,
+   "exit": 709.388,
+   "why": "stop"
+  },
+  {
+   "day": "2026-08-27",
+   "side": "SHORT",
+   "reason": "gap up, choppy, fade to prior close",
+   "R": -1.008,
+   "entry": 715.954,
+   "stop": 719.2,
+   "target": 711.5,
+   "exit": 719.212,
+   "why": "stop"
+  },
+  {
+   "day": "2026-08-28",
+   "side": "NONE",
+   "reason": "flat chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-08-31",
+   "side": "NONE",
+   "reason": "flat chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-01",
+   "side": "LONG",
+   "reason": "gap down holding OR low, fill attempt",
+   "R": -1.012,
+   "entry": 707.276,
+   "stop": 705.0,
+   "target": 714.0,
+   "exit": 704.988,
+   "why": "stop"
+  },
+  {
+   "day": "2026-09-02",
+   "side": "NONE",
+   "reason": "tight chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-03",
+   "side": "NONE",
+   "reason": "range-bound, no trend",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-04",
+   "side": "LONG",
+   "reason": "follow-through after strong day, OR breakout, wide stop",
+   "R": -1.006,
+   "entry": 721.826,
+   "stop": 717.5,
+   "target": null,
+   "exit": 717.488,
+   "why": "stop"
+  },
+  {
+   "day": "2026-09-08",
+   "side": "NONE",
+   "reason": "mild, range",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-09",
+   "side": "NONE",
+   "reason": "range market, breakouts failing",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-10",
+   "side": "NONE",
+   "reason": "gap down, choppy",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-11",
+   "side": "NONE",
+   "reason": "mid-range, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-14",
+   "side": "LONG",
+   "reason": "big gap down below range, bouncing, mean-revert",
+   "R": 1.865,
+   "entry": 705.746,
+   "stop": 702.4,
+   "target": 712.0,
+   "exit": 712.0,
+   "why": "target"
+  },
+  {
+   "day": "2026-09-15",
+   "side": "NONE",
+   "reason": "dead flat open",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-16",
+   "side": "NONE",
+   "reason": "range, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-17",
+   "side": "SHORT",
+   "reason": "big gap up in range market, fade",
+   "R": -1.013,
+   "entry": 715.404,
+   "stop": 717.5,
+   "target": 709.0,
+   "exit": 717.512,
+   "why": "stop"
+  },
+  {
+   "day": "2026-09-18",
+   "side": "NONE",
+   "reason": "tight range",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-21",
+   "side": "LONG",
+   "reason": "gap up out of range, steady drive, trend day",
+   "R": 3.095,
+   "entry": 732.566,
+   "stop": 729.7,
+   "target": null,
+   "exit": 741.45,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-09-22",
+   "side": "LONG",
+   "reason": "breakout follow-through, steady bid",
+   "R": 1.082,
+   "entry": 745.036,
+   "stop": 742.8,
+   "target": null,
+   "exit": 747.47,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-09-23",
+   "side": "NONE",
+   "reason": "pullback in uptrend, conflicting",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-24",
+   "side": "NONE",
+   "reason": "gap down, choppy OR",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-25",
+   "side": "LONG",
+   "reason": "uptrend, higher lows above prior close",
+   "R": -1.012,
+   "entry": 744.766,
+   "stop": 742.5,
+   "target": null,
+   "exit": 742.488,
+   "why": "stop"
+  },
+  {
+   "day": "2026-09-28",
+   "side": "NONE",
+   "reason": "gap down, basing, unclear",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-29",
+   "side": "NONE",
+   "reason": "gap filled, chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-09-30",
+   "side": "NONE",
+   "reason": "range breakout late in OR, low conviction",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-01",
+   "side": "NONE",
+   "reason": "chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-02",
+   "side": "LONG",
+   "reason": "gap up to new highs out of range, holding",
+   "R": -1.008,
+   "entry": 752.226,
+   "stop": 748.9,
+   "target": null,
+   "exit": 748.888,
+   "why": "stop"
+  },
+  {
+   "day": "2026-10-05",
+   "side": "NONE",
+   "reason": "stalled after early push",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-06",
+   "side": "LONG",
+   "reason": "uptrend, gap holds, tight consolidation near high",
+   "R": -0.711,
+   "entry": 761.306,
+   "stop": 758.9,
+   "target": null,
+   "exit": 759.61,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-10-07",
+   "side": "NONE",
+   "reason": "gap down in uptrend, unclear",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-08",
+   "side": "NONE",
+   "reason": "weak drift, no clear setup",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-09",
+   "side": "NONE",
+   "reason": "gap mostly faded",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-12",
+   "side": "NONE",
+   "reason": "tight chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-13",
+   "side": "LONG",
+   "reason": "gap down reversal, holding highs, fill",
+   "R": -1.015,
+   "entry": 743.666,
+   "stop": 741.9,
+   "target": 747.5,
+   "exit": 741.888,
+   "why": "stop"
+  },
+  {
+   "day": "2026-10-14",
+   "side": "SHORT",
+   "reason": "gap down, fill rejected, new OR low",
+   "R": 1.948,
+   "entry": 736.084,
+   "stop": 739.2,
+   "target": 730.0,
+   "exit": 730.0,
+   "why": "target"
+  },
+  {
+   "day": "2026-10-15",
+   "side": "NONE",
+   "reason": "big gap down, two-sided chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-16",
+   "side": "SHORT",
+   "reason": "downtrend, lower highs, at OR low",
+   "R": 2.086,
+   "entry": 720.994,
+   "stop": 724.1,
+   "target": 714.5,
+   "exit": 714.5,
+   "why": "target"
+  },
+  {
+   "day": "2026-10-19",
+   "side": "SHORT",
+   "reason": "gap up in downtrend stalling at OR low, fade",
+   "R": -1.011,
+   "entry": 717.964,
+   "stop": 720.5,
+   "target": 712.0,
+   "exit": 720.512,
+   "why": "stop"
+  },
+  {
+   "day": "2026-10-20",
+   "side": "NONE",
+   "reason": "V-shaped chop, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-21",
+   "side": "NONE",
+   "reason": "chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-22",
+   "side": "LONG",
+   "reason": "big gap down holding, partial fill",
+   "R": -1.009,
+   "entry": 714.286,
+   "stop": 711.3,
+   "target": 720.0,
+   "exit": 711.288,
+   "why": "stop"
+  },
+  {
+   "day": "2026-10-23",
+   "side": "NONE",
+   "reason": "small gap filled, no edge",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-26",
+   "side": "NONE",
+   "reason": "chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-27",
+   "side": "NONE",
+   "reason": "chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-28",
+   "side": "NONE",
+   "reason": "small gap filled then bounce, unclear",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-29",
+   "side": "NONE",
+   "reason": "gap down whipsaw",
+   "R": 0.0
+  },
+  {
+   "day": "2026-10-30",
+   "side": "LONG",
+   "reason": "huge gap down, holding lows, pressing OR high",
+   "R": -1.006,
+   "entry": 698.186,
+   "stop": 693.8,
+   "target": 706.0,
+   "exit": 693.788,
+   "why": "stop"
+  },
+  {
+   "day": "2026-11-02",
+   "side": "NONE",
+   "reason": "tight chop",
+   "R": 0.0
+  },
+  {
+   "day": "2026-11-03",
+   "side": "NONE",
+   "reason": "chop after selloff",
+   "R": 0.0
+  },
+  {
+   "day": "2026-11-04",
+   "side": "LONG",
+   "reason": "strong opening drive off lows, oversold bounce",
+   "R": -1.008,
+   "entry": 697.786,
+   "stop": 694.5,
+   "target": null,
+   "exit": 694.488,
+   "why": "stop"
+  },
+  {
+   "day": "2026-11-05",
+   "side": "SHORT",
+   "reason": "gap down + relentless down drive, trend day",
+   "R": 4.044,
+   "entry": 666.804,
+   "stop": 671.5,
+   "target": null,
+   "exit": 647.8,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-11-06",
+   "side": "NONE",
+   "reason": "post-crash volatility, two-sided risk",
+   "R": 0.0
+  },
+  {
+   "day": "2026-11-09",
+   "side": "LONG",
+   "reason": "gap up + steady stair-step drive, trend day",
+   "R": 1.398,
+   "entry": 673.356,
+   "stop": 669.5,
+   "target": null,
+   "exit": 678.76,
+   "why": "flat 15:55"
+  },
+  {
+   "day": "2026-11-10",
+   "side": "NONE",
+   "reason": "gap already filled",
+   "R": 0.0
+  },
+  {
+   "day": "2026-11-11",
+   "side": "SHORT",
+   "reason": "big gap up failing to extend, fade",
+   "R": -1.007,
+   "entry": 685.834,
+   "stop": 689.5,
+   "target": 677.0,
+   "exit": 689.512,
+   "why": "stop"
+  }
+ ]
+}
