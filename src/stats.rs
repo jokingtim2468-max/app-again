@@ -40,8 +40,10 @@ pub fn sector(center: u8, width: usize) -> Vec<u8> {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct Spin {
     pub number: u8,
+    pub lobby: String,
     pub predicted: Vec<u8>,
     pub time: String,
 }
@@ -126,14 +128,6 @@ pub fn analyze(history: &[Spin]) -> Analysis {
         guess_hits,
         guesses: guessed.len(),
     }
-}
-
-/// Numbers to guess for the next spin: the hottest wheel sector once there is any data.
-pub fn next_guess(history: &[Spin]) -> Vec<u8> {
-    if history.len() < 10 {
-        return Vec::new();
-    }
-    analyze(history).best_sector
 }
 
 pub fn chi_square_uniform(counts: &[u32; POCKETS]) -> (f64, f64) {

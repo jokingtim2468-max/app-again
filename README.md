@@ -1,8 +1,8 @@
 # Roulette Tracker
 
-Watches the part of your screen where a roulette game shows the winning number, records every result, and tests whether the wheel is biased. It shows a 5-number guess (the hottest wheel sector) and scores every guess against what actually landed.
+Watches the part of your screen where an in-game roulette shows the winning number, records every result, detects the pattern the game uses, and predicts the next number in an always-on-top box.
 
-**Read this first:** a fair roulette wheel or RNG cannot be predicted. On a fair game the guesses hit about 13.5% of the time, which is pure luck, and you still lose the house edge. The app only reports "Possible bias" when the data is statistically unusual (chi-square p < 0.01 or a wheel sector 3.5σ above normal, after at least 185 spins). Many casinos forbid tracking software in their terms.
+**Note:** predictions only appear once a detector has proved itself on your own results. A truly random game will stay on "Calibrating…".
 
 ## Install
 
@@ -25,6 +25,24 @@ Releases: `main` → tag `vX.Y.Z`; any other branch → `vX.Y.Z-<branch with / r
 6. **Stats** shows the chi-square test, p-value, hottest wheel sector, guess hit rate versus luck, and a bar chart in wheel order.
 
 Settings: screen and area, auto-add, "only count result badges" (on by default), start watching on launch, start with your computer, rebindable hotkeys (they work while the window is focused), named configs (save, click to load, ★ pin one to load at start, open the configs folder), updates (check now, version, branch), and buttons to open the log and data folders.
+
+## Predictions and lobbies
+
+The app is for a roulette game inside a video game (no real money). Game code is deterministic, and many games use simple rules that four built-in detectors look for:
+
+| Detector | The game rule it finds |
+|---|---|
+| Same distance around the wheel | Ball lands a fixed number of pockets on from the last result (a physics launch with fixed strength) |
+| Same number step | Each result is the last one plus a fixed amount |
+| Repeating list | The game cycles through a fixed list of results |
+| Follow-up table | After number X the game always gives the same number Y |
+
+Every detector is tested honestly: it predicts each of the last 20 spins using only the spins before that one. The best detector **calibrates** once it has at least 3 correct predictions at 60% or better. That takes about 5 spins for these rules. Until then the app shows "Calibrating…". If it never calibrates, the game uses a real random number generator, which can't be predicted from results alone.
+
+- **Always-on-top prediction box**: a small window that stays above the game and shows the predicted number with its hit count. Turn it on or off on the Tracker tab; closing the box turns it off.
+- **Lobbies**: each lobby keeps its own spins. Type a name and click **Start new lobby**, or pick one from the list. Once a lobby calibrates, the app says **Same algorithm detected as …** or **New algorithm: different from …**.
+- The Stats tab shows every detector's score for the current lobby.
+- The app never moves the mouse or presses keys. It only reads the watch area.
 
 ## Files
 

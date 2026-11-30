@@ -1,7 +1,7 @@
 ---
 title: Roulette Tracker
 tags: [app, rust, egui, screen-capture, statistics]
-status: v1.1.0
+status: v1.2.0
 ---
 
 # Roulette Tracker
@@ -27,6 +27,15 @@ Game cycle: betting camera → pan → wheel spins/stops → result banner at to
 
 ## Diamond badge
 The result badge is a diamond. Only pixels inside the box's centred diamond (|2x/w-1| + |2y/h-1| ≤ 0.92) are read, for both the badge check (≥ 50% one colour, 2–45% white) and the fingerprint, so live video in the corners is ignored. A rectangular badge still works. Draw the watch box tightly around the diamond.
+
+## v1.2.0: predictor, lobbies, prediction box
+Context: an in-game roulette (no real money), so the outcome comes from game code.
+- `src/predict.rs`: detectors `WheelOffset` (most common wheel-index step), `NumberOffset`, `Cycle` (shortest consistent period), `FollowTable` (last time X appeared, what followed). Walk-forward backtest over the last 20 spins. Calibrated when hits ≥ 3 and rate ≥ 60%. On 300 xorshift-random spins it never calibrated at any length (unit test).
+- Signatures for comparing lobbies: `wheel +k`, `number +k`, `cycle a,b,…` (rotated to start at its smallest value), `table a>b,…`. Tables count as the same algorithm when they agree on every shared number and share at least one.
+- `Spin.lobby` (serde default); `Settings.lobby` and `Settings.show_overlay`. The prediction box is an egui immediate viewport, always on top, 210×150.
+- Top panels have a fixed minimum height (150 px) so the number grid doesn't jump when the prediction appears.
+- Verified on Xvfb: Lobby A (wheel +12) calibrated after 5 spins, then 2/2 exact. Lobby B said "Same algorithm detected as Lobby A", 2/2. Lobby C (number +5) said "New algorithm", 3/3.
+- The app never moves the mouse or sends input; xdotool was only the test harness.
 
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).

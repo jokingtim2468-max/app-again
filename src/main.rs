@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod predict;
 mod recog;
 mod stats;
 mod updater;
@@ -172,6 +173,8 @@ struct App {
     history: Vec<Spin>,
     templates: Templates,
     guess: Vec<u8>,
+    pred: predict::Prediction,
+    new_lobby: String,
     pending: std::collections::VecDeque<Seen>,
     pending_tex: Option<egui::TextureHandle>,
     quiet_until: Option<Instant>,
@@ -218,6 +221,8 @@ impl App {
             history: Vec::new(),
             templates: Templates::default(),
             guess: Vec::new(),
+            pred: predict::run(&[]),
+            new_lobby: String::new(),
             pending: Default::default(),
             pending_tex: None,
             quiet_until: None,
@@ -276,7 +281,7 @@ impl App {
                 if self.settings.check_updates {
                     updater::check(self.update.clone(), ctx.clone());
                 }
-                self.guess = stats::next_guess(&self.history);
+                self.refresh();
                 self.sync_watch();
                 if self.settings.watch_on_start {
                     self.set_watching(true);
@@ -303,19 +308,79 @@ impl App {
         log(if on { "Started watching the screen" } else { "Stopped watching the screen" });
     }
 
+    fn lobby_spins(&self) -> Vec<Spin> {
+        self.history.iter().filter(|s| s.lobby == self.settings.lobby).cloned().collect()
+    }
+
+    fn lobbies(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.history.iter().map(|s| s.lobby.clone()).collect();
+        v.push(self.settings.lobby.clone());
+        v.sort();
+        v.dedup();
+        v
+    }
+
+    fn refresh(&mut self) {
+        let nums: Vec<u8> = self.lobby_spins().iter().map(|s| s.number).collect();
+        let was = self.pred.calibrated;
+        self.pred = predict::run(&nums);
+        self.guess = match (self.pred.calibrated, self.pred.number) {
+            (true, Some(n)) => vec![n],
+            _ => Vec::new(),
+        };
+        if self.pred.calibrated && !was {
+            let kind = self.pred.best.as_ref().map(|b| b.kind.label()).unwrap_or_default();
+            log(&format!("Calibrated on {}: {kind} ({:?})", self.settings.lobby, self.pred.signature));
+            log(&self.algorithm_message());
+        }
+    }
+
+    /// Compares this lobby's detected algorithm with every other calibrated lobby.
+    fn algorithm_message(&self) -> String {
+        let Some(sig) = self.pred.signature.clone() else {
+            return String::new();
+        };
+        let (mut same, mut different) = (Vec::new(), Vec::new());
+        for lobby in self.lobbies().into_iter().filter(|l| *l != self.settings.lobby) {
+            let nums: Vec<u8> = self.history.iter().filter(|s| s.lobby == lobby).map(|s| s.number).collect();
+            if let Some(other) = predict::run(&nums).signature {
+                if predict::same_algorithm(&sig, &other) { same.push(lobby) } else { different.push(lobby) }
+            }
+        }
+        if !same.is_empty() {
+            format!("Same algorithm detected as {}", same.join(", "))
+        } else if !different.is_empty() {
+            format!("New algorithm: different from {}", different.join(", "))
+        } else {
+            "First algorithm found. Switch lobbies to compare.".into()
+        }
+    }
+
+    fn switch_lobby(&mut self, name: String) {
+        if name.is_empty() || name == self.settings.lobby {
+            return;
+        }
+        log(&format!("Switched to lobby '{name}'"));
+        self.settings.lobby = name;
+        self.settings.save();
+        self.refresh();
+    }
+
     fn add_spin(&mut self, n: u8, source: &str) {
-        let spin = Spin { number: n, predicted: self.guess.clone(), time: chrono::Local::now().format("%H:%M:%S").to_string() };
+        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time: chrono::Local::now().format("%H:%M:%S").to_string() };
         let hit = spin.predicted.contains(&n);
         log(&format!("Spin {n} ({source}){}", if spin.predicted.is_empty() { String::new() } else { format!(" guess {:?} -> {}", spin.predicted, if hit { "HIT" } else { "miss" }) }));
         self.history.push(spin);
-        self.guess = stats::next_guess(&self.history);
+        self.refresh();
         self.save_data();
     }
 
     fn undo(&mut self) {
-        if let Some(s) = self.history.pop() {
+        let lobby = self.settings.lobby.clone();
+        if let Some(i) = self.history.iter().rposition(|s| s.lobby == lobby) {
+            let s = self.history.remove(i);
             log(&format!("Undo spin {}", s.number));
-            self.guess = stats::next_guess(&self.history);
+            self.refresh();
             self.save_data();
         }
     }
@@ -511,7 +576,33 @@ impl App {
     }
 
     fn ui_tracker(&mut self, ui: &mut egui::Ui) {
-        let a = stats::analyze(&self.history);
+        let spins = self.lobby_spins();
+        let a = stats::analyze(&spins);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("LOBBY").small().color(GOLD));
+            let mut pick: Option<String> = None;
+            egui::ComboBox::from_id_salt("lobby").selected_text(&self.settings.lobby).show_ui(ui, |ui| {
+                for l in self.lobbies() {
+                    let n = self.history.iter().filter(|s| s.lobby == l).count();
+                    if ui.selectable_label(l == self.settings.lobby, format!("{l}  ({n} spins)")).clicked() {
+                        pick = Some(l);
+                    }
+                }
+            });
+            ui.add(egui::TextEdit::singleline(&mut self.new_lobby).hint_text("new lobby name").desired_width(140.0));
+            if ui.button("Start new lobby").on_hover_text("Each lobby keeps its own spins and is calibrated separately").clicked() {
+                pick = Some(util::sanitize_name(&self.new_lobby));
+                self.new_lobby.clear();
+            }
+            if ui.checkbox(&mut self.settings.show_overlay, "Always-on-top prediction box").changed() {
+                self.settings.save();
+                log(&format!("Prediction box {}", if self.settings.show_overlay { "shown" } else { "hidden" }));
+            }
+            if let Some(l) = pick {
+                self.switch_lobby(l);
+            }
+        });
+        ui.add_space(4.0);
         let watching = self.watching();
         let err = self.watch.lock().unwrap().error.clone();
 
@@ -549,6 +640,7 @@ impl App {
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
             ui.group(|ui| {
+                ui.set_min_height(150.0);
                 ui.label(RichText::new("WATCH AREA").small().color(GOLD));
                 let preview = self.watch.lock().unwrap().preview.take();
                 if let Some((w, h, px)) = preview {
@@ -572,23 +664,13 @@ impl App {
             });
             let ui = &mut cols[1];
             ui.group(|ui| {
-                ui.label(RichText::new("NEXT GUESS").small().color(GOLD));
-                if self.guess.is_empty() {
-                    ui.label("Need at least 10 spins before guessing.");
-                } else {
-                    ui.horizontal(|ui| {
-                        for &n in &self.guess {
-                            Self::number_button(ui, n, 40.0, true);
-                        }
-                    });
-                    ui.label(RichText::new("Wheel neighbours of the hottest sector").small());
+                ui.set_min_height(150.0);
+                ui.label(RichText::new("PREDICTION").small().color(GOLD));
+                self.ui_prediction(ui, 56.0);
+                let msg = self.algorithm_message();
+                if !msg.is_empty() {
+                    ui.colored_label(if msg.starts_with("Same") { EMERALD } else { GOLD }, RichText::new(msg).strong());
                 }
-                let (msg, col) = match a.verdict {
-                    Verdict::Collecting { needed } => (format!("Collecting data: {needed} more spins before the bias test means anything."), Color32::LIGHT_GRAY),
-                    Verdict::Fair => ("No bias found. The wheel looks fair, so these guesses have NO edge — don't bet on them.".into(), Color32::from_rgb(255, 190, 90)),
-                    Verdict::Biased => (format!("Possible bias: sector hit {:.1}% vs 13.5% normal ({:.1}σ). Keep tracking to confirm.", a.sector_rate * 100.0, a.sector_z), EMERALD),
-                };
-                ui.colored_label(col, msg);
             });
         });
 
@@ -630,10 +712,10 @@ impl App {
         }
 
         ui.add_space(6.0);
-        ui.label(RichText::new(format!("RECENT SPINS  ·  guesses hit {}/{} ({:.1}%, luck alone ≈ {:.1}%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses), stats::Analysis::expected_guess_rate() * 100.0)).small().color(GOLD));
+        ui.label(RichText::new(format!("RECENT SPINS  ·  predictions hit {}/{} ({:.1}%, luck alone ≈ 2.7%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses))).small().color(GOLD));
         egui::ScrollArea::horizontal().show(ui, |ui| {
             ui.horizontal(|ui| {
-                for s in self.history.iter().rev().take(40) {
+                for s in spins.iter().rev().take(40) {
                     let hit = s.predicted.contains(&s.number);
                     Self::number_button(ui, s.number, 28.0, hit).on_hover_text(format!("{}  guess {:?}{}", s.time, s.predicted, if hit { "  HIT" } else { "" }));
                 }
@@ -642,8 +724,24 @@ impl App {
     }
 
     fn ui_stats(&mut self, ui: &mut egui::Ui) {
-        let a = stats::analyze(&self.history);
+        let a = stats::analyze(&self.lobby_spins());
+        ui.label(RichText::new(format!("PATTERN DETECTORS · {} (each predicts every recent spin from the spins before it)", self.settings.lobby)).small().color(GOLD));
+        egui::Grid::new("detectors").num_columns(2).spacing([24.0, 4.0]).show(ui, |ui| {
+            for sc in &self.pred.scores {
+                ui.label(sc.kind.label());
+                ui.monospace(format!("{}/{} correct  {:.0}%", sc.hits, sc.tries, sc.rate() * 100.0));
+                ui.end_row();
+            }
+        });
+        ui.add_space(10.0);
         egui::Grid::new("stats").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
+            ui.label("Wheel bias test");
+            ui.label(match a.verdict {
+                Verdict::Collecting { needed } => format!("needs {needed} more spins"),
+                Verdict::Fair => "no bias found".into(),
+                Verdict::Biased => "possible bias".into(),
+            });
+            ui.end_row();
             ui.label("Spins recorded");
             ui.monospace(a.spins.to_string());
             ui.end_row();
@@ -690,10 +788,11 @@ impl App {
         ui.add_space(10.0);
         if self.confirm_clear {
             ui.horizontal(|ui| {
-                ui.colored_label(RED, "Delete all recorded spins? Learned numbers are kept.");
+                ui.colored_label(RED, format!("Delete all spins in {}? Learned numbers are kept.", self.settings.lobby));
                 if ui.button("Yes, delete").clicked() {
-                    self.history.clear();
-                    self.guess.clear();
+                    let lobby = self.settings.lobby.clone();
+                    self.history.retain(|s| s.lobby != lobby);
+                    self.refresh();
                     self.save_data();
                     self.confirm_clear = false;
                     log("Cleared spin history");
@@ -702,7 +801,7 @@ impl App {
                     self.confirm_clear = false;
                 }
             });
-        } else if ui.button("Clear spin history…").clicked() {
+        } else if ui.button("Clear this lobby's spins…").clicked() {
             self.confirm_clear = true;
         }
     }
@@ -810,6 +909,68 @@ impl App {
             self.settings.save();
             self.sync_watch();
             log("Settings changed");
+        }
+    }
+
+    fn ui_prediction(&self, ui: &mut egui::Ui, size: f32) {
+        let n_spins = self.history.iter().filter(|s| s.lobby == self.settings.lobby).count();
+        match (self.pred.calibrated, self.pred.number, &self.pred.best) {
+            (true, Some(n), Some(best)) => {
+                ui.horizontal(|ui| {
+                    Self::number_button(ui, n, size, true);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(best.kind.label()).strong());
+                        ui.label(format!("Right {} of the last {} predictions ({:.0}%)", best.hits, best.tries, best.rate() * 100.0));
+                    });
+                });
+            }
+            _ => {
+                let best = self.pred.best.as_ref().map_or(0, |b| b.hits);
+                ui.label(RichText::new(format!("Calibrating… {n_spins} spins")).strong().color(Color32::LIGHT_GRAY));
+                ui.label(format!(
+                    "No pattern locked in yet. Needs {} correct test predictions at {:.0}%+ (best so far: {best}). If this never locks in, the game uses a real random number generator.",
+                    predict::MIN_HITS,
+                    predict::MIN_RATE * 100.0
+                ));
+            }
+        }
+    }
+
+    fn ui_overlay(&mut self, ctx: &egui::Context) {
+        if !self.settings.show_overlay {
+            return;
+        }
+        let builder = egui::ViewportBuilder::default()
+            .with_title("Prediction")
+            .with_inner_size([210.0, 150.0])
+            .with_always_on_top()
+            .with_resizable(false);
+        let mut close = false;
+        ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("prediction-box"), builder, |ui, _| {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(PANEL).inner_margin(10.0)).show(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.label(RichText::new(&self.settings.lobby).small().color(GOLD));
+                    match (self.pred.calibrated, self.pred.number, &self.pred.best) {
+                        (true, Some(n), Some(best)) => {
+                            Self::number_button(ui, n, 64.0, true);
+                            ui.label(RichText::new(format!("{}/{} right", best.hits, best.tries)).small());
+                        }
+                        _ => {
+                            ui.add_space(14.0);
+                            ui.label(RichText::new("Calibrating…").size(20.0).color(Color32::LIGHT_GRAY));
+                            ui.label(RichText::new(format!("{} spins", self.history.iter().filter(|s| s.lobby == self.settings.lobby).count())).small());
+                        }
+                    }
+                });
+            });
+            if ui.ctx().input(|i| i.viewport().close_requested()) {
+                close = true;
+            }
+        });
+        if close {
+            self.settings.show_overlay = false;
+            self.settings.save();
+            log("Closed the prediction box");
         }
     }
 
@@ -927,6 +1088,7 @@ impl eframe::App for App {
             });
         });
         self.ui_picker(&ctx);
+        self.ui_overlay(&ctx);
         ctx.request_repaint_after(Duration::from_millis(500));
     }
 }
