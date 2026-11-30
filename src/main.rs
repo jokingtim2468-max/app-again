@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod offline;
 mod predict;
 mod recog;
 mod stats;
@@ -22,6 +23,9 @@ const BLACK: Color32 = Color32::from_rgb(30, 30, 36);
 const PANEL: Color32 = Color32::from_rgb(20, 24, 30);
 
 fn main() -> eframe::Result {
+    if offline::run_cli() {
+        return Ok(());
+    }
     std::panic::set_hook(Box::new(|info| {
         log(&format!("CRASH {info}"));
     }));
