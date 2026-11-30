@@ -52,6 +52,32 @@ pub fn fingerprint(rgba: &[u8], w: usize, h: usize) -> Option<Fingerprint> {
     Some(fp)
 }
 
+/// True when the area looks like a result badge: mostly one flat red, green or near-black
+/// colour with some white (the number) on it. Live video, the wheel and the table fail this.
+pub fn looks_like_result(rgba: &[u8], w: usize, h: usize) -> bool {
+    let total = w * h;
+    if total == 0 || rgba.len() < total * 4 {
+        return false;
+    }
+    let (mut red, mut green, mut dark, mut white) = (0usize, 0usize, 0usize, 0usize);
+    for px in rgba[..total * 4].chunks_exact(4) {
+        let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
+        if r.min(g).min(b) > 190 {
+            white += 1;
+        } else if r > 130 && g < 90 && b < 100 && r > g + 60 {
+            red += 1;
+        } else if g > 110 && r < 100 && g > r + 40 && g > b + 20 {
+            green += 1;
+        } else if r.max(g).max(b) < 70 {
+            dark += 1;
+        }
+    }
+    let t = total as f32;
+    let badge = red.max(green).max(dark) as f32 / t;
+    let white = white as f32 / t;
+    badge >= 0.40 && (0.02..=0.40).contains(&white)
+}
+
 pub fn distance(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return f32::MAX;
@@ -63,8 +89,11 @@ pub fn distance(a: &[f32], b: &[f32]) -> f32 {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Templates {
     pub items: Vec<(u8, Fingerprint)>,
+    /// Screens the user said are not results; anything close to one is ignored.
+    pub ignored: Vec<Fingerprint>,
 }
 
 impl Templates {
@@ -75,6 +104,17 @@ impl Templates {
             }
         }
         self.items.push((number, fp));
+    }
+
+    pub fn add_ignored(&mut self, fp: Fingerprint) {
+        if self.ignored.len() >= 50 {
+            self.ignored.remove(0);
+        }
+        self.ignored.push(fp);
+    }
+
+    pub fn is_ignored(&self, fp: &[f32]) -> bool {
+        self.ignored.iter().any(|t| distance(fp, t) < MATCH_THRESHOLD)
     }
 
     pub fn known_numbers(&self) -> usize {
@@ -191,6 +231,45 @@ mod tests {
         t.add(11, fp.clone());
         t.add(13, fp.clone());
         assert!(t.classify(&fp).is_none());
+    }
+
+    fn badge(w: usize, h: usize, bg: [u8; 3]) -> Vec<u8> {
+        let mut v = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let digit = (w / 3..w / 3 + w / 8).contains(&x) && (h / 5..h * 4 / 5).contains(&y);
+                let c = if digit { [255, 255, 255] } else { bg };
+                v.extend([c[0], c[1], c[2], 255]);
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn result_badges_are_recognised_as_results() {
+        for bg in [[200, 30, 45], [22, 163, 74], [30, 30, 36]] {
+            assert!(looks_like_result(&badge(120, 60, bg), 120, 60), "{bg:?}");
+        }
+    }
+
+    #[test]
+    fn video_like_scenes_are_not_results() {
+        let noisy: Vec<u8> = (0..120 * 60).flat_map(|i| {
+            let v = ((i * 7919) % 255) as u8;
+            [v, v.wrapping_mul(3), v / 2 + 60, 255]
+        }).collect();
+        assert!(!looks_like_result(&noisy, 120, 60));
+        assert!(!looks_like_result(&badge(120, 60, [120, 90, 60]), 120, 60));
+        assert!(!looks_like_result(&vec![30; 120 * 60 * 4], 120, 60));
+    }
+
+    #[test]
+    fn ignored_screens_stay_ignored() {
+        let fp = fingerprint(&img(48, 24, bar_left), 48, 24).unwrap();
+        let mut t = Templates::default();
+        assert!(!t.is_ignored(&fp));
+        t.add_ignored(fp.clone());
+        assert!(t.is_ignored(&fp));
     }
 
     #[test]

@@ -58,14 +58,30 @@ fn main() -> eframe::Result {
 
 // ---------------- screen watcher ----------------
 
+type Thumb = (usize, usize, Vec<u8>);
+
+/// How often the background watcher looks at the area. Cheap: only the small area is captured.
+const CHECK_EVERY: Duration = Duration::from_millis(150);
+
+/// After a result is recorded, screens seen within this time (winners list, board clearing)
+/// belong to the same round and are skipped. A roulette round is longer than this.
+const ROUND_QUIET: Duration = Duration::from_secs(20);
+
+struct Seen {
+    fp: Fingerprint,
+    thumb: Thumb,
+    at: Instant,
+}
+
 #[derive(Default)]
 struct Watch {
     watching: bool,
     monitor: usize,
     region: Region,
-    interval_ms: u64,
-    preview: Option<(usize, usize, Vec<u8>)>,
-    events: Vec<Fingerprint>,
+    require_badge: bool,
+    preview: Option<Thumb>,
+    events: Vec<Seen>,
+    ignored: u32,
     error: Option<String>,
 }
 
@@ -73,9 +89,9 @@ fn spawn_watcher(shared: Arc<Mutex<Watch>>, ctx: egui::Context) {
     std::thread::spawn(move || {
         let mut det = Detector::default();
         loop {
-            let (watching, mon, reg, interval) = {
+            let (watching, mon, reg, require_badge) = {
                 let w = shared.lock().unwrap();
-                (w.watching, w.monitor, w.region, w.interval_ms.max(50))
+                (w.watching, w.monitor, w.region, w.require_badge)
             };
             if !watching {
                 det = Detector::default();
@@ -86,11 +102,15 @@ fn spawn_watcher(shared: Arc<Mutex<Watch>>, ctx: egui::Context) {
                 Ok((w, h, px)) => {
                     let ev = det.feed(recog::fingerprint(&px, w, h));
                     let mut s = shared.lock().unwrap();
+                    if let Some(fp) = ev {
+                        if !require_badge || recog::looks_like_result(&px, w, h) {
+                            s.events.push(Seen { fp, thumb: (w, h, px.clone()), at: Instant::now() });
+                        } else {
+                            s.ignored += 1;
+                        }
+                    }
                     s.preview = Some((w, h, px));
                     s.error = None;
-                    if let Some(fp) = ev {
-                        s.events.push(fp);
-                    }
                 }
                 Err(e) => {
                     let mut s = shared.lock().unwrap();
@@ -101,7 +121,7 @@ fn spawn_watcher(shared: Arc<Mutex<Watch>>, ctx: egui::Context) {
                 }
             }
             ctx.request_repaint();
-            std::thread::sleep(Duration::from_millis(interval));
+            std::thread::sleep(CHECK_EVERY);
         }
     });
 }
@@ -152,7 +172,9 @@ struct App {
     history: Vec<Spin>,
     templates: Templates,
     guess: Vec<u8>,
-    pending: std::collections::VecDeque<Fingerprint>,
+    pending: std::collections::VecDeque<Seen>,
+    pending_tex: Option<egui::TextureHandle>,
+    quiet_until: Option<Instant>,
     asked: bool,
     last_seen: Option<String>,
     watch: Arc<Mutex<Watch>>,
@@ -197,6 +219,8 @@ impl App {
             templates: Templates::default(),
             guess: Vec::new(),
             pending: Default::default(),
+            pending_tex: None,
+            quiet_until: None,
             asked: false,
             last_seen: None,
             watch,
@@ -266,7 +290,7 @@ impl App {
         let mut w = self.watch.lock().unwrap();
         w.monitor = self.settings.monitor;
         w.region = self.settings.region;
-        w.interval_ms = self.settings.interval_ms;
+        w.require_badge = self.settings.require_badge;
     }
 
     fn watching(&self) -> bool {
@@ -297,7 +321,7 @@ impl App {
     }
 
     fn handle_events(&mut self) {
-        let events: Vec<Fingerprint> = std::mem::take(&mut self.watch.lock().unwrap().events);
+        let events: Vec<Seen> = std::mem::take(&mut self.watch.lock().unwrap().events);
         if events.is_empty() {
             return;
         }
@@ -311,10 +335,19 @@ impl App {
 
     /// Add queued screen results in order until one needs the user to say which number it is.
     fn drain_recognised(&mut self) {
-        while let Some(fp) = self.pending.front() {
-            match self.templates.classify(fp).filter(|_| self.settings.auto_add) {
+        while let Some(seen) = self.pending.front() {
+            let same_round = self.quiet_until.is_some_and(|q| seen.at < q);
+            if same_round || self.templates.is_ignored(&seen.fp) {
+                self.pending.pop_front();
+                self.watch.lock().unwrap().ignored += 1;
+                continue;
+            }
+            match self.templates.classify(&seen.fp).filter(|_| self.settings.auto_add) {
                 Some((n, d)) => {
-                    let fp = self.pending.pop_front().unwrap();
+                    let seen = self.pending.pop_front().unwrap();
+                    let fp = seen.fp;
+                    self.quiet_until = Some(seen.at + ROUND_QUIET);
+                    self.pending_tex = None;
                     self.last_seen = Some(format!("Read {n} from the screen (match {:.0}%)", (1.0 - d / 0.3).clamp(0.0, 1.0) * 100.0));
                     self.templates.add(n, fp);
                     self.add_spin(n, "screen");
@@ -331,8 +364,10 @@ impl App {
     }
 
     fn label_pending(&mut self, n: u8) {
-        if let Some(fp) = self.pending.pop_front() {
-            self.templates.add(n, fp);
+        if let Some(seen) = self.pending.pop_front() {
+            self.pending_tex = None;
+            self.quiet_until = Some(seen.at + ROUND_QUIET);
+            self.templates.add(n, seen.fp);
             log(&format!("Learned what {n} looks like"));
             self.last_seen = Some(format!("Learned {n}"));
             self.asked = false;
@@ -532,7 +567,8 @@ impl App {
                     }
                 }
                 let r = self.settings.region;
-                ui.label(RichText::new(format!("x {} y {}  {}×{}  ·  {} numbers learned", r.x, r.y, r.w, r.h, self.templates.known_numbers())).small().monospace());
+                let ignored = self.watch.lock().unwrap().ignored;
+                ui.label(RichText::new(format!("x {} y {}  {}×{}  ·  {} numbers learned  ·  {ignored} non-result screens skipped", r.x, r.y, r.w, r.h, self.templates.known_numbers())).small().monospace());
             });
             let ui = &mut cols[1];
             ui.group(|ui| {
@@ -560,11 +596,27 @@ impl App {
         if !self.pending.is_empty() {
             ui.group(|ui| {
                 ui.label(RichText::new(format!("New result on screen — which number is it? I'll remember it next time. ({} waiting)", self.pending.len())).strong().color(GOLD));
+                if self.pending_tex.is_none() {
+                    if let Some((w, h, px)) = self.pending.front().map(|p| &p.thumb) {
+                        let img = egui::ColorImage::from_rgba_unmultiplied([*w, *h], px);
+                        self.pending_tex = Some(ui.ctx().load_texture("pending", img, egui::TextureOptions::LINEAR));
+                    }
+                }
+                if let Some(t) = &self.pending_tex {
+                    ui.horizontal(|ui| {
+                        ui.label("What I saw:");
+                        ui.add(egui::Image::new(t).max_size(Vec2::new(260.0, 90.0)));
+                    });
+                }
                 if let Some(n) = Self::number_table(ui, &[]) {
                     self.label_pending(n);
                 }
-                if ui.button("Skip, that wasn't a result").clicked() {
-                    self.pending.pop_front();
+                if ui.button("Not a result — ignore screens like this").clicked() {
+                    if let Some(seen) = self.pending.pop_front() {
+                        self.templates.add_ignored(seen.fp);
+                        self.save_data();
+                    }
+                    self.pending_tex = None;
                     self.asked = false;
                     log("Skipped an unrecognised screen change");
                     self.drain_recognised();
@@ -675,9 +727,10 @@ impl App {
             ui.label("height");
             ui.add(egui::DragValue::new(&mut r.h).range(4..=4000));
         });
-        ui.add(egui::Slider::new(&mut self.settings.interval_ms, 100..=2000).text("ms between screen checks"));
+        ui.checkbox(&mut self.settings.require_badge, "Only count screens that show a result badge (a red, black or green block with a white number)")
+            .on_hover_text("Ignores the camera panning, the wheel spinning, the winners screen and the board clearing");
         ui.checkbox(&mut self.settings.auto_add, "Add recognised numbers automatically");
-        if ui.button("Forget all learned numbers").clicked() {
+        if ui.button("Forget all learned numbers and ignored screens").clicked() {
             self.templates = Templates::default();
             self.save_data();
             log("Forgot all learned numbers");

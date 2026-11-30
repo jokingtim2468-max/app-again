@@ -17,13 +17,14 @@ Releases: `main` → tag `vX.Y.Z`; any other branch → `vX.Y.Z-<branch with / r
 ## How to use
 
 1. **Pick watch area…**: takes a screenshot; drag a box tightly around the winning-number display, then click **Use this area**. You can also type exact coordinates in Settings.
-2. **Start watching screen** (F8). Each time the area changes and then holds still, the app reads it.
-3. The first time each number appears, the app asks **which number is it?** Click it once and it remembers how that number looks. Later appearances are added automatically. If two numbers look too alike, it asks instead of guessing.
+2. **Start watching screen** (F8). A small background check looks at the area about 7 times a second. It only counts a screen as a result when it shows a **result badge**: a solid red, black or green block with a white number. Camera pans, the wheel spinning or stopped, the winners list and the board clearing are skipped. It waits for the badge's opening animation to finish before reading it.
+   After a result is recorded, anything seen in the next 20 seconds (same round) is skipped.
+3. The first time each number appears, the app asks **which number is it?** Click it once and it remembers how that number looks. Later appearances are added automatically. If two numbers look too alike, it asks instead of guessing. The question shows a snapshot of what it saw; if it wasn't a result, click **Not a result — ignore screens like this** and it won't ask about that screen again.
 4. Keep the watch area clear of other windows, including this app.
 5. **Undo last** (F9) removes a wrong entry. You can always add results by hand on the number table.
 6. **Stats** shows the chi-square test, p-value, hottest wheel sector, guess hit rate versus luck, and a bar chart in wheel order.
 
-Settings: screen and area, check interval, auto-add, start watching on launch, start with your computer, rebindable hotkeys (they work while the window is focused), named configs (save, click to load, ★ pin one to load at start, open the configs folder), updates (check now, version, branch), and buttons to open the log and data folders.
+Settings: screen and area, auto-add, "only count result badges" (on by default), start watching on launch, start with your computer, rebindable hotkeys (they work while the window is focused), named configs (save, click to load, ★ pin one to load at start, open the configs folder), updates (check now, version, branch), and buttons to open the log and data folders.
 
 ## Files
 

@@ -69,8 +69,8 @@ impl Default for Region {
 pub struct Settings {
     pub monitor: usize,
     pub region: Region,
-    pub interval_ms: u64,
     pub auto_add: bool,
+    pub require_badge: bool,
     pub watch_on_start: bool,
     pub check_updates: bool,
     pub start_with_os: bool,
@@ -84,8 +84,8 @@ impl Default for Settings {
         Settings {
             monitor: 0,
             region: Region::default(),
-            interval_ms: 250,
             auto_add: true,
+            require_badge: true,
             watch_on_start: false,
             check_updates: true,
             start_with_os: false,
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn old_settings_load_with_defaults() {
         let s: Settings = serde_json::from_str(r#"{"interval_ms": 500}"#).unwrap();
-        assert_eq!(s.interval_ms, 500);
+        assert!(s.require_badge);
         assert_eq!(s.hotkey_watch, "F8");
     }
 

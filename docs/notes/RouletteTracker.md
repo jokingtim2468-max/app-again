@@ -1,7 +1,7 @@
 ---
 title: Roulette Tracker
 tags: [app, rust, egui, screen-capture, statistics]
-status: v1.0.0
+status: v1.1.0
 ---
 
 # Roulette Tracker
@@ -15,6 +15,15 @@ Rust + eframe 0.37 (glow) desktop app. It reads roulette results from a screen r
 - `src/util.rs`: data dirs, atomic JSON (tmp + rename), `#[serde(default)]` settings, named configs, rotating log (1 MB × 5) + in-memory log, start-with-OS (HKCU Run / autostart / LaunchAgent), macOS first-run desktop symlink.
 - `src/updater.rs`: `raw.githubusercontent.com/jokingtim2468-max/app-again/<BUILD_BRANCH>/version.json`; tag rule main→`vX.Y.Z`, else `vX.Y.Z-<branch / → ->`; assets `RouletteTracker-Setup.exe`, `RouletteTracker.dmg`, `RouletteTracker-linux.tar.gz`.
 - Single instance: `File::try_lock` on `app.lock`; a second launch writes `show.flag`, which the first instance polls every 500 ms and then focuses.
+
+## v1.1.0: live-dealer flow
+Game cycle: betting camera → pan → wheel spins/stops → result banner at top (colour + number, sides open) → winners → board clears.
+- Fixed background check every 150 ms (`CHECK_EVERY`); the user-facing interval setting was removed.
+- `looks_like_result`: pixel classes white (min > 190), red (r > 130, g < 90, b < 100, r > g + 60), green (g > 110, r < 100, g > r + 40, g > b + 20), dark (max < 70). A result needs one badge class ≥ 40% of pixels and white between 2% and 40%.
+- `ROUND_QUIET` = 20 s: after a recorded result, screens whose capture time falls inside that window are skipped (this covers the winners screen, which is dark with white text).
+- `Templates.ignored`: "Not a result" fingerprints (up to 50) are skipped silently from then on.
+- The question shows a snapshot of what was captured.
+- Verified with a canvas simulation of 6 full rounds: 17, 5, 32, 17, 0, 5 recorded exactly; 25 non-result screens skipped; zero false questions.
 
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
