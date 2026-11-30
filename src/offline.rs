@@ -178,6 +178,16 @@ pub fn run_cli() -> bool {
             }
             true
         }
+        Some("--detect") => {
+            let nums: Vec<u8> = a.get(2).map_or(vec![], |s| s.split(',').filter_map(|x| x.trim().parse().ok()).filter(|n| *n < 37).collect());
+            let p = predict::run(&nums);
+            println!("Results ({}): {:?}", nums.len(), nums);
+            for s in &p.scores {
+                println!("  {:<50} {}/{} correct", s.kind.label(), s.hits, s.tries);
+            }
+            println!("{}", if p.calibrated { format!("CALIBRATED: {:?}, next {:?}", p.signature, p.number) } else { "Not calibrated".into() });
+            true
+        }
         _ => false,
     }
 }
