@@ -442,6 +442,10 @@ impl App {
                 }
                 self.pred.picks = picks;
                 self.pred.pick_chances = chances;
+                for p in self.pred.probs.iter_mut() {
+                    *p *= rest;
+                }
+                self.pred.probs[top as usize] = chance;
             }
         }
         self.guess = self.pred.picks.first().map(|&n| vec![n]).unwrap_or_default();
@@ -493,7 +497,8 @@ impl App {
             None => chrono::Local::now().format("%H:%M:%S").to_string(),
         };
         let bet = stats::practice_bet(&self.pred.picks, self.settings.practice_each_side, self.settings.practice_backup);
-        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time, bet };
+        let outside = if self.pred.picks.is_empty() { String::new() } else { stats::best_outside(&self.pred.probs).0.label() };
+        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time, bet, outside };
         let hit = spin.predicted.contains(&n);
         log(&format!("Spin {n} ({source}){}", if spin.predicted.is_empty() { String::new() } else { format!(" guess {:?} -> {}", spin.predicted, if hit { "HIT" } else { "miss" }) }));
         self.history.push(spin);
@@ -1327,7 +1332,26 @@ impl App {
 
     /// Practice betting: what the bet on the next spin would be, and how all of them would have
     /// done at real payouts. Nothing is clicked or wagered.
+    /// Chance of every outside bet on the next spin, next to its fair chance.
+    fn ui_outside(&self, ui: &mut egui::Ui) {
+        if self.pred.picks.is_empty() {
+            return;
+        }
+        ui.label(RichText::new("OUTSIDE BETS · chance next spin (fair)").small().color(GOLD));
+        egui::Grid::new("outside").num_columns(6).spacing([10.0, 2.0]).show(ui, |ui| {
+            for (i, o) in stats::Outside::ALL.into_iter().enumerate() {
+                let c = o.chance(&self.pred.probs);
+                let col = if c > o.fair_chance() + 0.02 { EMERALD } else { Color32::LIGHT_GRAY };
+                ui.label(RichText::new(format!("{} {:.0}% ({:.0})", o.label(), c * 100.0, o.fair_chance() * 100.0)).small().color(col));
+                if i % 6 == 5 {
+                    ui.end_row();
+                }
+            }
+        });
+    }
+
     fn ui_practice(&self, ui: &mut egui::Ui, spins: &[Spin]) {
+        self.ui_outside(ui);
         ui.label(RichText::new("PRACTICE BET (nothing is placed)").small().color(GOLD));
         let bet = stats::practice_bet(&self.pred.picks, self.settings.practice_each_side, self.settings.practice_backup);
         if bet.is_empty() {
@@ -1339,6 +1363,15 @@ impl App {
                     Self::number_button(ui, n, 24.0, Some(&n) == self.pred.picks.first());
                 }
             });
+        }
+        if !bet.is_empty() {
+            let (o, c) = stats::best_outside(&self.pred.probs);
+            ui.label(format!("Outside bet: {} ({:.0}% vs {:.0}% fair, pays {} to 1)", o.label(), c * 100.0, o.fair_chance() * 100.0, o.returns() - 1));
+        }
+        let op = stats::outside_summary(spins);
+        if op.spins > 0 {
+            let col = if op.net() >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+            ui.colored_label(col, format!("Outside: {} bets · {} wins · net {:+} chips ({:+.1}%)", op.spins, op.hits, op.net(), op.net() as f64 * 100.0 / op.staked.max(1) as f64));
         }
         let p = stats::practice_summary(spins);
         if p.spins > 0 {

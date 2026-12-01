@@ -207,6 +207,82 @@ pub fn parse_table(md: &str) -> Vec<Vec<u8>> {
     runs
 }
 
+/// Test wheels with hidden habits, for checking whether the predictor finds and uses an edge.
+pub const ENGINES: [&str; 5] = ["fair", "drift", "follow", "playlist", "hot-sector"];
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        self.next() % n
+    }
+    fn chance(&mut self, p: f64) -> bool {
+        (self.next() % 1_000_000) as f64 / 1_000_000.0 < p
+    }
+}
+
+/// Next result of a test wheel. Every habit is partial, so most spins are still random.
+fn engine_spin(engine: &str, h: &[u8], rng: &mut Rng, partner: &[u8; 37], playlist: &[u8]) -> u8 {
+    use crate::stats::{wheel_index, POCKETS, WHEEL_ORDER};
+    let random = |rng: &mut Rng| rng.below(37) as u8;
+    match (engine, h.last()) {
+        ("drift", Some(&last)) if rng.chance(0.25) => WHEEL_ORDER[(wheel_index(last) + 12) % POCKETS],
+        ("follow", Some(&last)) if rng.chance(0.30) => partner[last as usize],
+        ("playlist", _) if rng.chance(0.70) => playlist[h.len() % playlist.len()],
+        ("hot-sector", _) => {
+            // Pockets 0..5 of the wheel order count twice: 42 equal slots in total.
+            let slot = rng.below(42) as usize;
+            if slot < 37 { WHEEL_ORDER[slot] } else { WHEEL_ORDER[slot - 37] }
+        }
+        _ => random(rng),
+    }
+}
+
+pub struct SimResult {
+    pub engine: String,
+    pub spins: usize,
+    pub practice: crate::stats::Practice,
+    pub outside: crate::stats::Practice,
+    pub top1: usize,
+    pub top5: usize,
+    pub calibrated_spins: usize,
+}
+
+/// Play `n` spins of a test wheel through the real predictor and practice bets.
+pub fn simulate(engine: &str, n: usize, seed: u64) -> SimResult {
+    let mut rng = Rng(seed.max(1));
+    let mut partner = [0u8; 37];
+    for (i, p) in partner.iter_mut().enumerate() {
+        *p = ((i * 17 + 5) % 37) as u8;
+    }
+    let playlist: Vec<u8> = (0..20).map(|_| rng.below(37) as u8).collect();
+    let (mut h, mut spins) = (Vec::<u8>::new(), Vec::<Spin>::new());
+    let (mut top1, mut top5, mut calibrated_spins) = (0, 0, 0);
+    for _ in 0..n {
+        let pred = predict::run(&h);
+        let bet = crate::stats::practice_bet(&pred.picks, 2, true);
+        let outside = if pred.picks.is_empty() { String::new() } else { crate::stats::best_outside(&pred.probs).0.label() };
+        let number = engine_spin(engine, &h, &mut rng, &partner, &playlist);
+        if pred.picks.first() == Some(&number) {
+            top1 += 1;
+        }
+        if pred.picks.contains(&number) {
+            top5 += 1;
+        }
+        if pred.calibrated {
+            calibrated_spins += 1;
+        }
+        spins.push(Spin { number, bet, outside, ..Default::default() });
+        h.push(number);
+    }
+    SimResult { engine: engine.into(), spins: n, practice: crate::stats::practice_summary(&spins), outside: crate::stats::outside_summary(&spins), top1, top5, calibrated_spins }
+}
+
 /// Handles the command-line modes. Returns true when one ran (the GUI should not start).
 pub fn run_cli() -> bool {
     let a: Vec<String> = std::env::args().collect();
@@ -303,6 +379,33 @@ pub fn run_cli() -> bool {
             println!("Total: {spins} spins, {tested} runs of 6+ tested, {found} with a pattern");
             true
         }
+        Some("--simulate") => {
+            let n = a.get(3).and_then(|x| x.parse().ok()).unwrap_or(2000usize);
+            let seeds: u64 = a.get(4).and_then(|x| x.parse().ok()).unwrap_or(3);
+            let engines: Vec<&str> = match a.get(2).map(String::as_str) {
+                Some("all") | None => ENGINES.to_vec(),
+                Some(e) => vec![e],
+            };
+            println!("{:<11} {:>6} {:>9} {:>9} {:>8} {:>10} {:>9}", "wheel", "spins", "top pick", "in top 5", "locked", "numbers", "outside");
+            for e in engines {
+                for seed in 1..=seeds {
+                    let r = simulate(e, n, seed * 7919);
+                    let p = &r.practice;
+                    println!(
+                        "{:<11} {:>6} {:>8.1}% {:>8.1}% {:>7.0}% {:>+9.1}% {:>+8.1}%",
+                        r.engine,
+                        r.spins,
+                        r.top1 as f64 * 100.0 / r.spins as f64,
+                        r.top5 as f64 * 100.0 / r.spins as f64,
+                        r.calibrated_spins as f64 * 100.0 / r.spins as f64,
+                        p.net() as f64 * 100.0 / p.staked.max(1) as f64,
+                        r.outside.net() as f64 * 100.0 / r.outside.staked.max(1) as f64
+                    );
+                }
+            }
+            println!("Luck: top pick 2.7%, in top 5 13.5%; both practice columns average about -2.7% on a fair wheel.");
+            true
+        }
         Some("--detect") => {
             let nums: Vec<u8> = a.get(2).map_or(vec![], |s| s.split(',').filter_map(|x| x.trim().parse().ok()).filter(|n| *n < 37).collect());
             let p = predict::run(&nums);
@@ -328,6 +431,15 @@ mod tests {
 | 3 | 01:00 | 11 | Black | High |\n| 4 | 01:20 | ? | Red | Low |\n| 5 | 01:40 | 30 | Red | High |\n\
 | 6 | 02:00 | 5 | Black | High |\n| 7 | 02:20 | 0 | Green | High |";
         assert_eq!(parse_table(md), vec![vec![24, 22], vec![11], vec![30], vec![0]]);
+    }
+
+    #[test]
+    fn fair_test_wheel_gives_no_edge_and_drift_is_exploited() {
+        let fair = simulate("fair", 400, 11);
+        let drift = simulate("drift", 400, 11);
+        assert!(fair.top1 * 100 / fair.spins < 6, "fair top pick too good");
+        assert!(drift.top1 * 100 / drift.spins > 10, "drift edge not found");
+        assert!(drift.practice.net() > 0, "drift edge not turned into profit");
     }
 
     #[test]

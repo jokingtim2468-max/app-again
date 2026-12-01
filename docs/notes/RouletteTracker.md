@@ -79,6 +79,12 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - Verified: wheel +12 lobby, 6 spins → 6 bets, 6 hits, 36 staked, net +180 (+500%).
 - Decided: no automatic clicking. The user asked for human-like mouse paths (curves, jitter) to avoid detection; that is anti-cheat evasion and was declined. Rob Run's rules don't mention macros either way; advised asking the developers first. A plain, disclosed clicker could be added if they allow it.
 
+## v1.7.0: outside bets and test wheels
+- `stats::Outside` (Red, Black, Odd, Even, Low, High, Dozen 1-3, Column 1-3): `covers` (0 covers none), `returns` (2 or 3), `fair_chance` (18/37 or 12/37), `chance(probs)`. `best_outside` picks the highest `chance × returns`. `Spin.outside` holds the label; `outside_summary` scores it.
+- `Prediction.probs` (all 37 chances) is exposed; with an active profile the app scales them by (1 − chance) and sets the top to the profile chance.
+- `--simulate <wheel|all> [spins] [runs]` (offline.rs): xorshift engines fair / drift / follow / playlist / hot-sector; partner(i) = (17i + 5) mod 37; playlist of 20 random numbers. Takes about 30 s per 2,000×10 in release.
+- Results: see the README table. Hot-sector (frequency only) is not exploited, because no detector looks at frequency. Possible future detector.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

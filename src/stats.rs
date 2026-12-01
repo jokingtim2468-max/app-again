@@ -26,6 +26,96 @@ pub fn color(n: u8) -> Color {
     }
 }
 
+/// Outside bets: every option on the table that covers a group of numbers. 0 loses them all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outside {
+    Red,
+    Black,
+    Odd,
+    Even,
+    Low,
+    High,
+    Dozen(u8),
+    Column(u8),
+}
+
+impl Outside {
+    pub const ALL: [Outside; 12] = [
+        Outside::Red,
+        Outside::Black,
+        Outside::Odd,
+        Outside::Even,
+        Outside::Low,
+        Outside::High,
+        Outside::Dozen(1),
+        Outside::Dozen(2),
+        Outside::Dozen(3),
+        Outside::Column(1),
+        Outside::Column(2),
+        Outside::Column(3),
+    ];
+
+    pub fn covers(self, n: u8) -> bool {
+        if n == 0 || n > 36 {
+            return false;
+        }
+        match self {
+            Outside::Red => color(n) == Color::Red,
+            Outside::Black => color(n) == Color::Black,
+            Outside::Odd => n % 2 == 1,
+            Outside::Even => n % 2 == 0,
+            Outside::Low => n <= 18,
+            Outside::High => n >= 19,
+            Outside::Dozen(d) => (n - 1) / 12 + 1 == d,
+            Outside::Column(c) => (n - 1) % 3 + 1 == c,
+        }
+    }
+
+    /// Chips returned for one chip on a win (1 to 1 → 2, 2 to 1 → 3).
+    pub fn returns(self) -> i64 {
+        match self {
+            Outside::Dozen(_) | Outside::Column(_) => 3,
+            _ => 2,
+        }
+    }
+
+    pub fn fair_chance(self) -> f64 {
+        (if self.returns() == 3 { 12.0 } else { 18.0 }) / POCKETS as f64
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Outside::Red => "Red".into(),
+            Outside::Black => "Black".into(),
+            Outside::Odd => "Odd".into(),
+            Outside::Even => "Even".into(),
+            Outside::Low => "1-18".into(),
+            Outside::High => "19-36".into(),
+            Outside::Dozen(1) => "1st 12".into(),
+            Outside::Dozen(2) => "2nd 12".into(),
+            Outside::Dozen(_) => "3rd 12".into(),
+            Outside::Column(c) => format!("Column {c}"),
+        }
+    }
+
+    pub fn from_label(s: &str) -> Option<Outside> {
+        Outside::ALL.into_iter().find(|o| o.label() == s)
+    }
+
+    pub fn chance(self, probs: &[f64; POCKETS]) -> f64 {
+        (0..POCKETS as u8).filter(|&n| self.covers(n)).map(|n| probs[n as usize]).sum()
+    }
+}
+
+/// The outside bet with the best expected return for these chances, with that chance.
+pub fn best_outside(probs: &[f64; POCKETS]) -> (Outside, f64) {
+    Outside::ALL
+        .into_iter()
+        .map(|o| (o, o.chance(probs)))
+        .max_by(|a, b| (a.1 * a.0.returns() as f64).total_cmp(&(b.1 * b.0.returns() as f64)))
+        .unwrap_or((Outside::Red, 18.0 / 37.0))
+}
+
 pub fn wheel_index(n: u8) -> usize {
     WHEEL_ORDER.iter().position(|&p| p == n).unwrap_or(0)
 }
@@ -48,6 +138,8 @@ pub struct Spin {
     pub time: String,
     /// Numbers the practice bet covered for this spin, one chip each (no real bet is placed).
     pub bet: Vec<u8>,
+    /// The practice outside bet for this spin (its label, one chip), if any.
+    pub outside: String,
 }
 
 /// Straight-up bet: a chip on the winning number returns 36 chips (35 to 1 plus the stake).
@@ -80,6 +172,20 @@ impl Practice {
     pub fn net(&self) -> i64 {
         self.returned - self.staked
     }
+}
+
+pub fn outside_summary(history: &[Spin]) -> Practice {
+    let mut p = Practice::default();
+    for s in history {
+        let Some(o) = Outside::from_label(&s.outside) else { continue };
+        p.spins += 1;
+        p.staked += 1;
+        if o.covers(s.number) {
+            p.hits += 1;
+            p.returned += o.returns();
+        }
+    }
+    p
 }
 
 pub fn practice_summary(history: &[Spin]) -> Practice {
@@ -320,6 +426,28 @@ mod tests {
         assert_eq!(practice_bet(&[22, 18, 7, 3], 2, true), vec![31, 9, 22, 18, 29, 7]);
         assert_eq!(practice_bet(&[22, 18], 1, false), vec![9, 22, 18]);
         assert!(practice_bet(&[], 2, true).is_empty());
+    }
+
+    #[test]
+    fn outside_bets_cover_the_right_numbers_and_pay() {
+        assert!(Outside::Dozen(1).covers(12) && !Outside::Dozen(1).covers(13));
+        assert!(Outside::Dozen(3).covers(36) && Outside::Column(1).covers(34) && Outside::Column(3).covers(36));
+        assert!(Outside::Red.covers(1) && Outside::Black.covers(2) && !Outside::Red.covers(0));
+        assert!(Outside::Low.covers(18) && Outside::High.covers(19) && !Outside::Even.covers(0));
+        for o in Outside::ALL {
+            let n = (0..37u8).filter(|&n| o.covers(n)).count();
+            assert_eq!(n, if o.returns() == 3 { 12 } else { 18 }, "{o:?}");
+            assert_eq!(Outside::from_label(&o.label()), Some(o));
+        }
+        let fair = [1.0 / 37.0; 37];
+        assert!((Outside::Red.chance(&fair) - 18.0 / 37.0).abs() < 1e-12);
+        let h = vec![
+            Spin { number: 5, outside: "Red".into(), ..Default::default() },
+            Spin { number: 13, outside: "1st 12".into(), ..Default::default() },
+            Spin { number: 30, outside: "3rd 12".into(), ..Default::default() },
+        ];
+        let p = outside_summary(&h);
+        assert_eq!((p.spins, p.hits, p.staked, p.returned), (3, 2, 3, 5));
     }
 
     #[test]

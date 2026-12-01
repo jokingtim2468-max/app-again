@@ -185,6 +185,8 @@ pub struct Prediction {
     pub picks: Vec<u8>,
     /// Chance of each pick (same order as `picks`) on the next spin.
     pub pick_chances: Vec<f64>,
+    /// Chance of every number on the next spin.
+    pub probs: [f64; POCKETS],
     pub confidence: Confidence,
 }
 
@@ -298,7 +300,7 @@ fn run_window(h: &[u8]) -> Prediction {
     let picks = ranked(h);
     let probs = next_probabilities(h);
     let pick_chances = picks.iter().map(|&n| probs[n as usize]).collect();
-    Prediction { best, number, calibrated, signature, scores, picks, pick_chances, confidence: ranked_backtest(h) }
+    Prediction { best, number, calibrated, signature, scores, picks, pick_chances, probs, confidence: ranked_backtest(h) }
 }
 
 #[cfg(test)]
