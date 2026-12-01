@@ -310,7 +310,8 @@ pub fn session(engine: &str, n: usize, seed: u64) -> String {
                 let bnet = if bet.contains(&number) { crate::stats::STRAIGHT_RETURN } else { 0 } - bet.len() as i64;
                 let onet = if o.covers(number) { o.returns() } else { 0 } - 1;
                 net += bnet + onet;
-                let confident = chance >= TELL_AT;
+                // Once it starts telling you, it keeps telling you for the rest of the session.
+                let confident = told_at.is_some() || chance >= TELL_AT;
                 if confident {
                     told += 1;
                     if top == number {

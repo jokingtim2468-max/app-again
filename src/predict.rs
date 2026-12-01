@@ -191,6 +191,9 @@ pub struct Prediction {
 }
 
 pub const LUCK_TOP1: f64 = 1.0 / POCKETS as f64;
+/// A detector needs this many test predictions before it may add confidence: one lucky hit
+/// out of one try would otherwise count as about 27%.
+const MIN_TRIES: usize = 5;
 pub const LUCK_TOP5: f64 = 5.0 / POCKETS as f64;
 /// Lower end of the Wilson score interval (one-sided 95%): the lowest hit rate the results
 /// still support. One lucky hit in a few tries stays near zero; a long streak stays high.
@@ -211,6 +214,9 @@ pub fn next_probabilities(h: &[u8]) -> [f64; POCKETS] {
     for kind in Kind::ALL {
         let Some(n) = predict(kind, h) else { continue };
         let s = backtest(kind, h);
+        if s.tries < MIN_TRIES {
+            continue;
+        }
         edge[n as usize] += (wilson_low(s.hits, s.tries) - LUCK_TOP1).max(0.0);
     }
     let total: f64 = edge.iter().sum();
@@ -393,7 +399,7 @@ mod tests {
         assert!((sure.iter().sum::<f64>() - 1.0).abs() < 1e-9);
         let next = wheel_walk(17, 12, 21)[20] as usize;
         assert!(sure[next] > 0.6, "{}", sure[next]);
-        let early = next_probabilities(&[4, 9, 30]);
+        let early = next_probabilities(&[4, 9, 30, 4, 9]);
         assert!(early.iter().all(|p| *p < 0.08), "{early:?}");
     }
 
