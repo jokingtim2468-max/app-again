@@ -80,6 +80,8 @@ pub struct Settings {
     pub hotkey_undo: String,
     pub practice_each_side: usize,
     pub practice_backup: bool,
+    pub chip_value: f64,
+    pub start_balance: f64,
     pub pinned_config: Option<String>,
 }
 
@@ -99,6 +101,8 @@ impl Default for Settings {
             hotkey_undo: "F9".into(),
             practice_each_side: 2,
             practice_backup: true,
+            chip_value: 10_000.0,
+            start_balance: 0.0,
             pinned_config: None,
         }
     }

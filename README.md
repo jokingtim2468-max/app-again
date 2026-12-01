@@ -44,6 +44,7 @@ Every detector is tested honestly: it predicts each of the last 20 spins using o
 - **Profiles (one lobby, several game algorithms)**: when a pattern locks in, the app saves it as a profile ("Profile A: same distance around the wheel"). It keeps checking the latest spins against every saved profile; once one has predicted 3 spins in a row it shows "Profile A detected" and predicts with it straight away, without recalibrating. A new algorithm is checked on the latest 7 spins first, so it locks in and becomes "Profile B" within about 6 spins of a switch. Profiles are listed on the Stats tab, where you can delete one. They are stored in `profiles.json` in the data folder.
 - **Practice betting (no clicking)**: before every spin the app records a practice bet of one chip each on the top pick, its wheel neighbours (2 on each side by default) and the most likely backup that is not already covered. When the result comes in it scores the bet at real payouts (35 to 1). The Tracker tab shows the next practice bet and the running total: bets, hits, chips staked, net and return. A fair wheel averages −2.7% over time, so only a result clearly above 0% shows a real edge. Settings → Practice betting changes the number of neighbours and the backup. The app never clicks or places bets.
 - **Outside bets**: the Tracker tab shows the chance of every outside bet on the next spin (red/black, odd/even, 1-18/19-36, the three dozens and the three columns) next to its fair chance; bets more than 2 points above fair are highlighted. Practice mode also places the outside bet with the best expected return each spin (one chip, paid 1 to 1 or 2 to 1) and keeps its own total.
+- **Money tracker**: practice chips are converted to Rob Run dollars (Settings → Practice betting: value of one chip, default $10,000, and an optional starting balance). The Tracker tab shows this session's and the lobby's practice profit, plus the balance if you set one; the always-on-top box shows the lobby total; the Stats tab draws the balance over every spin with its best and worst points.
 - **Nothing is preset**: the detectors are general rule types; every value they use (which distance, which step, which list) is learned from your own spins. The only built-in numbers are the standard European wheel order and which numbers are red.
 - **Lobbies**: each lobby keeps its own spins. Type a name and click **Start new lobby**, or pick one from the list. Once a lobby calibrates, the app says **Same algorithm detected as …** or **New algorithm: different from …**.
 - The Stats tab shows every detector's score for the current lobby.
@@ -83,6 +84,10 @@ The numbers are read by an AI from the video and can contain misreads. Trust a p
 | hot-sector | 3% | +13%, +6% | −11% |
 
 The bot finds and uses every habit that links one spin to the next, even when most spins are random. A pure frequency bias (hot-sector) is too faint for it; the Stats tab's bias test is the tool for that.
+
+## Session replay (when does it start telling me?)
+
+`roulette-tracker --session <wheel|all> [spins] [seed]` plays one short session spin by spin: 3 warm-up spins, then each spin's top pick, its chance, the outside bet, chips won or lost and the running total. A line marks the spin where the top pick first reaches 13.5% (5× luck); from there the bot "tells you" for the rest of the session. Example (60 spins, two seeds): the fair wheel never starts telling you; drift started at spin 40 / 8 and hit 6 of 21 / 14 of 53 exactly (luck: 0.6 / 1.4); playlist started at spin 28 / 24 (6 of 33 / 11 of 37).
 
 ## Files
 

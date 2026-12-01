@@ -174,6 +174,36 @@ impl Practice {
     }
 }
 
+/// Chips won or lost on one spin's practice bets (numbers and outside bet together).
+pub fn spin_net(s: &Spin) -> i64 {
+    let won = |hit: bool, pays: i64| if hit { pays } else { 0 };
+    let numbers = if s.bet.is_empty() { 0 } else { won(s.bet.contains(&s.number), STRAIGHT_RETURN) - s.bet.len() as i64 };
+    let outside = Outside::from_label(&s.outside).map_or(0, |o| won(o.covers(s.number), o.returns()) - 1);
+    numbers + outside
+}
+
+/// Running total of practice chips after each spin.
+pub fn running_net(history: &[Spin]) -> Vec<i64> {
+    history.iter().scan(0i64, |t, s| {
+        *t += spin_net(s);
+        Some(*t)
+    }).collect()
+}
+
+/// "$1,250,000" / "-$40,000".
+pub fn money(v: f64) -> String {
+    let neg = v < 0.0;
+    let digits = format!("{:.0}", v.abs());
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    format!("{}${out}", if neg { "-" } else { "" })
+}
+
 pub fn outside_summary(history: &[Spin]) -> Practice {
     let mut p = Practice::default();
     for s in history {
@@ -448,6 +478,21 @@ mod tests {
         ];
         let p = outside_summary(&h);
         assert_eq!((p.spins, p.hits, p.staked, p.returned), (3, 2, 3, 5));
+    }
+
+    #[test]
+    fn money_tracking_adds_numbers_and_outside() {
+        let h = vec![
+            Spin { number: 22, bet: vec![9, 22, 18], outside: "Black".into(), ..Default::default() },
+            Spin { number: 5, bet: vec![9, 22, 18], outside: "Black".into(), ..Default::default() },
+            Spin { number: 1, ..Default::default() },
+        ];
+        assert_eq!(spin_net(&h[0]), 33 + 1);
+        assert_eq!(spin_net(&h[1]), -3 - 1);
+        assert_eq!(running_net(&h), vec![34, 30, 30]);
+        assert_eq!(money(1_250_000.0), "$1,250,000");
+        assert_eq!(money(-40_000.0), "-$40,000");
+        assert_eq!(money(0.0), "$0");
     }
 
     #[test]

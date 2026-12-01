@@ -246,6 +246,8 @@ struct App {
     rebinding: Option<u8>,
     last_flag_check: Instant,
     recenter: u8,
+    /// Spins in `history` before this app session started, for the "this session" total.
+    session_start: usize,
 }
 
 const STAGES: [&str; 5] = [
@@ -297,6 +299,7 @@ impl App {
             rebinding: None,
             last_flag_check: Instant::now(),
             recenter: 0,
+            session_start: 0,
         }
     }
 
@@ -331,7 +334,10 @@ impl App {
                     }
                 }
             }
-            1 => self.history = util::load_json(&Self::history_path()),
+            1 => {
+                self.history = util::load_json(&Self::history_path());
+                self.session_start = self.history.len();
+            }
             2 => {
                 self.templates = util::load_json(&Self::templates_path());
                 self.profiles = util::load_json(&util::data_dir().join("profiles.json"));
@@ -1070,7 +1076,31 @@ impl App {
             self.refresh();
         }
         ui.add_space(10.0);
-        let a = stats::analyze(&self.lobby_spins());
+        let spins = self.lobby_spins();
+        let run = stats::running_net(&spins);
+        if run.len() >= 2 {
+            let v = self.settings.chip_value;
+            let (lo, hi) = (*run.iter().min().unwrap().min(&0), *run.iter().max().unwrap().max(&0));
+            ui.label(RichText::new(format!(
+                "PRACTICE MONEY OVER {} SPINS · now {} · best {} · worst {}",
+                run.len(),
+                stats::money(*run.last().unwrap() as f64 * v),
+                stats::money(hi as f64 * v),
+                stats::money(lo as f64 * v)
+            )).small().color(GOLD));
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 140.0), egui::Sense::hover());
+            let p = ui.painter_at(rect);
+            p.rect_filled(rect, 4.0, Color32::from_gray(28));
+            let span = (hi - lo).max(1) as f32;
+            let y = |x: i64| rect.bottom() - 6.0 - (rect.height() - 12.0) * (x - lo) as f32 / span;
+            p.hline(rect.x_range(), y(0), egui::Stroke::new(1.0, Color32::from_gray(90)));
+            let n = run.len() as f32;
+            let pts: Vec<egui::Pos2> = run.iter().enumerate().map(|(i, &x)| egui::pos2(rect.left() + rect.width() * i as f32 / (n - 1.0), y(x))).collect();
+            let col = if *run.last().unwrap() >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+            p.add(egui::Shape::line(pts, egui::Stroke::new(2.0, col)));
+            ui.add_space(8.0);
+        }
+        let a = stats::analyze(&spins);
         ui.label(RichText::new(format!("PATTERN DETECTORS · {} (each predicts every recent spin from the spins before it)", self.settings.lobby)).small().color(GOLD));
         egui::Grid::new("detectors").num_columns(2).spacing([24.0, 4.0]).show(ui, |ui| {
             for sc in &self.pred.scores {
@@ -1185,6 +1215,12 @@ impl App {
         ui.heading("Practice betting");
         ui.add(egui::Slider::new(&mut self.settings.practice_each_side, 0..=4).text("wheel neighbours on each side of the top pick"));
         ui.checkbox(&mut self.settings.practice_backup, "Also cover the most likely backup number");
+        ui.horizontal(|ui| {
+            ui.label("One chip is worth");
+            ui.add(egui::DragValue::new(&mut self.settings.chip_value).range(1.0..=1e9).speed(1000.0).prefix("$"));
+            ui.label("· starting balance");
+            ui.add(egui::DragValue::new(&mut self.settings.start_balance).range(0.0..=1e12).speed(10000.0).prefix("$"));
+        });
         ui.label(RichText::new("Practice bets are only recorded and scored; the app never clicks or bets.").small());
 
         ui.separator();
@@ -1350,7 +1386,28 @@ impl App {
         });
     }
 
+    /// Practice money: chips converted to Rob Run dollars, this session and for the lobby.
+    fn ui_money(&self, ui: &mut egui::Ui, spins: &[Spin]) {
+        let all: i64 = spins.iter().map(stats::spin_net).sum();
+        let session: i64 = self.history[self.session_start.min(self.history.len())..]
+            .iter()
+            .filter(|s| s.lobby == self.settings.lobby)
+            .map(stats::spin_net)
+            .sum();
+        let v = self.settings.chip_value;
+        let col = |x: i64| if x >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("MONEY (practice)").small().color(GOLD));
+            ui.colored_label(col(session), RichText::new(format!("this session {}", stats::money(session as f64 * v))).strong());
+            ui.colored_label(col(all), format!("· lobby total {}", stats::money(all as f64 * v)));
+            if self.settings.start_balance > 0.0 {
+                ui.label(format!("· balance {}", stats::money(self.settings.start_balance + all as f64 * v)));
+            }
+        });
+    }
+
     fn ui_practice(&self, ui: &mut egui::Ui, spins: &[Spin]) {
+        self.ui_money(ui, spins);
         self.ui_outside(ui);
         ui.label(RichText::new("PRACTICE BET (nothing is placed)").small().color(GOLD));
         let bet = stats::practice_bet(&self.pred.picks, self.settings.practice_each_side, self.settings.practice_backup);
@@ -1397,7 +1454,7 @@ impl App {
         }
         let builder = egui::ViewportBuilder::default()
             .with_title("Prediction")
-            .with_inner_size([210.0, 190.0])
+            .with_inner_size([210.0, 210.0])
             .with_always_on_top()
             .with_resizable(false);
         let mut close = false;
@@ -1422,6 +1479,9 @@ impl App {
                             Self::confidence_meter(ui, chance(0), 170.0);
                             let c = &self.pred.confidence;
                             ui.label(RichText::new(format!("this spin {:.0}% sure · {}/{} right", chance(0) * 100.0, c.top1, c.tries)).small());
+                            let net: i64 = self.lobby_spins().iter().map(stats::spin_net).sum();
+                            let col = if net >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+                            ui.colored_label(col, RichText::new(format!("practice {}", stats::money(net as f64 * self.settings.chip_value))).small().strong());
                         }
                         None => {
                             ui.add_space(14.0);

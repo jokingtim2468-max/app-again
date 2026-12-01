@@ -85,6 +85,11 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - `--simulate <wheel|all> [spins] [runs]` (offline.rs): xorshift engines fair / drift / follow / playlist / hot-sector; partner(i) = (17i + 5) mod 37; playlist of 20 random numbers. Takes about 30 s per 2,000×10 in release.
 - Results: see the README table. Hot-sector (frequency only) is not exploited, because no detector looks at frequency. Possible future detector.
 
+## v1.8.0: money tracker, sessions
+- `stats::spin_net` (numbers + outside), `running_net`, `money()` formatting. Settings `chip_value` (default 10,000) and `start_balance`. `App.session_start` = history length at startup, for "this session".
+- `--session`: `TELL_AT` = 0.135; once reached, picks count as "told" for the rest of the session.
+- `predict::MIN_TRIES` = 5: without it, one lucky hit out of one try (Wilson lower bound ≈ 27%) made the playlist wheel "confident" at spin 4.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.
