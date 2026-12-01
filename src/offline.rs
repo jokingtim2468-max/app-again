@@ -264,6 +264,21 @@ pub fn run_cli() -> bool {
             }
             true
         }
+        Some("--fp-dist") => {
+            let load = |p: &str| -> Option<(usize, usize, Vec<u8>)> {
+                let img = image::open(p).ok()?.to_rgba8();
+                let (x, y, w, h) = (num(4)? as u32, num(5)? as u32, num(6)? as u32, num(7)? as u32);
+                Some(crop(&img, x, y, w, h))
+            };
+            match (a.get(2).and_then(|p| load(p)), a.get(3).and_then(|p| load(p))) {
+                (Some((w1, h1, p1)), Some((w2, h2, p2))) => match (recog::fingerprint(&p1, w1, h1), recog::fingerprint(&p2, w2, h2)) {
+                    (Some(f1), Some(f2)) => println!("shape {:.3}  digits {:.3}", recog::distance(&f1, &f2), recog::digit_distance(&f1, &f2)),
+                    _ => println!("blank"),
+                },
+                _ => eprintln!("usage: --fp-dist <img1> <img2> <x> <y> <w> <h>"),
+            }
+            true
+        }
         Some("--detect-dir") => {
             let dir = PathBuf::from(a.get(2).map_or("data/spins", String::as_str));
             let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|r| r.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect()).unwrap_or_default();

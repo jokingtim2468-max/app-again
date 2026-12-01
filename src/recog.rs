@@ -11,7 +11,62 @@ const BLANK_STD: f32 = 4.0;
 const DIAMOND: f32 = 0.92;
 pub const STABLE_FRAMES: u32 = 3;
 
+/// Size of the digit fingerprint: the white number, cropped tight and resampled.
+const DIG_W: usize = 24;
+const DIG_H: usize = 16;
+const DIG_LEN: usize = DIG_W * DIG_H;
+/// Mean per-cell difference (0..1 whiteness) under which two numbers count as the same.
+pub const DIGIT_MATCH: f32 = 0.05;
+const WHITE: u8 = 170;
+
+/// Layout: diamond shape (normalised grayscale), then the digit map, then mean R, G, B.
 pub type Fingerprint = Vec<f32>;
+
+fn shape_len() -> usize {
+    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *N.get_or_init(|| diamond_cells().len())
+}
+
+/// The white number inside the diamond, cropped to its own bounding box and resampled to a
+/// fixed grid, so two numbers on the same-coloured diamond are told apart by their digits.
+fn digit_map(rgba: &[u8], w: usize, h: usize) -> Vec<f32> {
+    let (wf, hf) = (w as f32, h as f32);
+    let is_white = |x: usize, y: usize| {
+        let i = (y * w + x) * 4;
+        rgba[i].min(rgba[i + 1]).min(rgba[i + 2]) > WHITE && in_diamond(x as f32 + 0.5, y as f32 + 0.5, wf, hf)
+    };
+    let (mut x0, mut y0, mut x1, mut y1, mut n) = (w, h, 0, 0, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            if is_white(x, y) {
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+                n += 1;
+            }
+        }
+    }
+    let mut out = vec![0f32; DIG_LEN];
+    if n < 4 || x1 <= x0 || y1 <= y0 {
+        return out;
+    }
+    let (bw, bh) = (x1 - x0, y1 - y0);
+    for gy in 0..DIG_H {
+        let (ya, yb) = (y0 + gy * bh / DIG_H, (y0 + (gy + 1) * bh / DIG_H).max(y0 + gy * bh / DIG_H + 1).min(y1));
+        for gx in 0..DIG_W {
+            let (xa, xb) = (x0 + gx * bw / DIG_W, (x0 + (gx + 1) * bw / DIG_W).max(x0 + gx * bw / DIG_W + 1).min(x1));
+            let (mut white, mut all) = (0f32, 0f32);
+            for y in ya..yb {
+                for x in xa..xb {
+                    all += 1.0;
+                    if is_white(x, y) {
+                        white += 1.0;
+                    }
+                }
+            }
+            out[gy * DIG_W + gx] = if all > 0.0 { white / all } else { 0.0 };
+        }
+    }
+    out
+}
 
 /// The result badge is a diamond centred in the watch box. Only pixels inside it are read,
 /// so the live video showing in the box's corners never matters. A rectangular badge
@@ -68,6 +123,7 @@ pub fn fingerprint(rgba: &[u8], w: usize, h: usize) -> Option<Fingerprint> {
         return None;
     }
     let mut fp: Fingerprint = out.iter().map(|v| (v - mean) / std).collect();
+    fp.extend(digit_map(rgba, w, h));
     fp.extend(rgb.iter().map(|c| (*c / n_rgb) as f32));
     Some(fp)
 }
@@ -105,14 +161,28 @@ pub fn looks_like_result(rgba: &[u8], w: usize, h: usize) -> bool {
     badge >= 0.50 && (0.02..=0.45).contains(&white)
 }
 
+fn colour_off(a: &[f32], b: &[f32]) -> bool {
+    a[a.len() - 3..].iter().zip(&b[b.len() - 3..]).any(|(x, y)| (x - y).abs() > COLOR_TOLERANCE)
+}
+
+/// How different two screens look overall (diamond shape), with the colour check.
 pub fn distance(a: &[f32], b: &[f32]) -> f32 {
-    if a.len() != b.len() || a.is_empty() {
+    if a.len() != b.len() || a.len() < shape_len() + 3 {
         return f32::MAX;
     }
-    let n = a.len().saturating_sub(3);
+    let n = shape_len();
     let shape = a[..n].iter().zip(&b[..n]).map(|(x, y)| (x - y).abs()).sum::<f32>() / n as f32;
-    let color_off = a[n..].iter().zip(&b[n..]).any(|(x, y)| (x - y).abs() > COLOR_TOLERANCE);
-    if color_off { shape + 10.0 } else { shape }
+    if colour_off(a, b) { shape + 10.0 } else { shape }
+}
+
+/// How different the white numbers are, with the colour check.
+pub fn digit_distance(a: &[f32], b: &[f32]) -> f32 {
+    let n = shape_len();
+    if a.len() != b.len() || a.len() != n + DIG_LEN + 3 {
+        return f32::MAX;
+    }
+    let d = a[n..n + DIG_LEN].iter().zip(&b[n..n + DIG_LEN]).map(|(x, y)| (x - y).abs()).sum::<f32>() / DIG_LEN as f32;
+    if colour_off(a, b) { d + 10.0 } else { d }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -157,7 +227,9 @@ impl Templates {
         for (n, t) in &self.items {
             let i = *n as usize;
             if i < 37 {
-                best[i] = best[i].min(distance(fp, t));
+                if distance(fp, t) < 2.0 * MATCH_THRESHOLD {
+                    best[i] = best[i].min(digit_distance(fp, t));
+                }
             }
         }
         let mut order: Vec<usize> = (0..37).filter(|&i| best[i] < f32::MAX).collect();
@@ -166,7 +238,7 @@ impl Templates {
         let d = best[first];
         let second = order.get(1).map_or(f32::MAX, |&i| best[i]);
         crate::util::log(&format!("Match: best {first} score {d:.3}, next {}", if second < f32::MAX { format!("{} score {second:.3}", order[1]) } else { "none".into() }));
-        (d < MATCH_THRESHOLD && second > d * MIN_MARGIN).then_some((first as u8, d))
+        (d < DIGIT_MATCH && second > d * MIN_MARGIN).then_some((first as u8, d))
     }
 }
 

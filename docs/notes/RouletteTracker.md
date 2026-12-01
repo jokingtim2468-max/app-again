@@ -56,6 +56,13 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - `next_probabilities`: each detector's edge = max(0, wilson_low(hits, tries) - 1/37) at one-sided z = 1.645, added to its voted number; the total edge is capped at 0.97 and the rest spread evenly. `ranked` orders by this chance, then wheel-neighbour share, then recent frequency.
 - Why: adding luck-level detectors as independent chances gave a random lobby 13%; blending with a 5-spin luck prior still gave 11% (1/3 hits). With the Wilson bound: random lobby 5% (backups 3%), wheel +12 lobby 79% after 11/11.
 
+## v1.4.0: in-app video import and digit fingerprint
+- `src/video_import.rs`: ffmpeg from `<data>/ffmpeg/` or PATH; one-click download (Windows: BtbN `ffmpeg-master-latest-win64-gpl.zip`, extracted with `tar -xf`; macOS: evermeet.cx zip via `ditto`). `probe` parses `ffmpeg -i` stderr (Duration and WxH); `frame_at` grabs one RGBA frame; `scan` pipes `crop=w:h:x:y,fps=5` raw RGBA through `Detector` and `looks_like_result`. Windows child processes use CREATE_NO_WINDOW.
+- The default box is `top_middle`: a square 20% of the frame height, centred, 2% from the top. The user can drag a new one on the preview (preview height capped at 380 px).
+- Found banners join the same pending queue as the live screen, with `at = base + video_t × speed`, so the 6 s same-round skip works on real time. Spins get the time "video hh:mm:ss" and go into the lobby "Video: <file stem>".
+- Fingerprint is now `[diamond shape | digit map 24×16 | R,G,B]`. The digit map crops the white pixels (min channel > 170, inside the diamond) to their bounding box and resamples them. `classify` needs shape distance < 0.5, digit distance < `DIGIT_MATCH` 0.05, and a 1.3× margin. Measured on the test video: same banner 0.000; different numbers at least 0.101 (the old shape-only distance was as low as 0.088, which misread 28 → 24).
+- Verified end to end on Xvfb with a 2x recording of a fake Rob Run (diamond at top middle, look-alike black numbers): 10/10 banners found, 0 false; 10/10 spins correct (5 labelled, 5 read automatically). Templates saved before v1.4.0 have the old layout and are simply not matched (numbers get relabelled once).
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

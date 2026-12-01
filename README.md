@@ -45,6 +45,16 @@ Every detector is tested honestly: it predicts each of the last 20 spins using o
 - The Stats tab shows every detector's score for the current lobby.
 - The app never moves the mouse or presses keys. It only reads the watch area.
 
+## Import a recorded video (in the app)
+
+Open the **Import video** tab:
+1. Paste the video's path and click **Load**, or drag the video file onto the window.
+2. A frame from the video appears with a gold box at the **top middle**, where Rob Run shows the result. If the result is elsewhere, drag a new box around it.
+3. Pick the video's speed (1x, 1.5x or 2x) so the round timings are real, then click **Extract & train**.
+4. The app scans the whole video (5 frames per second), finds every result banner, asks you once for each number it has not seen before (with a snapshot), reads the rest itself, and records every spin in a lobby called "Video: <file name>". The predictor and confidence meter train on them straight away.
+
+Reading video needs **ffmpeg**. If it is not installed, the tab offers a one-time download into the app's data folder (Windows and macOS; on Linux, install it with your package manager).
+
 ## Collecting results from videos
 
 `data/spins/` holds roulette results pulled from Rob Run videos, one JSON file per video, split into unbroken runs of consecutive spins.

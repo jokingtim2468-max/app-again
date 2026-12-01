@@ -1,0 +1,293 @@
+//! Reads a recorded video with ffmpeg and finds the result banners in a chosen area.
+
+use crate::recog::{self, Detector, Fingerprint};
+use crate::util::{self, log};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+
+/// Frames per second of video that are checked. Banners stay up for seconds, so 5 is plenty.
+pub const SCAN_FPS: f64 = 5.0;
+
+pub struct Found {
+    pub fp: Fingerprint,
+    pub thumb: (usize, usize, Vec<u8>),
+    /// Seconds into the video.
+    pub at: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Status {
+    Idle,
+    Downloading(f32),
+    Scanning(f32),
+    Done { banners: usize, secs: f64 },
+    Failed(String),
+}
+
+pub struct Job {
+    pub status: Status,
+    pub found: Vec<Found>,
+    pub cancel: bool,
+}
+
+impl Default for Job {
+    fn default() -> Self {
+        Job { status: Status::Idle, found: Vec::new(), cancel: false }
+    }
+}
+
+fn hide_window(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
+fn exe(name: &str) -> String {
+    if cfg!(windows) { format!("{name}.exe") } else { name.to_string() }
+}
+
+fn local_ffmpeg() -> PathBuf {
+    util::data_dir().join("ffmpeg").join(exe("ffmpeg"))
+}
+
+/// ffmpeg from the app's own folder, else from PATH.
+pub fn ffmpeg() -> Option<PathBuf> {
+    let local = local_ffmpeg();
+    if local.exists() {
+        return Some(local);
+    }
+    let ok = hide_window(Command::new("ffmpeg").arg("-version")).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    ok.then(|| PathBuf::from("ffmpeg"))
+}
+
+pub fn download_url() -> Option<&'static str> {
+    if cfg!(windows) {
+        Some("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip")
+    } else if cfg!(target_os = "macos") {
+        Some("https://evermeet.cx/ffmpeg/getrelease/zip")
+    } else {
+        None
+    }
+}
+
+fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
+    for e in std::fs::read_dir(dir).ok()?.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if let Some(f) = find_file(&p, name) {
+                return Some(f);
+            }
+        } else if p.file_name().is_some_and(|n| n == name) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// Download a static ffmpeg build into the app's data folder (Windows and macOS).
+pub fn download_ffmpeg(job: Arc<Mutex<Job>>, ctx: eframe::egui::Context) {
+    let Some(url) = download_url() else {
+        job.lock().unwrap().status = Status::Failed("Install ffmpeg with your package manager (for example: sudo apt install ffmpeg), then try again.".into());
+        return;
+    };
+    job.lock().unwrap().status = Status::Downloading(0.0);
+    std::thread::spawn(move || {
+        log(&format!("Downloading ffmpeg from {url}"));
+        let res = (|| -> Result<(), String> {
+            let mut resp = ureq::get(url).call().map_err(|e| e.to_string())?;
+            let total: f32 = resp.headers().get("content-length").and_then(|v| v.to_str().ok()?.parse().ok()).unwrap_or(0.0);
+            let tmp = std::env::temp_dir().join("roulette-tracker-ffmpeg");
+            let _ = std::fs::remove_dir_all(&tmp);
+            std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+            let zip = tmp.join("ffmpeg.zip");
+            let mut f = std::fs::File::create(&zip).map_err(|e| e.to_string())?;
+            let mut r = resp.body_mut().with_config().limit(400 * 1024 * 1024).reader();
+            let (mut buf, mut done) = (vec![0u8; 256 * 1024], 0f32);
+            loop {
+                let n = r.read(&mut buf).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    break;
+                }
+                std::io::Write::write_all(&mut f, &buf[..n]).map_err(|e| e.to_string())?;
+                done += n as f32;
+                if total > 0.0 {
+                    job.lock().unwrap().status = Status::Downloading(done / total);
+                    ctx.request_repaint();
+                }
+            }
+            drop(f);
+            let out = tmp.join("x");
+            std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            let ok = if cfg!(target_os = "macos") {
+                Command::new("ditto").args(["-x", "-k"]).arg(&zip).arg(&out).status()
+            } else {
+                hide_window(Command::new("tar").arg("-xf").arg(&zip).arg("-C").arg(&out)).status()
+            }
+            .map_err(|e| e.to_string())?;
+            if !ok.success() {
+                return Err("could not unpack the download".into());
+            }
+            let bin = find_file(&out, &exe("ffmpeg")).ok_or("ffmpeg was not in the download")?;
+            let dest = local_ffmpeg();
+            std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::copy(&bin, &dest).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o755));
+            }
+            let _ = std::fs::remove_dir_all(&tmp);
+            Ok(())
+        })();
+        let mut j = job.lock().unwrap();
+        j.status = match res {
+            Ok(()) => {
+                log("ffmpeg installed");
+                Status::Idle
+            }
+            Err(e) => {
+                log(&format!("ERROR ffmpeg download: {e}"));
+                Status::Failed(format!("Could not download ffmpeg ({e}). Check your internet connection and try again."))
+            }
+        };
+        ctx.request_repaint();
+    });
+}
+
+/// Video length in seconds and frame size, read from ffmpeg's description of the file.
+pub fn probe(path: &Path) -> Result<(f64, u32, u32), String> {
+    if !path.is_file() {
+        return Err(format!("No file at {}. Check the path and try again.", path.display()));
+    }
+    let ff = ffmpeg().ok_or("ffmpeg is not installed")?;
+    let out = hide_window(Command::new(ff).arg("-hide_banner").arg("-i").arg(path)).output().map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&out.stderr);
+    parse_probe(&text).ok_or_else(|| "This file does not look like a video ffmpeg can read.".into())
+}
+
+pub fn parse_probe(text: &str) -> Option<(f64, u32, u32)> {
+    let d = text.split("Duration: ").nth(1)?.split(',').next()?;
+    let mut parts = d.trim().split(':').map(|p| p.parse::<f64>().ok());
+    let secs = parts.next()?? * 3600.0 + parts.next()?? * 60.0 + parts.next()??;
+    let video = text.lines().find(|l| l.contains("Video:"))?;
+    let (w, h) = video
+        .split([',', ' ', '['])
+        .filter_map(|t| {
+            let (a, b) = t.split_once('x')?;
+            Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?))
+        })
+        .find(|(w, h)| *w >= 16 && *h >= 16)?;
+    Some((secs, w, h))
+}
+
+/// One RGBA frame at `t` seconds, at the video's own size.
+pub fn frame_at(path: &Path, t: f64, w: u32, h: u32) -> Result<Vec<u8>, String> {
+    let ff = ffmpeg().ok_or("ffmpeg is not installed")?;
+    let out = hide_window(
+        Command::new(ff)
+            .args(["-hide_banner", "-loglevel", "error", "-ss", &format!("{t:.2}"), "-i"])
+            .arg(path)
+            .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"]),
+    )
+    .output()
+    .map_err(|e| e.to_string())?;
+    let need = (w * h * 4) as usize;
+    if out.stdout.len() < need {
+        return Err("Could not read a frame from the video.".into());
+    }
+    Ok(out.stdout[..need].to_vec())
+}
+
+/// Scan the whole video's `region` for result banners on a worker thread.
+pub fn scan(path: PathBuf, region: util::Region, duration: f64, job: Arc<Mutex<Job>>, ctx: eframe::egui::Context) {
+    {
+        let mut j = job.lock().unwrap();
+        j.status = Status::Scanning(0.0);
+        j.found.clear();
+        j.cancel = false;
+    }
+    std::thread::spawn(move || {
+        log(&format!("Scanning video {} area {region:?}", path.display()));
+        let res = (|| -> Result<(usize, f64), String> {
+            let ff = ffmpeg().ok_or("ffmpeg is not installed")?;
+            let (w, h) = (region.w as usize, region.h as usize);
+            let mut child = hide_window(
+                Command::new(ff)
+                    .args(["-hide_banner", "-loglevel", "error", "-i"])
+                    .arg(&path)
+                    .args(["-vf", &format!("crop={}:{}:{}:{},fps={SCAN_FPS}", region.w, region.h, region.x, region.y), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]),
+            )
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+            let mut out = child.stdout.take().ok_or("no video output")?;
+            let mut buf = vec![0u8; w * h * 4];
+            let (mut det, mut i, mut banners) = (Detector::default(), 0usize, 0usize);
+            while out.read_exact(&mut buf).is_ok() {
+                let t = i as f64 / SCAN_FPS;
+                i += 1;
+                if let Some(fp) = det.feed(recog::fingerprint(&buf, w, h)) {
+                    if recog::looks_like_result(&buf, w, h) {
+                        banners += 1;
+                        job.lock().unwrap().found.push(Found { fp, thumb: (w, h, buf.clone()), at: t });
+                    }
+                }
+                if i % 25 == 0 {
+                    let mut j = job.lock().unwrap();
+                    if j.cancel {
+                        let _ = child.kill();
+                        return Err("Stopped.".into());
+                    }
+                    j.status = Status::Scanning((t / duration.max(0.1)).min(1.0) as f32);
+                    drop(j);
+                    ctx.request_repaint();
+                }
+            }
+            let _ = child.wait();
+            Ok((banners, i as f64 / SCAN_FPS))
+        })();
+        let mut j = job.lock().unwrap();
+        j.status = match res {
+            Ok((banners, secs)) => {
+                log(&format!("Video scan finished: {banners} result banners in {secs:.0}s of video"));
+                Status::Done { banners, secs }
+            }
+            Err(e) => {
+                log(&format!("Video scan stopped: {e}"));
+                Status::Failed(e)
+            }
+        };
+        ctx.request_repaint();
+    });
+}
+
+/// The default watch area: the top middle of the frame, where Rob Run shows the result.
+pub fn top_middle(w: u32, h: u32) -> util::Region {
+    let side = ((h as f32 * 0.20) as u32).clamp(8, w);
+    util::Region { x: (w - side) / 2, y: (h as f32 * 0.02) as u32, w: side, h: side }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_ffmpeg_description() {
+        let t = "Input #0, mov,mp4\n  Duration: 01:02:03.50, start: 0.000000, bitrate: 900 kb/s\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 30 fps\n";
+        assert_eq!(parse_probe(t), Some((3723.5, 1920, 1080)));
+        assert_eq!(parse_probe("garbage"), None);
+    }
+
+    #[test]
+    fn top_middle_is_centred_near_the_top() {
+        let r = top_middle(1920, 1080);
+        assert!((r.x + r.w / 2).abs_diff(960) <= 1);
+        assert!(r.y < 50 && r.h > 100);
+    }
+}

@@ -6,6 +6,7 @@ mod recog;
 mod stats;
 mod updater;
 mod util;
+mod video_import;
 
 use eframe::egui::{self, Color32, RichText, Vec2};
 use recog::{Detector, Fingerprint, Templates};
@@ -76,6 +77,8 @@ struct Seen {
     fp: Fingerprint,
     thumb: Thumb,
     at: Instant,
+    /// Seconds into an imported video (None for the live screen).
+    video_t: Option<f64>,
 }
 
 #[derive(Default)]
@@ -109,7 +112,7 @@ fn spawn_watcher(shared: Arc<Mutex<Watch>>, ctx: egui::Context) {
                     let mut s = shared.lock().unwrap();
                     if let Some(fp) = ev {
                         if !require_badge || recog::looks_like_result(&px, w, h) {
-                            s.events.push(Seen { fp, thumb: (w, h, px.clone()), at: Instant::now() });
+                            s.events.push(Seen { fp, thumb: (w, h, px.clone()), at: Instant::now(), video_t: None });
                         } else {
                             s.ignored += 1;
                         }
@@ -158,6 +161,7 @@ fn capture_full(mon: usize) -> Result<(usize, usize, Vec<u8>), String> {
 #[derive(PartialEq, Clone, Copy)]
 enum Tab {
     Tracker,
+    Video,
     Stats,
     Settings,
 }
@@ -167,6 +171,37 @@ struct Picker {
     size: (usize, usize),
     drag_start: Option<egui::Pos2>,
     rect: Option<egui::Rect>,
+}
+
+/// State of the Import video tab.
+struct VideoUi {
+    job: Arc<Mutex<video_import::Job>>,
+    path: String,
+    info: Option<(f64, u32, u32)>,
+    frame: Option<egui::TextureHandle>,
+    region: Region,
+    drag_from: Option<egui::Pos2>,
+    speed: f64,
+    base: Instant,
+    taken: usize,
+    error: Option<String>,
+}
+
+impl Default for VideoUi {
+    fn default() -> Self {
+        VideoUi {
+            job: Arc::new(Mutex::new(video_import::Job::default())),
+            path: String::new(),
+            info: None,
+            frame: None,
+            region: Region::default(),
+            drag_from: None,
+            speed: 1.0,
+            base: Instant::now(),
+            taken: 0,
+            error: None,
+        }
+    }
 }
 
 struct App {
@@ -182,6 +217,7 @@ struct App {
     pending: std::collections::VecDeque<Seen>,
     pending_tex: Option<egui::TextureHandle>,
     quiet_until: Option<Instant>,
+    video: VideoUi,
     asked: bool,
     last_seen: Option<String>,
     watch: Arc<Mutex<Watch>>,
@@ -230,6 +266,7 @@ impl App {
             pending: Default::default(),
             pending_tex: None,
             quiet_until: None,
+            video: VideoUi::default(),
             asked: false,
             last_seen: None,
             watch,
@@ -368,7 +405,15 @@ impl App {
     }
 
     fn add_spin(&mut self, n: u8, source: &str) {
-        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time: chrono::Local::now().format("%H:%M:%S").to_string() };
+        self.add_spin_at(n, source, None);
+    }
+
+    fn add_spin_at(&mut self, n: u8, source: &str, video_t: Option<f64>) {
+        let time = match video_t {
+            Some(t) => format!("video {:02}:{:02}:{:02}", (t as u64) / 3600, (t as u64) / 60 % 60, (t as u64) % 60),
+            None => chrono::Local::now().format("%H:%M:%S").to_string(),
+        };
+        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time };
         let hit = spin.predicted.contains(&n);
         log(&format!("Spin {n} ({source}){}", if spin.predicted.is_empty() { String::new() } else { format!(" guess {:?} -> {}", spin.predicted, if hit { "HIT" } else { "miss" }) }));
         self.history.push(spin);
@@ -411,12 +456,12 @@ impl App {
             match self.templates.classify(&seen.fp).filter(|_| self.settings.auto_add) {
                 Some((n, d)) => {
                     let seen = self.pending.pop_front().unwrap();
-                    let fp = seen.fp;
+                    let (fp, vt) = (seen.fp, seen.video_t);
                     self.quiet_until = Some(seen.at + ROUND_QUIET);
                     self.pending_tex = None;
                     self.last_seen = Some(format!("Read {n} from the screen (match {:.0}%)", (1.0 - d / 0.3).clamp(0.0, 1.0) * 100.0));
                     self.templates.add(n, fp);
-                    self.add_spin(n, "screen");
+                    self.add_spin_at(n, if vt.is_some() { "video" } else { "screen" }, vt);
                 }
                 None => {
                     if !self.asked {
@@ -437,7 +482,7 @@ impl App {
             log(&format!("Learned what {n} looks like"));
             self.last_seen = Some(format!("Learned {n}"));
             self.asked = false;
-            self.add_spin(n, "labelled");
+            self.add_spin_at(n, "labelled", seen.video_t);
             self.drain_recognised();
         }
     }
@@ -677,6 +722,28 @@ impl App {
 
         ui.add_space(6.0);
         if !self.pending.is_empty() {
+            self.ui_pending(ui);
+        } else {
+            ui.label(RichText::new("ADD A RESULT BY HAND").small().color(GOLD));
+            if let Some(n) = Self::number_table(ui, &self.guess.clone()) {
+                self.add_spin(n, "manual");
+            }
+        }
+
+        ui.add_space(6.0);
+        ui.label(RichText::new(format!("RECENT SPINS  ·  top pick hit {}/{} ({:.1}%, luck alone ≈ 2.7%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses))).small().color(GOLD));
+        egui::ScrollArea::horizontal().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                for s in spins.iter().rev().take(40) {
+                    let hit = s.predicted.contains(&s.number);
+                    Self::number_button(ui, s.number, 28.0, hit).on_hover_text(format!("{}  guess {:?}{}", s.time, s.predicted, if hit { "  HIT" } else { "" }));
+                }
+            });
+        });
+    }
+
+    /// "Which number is it?" for the oldest result the app could not read yet.
+    fn ui_pending(&mut self, ui: &mut egui::Ui) {
             ui.group(|ui| {
                 ui.label(RichText::new(format!("New result on screen — which number is it? I'll remember it next time. ({} waiting)", self.pending.len())).strong().color(GOLD));
                 if self.pending_tex.is_none() {
@@ -705,23 +772,189 @@ impl App {
                     self.drain_recognised();
                 }
             });
-        } else {
-            ui.label(RichText::new("ADD A RESULT BY HAND").small().color(GOLD));
-            if let Some(n) = Self::number_table(ui, &self.guess.clone()) {
-                self.add_spin(n, "manual");
+    }
+
+    fn load_video(&mut self, ctx: &egui::Context) {
+        let path = std::path::PathBuf::from(self.video.path.trim().trim_matches('"'));
+        self.video.info = None;
+        self.video.frame = None;
+        self.video.error = None;
+        let res = video_import::probe(&path).and_then(|(dur, w, h)| {
+            let px = video_import::frame_at(&path, (dur / 2.0).min(10.0), w, h)?;
+            Ok((dur, w, h, px))
+        });
+        match res {
+            Ok((dur, w, h, px)) => {
+                let img = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &px);
+                self.video.frame = Some(ctx.load_texture("video-frame", img, egui::TextureOptions::LINEAR));
+                self.video.info = Some((dur, w, h));
+                self.video.region = video_import::top_middle(w, h);
+                log(&format!("Loaded video {} ({dur:.0}s, {w}x{h})", path.display()));
+            }
+            Err(e) => {
+                log(&format!("ERROR loading video {}: {e}", path.display()));
+                self.video.error = Some(e);
             }
         }
+    }
 
+    fn start_video_scan(&mut self, ctx: &egui::Context) {
+        let Some((dur, _, _)) = self.video.info else { return };
+        let path = std::path::PathBuf::from(self.video.path.trim().trim_matches('"'));
+        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "video".into());
+        if self.watching() {
+            self.set_watching(false);
+        }
+        self.switch_lobby(format!("Video: {}", util::sanitize_name(&name)));
+        self.video.base = Instant::now();
+        self.video.taken = 0;
+        self.quiet_until = None;
+        log(&format!("Extract & train from {} at {}x speed", path.display(), self.video.speed));
+        video_import::scan(path, self.video.region, dur, self.video.job.clone(), ctx.clone());
+    }
+
+    /// Moves newly found video banners into the same queue the live screen uses, with their
+    /// video time converted to real time so the same-round skip works at any playback speed.
+    fn take_video_found(&mut self) {
+        let new: Vec<Seen> = {
+            let j = self.video.job.lock().unwrap();
+            j.found[self.video.taken.min(j.found.len())..]
+                .iter()
+                .map(|f| Seen {
+                    fp: f.fp.clone(),
+                    thumb: f.thumb.clone(),
+                    at: self.video.base + Duration::from_secs_f64(f.at * self.video.speed),
+                    video_t: Some(f.at),
+                })
+                .collect()
+        };
+        if new.is_empty() {
+            return;
+        }
+        self.video.taken += new.len();
+        let waiting = !self.pending.is_empty();
+        self.pending.extend(new);
+        if !waiting {
+            self.drain_recognised();
+        }
+    }
+
+    fn ui_video(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let status = self.video.job.lock().unwrap().status.clone();
+        ui.heading("Import a recorded video");
+        ui.label("The app finds every result banner in the video, asks you once for each number it has not seen, then records all the spins in a lobby named after the video so the predictor trains on them.");
         ui.add_space(6.0);
-        ui.label(RichText::new(format!("RECENT SPINS  ·  top pick hit {}/{} ({:.1}%, luck alone ≈ 2.7%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses))).small().color(GOLD));
-        egui::ScrollArea::horizontal().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                for s in spins.iter().rev().take(40) {
-                    let hit = s.predicted.contains(&s.number);
-                    Self::number_button(ui, s.number, 28.0, hit).on_hover_text(format!("{}  guess {:?}{}", s.time, s.predicted, if hit { "  HIT" } else { "" }));
+
+        if video_import::ffmpeg().is_none() {
+            ui.group(|ui| {
+                ui.label(RichText::new("ffmpeg is needed to read video files.").strong());
+                match video_import::download_url() {
+                    Some(_) => {
+                        if ui.button("Download ffmpeg (about 100 MB, one time)").clicked() {
+                            video_import::download_ffmpeg(self.video.job.clone(), ctx.clone());
+                        }
+                    }
+                    None => {
+                        ui.label("Install it with your package manager, for example: sudo apt install ffmpeg");
+                    }
+                }
+                if let video_import::Status::Downloading(p) = status {
+                    ui.add(egui::ProgressBar::new(p).text("Downloading ffmpeg…"));
                 }
             });
+            if let video_import::Status::Failed(e) = &status {
+                ui.colored_label(Color32::from_rgb(255, 120, 120), e);
+            }
+            return;
+        }
+
+        ui.horizontal(|ui| {
+            ui.label("Video file:");
+            ui.add(egui::TextEdit::singleline(&mut self.video.path).hint_text("paste the path, or drag a video onto this window").desired_width(420.0));
+            if ui.button("Load").clicked() {
+                self.load_video(&ctx);
+            }
         });
+        if let Some(e) = &self.video.error {
+            ui.colored_label(Color32::from_rgb(255, 120, 120), e);
+        }
+        let Some((dur, w, h)) = self.video.info else { return };
+        ui.label(RichText::new(format!("{:02}:{:02}:{:02} long · {w}×{h}", (dur as u64) / 3600, (dur as u64) / 60 % 60, (dur as u64) % 60)).small().monospace());
+
+        let scanning = matches!(status, video_import::Status::Scanning(_));
+        ui.add_space(4.0);
+        ui.label(RichText::new("RESULT AREA").small().color(GOLD));
+        ui.label(RichText::new("The gold box starts at the top middle, where Rob Run shows the result. Drag a new box if the result is somewhere else.").small());
+        if let Some(tex) = &self.video.frame {
+            let scale = (ui.available_width().min(860.0) / w as f32).min(380.0 / h as f32).min(1.0);
+            let resp = ui.add(egui::Image::new(tex).fit_to_exact_size(Vec2::new(w as f32 * scale, h as f32 * scale)).sense(if scanning { egui::Sense::hover() } else { egui::Sense::drag() }));
+            let to_img = |p: egui::Pos2| ((p - resp.rect.min) / scale).to_pos2();
+            if resp.drag_started() {
+                self.video.drag_from = resp.interact_pointer_pos().map(to_img);
+            }
+            if let (Some(a), Some(b)) = (self.video.drag_from, resp.interact_pointer_pos()) {
+                if resp.dragged() {
+                    let r = egui::Rect::from_two_pos(a, to_img(b)).intersect(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(w as f32, h as f32)));
+                    if r.width() >= 8.0 && r.height() >= 8.0 {
+                        self.video.region = Region { x: r.min.x as u32, y: r.min.y as u32, w: r.width() as u32, h: r.height() as u32 };
+                    }
+                }
+            }
+            if resp.drag_stopped() {
+                log(&format!("Video result area set to {:?}", self.video.region));
+            }
+            let r = self.video.region;
+            let sr = egui::Rect::from_min_size(resp.rect.min + Vec2::new(r.x as f32, r.y as f32) * scale, Vec2::new(r.w as f32, r.h as f32) * scale);
+            ui.painter().rect_stroke(sr, 0.0, egui::Stroke::new(2.0, GOLD), egui::StrokeKind::Outside);
+        }
+
+        ui.horizontal(|ui| {
+            ui.label("Video speed:");
+            for (v, l) in [(1.0, "1x"), (1.5, "1.5x"), (2.0, "2x")] {
+                ui.add_enabled_ui(!scanning, |ui| ui.selectable_value(&mut self.video.speed, v, l));
+            }
+            ui.label(RichText::new("(pick 2x if the recording was sped up, so the timings are real)").small());
+        });
+        ui.add_space(4.0);
+        match &status {
+            video_import::Status::Scanning(p) => {
+                ui.horizontal(|ui| {
+                    ui.add(egui::ProgressBar::new(*p).desired_width(400.0).text(format!("Scanning… {:.0}%", p * 100.0)));
+                    if ui.button("Stop").clicked() {
+                        self.video.job.lock().unwrap().cancel = true;
+                    }
+                });
+            }
+            _ => {
+                let btn = egui::Button::new(RichText::new("Extract & train").strong()).fill(EMERALD).min_size(Vec2::new(180.0, 30.0));
+                if ui.add(btn).clicked() {
+                    self.start_video_scan(&ctx);
+                }
+            }
+        }
+        let found = self.video.job.lock().unwrap().found.len();
+        let spins = self.lobby_spins().len();
+        match &status {
+            video_import::Status::Done { banners, secs } => {
+                ui.colored_label(EMERALD, format!("Done: {banners} result banners in {:.0} min of video. {spins} spins recorded in \"{}\".", secs / 60.0, self.settings.lobby));
+            }
+            video_import::Status::Failed(e) => {
+                ui.colored_label(Color32::from_rgb(255, 120, 120), e);
+            }
+            video_import::Status::Scanning(_) => {
+                ui.label(format!("{found} result banners found so far · {spins} spins recorded"));
+            }
+            _ => {}
+        }
+        if !self.pending.is_empty() {
+            ui.add_space(6.0);
+            self.ui_pending(ui);
+        } else if spins >= 3 {
+            ui.add_space(6.0);
+            ui.label(RichText::new("PREDICTION FOR THIS VIDEO'S LOBBY").small().color(GOLD));
+            self.ui_prediction(ui, 48.0);
+        }
     }
 
     fn ui_stats(&mut self, ui: &mut egui::Ui) {
@@ -1090,6 +1323,12 @@ impl eframe::App for App {
         }
         self.check_show_flag(&ctx);
         self.handle_events();
+        self.take_video_found();
+        if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf())) {
+            self.video.path = p.display().to_string();
+            self.tab = Tab::Video;
+            self.load_video(&ctx);
+        }
         self.hotkeys(&ctx);
 
         let upd = self.update.lock().unwrap().clone();
@@ -1100,6 +1339,7 @@ impl eframe::App for App {
                 ui.add_space(16.0);
                 ui.selectable_value(&mut self.tab, Tab::Tracker, "Tracker");
                 ui.selectable_value(&mut self.tab, Tab::Stats, "Stats");
+                ui.selectable_value(&mut self.tab, Tab::Video, "Import video");
                 ui.selectable_value(&mut self.tab, Tab::Settings, "Settings");
             });
             match upd {
@@ -1131,6 +1371,7 @@ impl eframe::App for App {
             egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
                 Tab::Tracker => self.ui_tracker(ui),
                 Tab::Stats => self.ui_stats(ui),
+                Tab::Video => self.ui_video(ui),
                 Tab::Settings => self.ui_settings(ui),
             });
         });
