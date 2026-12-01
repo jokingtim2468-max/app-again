@@ -145,45 +145,62 @@ pub struct Prediction {
     pub signature: Option<String>,
     pub scores: Vec<Score>,
     pub picks: Vec<u8>,
+    /// Chance of each pick (same order as `picks`) on the next spin.
+    pub pick_chances: Vec<f64>,
     pub confidence: Confidence,
 }
 
 pub const LUCK_TOP1: f64 = 1.0 / POCKETS as f64;
 pub const LUCK_TOP5: f64 = 5.0 / POCKETS as f64;
-/// Spins' worth of "luck-level" prior blended into every hit rate, so a couple of early
-/// lucky hits cannot make the confidence meter jump.
-const PRIOR_SPINS: f64 = 5.0;
-
-fn shrunk(hits: usize, tries: usize, luck: f64) -> f64 {
-    (hits as f64 + PRIOR_SPINS * luck) / (tries as f64 + PRIOR_SPINS)
+/// Lower end of the Wilson score interval (one-sided 95%): the lowest hit rate the results
+/// still support. One lucky hit in a few tries stays near zero; a long streak stays high.
+fn wilson_low(hits: usize, tries: usize) -> f64 {
+    if tries == 0 {
+        return 0.0;
+    }
+    let (n, p, z) = (tries as f64, hits as f64 / tries as f64, 1.645f64);
+    let z2 = z * z;
+    ((p + z2 / (2.0 * n) - z * ((p * (1.0 - p) + z2 / (4.0 * n)) / n).sqrt()) / (1.0 + z2 / n)).max(0.0)
 }
 
-/// Top pick followed by up to four backups. Each detector votes for its number with a weight
-/// equal to its own (shrunk) recent hit rate; wheel neighbours of a vote get a smaller share in
-/// case the game tends to land next to it; recent frequency only breaks ties.
+/// Chance of each number on the next spin. A detector adds only how much the lowest hit rate
+/// its results support beats luck, so detectors that are merely lucky add nothing even when they agree;
+/// the rest is spread evenly over all 37 numbers, so the total is always 100%.
+pub fn next_probabilities(h: &[u8]) -> [f64; POCKETS] {
+    let mut edge = [0f64; POCKETS];
+    for kind in Kind::ALL {
+        let Some(n) = predict(kind, h) else { continue };
+        let s = backtest(kind, h);
+        edge[n as usize] += (wilson_low(s.hits, s.tries) - LUCK_TOP1).max(0.0);
+    }
+    let total: f64 = edge.iter().sum();
+    let scale = if total > 0.97 { 0.97 / total } else { 1.0 };
+    let rest = (1.0 - total * scale) / POCKETS as f64;
+    std::array::from_fn(|i| edge[i] * scale + rest)
+}
+
+/// Top pick followed by four backups, by next-spin chance. Ties (common when nothing has been
+/// right yet) go to wheel neighbours of the votes, then to recently seen numbers.
 pub fn ranked(h: &[u8]) -> Vec<u8> {
     if h.len() < 3 {
         return Vec::new();
     }
-    let mut score = [0f64; POCKETS];
+    let probs = next_probabilities(h);
+    let mut near = [0f64; POCKETS];
     for kind in Kind::ALL {
         let Some(n) = predict(kind, h) else { continue };
-        let s = backtest(kind, h);
-        let w = shrunk(s.hits, s.tries, LUCK_TOP1);
-        score[n as usize] += w;
         let i = wheel_index(n) as i32;
         for (d, f) in [(1, 0.35), (2, 0.15)] {
             for side in [-d, d] {
-                score[WHEEL_ORDER[(i + side).rem_euclid(POCKETS as i32) as usize] as usize] += w * f;
+                near[WHEEL_ORDER[(i + side).rem_euclid(POCKETS as i32) as usize] as usize] += f;
             }
         }
     }
-    let recent = &h[h.len().saturating_sub(50)..];
-    for &n in recent {
-        score[n as usize] += 0.001;
+    for &n in &h[h.len().saturating_sub(50)..] {
+        near[n as usize] += 0.001;
     }
     let mut order: Vec<usize> = (0..POCKETS).collect();
-    order.sort_by(|a, b| score[*b].total_cmp(&score[*a]).then(a.cmp(b)));
+    order.sort_by(|a, b| probs[*b].total_cmp(&probs[*a]).then(near[*b].total_cmp(&near[*a])).then(a.cmp(b)));
     order.into_iter().take(5).map(|n| n as u8).collect()
 }
 
@@ -192,13 +209,6 @@ pub struct Confidence {
     pub top1: usize,
     pub top5: usize,
     pub tries: usize,
-}
-
-impl Confidence {
-    /// Estimated chance the top pick is right, never jumping far from luck on little data.
-    pub fn top1_rate(&self) -> f64 {
-        shrunk(self.top1, self.tries, LUCK_TOP1)
-    }
 }
 
 /// Walk forward over the recent spins, ranking each from the spins before it only.
@@ -231,7 +241,10 @@ pub fn run(h: &[u8]) -> Prediction {
     let calibrated = best.as_ref().is_some_and(|s| s.hits >= MIN_HITS && s.rate() >= MIN_RATE);
     let number = best.as_ref().and_then(|s| predict(s.kind, h));
     let signature = best.as_ref().filter(|_| calibrated).and_then(|s| signature(s.kind, h));
-    Prediction { best, number, calibrated, signature, scores, picks: ranked(h), confidence: ranked_backtest(h) }
+    let picks = ranked(h);
+    let probs = next_probabilities(h);
+    let pick_chances = picks.iter().map(|&n| probs[n as usize]).collect();
+    Prediction { best, number, calibrated, signature, scores, picks, pick_chances, confidence: ranked_backtest(h) }
 }
 
 #[cfg(test)]
@@ -308,7 +321,24 @@ mod tests {
         d.dedup();
         assert_eq!(d.len(), 5);
         let c = ranked_backtest(&wheel_walk(17, 12, 20));
-        assert!(c.top1_rate() > 0.6, "{c:?}");
+        assert!(c.top1 as f64 / c.tries as f64 > 0.6, "{c:?}");
+    }
+
+    #[test]
+    fn wilson_lower_bound_ignores_lucky_hits() {
+        assert!(wilson_low(1, 3) < 0.08);
+        assert!(wilson_low(1, 20) < LUCK_TOP1);
+        assert!(wilson_low(11, 11) > 0.75);
+    }
+
+    #[test]
+    fn next_spin_chances_add_up_and_follow_agreement() {
+        let sure = next_probabilities(&wheel_walk(17, 12, 20));
+        assert!((sure.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        let next = wheel_walk(17, 12, 21)[20] as usize;
+        assert!(sure[next] > 0.6, "{}", sure[next]);
+        let early = next_probabilities(&[4, 9, 30]);
+        assert!(early.iter().all(|p| *p < 0.08), "{early:?}");
     }
 
     #[test]
@@ -324,7 +354,9 @@ mod tests {
             .collect();
         for n in [10, 30, 60, 120, 200] {
             let c = ranked_backtest(&h[..n]);
-            assert!(c.top1_rate() < 0.15, "n={n} {c:?}");
+            assert!((c.top1 as f64 / c.tries.max(1) as f64) < 0.15, "n={n} {c:?}");
+            let p = next_probabilities(&h[..n]);
+            assert!(p.iter().cloned().fold(0.0, f64::max) < 0.08, "n={n}");
         }
     }
 

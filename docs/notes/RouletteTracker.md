@@ -52,6 +52,10 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - The predictor uses only the latest 120 spins (`MAX_HISTORY`); 600 spins score in about 6 ms in release.
 - Verified (Xvfb screenshots): random lobby 5% (1/20); rule lobby (wheel +12) 70% after 11/11, with wheel-neighbour backups.
 
+## v1.3.1: per-spin confidence
+- `next_probabilities`: each detector's edge = max(0, wilson_low(hits, tries) - 1/37) at one-sided z = 1.645, added to its voted number; the total edge is capped at 0.97 and the rest spread evenly. `ranked` orders by this chance, then wheel-neighbour share, then recent frequency.
+- Why: adding luck-level detectors as independent chances gave a random lobby 13%; blending with a 5-spin luck prior still gave 11% (1/3 hits). With the Wilson bound: random lobby 5% (backups 3%), wheel +12 lobby 79% after 11/11.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

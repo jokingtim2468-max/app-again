@@ -913,9 +913,9 @@ impl App {
         }
     }
 
-    /// Bar showing the top pick's measured chance of being right, with luck marked on it.
-    fn confidence_meter(ui: &mut egui::Ui, c: &predict::Confidence, width: f32) {
-        let rate = c.top1_rate() as f32;
+    /// Bar showing the top pick's chance on the next spin, with luck marked on it.
+    fn confidence_meter(ui: &mut egui::Ui, chance: f64, width: f32) {
+        let rate = chance as f32;
         let col = if rate >= 0.30 { EMERALD } else if rate >= 2.0 * predict::LUCK_TOP1 as f32 { GOLD } else { Color32::from_rgb(150, 70, 70) };
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 10.0), egui::Sense::hover());
         let p = ui.painter();
@@ -934,21 +934,28 @@ impl App {
             return;
         };
         let c = &self.pred.confidence;
+        let chance = |i: usize| self.pred.pick_chances.get(i).copied().unwrap_or(0.0);
         ui.horizontal(|ui| {
-            Self::number_button(ui, top, size, true);
+            ui.vertical(|ui| {
+                Self::number_button(ui, top, size, true);
+                ui.label(RichText::new(format!("{:.0}%", chance(0) * 100.0)).strong());
+            });
             ui.vertical(|ui| {
                 ui.label(RichText::new("Backups").small().color(Color32::GRAY));
                 ui.horizontal(|ui| {
-                    for &n in &picks[1..] {
-                        Self::number_button(ui, n, 30.0, false);
+                    for (i, &n) in picks.iter().enumerate().skip(1) {
+                        ui.vertical(|ui| {
+                            Self::number_button(ui, n, 30.0, false);
+                            ui.label(RichText::new(format!("{:.0}%", chance(i) * 100.0)).small());
+                        });
                     }
                 });
             });
         });
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Confidence {:.0}%", c.top1_rate() * 100.0)).strong());
-            Self::confidence_meter(ui, c, 160.0);
-            ui.label(RichText::new("white line = luck").small().color(Color32::GRAY));
+            ui.label(RichText::new(format!("This spin: {:.0}% sure", chance(0) * 100.0)).strong());
+            Self::confidence_meter(ui, chance(0), 160.0);
+            ui.label(RichText::new("white line = luck (2.7%)").small().color(Color32::GRAY));
         });
         ui.label(
             RichText::new(format!(
@@ -983,6 +990,7 @@ impl App {
                     ui.label(RichText::new(&self.settings.lobby).small().color(GOLD));
                     match self.pred.picks.first() {
                         Some(&top) => {
+                            let chance = |i: usize| self.pred.pick_chances.get(i).copied().unwrap_or(0.0);
                             Self::number_button(ui, top, 52.0, true);
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 3.0;
@@ -990,9 +998,9 @@ impl App {
                                     Self::number_button(ui, n, 22.0, false);
                                 }
                             });
+                            Self::confidence_meter(ui, chance(0), 170.0);
                             let c = &self.pred.confidence;
-                            Self::confidence_meter(ui, c, 170.0);
-                            ui.label(RichText::new(format!("{:.0}% sure · {}/{} right", c.top1_rate() * 100.0, c.top1, c.tries)).small());
+                            ui.label(RichText::new(format!("this spin {:.0}% sure · {}/{} right", chance(0) * 100.0, c.top1, c.tries)).small());
                         }
                         None => {
                             ui.add_space(14.0);
