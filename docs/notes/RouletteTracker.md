@@ -95,6 +95,10 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - Money counts only `session_spins()` (history from `session_start`, current lobby); a **New session** button resets `session_start`. The lobby all-time total was removed at the user's request.
 - The Tracker's top panels have a fixed height `PANEL_H` = 290 and the prediction panel scrolls inside, so the number grid never moves (twice the growing panel shifted the grid mid-test).
 
+## v1.9.0: recent recordings
+- `video_import::capture_dirs()`: roots `%USERPROFILE%` (or `$HOME`) + Videos / Movies / Desktop, plus `%OneDrive%`, `%OneDriveConsumer%`, `%OneDriveCommercial%` and `~/OneDrive` + Videos; each with `Captures`, `Screen Recordings`, or the root itself. `recent_videos(12)` returns mp4/mkv/mov/webm/avi, newest first. The Import tab lists them (click = load), with Refresh and Open Captures folder buttons.
+- Verified on Xvfb: files in Videos/Captures and Videos/Screen Recordings were both listed newest first; clicking one loaded it (78 s, 1920×1080).
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

@@ -202,6 +202,7 @@ struct VideoUi {
     base: Instant,
     taken: usize,
     error: Option<String>,
+    recent: Option<Vec<video_import::Recording>>,
 }
 
 impl Default for VideoUi {
@@ -217,6 +218,7 @@ impl Default for VideoUi {
             base: Instant::now(),
             taken: 0,
             error: None,
+            recent: None,
         }
     }
 }
@@ -974,6 +976,51 @@ impl App {
             return;
         }
 
+        if self.video.recent.is_none() {
+            self.video.recent = Some(video_import::recent_videos(12));
+        }
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("RECENT RECORDINGS (Captures, Screen Recordings, Videos)").small().color(GOLD));
+            if ui.small_button("Refresh").clicked() {
+                self.video.recent = Some(video_import::recent_videos(12));
+                log("Refreshed recent recordings");
+            }
+            if ui.small_button("Open Captures folder").clicked() {
+                let dirs = video_import::capture_dirs();
+                let d = dirs.iter().find(|d| d.ends_with("Captures")).or(dirs.first()).cloned();
+                match d {
+                    Some(d) => util::open_folder(&d),
+                    None => self.video.error = Some("No Videos or Captures folder found. Paste the video's path below instead.".into()),
+                }
+            }
+        });
+        let mut pick: Option<String> = None;
+        match self.video.recent.as_deref() {
+            Some([]) => {
+                ui.label(RichText::new("No videos found in your Captures, Screen Recordings or Videos folders. Drag the file onto this window or paste its path below.").small());
+            }
+            Some(list) => {
+                egui::Grid::new("recent-videos").num_columns(3).spacing([12.0, 2.0]).striped(true).show(ui, |ui| {
+                    for r in list {
+                        let name = r.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        if ui.link(&name).on_hover_text(r.path.display().to_string()).clicked() {
+                            pick = Some(r.path.display().to_string());
+                        }
+                        ui.label(RichText::new(format!("{:.0} MB", r.bytes as f64 / 1_048_576.0)).small());
+                        let when: chrono::DateTime<chrono::Local> = r.modified.into();
+                        ui.label(RichText::new(when.format("%Y-%m-%d %H:%M").to_string()).small());
+                        ui.end_row();
+                    }
+                });
+            }
+            None => {}
+        }
+        if let Some(p) = pick {
+            log(&format!("Picked recent recording {p}"));
+            self.video.path = p;
+            self.load_video(&ctx);
+        }
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.label("Video file:");
             ui.add(egui::TextEdit::singleline(&mut self.video.path).hint_text("paste the path, or drag a video onto this window").desired_width(420.0));

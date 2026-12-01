@@ -267,6 +267,56 @@ pub fn scan(path: PathBuf, region: util::Region, duration: f64, job: Arc<Mutex<J
     });
 }
 
+/// Folders where screen recordings usually end up: Xbox Game Bar (Videos\\Captures), Snipping Tool
+/// (Videos\\Screen Recordings), plain Videos, and the same under OneDrive; Movies/Desktop elsewhere.
+pub fn capture_dirs() -> Vec<PathBuf> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default();
+    let mut roots = vec![home.join("Videos"), home.join("Movies"), home.join("Desktop")];
+    for od in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        if let Some(p) = std::env::var_os(od) {
+            roots.push(PathBuf::from(p).join("Videos"));
+        }
+    }
+    roots.push(home.join("OneDrive").join("Videos"));
+    let mut dirs = Vec::new();
+    for r in roots {
+        for sub in ["Captures", "Screen Recordings", "Screen recordings", ""] {
+            let d = if sub.is_empty() { r.clone() } else { r.join(sub) };
+            if d.is_dir() && !dirs.contains(&d) {
+                dirs.push(d);
+            }
+        }
+    }
+    dirs
+}
+
+pub struct Recording {
+    pub path: PathBuf,
+    pub bytes: u64,
+    pub modified: std::time::SystemTime,
+}
+
+/// Newest video files in the capture folders, newest first.
+pub fn recent_videos(limit: usize) -> Vec<Recording> {
+    let mut found: Vec<Recording> = Vec::new();
+    for d in capture_dirs() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            let video = p.extension().and_then(|x| x.to_str()).is_some_and(|x| matches!(x.to_ascii_lowercase().as_str(), "mp4" | "mkv" | "mov" | "webm" | "avi"));
+            if !video || found.iter().any(|f| f.path == p) {
+                continue;
+            }
+            if let Ok(m) = e.metadata() {
+                found.push(Recording { path: p, bytes: m.len(), modified: m.modified().unwrap_or(std::time::UNIX_EPOCH) });
+            }
+        }
+    }
+    found.sort_by(|a, b| b.modified.cmp(&a.modified));
+    found.truncate(limit);
+    found
+}
+
 /// The default watch area: the top middle of the frame, where Rob Run shows the result.
 pub fn top_middle(w: u32, h: u32) -> util::Region {
     let side = ((h as f32 * 0.20) as u32).clamp(8, w);
@@ -282,6 +332,31 @@ mod tests {
         let t = "Input #0, mov,mp4\n  Duration: 01:02:03.50, start: 0.000000, bitrate: 900 kb/s\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 30 fps\n";
         assert_eq!(parse_probe(t), Some((3723.5, 1920, 1080)));
         assert_eq!(parse_probe("garbage"), None);
+    }
+
+    #[test]
+    fn finds_recordings_in_capture_folders_newest_first() {
+        let home = std::env::temp_dir().join(format!("rt_caps_{}", std::process::id()));
+        let caps = home.join("Videos").join("Captures");
+        std::fs::create_dir_all(&caps).unwrap();
+        std::fs::write(caps.join("old.mp4"), b"a").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(caps.join("Rob Run 2026-12-01.mp4"), b"bb").unwrap();
+        std::fs::write(caps.join("notes.txt"), b"x").unwrap();
+        let (u, h) = (std::env::var_os("USERPROFILE"), std::env::var_os("HOME"));
+        std::env::remove_var("USERPROFILE");
+        std::env::set_var("HOME", &home);
+        let v = recent_videos(10);
+        match h {
+            Some(h) => std::env::set_var("HOME", h),
+            None => std::env::remove_var("HOME"),
+        }
+        if let Some(u) = u {
+            std::env::set_var("USERPROFILE", u);
+        }
+        let names: Vec<String> = v.iter().map(|r| r.path.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(names, vec!["Rob Run 2026-12-01.mp4", "old.mp4"]);
+        let _ = std::fs::remove_dir_all(home);
     }
 
     #[test]
