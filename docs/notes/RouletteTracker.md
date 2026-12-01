@@ -63,6 +63,14 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - Fingerprint is now `[diamond shape | digit map 24×16 | R,G,B]`. The digit map crops the white pixels (min channel > 170, inside the diamond) to their bounding box and resamples them. `classify` needs shape distance < 0.5, digit distance < `DIGIT_MATCH` 0.05, and a 1.3× margin. Measured on the test video: same banner 0.000; different numbers at least 0.101 (the old shape-only distance was as low as 0.088, which misread 28 → 24).
 - Verified end to end on Xvfb with a 2x recording of a fake Rob Run (diamond at top middle, look-alike black numbers): 10/10 banners found, 0 false; 10/10 spins correct (5 labelled, 5 read automatically). Templates saved before v1.4.0 have the old layout and are simply not matched (numbers get relabelled once).
 
+## v1.5.0: profiles
+- `Profile {name, signature, kind, created}` in `<data>/profiles.json`; saved when `pred.calibrated` with a signature not `same_algorithm` as an existing profile; named Profile A, B, …
+- Active profile: for each profile, the best of `signature_fit` over the last k = 3..=6 spins with hits ≥ 3 and rate ≥ 60%; the highest rate, then most hits, wins. 3 exact fits in a row by luck ≈ (1/37)³ ≈ 1 in 50,000.
+- With an active profile, the top pick = `signature_predict(profile)`, its chance = `max(wilson_low(h, t), 1/37)`; the normal picks become backups, scaled by (1 − chance).
+- `predict::run` checks the latest `RECENT` = 7 spins first and uses them if they lock in; otherwise the last 20. Needed because after a switch the old rule still looks good over 20 spins. (10 was too many: the new rule only reached 50%.)
+- Verified on Xvfb in one lobby: wheel +12 ×10 → Profile A saved at spin 5; number +5 ×10 → Profile B saved; back to wheel +12 → "Profile A detected" on the 3rd spin.
+- Audit: no game results or patterns in the app code; the only constants are `WHEEL_ORDER` (European) and `RED`. Still to check: that Rob Run uses the standard European pocket order.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

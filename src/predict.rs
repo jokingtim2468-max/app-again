@@ -109,6 +109,44 @@ pub fn same_algorithm(a: &str, b: &str) -> bool {
     }
 }
 
+/// Predict the next result from a saved profile's signature alone ("wheel +12", "number +5",
+/// "cycle 2,9,14", "table 1>5,5>9"), so a known profile works from the very next spin.
+pub fn signature_predict(sig: &str, h: &[u8]) -> Option<u8> {
+    let last = *h.last()?;
+    let (kind, arg) = sig.split_once(' ')?;
+    match kind {
+        "wheel" => {
+            let k: i32 = arg.trim_start_matches('+').parse().ok()?;
+            Some(WHEEL_ORDER[(wheel_index(last) as i32 + k).rem_euclid(POCKETS as i32) as usize])
+        }
+        "number" => {
+            let k: i32 = arg.trim_start_matches('+').parse().ok()?;
+            Some((last as i32 + k).rem_euclid(POCKETS as i32) as u8)
+        }
+        "cycle" => {
+            let list: Vec<u8> = arg.split(',').filter_map(|x| x.parse().ok()).collect();
+            let i = list.iter().position(|&x| x == last)?;
+            Some(list[(i + 1) % list.len()])
+        }
+        "table" => arg.split(',').filter_map(|p| p.split_once('>')).find(|(a, _)| a.parse() == Ok(last)).and_then(|(_, b)| b.parse().ok()),
+        _ => None,
+    }
+}
+
+/// How many of the last `k` spins a profile would have predicted (hits, tries).
+pub fn signature_fit(sig: &str, h: &[u8], k: usize) -> (usize, usize) {
+    let (mut hits, mut tries) = (0, 0);
+    for i in h.len().saturating_sub(k).max(1)..h.len() {
+        if let Some(p) = signature_predict(sig, &h[..i]) {
+            tries += 1;
+            if p == h[i] {
+                hits += 1;
+            }
+        }
+    }
+    (hits, tries)
+}
+
 #[derive(Clone, Debug)]
 pub struct Score {
     pub kind: Kind,
@@ -154,7 +192,7 @@ pub const LUCK_TOP1: f64 = 1.0 / POCKETS as f64;
 pub const LUCK_TOP5: f64 = 5.0 / POCKETS as f64;
 /// Lower end of the Wilson score interval (one-sided 95%): the lowest hit rate the results
 /// still support. One lucky hit in a few tries stays near zero; a long streak stays high.
-fn wilson_low(hits: usize, tries: usize) -> f64 {
+pub fn wilson_low(hits: usize, tries: usize) -> f64 {
     if tries == 0 {
         return 0.0;
     }
@@ -233,8 +271,24 @@ pub fn ranked_backtest(h: &[u8]) -> Confidence {
 /// Only the latest spins are used, so a long overnight lobby stays fast to re-score.
 const MAX_HISTORY: usize = 120;
 
+/// Latest spins checked on their own first, so a game that switches to a new algorithm is
+/// picked up within a few spins of the switch.
+const RECENT: usize = 7;
+
 pub fn run(h: &[u8]) -> Prediction {
     let h = &h[h.len().saturating_sub(MAX_HISTORY)..];
+    // The latest spins win when they show a clear pattern of their own: after a switch the
+    // older algorithm can still look good over the long window while being wrong now.
+    if h.len() > RECENT {
+        let recent = run_window(&h[h.len() - RECENT..]);
+        if recent.calibrated {
+            return recent;
+        }
+    }
+    run_window(h)
+}
+
+fn run_window(h: &[u8]) -> Prediction {
     let mut scores: Vec<Score> = Kind::ALL.iter().map(|&k| backtest(k, h)).collect();
     scores.sort_by(|a, b| b.hits.cmp(&a.hits).then(b.rate().total_cmp(&a.rate())));
     let best = scores.first().filter(|s| s.hits > 0).cloned();
@@ -358,6 +412,36 @@ mod tests {
             let p = next_probabilities(&h[..n]);
             assert!(p.iter().cloned().fold(0.0, f64::max) < 0.08, "n={n}");
         }
+    }
+
+    #[test]
+    fn saved_profiles_predict_and_fit() {
+        let h = wheel_walk(17, 12, 8);
+        assert_eq!(signature_predict("wheel +12", &h), Some(wheel_walk(17, 12, 9)[8]));
+        assert_eq!(signature_fit("wheel +12", &h, 6), (6, 6));
+        assert_eq!(signature_fit("wheel +11", &h, 6).0, 0);
+        assert_eq!(signature_predict("number +5", &[3, 8]), Some(13));
+        assert_eq!(signature_predict("number +5", &[35]), Some(3));
+        assert_eq!(signature_predict("cycle 2,9,14", &[9]), Some(14));
+        assert_eq!(signature_predict("cycle 2,9,14", &[14]), Some(2));
+        assert_eq!(signature_predict("table 1>5,5>9", &[5]), Some(9));
+        assert_eq!(signature_predict("table 1>5,5>9", &[7]), None);
+        // a game that switches algorithm: the old profile stops fitting, the new one starts
+        let mut sw = wheel_walk(0, 12, 8);
+        let last = *sw.last().unwrap();
+        sw.extend((1..7).map(|i| ((last as usize + 5 * i) % 37) as u8));
+        assert!(signature_fit("number +5", &sw, 6).0 >= 5);
+        assert_eq!(signature_fit("wheel +12", &sw, 6).0, 0);
+    }
+
+    #[test]
+    fn a_switch_to_a_new_algorithm_is_picked_up_quickly() {
+        let mut h = wheel_walk(17, 12, 12);
+        let last = *h.last().unwrap();
+        h.extend((1..=6).map(|i| ((last as usize + 5 * i) % 37) as u8));
+        let p = run(&h);
+        assert!(p.calibrated);
+        assert_eq!(p.signature.as_deref(), Some("number +5"));
     }
 
     #[test]

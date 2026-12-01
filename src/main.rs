@@ -173,6 +173,20 @@ struct Picker {
     rect: Option<egui::Rect>,
 }
 
+/// A game algorithm the app has seen lock in, saved so it is recognised the moment it returns.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, Default)]
+#[serde(default)]
+struct Profile {
+    name: String,
+    signature: String,
+    kind: String,
+    created: String,
+}
+
+/// Recent spins a profile is checked against, and how many it must get right to be active.
+const PROFILE_WINDOW: usize = 6;
+const PROFILE_MIN_HITS: usize = 3;
+
 /// State of the Import video tab.
 struct VideoUi {
     job: Arc<Mutex<video_import::Job>>,
@@ -218,6 +232,9 @@ struct App {
     pending_tex: Option<egui::TextureHandle>,
     quiet_until: Option<Instant>,
     video: VideoUi,
+    profiles: Vec<Profile>,
+    /// Index into `profiles` with (hits, tries) over the recent spins.
+    active_profile: Option<(usize, usize, usize)>,
     asked: bool,
     last_seen: Option<String>,
     watch: Arc<Mutex<Watch>>,
@@ -267,6 +284,8 @@ impl App {
             pending_tex: None,
             quiet_until: None,
             video: VideoUi::default(),
+            profiles: Vec::new(),
+            active_profile: None,
             asked: false,
             last_seen: None,
             watch,
@@ -313,7 +332,10 @@ impl App {
                 }
             }
             1 => self.history = util::load_json(&Self::history_path()),
-            2 => self.templates = util::load_json(&Self::templates_path()),
+            2 => {
+                self.templates = util::load_json(&Self::templates_path());
+                self.profiles = util::load_json(&util::data_dir().join("profiles.json"));
+            }
             3 => {
                 let n = monitors().len();
                 log(&format!("Screens found: {n}"));
@@ -361,10 +383,67 @@ impl App {
         v
     }
 
+    fn save_profiles(&self) {
+        if let Err(e) = util::save_json(&util::data_dir().join("profiles.json"), &self.profiles) {
+            log(&format!("ERROR could not save profiles: {e}"));
+        }
+    }
+
     fn refresh(&mut self) {
         let nums: Vec<u8> = self.lobby_spins().iter().map(|s| s.number).collect();
         let was = self.pred.calibrated;
         self.pred = predict::run(&nums);
+
+        // Save a newly locked-in algorithm as a profile.
+        if let (true, Some(sig), Some(best)) = (self.pred.calibrated, self.pred.signature.clone(), self.pred.best.clone()) {
+            if !self.profiles.iter().any(|p| predict::same_algorithm(&p.signature, &sig)) {
+                let name = format!("Profile {}", (b'A' + (self.profiles.len() % 26) as u8) as char);
+                log(&format!("New profile saved: {name} = {} ({sig})", best.kind.label()));
+                self.profiles.push(Profile { name, signature: sig, kind: best.kind.label().into(), created: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string() });
+                self.save_profiles();
+            }
+        }
+
+        // Which saved profile fits the latest spins best, if any fits well enough.
+        let prev = self.active_profile.map(|a| a.0);
+        self.active_profile = self
+            .profiles
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                // Best of the last 3..=6 spins, so three exact fits in a row is enough.
+                (PROFILE_MIN_HITS..=PROFILE_WINDOW)
+                    .map(|k| predict::signature_fit(&p.signature, &nums, k))
+                    .filter(|&(h, t)| h >= PROFILE_MIN_HITS && h * 10 >= t * 6)
+                    .max_by_key(|&(h, t)| (h * 100 / t.max(1), h))
+                    .map(|(h, t)| (i, h, t))
+            })
+            .max_by_key(|&(_, h, t)| (h, usize::MAX - t));
+        if self.active_profile.map(|a| a.0) != prev {
+            match self.active_profile {
+                Some((i, h, t)) => log(&format!("{} detected ({h} of the last {t} spins fit)", self.profiles[i].name)),
+                None if prev.is_some() => log("Profile no longer fits the latest spins"),
+                None => {}
+            }
+        }
+
+        // An active profile predicts straight away; the other picks become its backups.
+        if let Some((i, h, t)) = self.active_profile {
+            if let Some(top) = predict::signature_predict(&self.profiles[i].signature, &nums) {
+                let chance = predict::wilson_low(h, t).max(predict::LUCK_TOP1);
+                let mut picks = vec![top];
+                let mut chances = vec![chance];
+                let rest = 1.0 - chance;
+                for (n, c) in self.pred.picks.iter().zip(&self.pred.pick_chances) {
+                    if *n != top && picks.len() < 5 {
+                        picks.push(*n);
+                        chances.push(c * rest);
+                    }
+                }
+                self.pred.picks = picks;
+                self.pred.pick_chances = chances;
+            }
+        }
         self.guess = self.pred.picks.first().map(|&n| vec![n]).unwrap_or_default();
         if self.pred.calibrated && !was {
             let kind = self.pred.best.as_ref().map(|b| b.kind.label()).unwrap_or_default();
@@ -958,6 +1037,31 @@ impl App {
     }
 
     fn ui_stats(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("SAVED PROFILES (game algorithms the app has seen lock in)").small().color(GOLD));
+        if self.profiles.is_empty() {
+            ui.label("None yet. A profile is saved automatically when a pattern locks in.");
+        }
+        let mut remove = None;
+        for (i, p) in self.profiles.iter().enumerate() {
+            ui.horizontal(|ui| {
+                let active = self.active_profile.is_some_and(|a| a.0 == i);
+                ui.label(RichText::new(&p.name).strong().color(if active { EMERALD } else { Color32::WHITE }));
+                ui.label(format!("{} · {} · saved {}", p.kind, p.signature.chars().take(40).collect::<String>(), p.created));
+                if active {
+                    ui.colored_label(EMERALD, "active now");
+                }
+                if ui.small_button("Delete").clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+        if let Some(i) = remove {
+            log(&format!("Deleted {}", self.profiles[i].name));
+            self.profiles.remove(i);
+            self.save_profiles();
+            self.refresh();
+        }
+        ui.add_space(10.0);
         let a = stats::analyze(&self.lobby_spins());
         ui.label(RichText::new(format!("PATTERN DETECTORS · {} (each predicts every recent spin from the spins before it)", self.settings.lobby)).small().color(GOLD));
         egui::Grid::new("detectors").num_columns(2).spacing([24.0, 4.0]).show(ui, |ui| {
@@ -1197,7 +1301,12 @@ impl App {
             ))
             .small(),
         );
+        if let Some((i, h, t)) = self.active_profile {
+            let p = &self.profiles[i];
+            ui.colored_label(EMERALD, RichText::new(format!("{} detected: {} ({h} of the last {t} spins fit)", p.name, p.kind)).strong());
+        }
         match (&self.pred.best, self.pred.calibrated) {
+            (_, _) if self.active_profile.is_some() => {}
             (Some(best), true) => {
                 ui.colored_label(EMERALD, format!("Pattern found: {} ({} of {} right)", best.kind.label(), best.hits, best.tries));
             }
@@ -1220,7 +1329,11 @@ impl App {
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("prediction-box"), builder, |ui, _| {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(PANEL).inner_margin(10.0)).show(ui, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new(&self.settings.lobby).small().color(GOLD));
+                    let head = match self.active_profile {
+                        Some((i, _, _)) => format!("{} detected", self.profiles[i].name),
+                        None => self.settings.lobby.clone(),
+                    };
+                    ui.label(RichText::new(head).small().color(GOLD));
                     match self.pred.picks.first() {
                         Some(&top) => {
                             let chance = |i: usize| self.pred.pick_chances.get(i).copied().unwrap_or(0.0);
