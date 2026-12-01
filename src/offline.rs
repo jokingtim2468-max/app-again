@@ -147,6 +147,66 @@ pub fn train(out: &Path, labels: &str, lobby: &str) -> Result<Report, String> {
     Ok(r)
 }
 
+/// Spin results extracted from one video, stored in the repo under data/spins/.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SpinFile {
+    pub video_id: String,
+    pub title: String,
+    pub channel: String,
+    pub source: String,
+    pub fetched: String,
+    /// Unbroken runs of consecutive spins; a cut, a break or an unreadable number starts a new run.
+    pub runs: Vec<Vec<u8>>,
+    pub raw: String,
+}
+
+/// Parse a markdown spin table (as vidIQ returns it) into runs of consecutive results.
+/// Rows mentioning CUT or BREAK, unreadable numbers, and numbers whose stated colour
+/// contradicts the wheel all end the current run, so a run never bridges a gap.
+pub fn parse_table(md: &str) -> Vec<Vec<u8>> {
+    let rows: Vec<Vec<String>> = md
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with('|'))
+        .map(|l| l.trim_matches('|').split('|').map(|c| c.trim().to_lowercase()).collect())
+        .collect();
+    let Some(header) = rows.first() else { return Vec::new() };
+    let num_col = header.iter().position(|h| h.contains("number")).unwrap_or(2);
+    let col_col = header.iter().position(|h| h.contains("colo"));
+    let (mut runs, mut cur): (Vec<Vec<u8>>, Vec<u8>) = (Vec::new(), Vec::new());
+    let flush = |cur: &mut Vec<u8>, runs: &mut Vec<Vec<u8>>| {
+        if !cur.is_empty() {
+            runs.push(std::mem::take(cur));
+        }
+    };
+    for row in rows.iter().skip(1) {
+        if row.iter().all(|c| c.chars().all(|ch| matches!(ch, '-' | ':' | ' '))) {
+            continue;
+        }
+        if row.iter().any(|c| c.contains("cut") || c.contains("break")) {
+            flush(&mut cur, &mut runs);
+            continue;
+        }
+        let n = row.get(num_col).and_then(|c| c.parse::<u8>().ok()).filter(|n| *n < 37);
+        let colour_ok = |n: u8| {
+            let Some(c) = col_col.and_then(|i| row.get(i)) else { return true };
+            let want = match crate::stats::color(n) {
+                crate::stats::Color::Red => "red",
+                crate::stats::Color::Black => "black",
+                crate::stats::Color::Green => "green",
+            };
+            !["red", "black", "green"].iter().any(|w| c.contains(w)) || c.contains(want)
+        };
+        match n {
+            Some(n) if colour_ok(n) => cur.push(n),
+            _ => flush(&mut cur, &mut runs),
+        }
+    }
+    flush(&mut cur, &mut runs);
+    runs
+}
+
 /// Handles the command-line modes. Returns true when one ran (the GUI should not start).
 pub fn run_cli() -> bool {
     let a: Vec<String> = std::env::args().collect();
@@ -178,6 +238,56 @@ pub fn run_cli() -> bool {
             }
             true
         }
+        Some("--import-table") => {
+            match (a.get(2), a.get(3), a.get(4)) {
+                (Some(table), Some(id), Some(out)) => match std::fs::read_to_string(table) {
+                    Ok(raw) => {
+                        let runs = parse_table(&raw);
+                        let f = SpinFile {
+                            video_id: id.clone(),
+                            title: a.get(5).cloned().unwrap_or_default(),
+                            channel: a.get(6).cloned().unwrap_or_default(),
+                            source: "vidiq_video_watch".into(),
+                            fetched: chrono::Utc::now().format("%Y-%m-%d").to_string(),
+                            runs,
+                            raw,
+                        };
+                        let total: usize = f.runs.iter().map(Vec::len).sum();
+                        match util::save_json(Path::new(out), &f) {
+                            Ok(()) => println!("{id}: {total} spins in {} unbroken runs -> {out}", f.runs.len()),
+                            Err(e) => eprintln!("ERROR {e}"),
+                        }
+                    }
+                    Err(e) => eprintln!("ERROR {table}: {e}"),
+                },
+                _ => eprintln!("usage: --import-table <table.md> <video_id> <out.json> [title] [channel]"),
+            }
+            true
+        }
+        Some("--detect-dir") => {
+            let dir = PathBuf::from(a.get(2).map_or("data/spins", String::as_str));
+            let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|r| r.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect()).unwrap_or_default();
+            files.sort();
+            let (mut spins, mut tested, mut found) = (0, 0, 0);
+            for p in files {
+                let f: SpinFile = util::load_json(&p);
+                for (i, run) in f.runs.iter().enumerate() {
+                    spins += run.len();
+                    if run.len() < 6 {
+                        continue;
+                    }
+                    tested += 1;
+                    let r = predict::run(run);
+                    let best = r.best.as_ref().map_or("none".to_string(), |b| format!("{} {}/{}", b.kind.label(), b.hits, b.tries));
+                    if r.calibrated {
+                        found += 1;
+                    }
+                    println!("{} run {} ({} spins): {}{}", f.video_id, i + 1, run.len(), best, if r.calibrated { format!("  CALIBRATED {:?}", r.signature) } else { String::new() });
+                }
+            }
+            println!("Total: {spins} spins, {tested} runs of 6+ tested, {found} with a pattern");
+            true
+        }
         Some("--detect") => {
             let nums: Vec<u8> = a.get(2).map_or(vec![], |s| s.split(',').filter_map(|x| x.trim().parse().ok()).filter(|n| *n < 37).collect());
             let p = predict::run(&nums);
@@ -195,6 +305,15 @@ pub fn run_cli() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn table_splits_runs_at_cuts_unknowns_and_wrong_colours() {
+        let md = "| # | Timestamp | Number | Colour | Confidence |\n|---|---|---|---|---|\n\
+| 1 | 00:09 | 24 | Black | High |\n| 2 | 00:33 | 22 | Black | High |\n| CUT | | | | |\n\
+| 3 | 01:00 | 11 | Black | High |\n| 4 | 01:20 | ? | Red | Low |\n| 5 | 01:40 | 30 | Red | High |\n\
+| 6 | 02:00 | 5 | Black | High |\n| 7 | 02:20 | 0 | Green | High |";
+        assert_eq!(parse_table(md), vec![vec![24, 22], vec![11], vec![30], vec![0]]);
+    }
 
     #[test]
     fn train_rejects_label_count_mismatch() {

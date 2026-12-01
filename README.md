@@ -44,6 +44,17 @@ Every detector is tested honestly: it predicts each of the last 20 spins using o
 - The Stats tab shows every detector's score for the current lobby.
 - The app never moves the mouse or presses keys. It only reads the watch area.
 
+## Collecting results from videos
+
+`data/spins/` holds roulette results pulled from Rob Run videos, one JSON file per video, split into unbroken runs of consecutive spins.
+
+- In Claude Code, run `/pull-roulette-videos <search phrase or YouTube links> [max videos]`. Claude searches YouTube with vidIQ, has vidIQ watch each video and list every spin (25 vidIQ credits per video), saves the results into `data/spins/`, tests them and commits. Only the results are stored, never the videos.
+- `roulette-tracker --import-table <table.md> <video_id> <out.json> [title] [channel]` turns a spin table into a data file. Cuts, unreadable numbers and colour mismatches start a new run.
+- `roulette-tracker --detect-dir data/spins` runs the pattern detectors on every run of 6 or more spins.
+- `roulette-tracker --detect 24,22,11,30` tests one list of numbers.
+
+The numbers are read by an AI from the video and can contain misreads. Trust a pattern only once it holds on a second, separate video.
+
 ## Files
 
 | | Windows | macOS | Linux |

@@ -37,6 +37,13 @@ Context: an in-game roulette (no real money), so the outcome comes from game cod
 - Verified on Xvfb: Lobby A (wheel +12) calibrated after 5 spins, then 2/2 exact. Lobby B said "Same algorithm detected as Lobby A", 2/2. Lobby C (number +5) said "New algorithm", 3/3.
 - The app never moves the mouse or sends input; xdotool was only the test harness.
 
+## Video results pipeline (vidIQ)
+YouTube downloads fail from the cloud session (age gate, then "confirm you're not a bot"), so spins are read with vidIQ `vidiq_video_watch` (25 credits each) instead of from frames.
+- `/pull-roulette-videos` (`.claude/commands/pull-roulette-videos.md`): search → watch → `--import-table` → `--detect-dir` → commit.
+- `data/spins/<video_id>.json` (`SpinFile`): `video_id`, `title`, `channel`, `source`, `fetched`, `runs` (unbroken runs), `raw` (vidIQ's table).
+- `parse_table` ends a run at CUT/BREAK rows, `?` numbers, and numbers whose stated colour contradicts the wheel.
+- So far: 23 spins from 3 edited videos, with no pattern in runs of 6 or more. The videos are cut, so this is not conclusive. vidIQ says the result shows as a diamond marker and rounds take about 10-15 s.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.
