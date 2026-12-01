@@ -190,6 +190,9 @@ pub fn running_net(history: &[Spin]) -> Vec<i64> {
     }).collect()
 }
 
+/// Rob Run's casino chips.
+pub const CHIPS: [f64; 5] = [1_000.0, 5_000.0, 25_000.0, 50_000.0, 100_000.0];
+
 /// "$1,250,000" / "-$40,000".
 pub fn money(v: f64) -> String {
     let neg = v < 0.0;

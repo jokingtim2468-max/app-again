@@ -101,7 +101,7 @@ impl Default for Settings {
             hotkey_undo: "F9".into(),
             practice_each_side: 2,
             practice_backup: true,
-            chip_value: 10_000.0,
+            chip_value: 1_000.0,
             start_balance: 0.0,
             pinned_config: None,
         }

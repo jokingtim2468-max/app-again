@@ -71,6 +71,9 @@ const CHECK_EVERY: Duration = Duration::from_millis(150);
 
 /// After a result is recorded, screens seen within this time (winners list, board clearing)
 /// belong to the same round and are skipped. Rob Run rounds take about 10-15 s.
+/// Height of the two top panels on the Tracker tab, fixed so the number grid stays put.
+const PANEL_H: f32 = 290.0;
+
 const ROUND_QUIET: Duration = Duration::from_secs(6);
 
 struct Seen {
@@ -324,6 +327,10 @@ impl App {
             0 => {
                 util::macos_first_run_shortcut();
                 self.settings = Settings::load();
+                if !stats::CHIPS.contains(&self.settings.chip_value) {
+                    let v = self.settings.chip_value;
+                    self.settings.chip_value = stats::CHIPS.into_iter().min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs())).unwrap_or(1_000.0);
+                }
                 if let Some(name) = self.settings.pinned_config.clone() {
                     let p = util::configs_dir().join(format!("{name}.json"));
                     if p.exists() {
@@ -777,7 +784,8 @@ impl App {
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
             ui.group(|ui| {
-                ui.set_min_height(270.0);
+                ui.set_min_height(PANEL_H);
+                ui.set_max_height(PANEL_H);
                 ui.label(RichText::new("WATCH AREA").small().color(GOLD));
                 let preview = self.watch.lock().unwrap().preview.take();
                 if let Some((w, h, px)) = preview {
@@ -801,15 +809,19 @@ impl App {
             });
             let ui = &mut cols[1];
             ui.group(|ui| {
-                ui.set_min_height(270.0);
-                ui.label(RichText::new("PREDICTION").small().color(GOLD));
-                self.ui_prediction(ui, 56.0);
-                ui.separator();
-                self.ui_practice(ui, &spins);
-                let msg = self.algorithm_message();
-                if !msg.is_empty() {
-                    ui.colored_label(if msg.starts_with("Same") { EMERALD } else { GOLD }, RichText::new(msg).strong());
-                }
+                // Fixed height with its own scroll bar, so the number grid below never moves.
+                ui.set_min_height(PANEL_H);
+                ui.set_max_height(PANEL_H);
+                egui::ScrollArea::vertical().id_salt("prediction").max_height(PANEL_H).auto_shrink([false, false]).show(ui, |ui| {
+                    ui.label(RichText::new("PREDICTION").small().color(GOLD));
+                    self.ui_prediction(ui, 56.0);
+                    ui.separator();
+                    self.ui_practice(ui);
+                    let msg = self.algorithm_message();
+                    if !msg.is_empty() {
+                        ui.colored_label(if msg.starts_with("Same") { EMERALD } else { GOLD }, RichText::new(msg).strong());
+                    }
+                });
             });
         });
 
@@ -1077,12 +1089,12 @@ impl App {
         }
         ui.add_space(10.0);
         let spins = self.lobby_spins();
-        let run = stats::running_net(&spins);
+        let run = stats::running_net(&self.session_spins());
         if run.len() >= 2 {
             let v = self.settings.chip_value;
             let (lo, hi) = (*run.iter().min().unwrap().min(&0), *run.iter().max().unwrap().max(&0));
             ui.label(RichText::new(format!(
-                "PRACTICE MONEY OVER {} SPINS · now {} · best {} · worst {}",
+                "THIS SESSION'S PRACTICE MONEY ({} spins) · now {} · best {} · worst {}",
                 run.len(),
                 stats::money(*run.last().unwrap() as f64 * v),
                 stats::money(hi as f64 * v),
@@ -1216,8 +1228,10 @@ impl App {
         ui.add(egui::Slider::new(&mut self.settings.practice_each_side, 0..=4).text("wheel neighbours on each side of the top pick"));
         ui.checkbox(&mut self.settings.practice_backup, "Also cover the most likely backup number");
         ui.horizontal(|ui| {
-            ui.label("One chip is worth");
-            ui.add(egui::DragValue::new(&mut self.settings.chip_value).range(1.0..=1e9).speed(1000.0).prefix("$"));
+            ui.label("Chip per bet");
+            for c in stats::CHIPS {
+                ui.selectable_value(&mut self.settings.chip_value, c, stats::money(c).replace(",000", "k"));
+            }
             ui.label("· starting balance");
             ui.add(egui::DragValue::new(&mut self.settings.start_balance).range(0.0..=1e12).speed(10000.0).prefix("$"));
         });
@@ -1386,28 +1400,40 @@ impl App {
         });
     }
 
-    /// Practice money: chips converted to Rob Run dollars, this session and for the lobby.
-    fn ui_money(&self, ui: &mut egui::Ui, spins: &[Spin]) {
-        let all: i64 = spins.iter().map(stats::spin_net).sum();
-        let session: i64 = self.history[self.session_start.min(self.history.len())..]
-            .iter()
-            .filter(|s| s.lobby == self.settings.lobby)
-            .map(stats::spin_net)
-            .sum();
-        let v = self.settings.chip_value;
-        let col = |x: i64| if x >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("MONEY (practice)").small().color(GOLD));
-            ui.colored_label(col(session), RichText::new(format!("this session {}", stats::money(session as f64 * v))).strong());
-            ui.colored_label(col(all), format!("· lobby total {}", stats::money(all as f64 * v)));
-            if self.settings.start_balance > 0.0 {
-                ui.label(format!("· balance {}", stats::money(self.settings.start_balance + all as f64 * v)));
-            }
-        });
+    /// This session's spins in the current lobby (since the app opened or "New session").
+    fn session_spins(&self) -> Vec<Spin> {
+        self.history[self.session_start.min(self.history.len())..].iter().filter(|s| s.lobby == self.settings.lobby).cloned().collect()
     }
 
-    fn ui_practice(&self, ui: &mut egui::Ui, spins: &[Spin]) {
-        self.ui_money(ui, spins);
+    fn session_net(&self) -> f64 {
+        self.session_spins().iter().map(stats::spin_net).sum::<i64>() as f64 * self.settings.chip_value
+    }
+
+    /// Practice money for this session only, in Rob Run dollars.
+    fn ui_money(&self, ui: &mut egui::Ui) -> bool {
+        let net = self.session_net();
+        let n = self.session_spins().len();
+        let mut new_session = false;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("THIS SESSION (practice)").small().color(GOLD));
+            let col = if net >= 0.0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+            ui.colored_label(col, RichText::new(stats::money(net)).strong());
+            ui.label(RichText::new(format!("· {n} spins · {} chips", stats::money(self.settings.chip_value))).small());
+            if self.settings.start_balance > 0.0 {
+                ui.label(format!("· balance {}", stats::money(self.settings.start_balance + net)));
+            }
+            if ui.small_button("New session").clicked() {
+                new_session = true;
+            }
+        });
+        new_session
+    }
+
+    fn ui_practice(&mut self, ui: &mut egui::Ui) {
+        if self.ui_money(ui) {
+            self.session_start = self.history.len();
+            log("Started a new session");
+        }
         self.ui_outside(ui);
         ui.label(RichText::new("PRACTICE BET (nothing is placed)").small().color(GOLD));
         let bet = stats::practice_bet(&self.pred.picks, self.settings.practice_each_side, self.settings.practice_backup);
@@ -1425,6 +1451,7 @@ impl App {
             let (o, c) = stats::best_outside(&self.pred.probs);
             ui.label(format!("Outside bet: {} ({:.0}% vs {:.0}% fair, pays {} to 1)", o.label(), c * 100.0, o.fair_chance() * 100.0, o.returns() - 1));
         }
+        let spins = &self.session_spins();
         let op = stats::outside_summary(spins);
         if op.spins > 0 {
             let col = if op.net() >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
@@ -1479,9 +1506,9 @@ impl App {
                             Self::confidence_meter(ui, chance(0), 170.0);
                             let c = &self.pred.confidence;
                             ui.label(RichText::new(format!("this spin {:.0}% sure · {}/{} right", chance(0) * 100.0, c.top1, c.tries)).small());
-                            let net: i64 = self.lobby_spins().iter().map(stats::spin_net).sum();
-                            let col = if net >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
-                            ui.colored_label(col, RichText::new(format!("practice {}", stats::money(net as f64 * self.settings.chip_value))).small().strong());
+                            let net = self.session_net();
+                            let col = if net >= 0.0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+                            ui.colored_label(col, RichText::new(format!("session {}", stats::money(net))).small().strong());
                         }
                         None => {
                             ui.add_space(14.0);

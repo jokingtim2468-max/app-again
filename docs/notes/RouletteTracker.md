@@ -90,6 +90,11 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - `--session`: `TELL_AT` = 0.135; once reached, picks count as "told" for the rest of the session.
 - `predict::MIN_TRIES` = 5: without it, one lucky hit out of one try (Wilson lower bound ≈ 27%) made the playlist wheel "confident" at spin 4.
 
+## v1.8.1: Rob Run chips, session-only money
+- `stats::CHIPS` = 1k / 5k / 25k / 50k / 100k; `chip_value` is chosen from these (default 1k); older values snap to the nearest chip on load.
+- Money counts only `session_spins()` (history from `session_start`, current lobby); a **New session** button resets `session_start`. The lobby all-time total was removed at the user's request.
+- The Tracker's top panels have a fixed height `PANEL_H` = 290 and the prediction panel scrolls inside, so the number grid never moves (twice the growing panel shifted the grid mid-test).
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.
