@@ -45,6 +45,13 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - 2026-12-01: added zJUEme5dvG8 (23 spins, 2 runs) and X48Ccs35fg0 (3.5 h stream, 74 spins about 57 s apart, uncut; split 55 + 19 at a misread "4 red"). Total 120 spins. No detector calibrated; best was 2/17 (luck level). On the stream: wheel-step chi-square 34.9 and number chi-square 41.0 (a fair wheel expects about 36; bias would show above 58.6), and 2 back-to-back repeats against 1.9 expected. Results-based prediction finds nothing; in-spin (ball/wheel speed) prediction is untested because it needs video frames, not result lists.
 - So far: 23 spins from 3 edited videos, with no pattern in runs of 6 or more. The videos are cut, so this is not conclusive. vidIQ says the result shows as a diamond marker and rounds take about 10-15 s.
 
+## v1.3.0: top pick, backups, confidence meter
+- The app only reads the screen. Reading game memory or network data (how some "predictors" work) is cheating and out of scope.
+- `predict::ranked`: each detector votes for its next number with weight = shrunk hit rate `(hits + 5·luck) / (tries + 5)`; wheel neighbours ±1 get 0.35×, ±2 get 0.15×; recent frequency adds 0.001 per hit as a tie-break. Returns 5 distinct numbers.
+- `ranked_backtest`: walk-forward over the last 20 spins; `top1_rate` is shrunk with the same 5-spin luck prior. The meter is red below 2× luck, amber up to 30%, green above.
+- The predictor uses only the latest 120 spins (`MAX_HISTORY`); 600 spins score in about 6 ms in release.
+- Verified (Xvfb screenshots): random lobby 5% (1/20); rule lobby (wheel +12) 70% after 11/11, with wheel-neighbour backups.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

@@ -144,16 +144,94 @@ pub struct Prediction {
     pub calibrated: bool,
     pub signature: Option<String>,
     pub scores: Vec<Score>,
+    pub picks: Vec<u8>,
+    pub confidence: Confidence,
 }
 
+pub const LUCK_TOP1: f64 = 1.0 / POCKETS as f64;
+pub const LUCK_TOP5: f64 = 5.0 / POCKETS as f64;
+/// Spins' worth of "luck-level" prior blended into every hit rate, so a couple of early
+/// lucky hits cannot make the confidence meter jump.
+const PRIOR_SPINS: f64 = 5.0;
+
+fn shrunk(hits: usize, tries: usize, luck: f64) -> f64 {
+    (hits as f64 + PRIOR_SPINS * luck) / (tries as f64 + PRIOR_SPINS)
+}
+
+/// Top pick followed by up to four backups. Each detector votes for its number with a weight
+/// equal to its own (shrunk) recent hit rate; wheel neighbours of a vote get a smaller share in
+/// case the game tends to land next to it; recent frequency only breaks ties.
+pub fn ranked(h: &[u8]) -> Vec<u8> {
+    if h.len() < 3 {
+        return Vec::new();
+    }
+    let mut score = [0f64; POCKETS];
+    for kind in Kind::ALL {
+        let Some(n) = predict(kind, h) else { continue };
+        let s = backtest(kind, h);
+        let w = shrunk(s.hits, s.tries, LUCK_TOP1);
+        score[n as usize] += w;
+        let i = wheel_index(n) as i32;
+        for (d, f) in [(1, 0.35), (2, 0.15)] {
+            for side in [-d, d] {
+                score[WHEEL_ORDER[(i + side).rem_euclid(POCKETS as i32) as usize] as usize] += w * f;
+            }
+        }
+    }
+    let recent = &h[h.len().saturating_sub(50)..];
+    for &n in recent {
+        score[n as usize] += 0.001;
+    }
+    let mut order: Vec<usize> = (0..POCKETS).collect();
+    order.sort_by(|a, b| score[*b].total_cmp(&score[*a]).then(a.cmp(b)));
+    order.into_iter().take(5).map(|n| n as u8).collect()
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Confidence {
+    pub top1: usize,
+    pub top5: usize,
+    pub tries: usize,
+}
+
+impl Confidence {
+    /// Estimated chance the top pick is right, never jumping far from luck on little data.
+    pub fn top1_rate(&self) -> f64 {
+        shrunk(self.top1, self.tries, LUCK_TOP1)
+    }
+}
+
+/// Walk forward over the recent spins, ranking each from the spins before it only.
+pub fn ranked_backtest(h: &[u8]) -> Confidence {
+    let mut c = Confidence::default();
+    for i in h.len().saturating_sub(WINDOW).max(3)..h.len() {
+        let r = ranked(&h[..i]);
+        if r.is_empty() {
+            continue;
+        }
+        c.tries += 1;
+        if r[0] == h[i] {
+            c.top1 += 1;
+        }
+        if r.contains(&h[i]) {
+            c.top5 += 1;
+        }
+    }
+    c
+}
+
+/// Only the latest spins are used, so a long overnight lobby stays fast to re-score.
+const MAX_HISTORY: usize = 120;
+
 pub fn run(h: &[u8]) -> Prediction {
+    let h = &h[h.len().saturating_sub(MAX_HISTORY)..];
     let mut scores: Vec<Score> = Kind::ALL.iter().map(|&k| backtest(k, h)).collect();
     scores.sort_by(|a, b| b.hits.cmp(&a.hits).then(b.rate().total_cmp(&a.rate())));
     let best = scores.first().filter(|s| s.hits > 0).cloned();
     let calibrated = best.as_ref().is_some_and(|s| s.hits >= MIN_HITS && s.rate() >= MIN_RATE);
     let number = best.as_ref().and_then(|s| predict(s.kind, h));
     let signature = best.as_ref().filter(|_| calibrated).and_then(|s| signature(s.kind, h));
-    Prediction { best, number, calibrated, signature, scores }
+    Prediction { best, number, calibrated, signature, scores, picks: ranked(h), confidence: ranked_backtest(h) }
 }
 
 #[cfg(test)]
@@ -217,6 +295,37 @@ mod tests {
         assert!(!same_algorithm("table 1>5", "table 2>6"));
         assert!(same_algorithm("wheel +7", "wheel +7"));
         assert!(!same_algorithm("wheel +7", "number +7"));
+    }
+
+    #[test]
+    fn ranked_puts_the_real_next_number_first_and_gives_five_distinct() {
+        let h = wheel_walk(17, 12, 8);
+        let r = ranked(&h);
+        assert_eq!(r.len(), 5);
+        assert_eq!(r[0], wheel_walk(17, 12, 9)[8]);
+        let mut d = r.clone();
+        d.sort();
+        d.dedup();
+        assert_eq!(d.len(), 5);
+        let c = ranked_backtest(&wheel_walk(17, 12, 20));
+        assert!(c.top1_rate() > 0.6, "{c:?}");
+    }
+
+    #[test]
+    fn random_results_keep_confidence_near_luck() {
+        let mut x: u64 = 0x9E3779B97F4A7C15;
+        let h: Vec<u8> = (0..200)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                (x % 37) as u8
+            })
+            .collect();
+        for n in [10, 30, 60, 120, 200] {
+            let c = ranked_backtest(&h[..n]);
+            assert!(c.top1_rate() < 0.15, "n={n} {c:?}");
+        }
     }
 
     #[test]

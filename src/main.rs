@@ -328,10 +328,7 @@ impl App {
         let nums: Vec<u8> = self.lobby_spins().iter().map(|s| s.number).collect();
         let was = self.pred.calibrated;
         self.pred = predict::run(&nums);
-        self.guess = match (self.pred.calibrated, self.pred.number) {
-            (true, Some(n)) => vec![n],
-            _ => Vec::new(),
-        };
+        self.guess = self.pred.picks.first().map(|&n| vec![n]).unwrap_or_default();
         if self.pred.calibrated && !was {
             let kind = self.pred.best.as_ref().map(|b| b.kind.label()).unwrap_or_default();
             log(&format!("Calibrated on {}: {kind} ({:?})", self.settings.lobby, self.pred.signature));
@@ -716,7 +713,7 @@ impl App {
         }
 
         ui.add_space(6.0);
-        ui.label(RichText::new(format!("RECENT SPINS  ·  predictions hit {}/{} ({:.1}%, luck alone ≈ 2.7%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses))).small().color(GOLD));
+        ui.label(RichText::new(format!("RECENT SPINS  ·  top pick hit {}/{} ({:.1}%, luck alone ≈ 2.7%)", a.guess_hits, a.guesses, pct(a.guess_hits, a.guesses))).small().color(GOLD));
         egui::ScrollArea::horizontal().show(ui, |ui| {
             ui.horizontal(|ui| {
                 for s in spins.iter().rev().take(40) {
@@ -916,26 +913,56 @@ impl App {
         }
     }
 
+    /// Bar showing the top pick's measured chance of being right, with luck marked on it.
+    fn confidence_meter(ui: &mut egui::Ui, c: &predict::Confidence, width: f32) {
+        let rate = c.top1_rate() as f32;
+        let col = if rate >= 0.30 { EMERALD } else if rate >= 2.0 * predict::LUCK_TOP1 as f32 { GOLD } else { Color32::from_rgb(150, 70, 70) };
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 10.0), egui::Sense::hover());
+        let p = ui.painter();
+        p.rect_filled(rect, 3.0, Color32::from_gray(45));
+        p.rect_filled(egui::Rect::from_min_size(rect.min, Vec2::new(rect.width() * rate.clamp(0.0, 1.0), rect.height())), 3.0, col);
+        let x = rect.left() + rect.width() * predict::LUCK_TOP1 as f32;
+        p.vline(x, rect.y_range(), egui::Stroke::new(1.5, Color32::WHITE));
+    }
+
     fn ui_prediction(&self, ui: &mut egui::Ui, size: f32) {
         let n_spins = self.history.iter().filter(|s| s.lobby == self.settings.lobby).count();
-        match (self.pred.calibrated, self.pred.number, &self.pred.best) {
-            (true, Some(n), Some(best)) => {
+        let picks = &self.pred.picks;
+        let Some(&top) = picks.first() else {
+            ui.label(RichText::new(format!("Collecting… {n_spins} of 3 spins")).strong().color(Color32::LIGHT_GRAY));
+            ui.label("Guesses start after 3 spins.");
+            return;
+        };
+        let c = &self.pred.confidence;
+        ui.horizontal(|ui| {
+            Self::number_button(ui, top, size, true);
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Backups").small().color(Color32::GRAY));
                 ui.horizontal(|ui| {
-                    Self::number_button(ui, n, size, true);
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(best.kind.label()).strong());
-                        ui.label(format!("Right {} of the last {} predictions ({:.0}%)", best.hits, best.tries, best.rate() * 100.0));
-                    });
+                    for &n in &picks[1..] {
+                        Self::number_button(ui, n, 30.0, false);
+                    }
                 });
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("Confidence {:.0}%", c.top1_rate() * 100.0)).strong());
+            Self::confidence_meter(ui, c, 160.0);
+            ui.label(RichText::new("white line = luck").small().color(Color32::GRAY));
+        });
+        ui.label(
+            RichText::new(format!(
+                "Top pick right {} of {} (luck {:.1}%) · in top 5: {} of {} (luck {:.1}%)",
+                c.top1, c.tries, predict::LUCK_TOP1 * 100.0, c.top5, c.tries, predict::LUCK_TOP5 * 100.0
+            ))
+            .small(),
+        );
+        match (&self.pred.best, self.pred.calibrated) {
+            (Some(best), true) => {
+                ui.colored_label(EMERALD, format!("Pattern found: {} ({} of {} right)", best.kind.label(), best.hits, best.tries));
             }
             _ => {
-                let best = self.pred.best.as_ref().map_or(0, |b| b.hits);
-                ui.label(RichText::new(format!("Calibrating… {n_spins} spins")).strong().color(Color32::LIGHT_GRAY));
-                ui.label(format!(
-                    "No pattern locked in yet. Needs {} correct test predictions at {:.0}%+ (best so far: {best}). If this never locks in, the game uses a real random number generator.",
-                    predict::MIN_HITS,
-                    predict::MIN_RATE * 100.0
-                ));
+                ui.label(RichText::new("No pattern found yet: these are best guesses, so expect them to be right only sometimes.").small().color(Color32::GRAY));
             }
         }
     }
@@ -946,7 +973,7 @@ impl App {
         }
         let builder = egui::ViewportBuilder::default()
             .with_title("Prediction")
-            .with_inner_size([210.0, 150.0])
+            .with_inner_size([210.0, 190.0])
             .with_always_on_top()
             .with_resizable(false);
         let mut close = false;
@@ -954,15 +981,23 @@ impl App {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(PANEL).inner_margin(10.0)).show(ui, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.label(RichText::new(&self.settings.lobby).small().color(GOLD));
-                    match (self.pred.calibrated, self.pred.number, &self.pred.best) {
-                        (true, Some(n), Some(best)) => {
-                            Self::number_button(ui, n, 64.0, true);
-                            ui.label(RichText::new(format!("{}/{} right", best.hits, best.tries)).small());
+                    match self.pred.picks.first() {
+                        Some(&top) => {
+                            Self::number_button(ui, top, 52.0, true);
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 3.0;
+                                for &n in &self.pred.picks[1..] {
+                                    Self::number_button(ui, n, 22.0, false);
+                                }
+                            });
+                            let c = &self.pred.confidence;
+                            Self::confidence_meter(ui, c, 170.0);
+                            ui.label(RichText::new(format!("{:.0}% sure · {}/{} right", c.top1_rate() * 100.0, c.top1, c.tries)).small());
                         }
-                        _ => {
+                        None => {
                             ui.add_space(14.0);
-                            ui.label(RichText::new("Calibrating…").size(20.0).color(Color32::LIGHT_GRAY));
-                            ui.label(RichText::new(format!("{} spins", self.history.iter().filter(|s| s.lobby == self.settings.lobby).count())).small());
+                            ui.label(RichText::new("Collecting…").size(20.0).color(Color32::LIGHT_GRAY));
+                            ui.label(RichText::new(format!("{} of 3 spins", self.history.iter().filter(|s| s.lobby == self.settings.lobby).count())).small());
                         }
                     }
                 });
