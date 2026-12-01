@@ -283,6 +283,67 @@ pub fn simulate(engine: &str, n: usize, seed: u64) -> SimResult {
     SimResult { engine: engine.into(), spins: n, practice: crate::stats::practice_summary(&spins), outside: crate::stats::outside_summary(&spins), top1, top5, calibrated_spins }
 }
 
+/// Chance on the top pick from which the bot "tells you" (5× luck).
+pub const TELL_AT: f64 = 0.135;
+
+/// One short session, spin by spin, as the app would show it.
+pub fn session(engine: &str, n: usize, seed: u64) -> String {
+    let mut rng = Rng(seed.max(1));
+    let mut partner = [0u8; 37];
+    for (i, p) in partner.iter_mut().enumerate() {
+        *p = ((i * 17 + 5) % 37) as u8;
+    }
+    let playlist: Vec<u8> = (0..20).map(|_| rng.below(37) as u8).collect();
+    let mut out = format!("Session on the {engine} wheel ({n} spins). Practice: 6 chips on numbers + 1 outside chip per spin.\n");
+    out += "spin  result  top pick  chance  outside bet     numbers  outside   net\n";
+    let (mut h, mut net, mut told_at) = (Vec::<u8>::new(), 0i64, None::<usize>);
+    let (mut told, mut told_hits) = (0usize, 0usize);
+    for i in 1..=n {
+        let pred = predict::run(&h);
+        let number = engine_spin(engine, &h, &mut rng, &partner, &playlist);
+        let line = match pred.picks.first() {
+            None => format!("{i:>4}  {number:>6}  warming up ({} of 3 spins)", h.len() + 1),
+            Some(&top) => {
+                let chance = pred.pick_chances.first().copied().unwrap_or(0.0);
+                let bet = crate::stats::practice_bet(&pred.picks, 2, true);
+                let (o, _) = crate::stats::best_outside(&pred.probs);
+                let bnet = if bet.contains(&number) { crate::stats::STRAIGHT_RETURN } else { 0 } - bet.len() as i64;
+                let onet = if o.covers(number) { o.returns() } else { 0 } - 1;
+                net += bnet + onet;
+                let confident = chance >= TELL_AT;
+                if confident {
+                    told += 1;
+                    if top == number {
+                        told_hits += 1;
+                    }
+                }
+                let mut l = format!(
+                    "{i:>4}  {number:>6}  {top:>8}  {:>5.0}%  {:<14} {:>+7}  {:>+7}  {:>+5}{}",
+                    chance * 100.0,
+                    o.label(),
+                    bnet,
+                    onet,
+                    net,
+                    if top == number { "  HIT" } else { "" }
+                );
+                if confident && told_at.is_none() {
+                    told_at = Some(i);
+                    l = format!("---- bot is confident from here: it starts telling you its pick ----\n{l}");
+                }
+                l
+            }
+        };
+        out += &line;
+        out += "\n";
+        h.push(number);
+    }
+    out += &match told_at {
+        Some(at) => format!("Confident from spin {at}: {told_hits} of {told} confident picks hit exactly (luck: {:.1}). Session net {net:+} chips.\n", told as f64 / 37.0),
+        None => format!("Never confident: no edge found, so it never tells you a pick. Session net {net:+} chips (practice only).\n"),
+    };
+    out
+}
+
 /// Handles the command-line modes. Returns true when one ran (the GUI should not start).
 pub fn run_cli() -> bool {
     let a: Vec<String> = std::env::args().collect();
@@ -377,6 +438,18 @@ pub fn run_cli() -> bool {
                 }
             }
             println!("Total: {spins} spins, {tested} runs of 6+ tested, {found} with a pattern");
+            true
+        }
+        Some("--session") => {
+            let n = a.get(3).and_then(|x| x.parse().ok()).unwrap_or(30usize);
+            let seed: u64 = a.get(4).and_then(|x| x.parse().ok()).unwrap_or(1);
+            let engines: Vec<&str> = match a.get(2).map(String::as_str) {
+                Some("all") | None => ENGINES.to_vec(),
+                Some(e) => vec![e],
+            };
+            for e in engines {
+                println!("{}", session(e, n, seed * 104_729));
+            }
             true
         }
         Some("--simulate") => {
