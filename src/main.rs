@@ -492,7 +492,8 @@ impl App {
             Some(t) => format!("video {:02}:{:02}:{:02}", (t as u64) / 3600, (t as u64) / 60 % 60, (t as u64) % 60),
             None => chrono::Local::now().format("%H:%M:%S").to_string(),
         };
-        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time };
+        let bet = stats::practice_bet(&self.pred.picks, self.settings.practice_each_side, self.settings.practice_backup);
+        let spin = Spin { number: n, lobby: self.settings.lobby.clone(), predicted: self.guess.clone(), time, bet };
         let hit = spin.predicted.contains(&n);
         log(&format!("Spin {n} ({source}){}", if spin.predicted.is_empty() { String::new() } else { format!(" guess {:?} -> {}", spin.predicted, if hit { "HIT" } else { "miss" }) }));
         self.history.push(spin);
@@ -765,7 +766,7 @@ impl App {
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
             ui.group(|ui| {
-                ui.set_min_height(150.0);
+                ui.set_min_height(270.0);
                 ui.label(RichText::new("WATCH AREA").small().color(GOLD));
                 let preview = self.watch.lock().unwrap().preview.take();
                 if let Some((w, h, px)) = preview {
@@ -789,9 +790,11 @@ impl App {
             });
             let ui = &mut cols[1];
             ui.group(|ui| {
-                ui.set_min_height(150.0);
+                ui.set_min_height(270.0);
                 ui.label(RichText::new("PREDICTION").small().color(GOLD));
                 self.ui_prediction(ui, 56.0);
+                ui.separator();
+                self.ui_practice(ui, &spins);
                 let msg = self.algorithm_message();
                 if !msg.is_empty() {
                     ui.colored_label(if msg.starts_with("Same") { EMERALD } else { GOLD }, RichText::new(msg).strong());
@@ -1174,6 +1177,12 @@ impl App {
         }
 
         ui.separator();
+        ui.heading("Practice betting");
+        ui.add(egui::Slider::new(&mut self.settings.practice_each_side, 0..=4).text("wheel neighbours on each side of the top pick"));
+        ui.checkbox(&mut self.settings.practice_backup, "Also cover the most likely backup number");
+        ui.label(RichText::new("Practice bets are only recorded and scored; the app never clicks or bets.").small());
+
+        ui.separator();
         ui.heading("Startup");
         ui.checkbox(&mut self.settings.watch_on_start, "Start watching the screen when the app opens");
         if ui.checkbox(&mut self.settings.start_with_os, "Start with my computer").changed() {
@@ -1313,6 +1322,39 @@ impl App {
             _ => {
                 ui.label(RichText::new("No pattern found yet: these are best guesses, so expect them to be right only sometimes.").small().color(Color32::GRAY));
             }
+        }
+    }
+
+    /// Practice betting: what the bet on the next spin would be, and how all of them would have
+    /// done at real payouts. Nothing is clicked or wagered.
+    fn ui_practice(&self, ui: &mut egui::Ui, spins: &[Spin]) {
+        ui.label(RichText::new("PRACTICE BET (nothing is placed)").small().color(GOLD));
+        let bet = stats::practice_bet(&self.pred.picks, self.settings.practice_each_side, self.settings.practice_backup);
+        if bet.is_empty() {
+            ui.label("Starts with the first guess.");
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("Next spin, {} chips:", bet.len()));
+                for &n in &bet {
+                    Self::number_button(ui, n, 24.0, Some(&n) == self.pred.picks.first());
+                }
+            });
+        }
+        let p = stats::practice_summary(spins);
+        if p.spins > 0 {
+            let col = if p.net() >= 0 { EMERALD } else { Color32::from_rgb(230, 110, 110) };
+            ui.colored_label(
+                col,
+                format!(
+                    "{} practice bets · {} hits · {} chips staked · net {:+} chips ({:+.1}%)",
+                    p.spins,
+                    p.hits,
+                    p.staked,
+                    p.net(),
+                    p.net() as f64 * 100.0 / p.staked.max(1) as f64
+                ),
+            );
+            ui.label(RichText::new("A fair wheel averages −2.7% over time; only a result clearly above 0% means the picks have a real edge.").small().color(Color32::GRAY));
         }
     }
 

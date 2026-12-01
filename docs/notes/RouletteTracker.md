@@ -71,6 +71,14 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - Verified on Xvfb in one lobby: wheel +12 ×10 → Profile A saved at spin 5; number +5 ×10 → Profile B saved; back to wheel +12 → "Profile A detected" on the 3rd spin.
 - Audit: no game results or patterns in the app code; the only constants are `WHEEL_ORDER` (European) and `RED`. Still to check: that Rob Run uses the standard European pocket order.
 
+## v1.6.0: practice betting
+- `stats::practice_bet(picks, each_side, with_backup)`: WHEEL_ORDER neighbours ±each_side around the top pick, plus the first pick not already covered. Stored on each `Spin.bet` at the moment the result is added (so the bet was made before the result was known).
+- `practice_summary`: one chip per covered number; a hit returns `STRAIGHT_RETURN` = 36. Shows net and % of staked.
+- Settings: `practice_each_side` (default 2, 0–4) and `practice_backup` (default on).
+- Top panels have a fixed minimum height of 270 px so the number grid never moves when the prediction or practice text changes length.
+- Verified: wheel +12 lobby, 6 spins → 6 bets, 6 hits, 36 staked, net +180 (+500%).
+- Decided: no automatic clicking. The user asked for human-like mouse paths (curves, jitter) to avoid detection; that is anti-cheat evasion and was declined. Rob Run's rules don't mention macros either way; advised asking the developers first. A plain, disclosed clicker could be added if they allow it.
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.

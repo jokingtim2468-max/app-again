@@ -46,6 +46,53 @@ pub struct Spin {
     pub lobby: String,
     pub predicted: Vec<u8>,
     pub time: String,
+    /// Numbers the practice bet covered for this spin, one chip each (no real bet is placed).
+    pub bet: Vec<u8>,
+}
+
+/// Straight-up bet: a chip on the winning number returns 36 chips (35 to 1 plus the stake).
+pub const STRAIGHT_RETURN: i64 = 36;
+
+/// The practice bet: the top pick, `each_side` wheel neighbours either side of it, and the
+/// most likely backup that is not already covered.
+pub fn practice_bet(picks: &[u8], each_side: usize, with_backup: bool) -> Vec<u8> {
+    let Some(&top) = picks.first() else { return Vec::new() };
+    let i = wheel_index(top) as isize;
+    let side = each_side as isize;
+    let mut bet: Vec<u8> = (-side..=side).map(|o| WHEEL_ORDER[(i + o).rem_euclid(POCKETS as isize) as usize]).collect();
+    if with_backup {
+        if let Some(&b) = picks[1..].iter().find(|n| !bet.contains(n)) {
+            bet.push(b);
+        }
+    }
+    bet
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Practice {
+    pub spins: usize,
+    pub hits: usize,
+    pub staked: i64,
+    pub returned: i64,
+}
+
+impl Practice {
+    pub fn net(&self) -> i64 {
+        self.returned - self.staked
+    }
+}
+
+pub fn practice_summary(history: &[Spin]) -> Practice {
+    let mut p = Practice::default();
+    for s in history.iter().filter(|s| !s.bet.is_empty()) {
+        p.spins += 1;
+        p.staked += s.bet.len() as i64;
+        if s.bet.contains(&s.number) {
+            p.hits += 1;
+            p.returned += STRAIGHT_RETURN;
+        }
+    }
+    p
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -265,6 +312,25 @@ mod tests {
     fn too_few_spins_keeps_collecting() {
         let a = analyze(&spins([1, 2, 3]));
         assert_eq!(a.verdict, Verdict::Collecting { needed: MIN_SPINS - 3 });
+    }
+
+    #[test]
+    fn practice_bet_covers_neighbours_and_best_backup() {
+        // 22 sits between 9 and 18 on the wheel, with 31 and 29 one further out.
+        assert_eq!(practice_bet(&[22, 18, 7, 3], 2, true), vec![31, 9, 22, 18, 29, 7]);
+        assert_eq!(practice_bet(&[22, 18], 1, false), vec![9, 22, 18]);
+        assert!(practice_bet(&[], 2, true).is_empty());
+    }
+
+    #[test]
+    fn practice_pays_35_to_1() {
+        let h = vec![
+            Spin { number: 22, bet: vec![9, 22, 18], ..Default::default() },
+            Spin { number: 5, bet: vec![9, 22, 18], ..Default::default() },
+            Spin { number: 1, ..Default::default() },
+        ];
+        let p = practice_summary(&h);
+        assert_eq!((p.spins, p.hits, p.staked, p.returned, p.net()), (2, 1, 6, 36, 30));
     }
 
     #[test]

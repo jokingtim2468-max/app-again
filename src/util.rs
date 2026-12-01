@@ -78,6 +78,8 @@ pub struct Settings {
     pub start_with_os: bool,
     pub hotkey_watch: String,
     pub hotkey_undo: String,
+    pub practice_each_side: usize,
+    pub practice_backup: bool,
     pub pinned_config: Option<String>,
 }
 
@@ -95,6 +97,8 @@ impl Default for Settings {
             start_with_os: false,
             hotkey_watch: "F8".into(),
             hotkey_undo: "F9".into(),
+            practice_each_side: 2,
+            practice_backup: true,
             pinned_config: None,
         }
     }

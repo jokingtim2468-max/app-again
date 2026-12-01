@@ -114,7 +114,7 @@ pub fn train(out: &Path, labels: &str, lobby: &str) -> Result<Report, String> {
     }
     let history: Vec<Spin> = results
         .iter()
-        .map(|&(t, n, _)| Spin { number: n, lobby: lobby.into(), predicted: vec![], time: format!("video {:02}:{:02}", (t as u64) / 60, (t as u64) % 60) })
+        .map(|&(t, n, _)| Spin { number: n, lobby: lobby.into(), time: format!("video {:02}:{:02}", (t as u64) / 60, (t as u64) % 60), ..Default::default() })
         .collect();
     util::save_json(&out.join("templates.json"), &templates).map_err(|e| e.to_string())?;
     util::save_json(&out.join("history.json"), &history).map_err(|e| e.to_string())?;
