@@ -42,6 +42,7 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - `/pull-roulette-videos` (`.claude/commands/pull-roulette-videos.md`): search → watch → `--import-table` → `--detect-dir` → commit.
 - `data/spins/<video_id>.json` (`SpinFile`): `video_id`, `title`, `channel`, `source`, `fetched`, `runs` (unbroken runs), `raw` (vidIQ's table).
 - `parse_table` ends a run at CUT/BREAK rows, `?` numbers, and numbers whose stated colour contradicts the wheel.
+- 2026-12-01: added zJUEme5dvG8 (23 spins, 2 runs) and X48Ccs35fg0 (3.5 h stream, 74 spins about 57 s apart, uncut; split 55 + 19 at a misread "4 red"). Total 120 spins. No detector calibrated; best was 2/17 (luck level). On the stream: wheel-step chi-square 34.9 and number chi-square 41.0 (a fair wheel expects about 36; bias would show above 58.6), and 2 back-to-back repeats against 1.9 expected. Results-based prediction finds nothing; in-spin (ball/wheel speed) prediction is untested because it needs video frames, not result lists.
 - So far: 23 spins from 3 edited videos, with no pattern in runs of 6 or more. The videos are cut, so this is not conclusive. vidIQ says the result shows as a diamond marker and rounds take about 10-15 s.
 
 ## Decisions

@@ -1,0 +1,37 @@
+{
+  "video_id": "zJUEme5dvG8",
+  "title": "ROULETTE MONEY HACK ROB RUN",
+  "channel": "Champion Chaz",
+  "source": "vidiq_video_watch",
+  "fetched": "2026-12-01",
+  "runs": [
+    [
+      0,
+      22,
+      11,
+      19,
+      32,
+      1,
+      14
+    ],
+    [
+      7,
+      9,
+      26,
+      6,
+      9,
+      13,
+      15,
+      27,
+      35,
+      0,
+      22,
+      10,
+      19,
+      33,
+      28,
+      21
+    ]
+  ],
+  "raw": "| # | timestamp | number | colour | confidence |\n|---|---|---|---|---|\n| 1 | 04:14 | 00 | green | high |\n| 2 | 04:51 | 22 | black | high |\n| 3 | 05:37 | 11 | black | high |\n| 4 | 06:22 | 19 | red | high |\n| 5 | 07:07 | 32 | red | high |\n| 6 | 08:26 | 1 | red | high |\n| 7 | 09:51 | 14 | red | high |\n| 8 | 10:43 | CUT | | |\n| 15 | 29:55 | 7 | red | high |\n| 16 | 30:46 | 9 | red | high |\n| 17 | 31:22 | 26 | black | high |\n| 18 | 32:06 | 6 | black | high |\n| 19 | 32:48 | 9 | red | high |\n| 20 | 33:36 | 13 | black | high |\n| 21 | 34:20 | 15 | black | high |\n| 22 | 35:01 | 27 | red | high |\n| 23 | 35:41 | 35 | black | high |\n| 24 | 36:28 | 0 | green | high |\n| 25 | 37:12 | 22 | black | high |\n| 26 | 37:55 | 10 | black | high |\n| 27 | 40:02 | 19 | red | high |\n| 28 | 40:40 | 33 | black | high |\n| 29 | 41:24 | 28 | black | high |\n| 30 | 42:06 | 21 | red | high |\n\nvidIQ listed seven CUT rows between 10:43 and 27:30 (collapsed to one here). Typical gap about 47 s.\n"
+}
