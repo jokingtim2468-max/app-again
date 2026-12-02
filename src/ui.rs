@@ -87,6 +87,33 @@ pub fn apply_theme(ctx: &egui::Context) {
     });
 }
 
+/// The app logo (layered green grow plant, assets/icon.png) as a texture,
+/// uploaded once and cached in egui's temp memory.
+fn logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let id = egui::Id::new("app_logo_texture");
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return Some(t);
+    }
+    let img = image::load_from_memory(include_bytes!("../assets/icon.png")).ok()?.to_rgba8();
+    let size = [img.width() as usize, img.height() as usize];
+    let colour = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+    let tex = ctx.load_texture("app_logo", colour, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+    Some(tex)
+}
+
+/// Draw the logo centred at `centre` with the given side length; falls back
+/// to the faceted hexagon if the image can't be decoded.
+fn logo(ctx: &egui::Context, p: &Painter, centre: Pos2, side: f32) {
+    match logo_texture(ctx) {
+        Some(t) => {
+            let r = Rect::from_center_size(centre, Vec2::splat(side));
+            p.image(t.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+        }
+        None => hexagon(p, centre, side * 0.45, hex(EMERALD)),
+    }
+}
+
 fn hexagon(p: &Painter, centre: Pos2, radius: f32, fill: Color32) {
     let points = |r: f32| -> Vec<Pos2> {
         (0..6)
@@ -126,7 +153,7 @@ pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
         let rect = ui.max_rect();
         let p = ui.painter();
         let cx = rect.center().x;
-        hexagon(p, Pos2::new(cx, rect.top() + 60.0), 36.0, hex(EMERALD));
+        logo(ctx, p, Pos2::new(cx, rect.top() + 58.0), 84.0);
         p.text(
             Pos2::new(cx, rect.top() + 118.0),
             egui::Align2::CENTER_CENTER,
@@ -173,8 +200,8 @@ pub fn draw_main(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) 
             let r = ui.max_rect();
             ui.painter().hline(r.x_range(), r.bottom() + 9.5, Stroke::new(1.0_f32, hex(HIGHLIGHT)));
             ui.horizontal(|ui| {
-                let (logo, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                hexagon(ui.painter(), logo.center(), 10.0, hex(EMERALD));
+                let (spot, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
+                logo(ctx, ui.painter(), spot.center(), 26.0);
                 ui.label(RichText::new("ReMouse Harvest").strong().size(16.0));
                 ui.add_space(16.0);
                 for (tab, label) in [(Tab::Run, "Run"), (Tab::Setup, "Setup"), (Tab::Settings, "Settings"), (Tab::Log, "Log")] {
