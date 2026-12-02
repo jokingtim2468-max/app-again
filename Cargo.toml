@@ -1,0 +1,21 @@
+[package]
+name = "gaitforge"
+version = "0.1.0"
+edition = "2024"
+description = "Design creatures with realistic weight and centre of gravity, then train ML brains to walk."
+
+[dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+rapier2d = "0.36.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+ureq = "3.5.2"
+
+[build-dependencies]
+winresource = "0.1.34"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

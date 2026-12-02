@@ -1,0 +1,121 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      branch: ${{ steps.v.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          BRANCH="${GITHUB_REF_NAME}"
+          # Tag rule — MUST match src/updater.rs release_tag()
+          if [ "$BRANCH" = "main" ]; then TAG="v$VERSION"; else TAG="v$VERSION-${BRANCH//\//-}"; fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "branch=$BRANCH" >> $GITHUB_OUTPUT
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev
+      - run: cargo test --release
+
+  windows:
+    needs: meta
+    runs-on: windows-latest
+    env:
+      GAITFORGE_BRANCH: ${{ needs.meta.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ needs.meta.outputs.version }} installer\windows.iss
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/GaitForge-Setup-windows.exe }
+
+  macos:
+    needs: meta
+    runs-on: macos-latest
+    env:
+      GAITFORGE_BRANCH: ${{ needs.meta.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "x86_64-apple-darwin,aarch64-apple-darwin" }
+      - run: |
+          cargo build --release --target x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+      - name: Bundle + DMG
+        run: |
+          APP=dist/GaitForge.app
+          mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
+          lipo -create -output $APP/Contents/MacOS/gaitforge target/x86_64-apple-darwin/release/gaitforge target/aarch64-apple-darwin/release/gaitforge
+          mkdir icon.iconset
+          for s in 16 32 64 128 256; do sips -z $s $s assets/icon.png --out icon.iconset/icon_${s}x${s}.png; done
+          iconutil -c icns icon.iconset -o $APP/Contents/Resources/icon.icns
+          cat > $APP/Contents/Info.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleName</key><string>GaitForge</string>
+          <key>CFBundleExecutable</key><string>gaitforge</string>
+          <key>CFBundleIdentifier</key><string>com.gaitforge.app</string>
+          <key>CFBundleIconFile</key><string>icon</string>
+          <key>CFBundleShortVersionString</key><string>${{ needs.meta.outputs.version }}</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PL
+          mkdir dmg && cp -R $APP dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname GaitForge -srcfolder dmg -ov -format UDZO dist/GaitForge-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist/GaitForge-macos.dmg }
+
+  linux:
+    needs: meta
+    runs-on: ubuntu-22.04
+    env:
+      GAITFORGE_BRANCH: ${{ needs.meta.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev
+      - run: cargo build --release
+      - run: |
+          mkdir -p dist/GaitForge
+          cp target/release/gaitforge installer/linux/install.sh assets/icon.png dist/GaitForge/
+          tar -C dist -czf dist/GaitForge-linux.tar.gz GaitForge
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dist/GaitForge-linux.tar.gz }
+
+  release:
+    needs: [meta, test, windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GaitForge $TAG" --notes "Automatic build of ${{ needs.meta.outputs.branch }}" $([ "${{ needs.meta.outputs.branch }}" != main ] && echo --prerelease)
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber out/*
