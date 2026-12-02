@@ -106,6 +106,33 @@ Verified (by the agent that wrote this):
   files land, re-run is idempotent, app launch was reached, uninstall removes all files.
 - `make_dmg.sh`: staging layout checked with a stub `hdiutil`.
 - `build.yml` parses as YAML; `release` depends on all three build jobs.
+- Whole app, 2026-12-02: `cargo test` 55/55 pass; `cargo check --target x86_64-pc-windows-gnu` clean.
+- Linux debug build under Xvfb, driven with xdotool: loading screen, Run (ready, harvesting,
+  regrow countdown), Setup, Settings, Log all render (screenshots in `docs/design/`).
+  F6 starts and F8 stops (stop took 18 ms). Recording -, F, tables, Enter, F, F works.
+  Memory about 125 MB RSS (debug build with software GL).
+- Update check could not reach GitHub from the build sandbox (proxy TLS), failed gracefully.
+- Not verified: replay into the real game, any Windows/macOS runtime behaviour,
+  the colour check (Windows only), macOS compile.
+
+## Design (anti-vibe polish pass, v0.1.0)
+
+Figma first draft: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB (agent sketch).
+The polished design lives in code (`src/ui.rs`); screenshots in `docs/design/menu-v0.1.0.png`.
+
+- Palette from the grow room: soil `#11130F` bg, panel `#191C16`, raised `#21251D`,
+  edge `#2C3227`, top-edge highlight `#3A4233`, text `#ECEFE6`, muted `#8F9886`,
+  leaf green `#7BD389` (ready/visited), grow-lamp amber `#E8A93B` (current/waiting),
+  clay red `#E5604D` (stop/errors).
+- Removed tells: ALL-CAPS eyebrow labels, middle-dot meta strings, identical bordered cards.
+- Elevation: level 1 flat panels (radius 6, no border); level 2 hero card (radius 12,
+  shadow 0/6/20, 1px highlight top edge); header is translucent "glass" chrome with a
+  light bottom edge (egui has no backdrop blur); modal windows radius 14, shadow 0/12/40.
+- Type: proportional font for words, monospace for every number, timer and hotkey.
+- One motion moment: a faceted sprout grows from the head of the loading bar.
+- App-specific features: live route strip (Home, T1..T6, Safe, Home; hex nodes go green
+  when passed, amber on the current one) and a faceted regrow countdown ring.
+- Copy: empty states tell you exactly what to do in game ("stand on your Home spot and press -").
 
 Not verified:
 

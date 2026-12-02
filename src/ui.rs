@@ -9,16 +9,20 @@ use crate::recorder::Stage;
 use crate::route::PointKind;
 use crate::{App, Tab, BOOT_STAGES};
 
-const BG: u32 = 0x12161B;
-const PANEL: u32 = 0x1B2128;
-const EDGE: u32 = 0x2A323C;
-const TEXT: u32 = 0xE6EDF3;
-const MUTED: u32 = 0x8B98A5;
-const EMERALD: u32 = 0x3DDC97;
-const AMBER: u32 = 0xF2B544;
-const RED: u32 = 0xF25F5C;
-const BUTTON: u32 = 0x242C36;
-const BUTTON_HOVER: u32 = 0x2E3742;
+// Grow-room palette: dark potting soil, leaf green for "ready",
+// grow-lamp amber for "growing / waiting", clay red for problems.
+const BG: u32 = 0x11130F; // soil
+const PANEL: u32 = 0x191C16; // level 1 surface
+const RAISED: u32 = 0x21251D; // level 2 (hero / modal)
+const EDGE: u32 = 0x2C3227;
+const HIGHLIGHT: u32 = 0x3A4233; // 1px top edge light on raised surfaces
+const TEXT: u32 = 0xECEFE6;
+const MUTED: u32 = 0x8F9886;
+const EMERALD: u32 = 0x7BD389; // leaf green
+const AMBER: u32 = 0xE8A93B; // grow lamp
+const RED: u32 = 0xE5604D; // clay
+const BUTTON: u32 = 0x252A20;
+const BUTTON_HOVER: u32 = 0x2F3529;
 
 fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
@@ -57,9 +61,12 @@ pub fn apply_theme(ctx: &egui::Context) {
     v.extreme_bg_color = hex(BG);
     v.faint_bg_color = hex(PANEL);
     v.override_text_color = Some(hex(TEXT));
-    v.window_rounding = Rounding::same(8.0);
+    v.window_rounding = Rounding::same(14.0);
     v.menu_rounding = Rounding::same(8.0);
-    v.window_stroke = Stroke::new(1.0_f32, hex(EDGE));
+    v.window_fill = hex(RAISED);
+    v.window_stroke = Stroke::new(1.0_f32, hex(HIGHLIGHT));
+    v.window_shadow = egui::epaint::Shadow { offset: Vec2::new(0.0, 12.0), blur: 40.0, spread: 0.0, color: Color32::from_black_alpha(150) };
+    v.popup_shadow = egui::epaint::Shadow { offset: Vec2::new(0.0, 6.0), blur: 18.0, spread: 0.0, color: Color32::from_black_alpha(110) };
     v.selection.bg_fill = Color32::from_rgba_unmultiplied(61, 220, 151, 80);
     v.selection.stroke = Stroke::new(1.0_f32, hex(EMERALD));
     let round = Rounding::same(6.0);
@@ -94,6 +101,26 @@ fn hexagon(p: &Painter, centre: Pos2, radius: f32, fill: Color32) {
     p.add(Shape::convex_polygon(points(radius * 0.45), hex(BG), Stroke::NONE));
 }
 
+/// A stem plus two angled leaves, height scaled by `grow` (0..1).
+/// Leaves are flat faceted triangles, no curves.
+fn sprout(p: &Painter, base: Pos2, grow: f32, colour: Color32) {
+    let h = 4.0 + 14.0 * grow;
+    let top = Pos2::new(base.x, base.y - h);
+    p.line_segment([base, top], Stroke::new(2.0_f32, colour));
+    let leaf = (3.0 + 6.0 * grow).max(0.0);
+    let mid = Pos2::new(base.x, base.y - h * 0.6);
+    p.add(Shape::convex_polygon(
+        vec![mid, Pos2::new(mid.x - leaf, mid.y - leaf * 0.9), Pos2::new(mid.x - leaf * 0.3, mid.y - leaf * 0.2)],
+        colour,
+        Stroke::NONE,
+    ));
+    p.add(Shape::convex_polygon(
+        vec![top, Pos2::new(top.x + leaf * 0.3, top.y + leaf * 0.2), Pos2::new(top.x + leaf, top.y - leaf * 0.9)],
+        colour,
+        Stroke::NONE,
+    ));
+}
+
 /// Loading screen: logo, title, progress bar, stage text, version.
 pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
     egui::CentralPanel::default().frame(Frame::none().fill(hex(BG))).show(ctx, |ui| {
@@ -113,6 +140,8 @@ pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
         let frac = (stage as f32 / (BOOT_STAGES.len() - 1) as f32).clamp(0.0, 1.0);
         let filled = Rect::from_min_size(bar.min, Vec2::new(bar.width() * frac, bar.height()));
         p.rect_filled(filled, Rounding::same(3.0), hex(EMERALD));
+        // The one motion moment: a sprout grows from the head of the bar.
+        sprout(p, Pos2::new(filled.right(), bar.top()), frac, hex(EMERALD));
         p.text(
             Pos2::new(cx, rect.top() + 172.0),
             egui::Align2::CENTER_CENTER,
@@ -132,10 +161,21 @@ pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
 
 /// Full window once loaded: header, banners, tab content, status line.
 pub fn draw_main(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) {
+    // Floating chrome: translucent "glass" bar with a 1px light edge at the
+    // bottom (egui has no backdrop blur, so this is the faked version).
     egui::TopBottomPanel::top("header")
-        .frame(Frame::none().fill(hex(PANEL)).inner_margin(Margin::symmetric(16.0, 10.0)))
+        .show_separator_line(false)
+        .frame(
+            Frame::none()
+                .fill(Color32::from_rgba_unmultiplied(33, 37, 29, 230))
+                .inner_margin(Margin::symmetric(16.0, 10.0)),
+        )
         .show(ctx, |ui| {
+            let r = ui.max_rect();
+            ui.painter().hline(r.x_range(), r.bottom() + 9.5, Stroke::new(1.0_f32, hex(HIGHLIGHT)));
             ui.horizontal(|ui| {
+                let (logo, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
+                hexagon(ui.painter(), logo.center(), 10.0, hex(EMERALD));
                 ui.label(RichText::new("ReMouse Harvest").strong().size(16.0));
                 ui.add_space(16.0);
                 for (tab, label) in [(Tab::Run, "Run"), (Tab::Setup, "Setup"), (Tab::Settings, "Settings"), (Tab::Log, "Log")] {
@@ -154,7 +194,9 @@ pub fn draw_main(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) 
     egui::TopBottomPanel::bottom("status")
         .frame(Frame::none().fill(hex(PANEL)).inner_margin(Margin::symmetric(16.0, 6.0)))
         .show(ctx, |ui| {
-            ui.label(muted(app.notice.clone()));
+            let running = app.run.lock().map(|r| r.running).unwrap_or(false);
+            let notice = if !running && app.notice == "Stopping…" { "Stopped. Press Start to go again.".to_string() } else { app.notice.clone() };
+            ui.label(muted(notice));
         });
 
     egui::CentralPanel::default()
@@ -204,16 +246,127 @@ fn update_banner(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     }
 }
 
+/// Level 1 surface: plain content panel, flat, small radius, no border.
 fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     Frame::none()
         .fill(hex(PANEL))
-        .stroke(Stroke::new(1.0_f32, hex(EDGE)))
-        .rounding(Rounding::same(8.0))
-        .inner_margin(Margin::same(12.0))
+        .rounding(Rounding::same(6.0))
+        .inner_margin(Margin::same(14.0))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             add(ui);
         });
+}
+
+/// Level 2 surface: the one thing that matters on a screen. Raised fill,
+/// bigger radius, soft drop shadow and a light top edge.
+fn hero(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let resp = Frame::none()
+        .fill(hex(RAISED))
+        .rounding(Rounding::same(12.0))
+        .shadow(egui::epaint::Shadow { offset: Vec2::new(0.0, 6.0), blur: 20.0, spread: 0.0, color: Color32::from_black_alpha(90) })
+        .inner_margin(Margin::same(18.0))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            add(ui);
+        });
+    let r = resp.response.rect;
+    ui.painter().hline((r.left() + 12.0)..=(r.right() - 12.0), r.top() + 0.5, Stroke::new(1.0_f32, hex(HIGHLIGHT)));
+}
+
+/// Sentence-case section heading (no tracked ALL-CAPS eyebrows).
+fn section(ui: &mut egui::Ui, title: &str) {
+    ui.label(RichText::new(title).size(15.0).strong().color(hex(TEXT)));
+    ui.add_space(2.0);
+}
+
+/// Monospace for numbers/timers/keys so digits don't jitter.
+fn mono(text: impl Into<String>) -> RichText {
+    RichText::new(text).monospace().size(13.0)
+}
+
+/// Where the bot is on the route, from the player's step text.
+/// Returns an index into the strip: 0 = Home, 1..=n tables, n+1 Safe, n+2 Home.
+fn strip_index(step: &str, tables: usize) -> Option<usize> {
+    let s = step.to_lowercase();
+    if let Some(rest) = s.strip_prefix("walking to table ").or_else(|| s.strip_prefix("harvesting table ")) {
+        return rest.trim().parse::<usize>().ok().map(|i| i.min(tables));
+    }
+    if s.contains("deposit") {
+        return Some(tables + 1);
+    }
+    if s.contains("back home") || s.contains("regrow") {
+        return Some(tables + 2);
+    }
+    if s.contains("home") {
+        return Some(0);
+    }
+    None
+}
+
+/// The live route strip: Home → T1…Tn → Safe → Home, faceted hex nodes.
+/// Visited nodes are leaf green, the current one amber, the rest muted.
+fn route_strip(ui: &mut egui::Ui, tables: usize, current: Option<usize>) {
+    let mut labels = vec!["Home".to_string()];
+    labels.extend((1..=tables).map(|i| format!("T{i}")));
+    labels.push("Safe".to_string());
+    labels.push("Home".to_string());
+    let n = labels.len();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), Sense::hover());
+    let p = ui.painter();
+    let step = (rect.width() - 40.0) / (n - 1).max(1) as f32;
+    let y = rect.top() + 18.0;
+    let x = |i: usize| rect.left() + 20.0 + step * i as f32;
+    for i in 0..n - 1 {
+        let done = current.is_some_and(|c| i < c);
+        p.line_segment([Pos2::new(x(i), y), Pos2::new(x(i + 1), y)], Stroke::new(2.0_f32, hex(if done { EMERALD } else { EDGE })));
+    }
+    for (i, label) in labels.iter().enumerate() {
+        let colour = match current {
+            Some(c) if i < c => EMERALD,
+            Some(c) if i == c => AMBER,
+            _ => EDGE,
+        };
+        let r = if Some(i) == current { 10.0 } else { 8.0 };
+        let pts: Vec<Pos2> = (0..6)
+            .map(|k| {
+                let a = (60.0 * k as f32 - 90.0).to_radians();
+                Pos2::new(x(i) + r * a.cos(), y + r * a.sin())
+            })
+            .collect();
+        p.add(Shape::convex_polygon(pts, hex(colour), Stroke::NONE));
+        p.text(
+            Pos2::new(x(i), y + 22.0),
+            egui::Align2::CENTER_CENTER,
+            label,
+            egui::FontId::proportional(12.0),
+            hex(if Some(i) == current { TEXT } else { MUTED }),
+        );
+    }
+}
+
+/// Countdown ring for the regrow wait, drawn as a 36-facet polyline arc.
+fn regrow_ring(ui: &mut egui::Ui, elapsed_s: f32, total_s: f32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
+    let p = ui.painter();
+    let c = rect.center();
+    let r = 26.0;
+    let facet = |frac: f32| -> Vec<Pos2> {
+        let steps = (36.0 * frac).ceil().max(1.0) as usize;
+        (0..=steps)
+            .map(|k| {
+                let a = (-90.0 + 360.0 * frac * k as f32 / steps as f32).to_radians();
+                Pos2::new(c.x + r * a.cos(), c.y + r * a.sin())
+            })
+            .collect()
+    };
+    p.add(Shape::line(facet(1.0), Stroke::new(5.0_f32, hex(EDGE))));
+    let frac = if total_s > 0.0 { (elapsed_s / total_s).clamp(0.0, 1.0) } else { 1.0 };
+    if frac > 0.0 {
+        p.add(Shape::line(facet(frac), Stroke::new(5.0_f32, hex(AMBER))));
+    }
+    let left = (total_s - elapsed_s).max(0.0) as u64;
+    p.text(c, egui::Align2::CENTER_CENTER, format!("{}:{:02}", left / 60, left % 60), egui::FontId::monospace(12.0), hex(TEXT));
 }
 
 fn dot(ui: &mut egui::Ui, colour: u32) {
@@ -229,48 +382,73 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let run = app.run.lock().map(|r| r.clone()).unwrap_or_default();
     let h = app.settings.hotkeys;
 
+    let tables = app
+        .loaded
+        .as_ref()
+        .map(|l| l.config.route.segments.iter().filter(|s| matches!(s.to, PointKind::Table(_))).count())
+        .unwrap_or(0);
+
     let (headline, colour) = if run.running {
-        ("Running", EMERALD)
+        (if run.step.is_empty() { "Starting…".to_string() } else { run.step.clone() }, EMERALD)
     } else if run.error.is_some() {
-        ("Stopped with an error", RED)
-    } else if app.loaded.is_some() {
-        ("Ready", TEXT)
+        ("Stopped: something went wrong".to_string(), RED)
+    } else if let Some(l) = &app.loaded {
+        (format!("{}: ready to harvest {tables} table{}", l.name, if tables == 1 { "" } else { "s" }), TEXT)
     } else {
-        ("No config loaded", MUTED)
+        ("No route loaded".to_string(), MUTED)
     };
-    ui.label(RichText::new(headline).size(26.0).strong().color(hex(colour)));
-    let detail = if run.running {
-        run.state.clone()
-    } else if let Some(e) = &run.error {
-        e.clone()
-    } else if app.loaded.is_some() {
-        format!("Press Start [{}] or click the button below.", keys::name(h.start))
-    } else {
-        "Load a saved config, or record one in the Setup tab.".to_string()
-    };
-    ui.label(muted(detail));
+
+    hero(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new(headline).size(24.0).strong().color(hex(colour)));
+                let detail = if run.running {
+                    run.state.clone()
+                } else if let Some(e) = &run.error {
+                    e.clone()
+                } else if app.loaded.is_some() {
+                    format!("Stand on your Home spot in game, then press {}.", keys::name(h.start))
+                } else {
+                    format!(
+                        "Load a saved route, or go in game, stand on your Home spot and press {} to record one.",
+                        keys::name(h.record)
+                    )
+                };
+                ui.add(egui::Label::new(muted(detail)).wrap());
+            });
+            let waiting = run.running && run.step.to_lowercase().contains("regrow");
+            if waiting {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let elapsed = run.step_started.map(|t| t.elapsed().as_secs_f32()).unwrap_or(0.0);
+                    regrow_ring(ui, elapsed, app.settings.regrow_wait_secs as f32);
+                });
+            }
+        });
+        if app.loaded.is_some() {
+            ui.add_space(10.0);
+            let current = if run.running { strip_index(&run.step, tables) } else { None };
+            route_strip(ui, tables, current);
+        }
+    });
     ui.add_space(10.0);
 
     card(ui, |ui| {
-        egui::Grid::new("run_status").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
-            ui.label(muted("Next step"));
-            ui.label(if run.running { run.step.as_str() } else { "—" });
-            ui.end_row();
-            ui.label(muted("Cycle"));
-            ui.label(if run.running || run.cycle > 0 { run.cycle.to_string() } else { "—".to_string() });
-            ui.end_row();
-            ui.label(muted("Config"));
-            ui.label(app.loaded.as_ref().map(|l| l.name.as_str()).unwrap_or("None"));
-            ui.end_row();
-            ui.label(muted("Deposited"));
-            ui.label(run.deposited.to_string());
-            ui.end_row();
-            if let Some(note) = &run.note {
-                ui.label(muted("Last note"));
-                ui.label(note.as_str());
-                ui.end_row();
-            }
+        ui.horizontal(|ui| {
+            let stat = |ui: &mut egui::Ui, label: &str, value: String| {
+                ui.vertical(|ui| {
+                    ui.label(muted(label).size(12.0));
+                    ui.label(mono(value).size(18.0).color(hex(TEXT)));
+                });
+                ui.add_space(28.0);
+            };
+            stat(ui, "Cycle", if run.cycle > 0 { run.cycle.to_string() } else { "0".into() });
+            stat(ui, "Plants deposited", run.deposited.to_string());
+            stat(ui, "Wait per table", format!("{:.1} s", app.settings.table_wait_ms as f64 / 1000.0));
+            stat(ui, "Regrow wait", format!("{} min", app.settings.regrow_wait_secs / 60));
         });
+        if let Some(note) = &run.note {
+            ui.label(muted(format!("Last note: {note}")));
+        }
     });
     ui.add_space(8.0);
 
@@ -289,33 +467,23 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.add_space(8.0);
 
     card(ui, |ui| {
-        ui.label(RichText::new("ROUTE").size(12.0).color(hex(MUTED)).strong());
+        section(ui, "Route");
         match &app.loaded {
             None => {
-                ui.label(muted("Nothing loaded yet."));
+                ui.label(muted("No route yet. Saved routes appear under Load config."));
             }
             Some(loaded) => {
                 let segs = &loaded.config.route.segments;
                 if segs.is_empty() {
                     ui.label(muted("This config has no route. Record one in Setup."));
                 }
-                let mut rows = vec!["Home".to_string()];
-                for seg in segs {
-                    rows.push(match seg.to {
-                        PointKind::Home => "Home".to_string(),
-                        PointKind::Table(i) => format!("Table {i}"),
-                        PointKind::Deposit => "Deposit".to_string(),
-                        PointKind::HomeReturn => "Walk back Home".to_string(),
-                    });
-                }
-                rows.push(format!("Regrow wait: {} min", app.settings.regrow_wait_secs as f64 / 60.0));
-                for row in rows {
-                    ui.horizontal(|ui| {
-                        dot(ui, MUTED);
-                        ui.label(row);
-                    });
-                }
-                ui.label(muted(format!("Inventory slots: {}", loaded.config.inventory_slots.len())));
+                let tables = segs.iter().filter(|s| matches!(s.to, PointKind::Table(_))).count();
+                let inputs: usize = segs.iter().map(|s| s.events.len()).sum();
+                ui.label(format!(
+                    "{tables} table{} recorded, {inputs} moves and key presses in total.",
+                    if tables == 1 { "" } else { "s" }
+                ));
+                ui.label(muted(format!("{} safe slot(s) get clicked with {} at each deposit.", loaded.config.inventory_slots.len(), app.settings.click_button.label())));
             }
         }
     });
@@ -328,7 +496,7 @@ fn draw_configs(app: &App, ctx: &egui::Context, actions: &mut Vec<Action>) {
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
             if app.configs.is_empty() {
-                ui.label(muted("No configs saved yet. Record a route in Setup and save it."));
+                ui.label(muted("No saved routes yet. Record one in Setup, add your safe slots, then save it here by name."));
             }
             let pinned = app.settings.pinned_config.clone();
             for name in &app.configs {
@@ -440,9 +608,9 @@ fn draw_setup(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     if let Some((tables, events)) = route_info {
         ui.add_space(8.0);
         card(ui, |ui| {
-            ui.label(muted(format!("Route: Home > {tables} table(s) > Deposit > Home · {events} recorded inputs")));
+            ui.label(muted(format!("Route recorded: Home, {tables} table(s), the safe, back Home ({events} inputs).")));
             ui.add_space(4.0);
-            ui.label(RichText::new("INVENTORY SLOTS").size(12.0).color(hex(MUTED)).strong());
+            section(ui, "Inventory slots in the safe");
             ui.label(muted(format!("Hover an inventory slot and press [{}].", keys::name(h.slot))));
             let mut remove = None;
             for (i, slot) in app.setup_slots.iter().enumerate() {
@@ -499,11 +667,12 @@ fn hotkey_button_text(app: &App, kind: HotkeyKind) -> String {
 fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         card(ui, |ui| {
-            ui.label(RichText::new("HOTKEYS").size(12.0).color(hex(MUTED)).strong());
+            section(ui, "Hotkeys");
+            ui.label(muted("Click a key to change it, then press the new key."));
             egui::Grid::new("hotkeys").num_columns(2).spacing([20.0, 6.0]).show(ui, |ui| {
                 for kind in HotkeyKind::ALL {
                     ui.label(kind.label());
-                    if ui.button(hotkey_button_text(app, kind)).clicked() {
+                    if ui.button(mono(hotkey_button_text(app, kind))).clicked() {
                         actions.push(Action::BeginRebind(kind));
                     }
                     ui.end_row();
@@ -516,7 +685,7 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.add_space(8.0);
 
         card(ui, |ui| {
-            ui.label(RichText::new("RUN").size(12.0).color(hex(MUTED)).strong());
+            section(ui, "Harvest timing");
             egui::Grid::new("run_settings").num_columns(2).spacing([20.0, 8.0]).show(ui, |ui| {
                 ui.label("Wait per table");
                 let mut secs = app.settings.table_wait_ms as f64 / 1000.0;
@@ -558,7 +727,7 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.add_space(8.0);
 
         card(ui, |ui| {
-            ui.label(RichText::new("SYSTEM").size(12.0).color(hex(MUTED)).strong());
+            section(ui, "Startup and files");
             let mut on = app.settings.start_with_os;
             if ui.checkbox(&mut on, "Start with the computer").changed() {
                 actions.push(Action::SetAutostart(on));
@@ -578,8 +747,9 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.add_space(8.0);
 
         card(ui, |ui| {
-            ui.label(RichText::new("UPDATES").size(12.0).color(hex(MUTED)).strong());
-            ui.label(format!("Version {} · branch {}", env!("CARGO_PKG_VERSION"), crate::updater::current_branch()));
+            section(ui, "Updates");
+            ui.label(mono(format!("v{}", env!("CARGO_PKG_VERSION"))));
+            ui.label(muted(format!("Updates come from the {} branch.", crate::updater::current_branch())));
             ui.label(muted(app.update.status.clone()));
             ui.horizontal(|ui| {
                 let busy = app.update.checking || app.update.installing_version.is_some();

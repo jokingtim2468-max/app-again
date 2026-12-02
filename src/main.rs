@@ -49,6 +49,8 @@ pub struct RunStatus {
     pub deposited: u32,
     pub note: Option<String>,
     pub error: Option<String>,
+    /// When the current step began (drives the regrow countdown ring).
+    pub step_started: Option<std::time::Instant>,
 }
 
 /// The config the Run tab uses.
@@ -673,11 +675,12 @@ fn apply_report(run: &Arc<Mutex<RunStatus>>, report: &Report) {
         Report::Step(s) => {
             log::info!("Run step: {s}");
             r.step = s.clone();
+            r.step_started = Some(std::time::Instant::now());
         }
         Report::Cycle(n) => {
             log::info!("Run cycle {n}");
             r.cycle = *n;
-            r.state = format!("Harvesting · cycle {n}");
+            r.state = format!("Harvesting, cycle {n}");
         }
         Report::Deposited(n) => {
             r.deposited = *n;
