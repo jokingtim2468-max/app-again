@@ -32,9 +32,16 @@ pub enum PointKind {
 pub struct Segment {
     pub to: PointKind,
     pub events: Vec<TimedEvent>,
+    /// ms from segment start to the mark press that arrived at `to`.
+    /// Replay waits until this time before doing the arrival action, so
+    /// idle time after the last recorded event is kept. Defaults to 0 for
+    /// files written before this field existed.
+    #[serde(default)]
+    pub end_ms: u64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct Route {
     pub segments: Vec<Segment>,
 }
