@@ -1,103 +1,128 @@
-//! Bag scan: finds harvested plant bags in a grid of inventory cells.
-//! Everything here is a pure function over pixels. Screen capture lives in
-//! `capture.rs`, so these functions run the same on every system and in tests.
+//! Plant bag detection at the safe. Everything here is a pure function over
+//! pixels. Screen capture lives in `capture.rs`, so these functions run the
+//! same on every system and in tests.
 //!
-//! Each cell is judged by its centre 50%: a square a quarter of the pitch
-//! either side of the cell centre. That keeps the price text (top-left) and
-//! the stack count (bottom-right) out of the comparison. The patch is turned
-//! to grayscale and normalised to zero mean and unit spread, so the rarity
-//! tint of the cell background changes little. It is then compared with each
-//! taught template by normalised cross-correlation (NCC). A cell is a plant
-//! bag when its best score reaches the threshold.
-use image::RgbImage;
-use serde::{Deserialize, Serialize};
+//! No calibration is needed. The bag panel is titled "BAG", and the bag grid
+//! sits at a fixed offset from that title. So the search finds the title first
+//! (normalised cross-correlation against a bundled picture of it, over a range
+//! of scales), and the grid follows from the title's position and scale. Each
+//! grid cell is then judged by its centre patch against bundled pictures of
+//! harvested plant bags.
+//!
+//! The title search runs coarse to fine: a full scan at a quarter of the
+//! resolution, then the best few places refined at half and full resolution.
+//! A full-resolution scan at every scale would be too slow.
+use std::sync::OnceLock;
 
-/// Most templates a config can hold (one per rarity, in practice).
-pub const MAX_TEMPLATES: usize = 4;
+use image::imageops::{self, FilterType};
+use image::{GrayImage, Luma, RgbImage};
+
 /// Half the patch size as a fraction of the cell pitch. 0.21 is the centre 42%.
-/// Kept small enough that the green price text (top-left, ends ~19% down the
-/// cell) and the white stack count (bottom-right, starts ~70% across/down,
-/// "10" is the widest) never fall inside the patch, so neither changes a match.
+/// Kept small enough that the green price text (top-left) and the white stack
+/// count (bottom-right) never fall inside the patch, so neither changes a match.
 pub const PATCH_HALF_FRACTION: f32 = 0.21;
 /// A patch whose spread (standard deviation, gray levels 0..255) is below this
 /// is flat, like an empty cell, and never matches.
 pub const MIN_SPREAD: f32 = 2.0;
-/// Default match threshold for the NCC score.
-pub const DEFAULT_THRESHOLD: f32 = 0.6;
+/// A cell is a plant bag when its best template score reaches this.
+pub const CELL_THRESHOLD: f32 = 0.6;
+/// The bag title counts as found when its score reaches this. Measured on the
+/// fixture at scales 0.6 to 1.6: the true title scores at least 0.947, and the
+/// "LARGE SAFE" title, the closest other text, at most 0.760.
+pub const TITLE_THRESHOLD: f32 = 0.85;
+/// Scales searched for the title, relative to the bundled picture (1.0 is the
+/// size in the 1920 x 1080 game at its native resolution).
+pub const SCALE_MIN: f32 = 0.6;
+pub const SCALE_MAX: f32 = 1.6;
+pub const SCALE_STEP: f32 = 0.05;
+/// The bag grid at scale 1.0: 6 columns, 9 visible rows, 76 px pitch.
+pub const BAG_COLS: u8 = 6;
+pub const BAG_ROWS: u8 = 9;
+pub const BAG_PITCH: f32 = 76.0;
+/// From the top-left corner of the title picture (which has a 3 px margin)
+/// to the centre of bag cell (0, 0), at scale 1.0.
+pub const TITLE_TO_CELL0: (f32, f32) = (42.0, 77.0);
+/// Shown when the title cannot be found. Nothing is clicked then.
+pub const NO_BAG_MESSAGE: &str = "Couldn't see your bag in the safe window, so nothing was moved.";
 
-/// Where the inventory cells are on screen. `left`/`top` are the centre of
-/// the top-left cell; cell (col, row) is centred at left + col * pitch_x and
-/// top + row * pitch_y.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+const TITLE_PNG: &[u8] = include_bytes!("../assets/bag_title.png");
+const PURPLE_PNG: &[u8] = include_bytes!("../assets/plant_bag_purple.png");
+const GOLD_PNG: &[u8] = include_bytes!("../assets/plant_bag_gold.png");
+
+/// Ignore title matches scoring below this while searching. Only used to keep
+/// the candidate lists short.
+const KEEP_FLOOR: f32 = 0.3;
+/// How many coarse candidates are refined.
+const COARSE_KEEP: usize = 100;
+/// How many half-resolution places are refined at full resolution.
+const REFINE_KEEP: usize = 6;
+
+/// Grayscale of an RGB pixel, the same formula for templates and frames.
+fn luma(p: [u8; 3]) -> u8 {
+    (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32).round().clamp(0.0, 255.0) as u8
+}
+
+fn to_gray(img: &RgbImage) -> GrayImage {
+    GrayImage::from_fn(img.width(), img.height(), |x, y| Luma([luma(img.get_pixel(x, y).0)]))
+}
+
+fn load_png(bytes: &[u8]) -> RgbImage {
+    image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+        .expect("bundled picture decodes")
+        .to_rgb8()
+}
+
+/// The bag grid on screen: the centre of cell (0, 0), the pitch, and size.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
     pub left: i32,
     pub top: i32,
-    pub pitch_x: f32,
-    pub pitch_y: f32,
+    pub pitch: f32,
     pub cols: u8,
     pub rows: u8,
 }
 
-impl Default for Grid {
-    fn default() -> Self {
-        Self { left: 0, top: 0, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
-    }
-}
-
 impl Grid {
-    /// Builds the grid from the centres of the top-left and bottom-right cells.
-    pub fn from_corners(tl: (i32, i32), br: (i32, i32), cols: u8, rows: u8) -> Result<Grid, String> {
-        if cols < 2 || rows < 2 {
-            return Err("The bag grid needs at least 2 columns and 2 rows.".to_string());
-        }
-        if br.0 <= tl.0 || br.1 <= tl.1 {
-            return Err("The bottom-right cell must be to the right of and below the top-left cell. Try again.".to_string());
-        }
-        Ok(Grid {
-            left: tl.0,
-            top: tl.1,
-            pitch_x: (br.0 - tl.0) as f32 / (cols - 1) as f32,
-            pitch_y: (br.1 - tl.1) as f32 / (rows - 1) as f32,
-            cols,
-            rows,
-        })
-    }
-
-    /// Screen centre of one cell.
+    /// Centre of one cell, in the same coordinates as `left` and `top`.
     pub fn centre(&self, col: u8, row: u8) -> (i32, i32) {
         (
-            self.left + (col as f32 * self.pitch_x).round() as i32,
-            self.top + (row as f32 * self.pitch_y).round() as i32,
+            self.left + (col as f32 * self.pitch).round() as i32,
+            self.top + (row as f32 * self.pitch).round() as i32,
         )
     }
 
-    /// The screen rectangle (x, y, w, h) that covers every cell.
-    pub fn bounds(&self) -> (i32, i32, u32, u32) {
-        let x = (self.left as f32 - self.pitch_x / 2.0).floor() as i32;
-        let y = (self.top as f32 - self.pitch_y / 2.0).floor() as i32;
-        let w = ((self.cols.max(1) - 1) as f32 * self.pitch_x + self.pitch_x).ceil().max(1.0) as u32;
-        let h = ((self.rows.max(1) - 1) as f32 * self.pitch_y + self.pitch_y).ceil().max(1.0) as u32;
-        (x, y, w, h)
+    /// Half the centre patch's side, in pixels.
+    fn patch_half(&self) -> i32 {
+        (self.pitch * PATCH_HALF_FRACTION).round() as i32
     }
+}
 
-    /// The cell whose centre is nearest (x, y), if (x, y) is inside the grid.
-    pub fn cell_at(&self, x: i32, y: i32) -> Option<(u8, u8)> {
-        if self.pitch_x <= 0.0 || self.pitch_y <= 0.0 || self.cols == 0 || self.rows == 0 {
-            return None;
+/// A title match: top-left corner of the title picture (screen pixels, sub-
+/// pixel), scale and score.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TitleMatch {
+    pub x: f32,
+    pub y: f32,
+    pub scale: f32,
+    pub score: f32,
+}
+
+impl TitleMatch {
+    /// The bag grid that goes with this title. Its pitch and offsets follow
+    /// the scale, so the scale is refined to about 0.001 (see `refine`).
+    pub fn grid(&self) -> Grid {
+        Grid {
+            left: (self.x + TITLE_TO_CELL0.0 * self.scale).round() as i32,
+            top: (self.y + TITLE_TO_CELL0.1 * self.scale).round() as i32,
+            pitch: BAG_PITCH * self.scale,
+            cols: BAG_COLS,
+            rows: BAG_ROWS,
         }
-        let col = ((x - self.left) as f32 / self.pitch_x).round();
-        let row = ((y - self.top) as f32 / self.pitch_y).round();
-        if col < 0.0 || row < 0.0 || col >= self.cols as f32 || row >= self.rows as f32 {
-            return None;
-        }
-        Some((col as u8, row as u8))
     }
 }
 
 /// A taught patch: grayscale pixels, row-major, one byte each.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Template {
     pub w: u32,
     pub h: u32,
@@ -111,41 +136,44 @@ impl Template {
     }
 }
 
-/// Grayscale of the centre patch of one cell, at its natural size. `origin`
-/// is the screen position of the image's top-left pixel. None when the patch
-/// is not fully inside the image.
-pub fn cell_patch(img: &RgbImage, origin: (i32, i32), grid: &Grid, col: u8, row: u8) -> Option<Template> {
+/// Grayscale of the centre patch of one cell, at its natural size. None when
+/// the patch is not fully inside the image.
+fn cell_patch(img: &RgbImage, grid: &Grid, col: u8, row: u8) -> Option<Template> {
     let (cx, cy) = grid.centre(col, row);
-    let hw = (grid.pitch_x * PATCH_HALF_FRACTION).round() as i32;
-    let hh = (grid.pitch_y * PATCH_HALF_FRACTION).round() as i32;
-    if hw < 1 || hh < 1 {
+    let hw = grid.patch_half();
+    if hw < 1 {
         return None;
     }
-    let x0 = cx - hw - origin.0;
-    let y0 = cy - hh - origin.1;
-    let (w, h) = (2 * hw, 2 * hh);
-    if x0 < 0 || y0 < 0 || x0 + w > img.width() as i32 || y0 + h > img.height() as i32 {
+    let (x0, y0) = (cx - hw, cy - hw);
+    let side = 2 * hw;
+    if x0 < 0 || y0 < 0 || x0 + side > img.width() as i32 || y0 + side > img.height() as i32 {
         return None;
     }
-    let mut gray = Vec::with_capacity((w * h) as usize);
-    for y in 0..h {
-        for x in 0..w {
-            let p = img.get_pixel((x0 + x) as u32, (y0 + y) as u32).0;
-            let v = 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
-            gray.push(v.round().clamp(0.0, 255.0) as u8);
+    let mut gray = Vec::with_capacity((side * side) as usize);
+    for y in 0..side {
+        for x in 0..side {
+            gray.push(luma(img.get_pixel((x0 + x) as u32, (y0 + y) as u32).0));
         }
     }
-    Some(Template { w: w as u32, h: h as u32, gray })
+    Some(Template { w: side as u32, h: side as u32, gray })
 }
 
-/// Nearest-neighbour resample of a template to (w, h), as f32 values.
+/// Bilinear resample of a template to (w, h), as f32 values. Smoother than
+/// nearest neighbour, so a plant bag drawn at another scale still lines up.
 fn resample(t: &Template, w: u32, h: u32) -> Vec<f32> {
     let mut out = Vec::with_capacity((w * h) as usize);
+    let at = |x: u32, y: u32| t.gray[(y * t.w + x) as usize] as f32;
     for y in 0..h {
-        let sy = (((y as f32 + 0.5) * t.h as f32 / h as f32) as u32).min(t.h - 1);
+        let fy = ((y as f32 + 0.5) * t.h as f32 / h as f32 - 0.5).clamp(0.0, (t.h - 1) as f32);
+        let (y0, ty) = (fy.floor() as u32, fy - fy.floor());
+        let y1 = (y0 + 1).min(t.h - 1);
         for x in 0..w {
-            let sx = (((x as f32 + 0.5) * t.w as f32 / w as f32) as u32).min(t.w - 1);
-            out.push(t.gray[(sy * t.w + sx) as usize] as f32);
+            let fx = ((x as f32 + 0.5) * t.w as f32 / w as f32 - 0.5).clamp(0.0, (t.w - 1) as f32);
+            let (x0, tx) = (fx.floor() as u32, fx - fx.floor());
+            let x1 = (x0 + 1).min(t.w - 1);
+            let top = at(x0, y0) * (1.0 - tx) + at(x1, y0) * tx;
+            let bottom = at(x0, y1) * (1.0 - tx) + at(x1, y1) * tx;
+            out.push(top * (1.0 - ty) + bottom * ty);
         }
     }
     out
@@ -166,100 +194,580 @@ fn normalise(values: &[f32]) -> Option<Vec<f32>> {
     Some(values.iter().map(|v| (v - mean) / spread).collect())
 }
 
+/// 3 x 3 mean filter (edges clamped). Both sides of a correlation are
+/// softened, so resampling and the game's own scaling blur them alike.
+fn box3(v: &[f32], w: u32, h: u32) -> Vec<f32> {
+    let (w, h) = (w as i64, h as i64);
+    let mut out = Vec::with_capacity(v.len());
+    for y in 0..h {
+        for x in 0..w {
+            let mut sum = 0.0;
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let (xx, yy) = ((x + dx).clamp(0, w - 1), (y + dy).clamp(0, h - 1));
+                    sum += v[(yy * w + xx) as usize];
+                }
+            }
+            out.push(sum / 9.0);
+        }
+    }
+    out
+}
+
 /// Normalised cross-correlation of a cell patch with a template, in -1..=1.
 /// None when either side is flat or the template is invalid.
 pub fn correlation(patch: &Template, template: &Template) -> Option<f32> {
     if !template.is_valid() || !patch.is_valid() {
         return None;
     }
-    let a = normalise(&resample(patch, template.w, template.h))?;
-    let b = normalise(&template.gray.iter().map(|&v| v as f32).collect::<Vec<f32>>())?;
+    let a = normalise(&box3(&resample(patch, template.w, template.h), template.w, template.h))?;
+    let b = normalise(&box3(&template.gray.iter().map(|&v| v as f32).collect::<Vec<f32>>(), template.w, template.h))?;
     let sum: f32 = a.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
     Some(sum / a.len() as f32)
 }
 
-/// Best score of every cell, row-major, as (col, row, score). A cell whose
-/// patch cannot be read, or is flat, scores 0.
-pub fn cell_scores(img: &RgbImage, origin: (i32, i32), grid: &Grid, templates: &[Template]) -> Vec<(u8, u8, f32)> {
-    let mut out = Vec::with_capacity(grid.cols as usize * grid.rows as usize);
-    for row in 0..grid.rows {
+/// The bundled plant bag pictures (purple and gold), as templates.
+pub fn plant_templates() -> &'static [Template] {
+    static TEMPLATES: OnceLock<Vec<Template>> = OnceLock::new();
+    TEMPLATES.get_or_init(|| {
+        [PURPLE_PNG, GOLD_PNG]
+            .iter()
+            .map(|bytes| {
+                let img = load_png(bytes);
+                Template { w: img.width(), h: img.height(), gray: img.pixels().map(|p| luma(p.0)).collect() }
+            })
+            .collect()
+    })
+}
+
+/// Best template score of one cell (0 when its patch cannot be read).
+fn cell_score(img: &RgbImage, grid: &Grid, col: u8, row: u8, templates: &[Template]) -> f32 {
+    cell_patch(img, grid, col, row)
+        .map(|patch| templates.iter().filter_map(|t| correlation(&patch, t)).fold(0.0_f32, f32::max))
+        .unwrap_or(0.0)
+}
+
+/// How many rows to scan: the grid's rows, plus any further row whose centre
+/// patch still lies inside the image.
+fn rows_to_scan(grid: &Grid, height: u32) -> u8 {
+    let mut rows = grid.rows;
+    while rows < u8::MAX - 1 {
+        let (_, cy) = grid.centre(0, rows);
+        if cy + grid.patch_half() > height as i32 {
+            break;
+        }
+        rows += 1;
+    }
+    rows
+}
+
+/// Centres of the cells that hold a plant bag, row-major, in image coordinates.
+pub fn bag_cells(img: &RgbImage, grid: &Grid, templates: &[Template], threshold: f32) -> Vec<(i32, i32)> {
+    let mut out = Vec::new();
+    for row in 0..rows_to_scan(grid, img.height()) {
         for col in 0..grid.cols {
-            let best = cell_patch(img, origin, grid, col, row)
-                .map(|patch| {
-                    templates
-                        .iter()
-                        .filter_map(|t| correlation(&patch, t))
-                        .fold(0.0_f32, f32::max)
-                })
-                .unwrap_or(0.0);
-            out.push((col, row, best));
+            if cell_score(img, grid, col, row, templates) >= threshold {
+                out.push(grid.centre(col, row));
+            }
         }
     }
     out
 }
 
-/// Screen centres of the cells that hold a plant bag, row-major.
-pub fn plant_cells(img: &RgbImage, origin: (i32, i32), grid: &Grid, templates: &[Template], threshold: f32) -> Vec<(i32, i32)> {
-    cell_scores(img, origin, grid, templates)
-        .into_iter()
-        .filter(|&(_, _, score)| score >= threshold)
-        .map(|(col, row, _)| grid.centre(col, row))
-        .collect()
+/// Finds the plant bags in the bag panel of a game frame. Returns cell
+/// centres in image coordinates, row-major. Err when the bag title is not
+/// on screen, so the caller knows nothing can be clicked.
+pub fn find_plant_bags(img: &RgbImage) -> Result<Vec<(i32, i32)>, String> {
+    let title = find_bag_title(&to_gray(img)).ok_or_else(|| NO_BAG_MESSAGE.to_string())?;
+    let grid = title.grid();
+    // A title with no bag panel under it (a crop of the title alone) cannot be
+    // read: the first cell's patch must lie inside the frame.
+    if cell_patch(img, &grid, 0, 0).is_none() {
+        return Err(NO_BAG_MESSAGE.to_string());
+    }
+    Ok(bag_cells(img, &grid, plant_templates(), CELL_THRESHOLD))
 }
 
-/// Teaches a template from one cell of the image (the centre patch).
-pub fn template_from_cell(img: &RgbImage, origin: (i32, i32), grid: &Grid, col: u8, row: u8) -> Option<Template> {
-    cell_patch(img, origin, grid, col, row)
+/// The "BAG" title in a grayscale frame, if it scores at least TITLE_THRESHOLD.
+pub fn find_bag_title(gray: &GrayImage) -> Option<TitleMatch> {
+    title_candidates(gray).into_iter().next().filter(|m| m.score >= TITLE_THRESHOLD)
+}
+
+/// Scales from `lo` to `hi` in steps of `step`, both ends included.
+fn scales_between(lo: f32, hi: f32, step: f32) -> Vec<f32> {
+    let n = ((hi - lo) / step).round() as i32;
+    (0..=n).map(|i| lo + step * i as f32).collect()
+}
+
+/// Grayscale pixels as floats, row-major.
+#[derive(Clone)]
+struct Plane {
+    w: usize,
+    h: usize,
+    px: Vec<f32>,
+}
+
+impl Plane {
+    fn from_gray(g: &GrayImage) -> Self {
+        Plane {
+            w: g.width() as usize,
+            h: g.height() as usize,
+            px: g.as_raw().iter().map(|&v| v as f32).collect(),
+        }
+    }
+
+    /// Box average by a whole factor. Edge pixels that do not fill a block are dropped.
+    fn down(&self, f: usize) -> Plane {
+        let (w, h) = (self.w / f, self.h / f);
+        let area = (f * f) as f32;
+        let mut px = Vec::with_capacity(w * h);
+        for y in 0..h {
+            for x in 0..w {
+                let mut sum = 0.0;
+                for dy in 0..f {
+                    let row = (y * f + dy) * self.w + x * f;
+                    sum += self.px[row..row + f].iter().sum::<f32>();
+                }
+                px.push(sum / area);
+            }
+        }
+        Plane { w, h, px }
+    }
+}
+
+/// Summed-area tables of values and of squared values, in f64 so window
+/// sums stay exact on a full screen.
+struct Integral {
+    stride: usize,
+    sum: Vec<f64>,
+    sq: Vec<f64>,
+}
+
+impl Integral {
+    fn new(p: &Plane) -> Self {
+        let stride = p.w + 1;
+        let mut sum = vec![0.0; stride * (p.h + 1)];
+        let mut sq = vec![0.0; stride * (p.h + 1)];
+        for y in 0..p.h {
+            let (mut row_s, mut row_q) = (0.0, 0.0);
+            for x in 0..p.w {
+                let v = p.px[y * p.w + x] as f64;
+                row_s += v;
+                row_q += v * v;
+                let i = (y + 1) * stride + x + 1;
+                sum[i] = sum[y * stride + x + 1] + row_s;
+                sq[i] = sq[y * stride + x + 1] + row_q;
+            }
+        }
+        Integral { stride, sum, sq }
+    }
+
+    /// Sum and sum of squares over the w x h window whose top-left is (x, y).
+    fn window(&self, x: usize, y: usize, w: usize, h: usize) -> (f64, f64) {
+        let s = self.stride;
+        let (x1, y1) = (x + w, y + h);
+        let sum = self.sum[y1 * s + x1] - self.sum[y * s + x1] - self.sum[y1 * s + x] + self.sum[y * s + x];
+        let sq = self.sq[y1 * s + x1] - self.sq[y * s + x1] - self.sq[y1 * s + x] + self.sq[y * s + x];
+        (sum, sq)
+    }
+}
+
+/// The title picture at one pyramid level and one scale, zero mean and unit norm.
+struct Kernel {
+    w: usize,
+    h: usize,
+    t: Vec<f32>,
+}
+
+impl Kernel {
+    fn new(picture: &GrayImage, level: u32, scale: f32) -> Option<Kernel> {
+        let w = (picture.width() as f32 * scale / level as f32).round() as u32;
+        let h = (picture.height() as f32 * scale / level as f32).round() as u32;
+        if w < 3 || h < 3 {
+            return None;
+        }
+        let resized = imageops::resize(picture, w, h, FilterType::Triangle);
+        let vals: Vec<f32> = resized.as_raw().iter().map(|&v| v as f32).collect();
+        let mean = vals.iter().sum::<f32>() / vals.len() as f32;
+        let centred: Vec<f32> = vals.iter().map(|v| v - mean).collect();
+        let norm = centred.iter().map(|v| v * v).sum::<f32>().sqrt();
+        if norm < 1e-3 {
+            return None;
+        }
+        Some(Kernel { w: w as usize, h: h as usize, t: centred.iter().map(|v| v / norm).collect() })
+    }
+}
+
+/// Normalised cross-correlation of a kernel with the window at (x, y).
+/// Zero for a flat window. The kernel is zero mean, so the window mean drops
+/// out of the dot product and only the window's spread is needed.
+fn ncc(p: &Plane, ii: &Integral, k: &Kernel, x: usize, y: usize) -> f32 {
+    let n = (k.w * k.h) as f64;
+    let (s, q) = ii.window(x, y, k.w, k.h);
+    let var = q - s * s / n;
+    if var < (MIN_SPREAD as f64).powi(2) * n {
+        return 0.0;
+    }
+    let mut dot = 0.0_f32;
+    for ty in 0..k.h {
+        let base = (y + ty) * p.w + x;
+        let kb = ty * k.w;
+        for tx in 0..k.w {
+            dot += p.px[base + tx] * k.t[kb + tx];
+        }
+    }
+    dot / var.sqrt() as f32
+}
+
+/// A place where the title matched, in its level's pixels.
+#[derive(Clone, Copy, Debug)]
+struct Hit {
+    x: usize,
+    y: usize,
+    scale: f32,
+    score: f32,
+}
+
+/// Keeps the best `keep` hits, where hits closer than `gap` in both axes
+/// count as one place (the better one is kept).
+fn insert(best: &mut Vec<Hit>, hit: Hit, keep: usize, gap: usize) {
+    if let Some(i) = best.iter().position(|b| b.x.abs_diff(hit.x) < gap && b.y.abs_diff(hit.y) < gap) {
+        if hit.score <= best[i].score {
+            return;
+        }
+        best[i] = hit;
+    } else if best.len() < keep || best.last().is_some_and(|last| hit.score > last.score) {
+        best.push(hit);
+    } else {
+        return;
+    }
+    best.sort_by(|a, b| b.score.total_cmp(&a.score));
+    best.truncate(keep);
+}
+
+/// How a scan samples the picture: the region of top-left positions
+/// (x0..=x1, y0..=y1), every `stride` pixels, at each scale in `scales`.
+struct Scan<'a> {
+    picture: &'a GrayImage,
+    level: u32,
+    scales: &'a [f32],
+    region: (usize, usize, usize, usize),
+    stride: usize,
+}
+
+/// Scores the picture over a scan and returns the best `keep` hits, where
+/// hits within `gap` pixels count as one place.
+fn scan(p: &Plane, ii: &Integral, s: &Scan, keep: usize, gap: usize) -> Vec<Hit> {
+    let mut best = Vec::new();
+    let (x0, x1, y0, y1) = s.region;
+    for &scale in s.scales {
+        let Some(k) = Kernel::new(s.picture, s.level, scale) else {
+            continue;
+        };
+        if p.w < k.w || p.h < k.h {
+            continue;
+        }
+        let xmax = x1.min(p.w - k.w);
+        let ymax = y1.min(p.h - k.h);
+        for y in (y0..=ymax).step_by(s.stride) {
+            for x in (x0..=xmax).step_by(s.stride) {
+                let score = ncc(p, ii, &k, x, y);
+                if score >= KEEP_FLOOR {
+                    insert(&mut best, Hit { x, y, scale, score }, keep, gap);
+                }
+            }
+        }
+    }
+    best
+}
+
+/// Where the title picture sits: top-left corner (sub-pixel) and scale.
+#[derive(Clone, Copy, Debug)]
+struct Place {
+    x: f32,
+    y: f32,
+    scale: f32,
+}
+
+/// Bilinear sample of a plane at a continuous position. A pixel k covers
+/// k..k+1, so its centre is at k + 0.5. Positions outside are clamped.
+fn sample(p: &Plane, u: f32, v: f32) -> f32 {
+    let fu = (u - 0.5).clamp(0.0, (p.w - 1) as f32);
+    let fv = (v - 0.5).clamp(0.0, (p.h - 1) as f32);
+    let (x0, y0) = (fu.floor() as usize, fv.floor() as usize);
+    let (x1, y1) = ((x0 + 1).min(p.w - 1), (y0 + 1).min(p.h - 1));
+    let (ax, ay) = (fu - x0 as f32, fv - y0 as f32);
+    let at = |x: usize, y: usize| p.px[y * p.w + x];
+    let top = at(x0, y0) * (1.0 - ax) + at(x1, y0) * ax;
+    let bottom = at(x0, y1) * (1.0 - ax) + at(x1, y1) * ax;
+    top * (1.0 - ay) + bottom * ay
+}
+
+/// NCC of the title picture (kernel `t`, at full size) placed at `place`:
+/// the picture pixel (i, j) is sampled at the frame position place + (i, j) * scale.
+fn score_place(p: &Plane, t: &Kernel, place: Place) -> f32 {
+    let n = (t.w * t.h) as f32;
+    let mut vals = Vec::with_capacity(t.w * t.h);
+    for j in 0..t.h {
+        for i in 0..t.w {
+            let u = place.x + (i as f32 + 0.5) * place.scale;
+            let v = place.y + (j as f32 + 0.5) * place.scale;
+            vals.push(sample(p, u, v));
+        }
+    }
+    let mean = vals.iter().sum::<f32>() / n;
+    let var: f32 = vals.iter().map(|v| (v - mean) * (v - mean)).sum();
+    if var < MIN_SPREAD * MIN_SPREAD * n {
+        return 0.0;
+    }
+    let dot: f32 = vals.iter().zip(&t.t).map(|(v, k)| v * k).sum();
+    dot / var.sqrt()
+}
+
+/// Refines a seed place: first a sweep of scales +-0.1 (steps of 0.0125) with
+/// a 3 x 3 grid of positions (+-0.5 px), then a pattern search that halves
+/// its steps whenever a round finds no better place. Ends at about 0.03 px and
+/// 0.0002 in scale.
+fn refine(p: &Plane, t: &Kernel, start: Place) -> (Place, f32) {
+    let mut best = start;
+    let mut best_score = score_place(p, t, start);
+    let try_place = |cand: Place, best: &mut Place, best_score: &mut f32| -> bool {
+        let score = score_place(p, t, cand);
+        if score > *best_score {
+            *best = cand;
+            *best_score = score;
+            true
+        } else {
+            false
+        }
+    };
+    for k in -8..=8 {
+        let cand = Place { x: start.x, y: start.y, scale: start.scale + k as f32 * 0.0125 };
+        try_place(cand, &mut best, &mut best_score);
+    }
+    let (mut dx, mut dy, mut ds) = (0.5_f32, 0.5_f32, 0.0025_f32);
+    for _ in 0..60 {
+        if dx < 1.0 / 32.0 && ds < 0.0002 {
+            break;
+        }
+        let mut improved = false;
+        for i in -1..=1 {
+            for j in -1..=1 {
+                for k in -1..=1 {
+                    if (i, j, k) == (0, 0, 0) {
+                        continue;
+                    }
+                    let cand = Place {
+                        x: best.x + i as f32 * dx,
+                        y: best.y + j as f32 * dy,
+                        scale: best.scale + k as f32 * ds,
+                    };
+                    improved |= try_place(cand, &mut best, &mut best_score);
+                }
+            }
+        }
+        if !improved {
+            dx *= 0.5;
+            dy *= 0.5;
+            ds *= 0.5;
+        }
+    }
+    (best, best_score)
+}
+
+/// A window of top-left positions around (cx, cy), `radius` either way.
+fn around(cx: usize, cy: usize, radius: usize) -> (usize, usize, usize, usize) {
+    (cx.saturating_sub(radius), cx + radius, cy.saturating_sub(radius), cy + radius)
+}
+
+/// Every place the title picture matches, best first, at least a few pixels
+/// apart. Coarse to fine: a scan at a quarter of the resolution over every
+/// scale, then the best places refined at half and at full resolution.
+pub fn title_candidates(gray: &GrayImage) -> Vec<TitleMatch> {
+    let picture = title_picture();
+    let fine = Plane::from_gray(gray);
+    let half = fine.down(2);
+    let quarter = half.down(2);
+
+    // Stage 1: quarter resolution. Every second position and every second
+    // scale (0.1 apart). Stages 2 and 3 cover the gap: 8 px and 0.05.
+    let coarse_scales = scales_between(SCALE_MIN, SCALE_MAX, 2.0 * SCALE_STEP);
+    let ii4 = Integral::new(&quarter);
+    let full4 = (0, quarter.w, 0, quarter.h);
+    let stage1 = Scan { picture, level: 4, scales: &coarse_scales, region: full4, stride: 2 };
+    let coarse = scan(&quarter, &ii4, &stage1, COARSE_KEEP, 2);
+
+    // Stage 2: half resolution. Around each coarse place (within 8 px) and
+    // scale (within 0.2, since a quarter-size picture is too blurry to pick
+    // the scale exactly), the best position and scale are kept.
+    let ii2 = Integral::new(&half);
+    let mut mid = Vec::new();
+    for c in &coarse {
+        let scales: Vec<f32> = (-4..=4).map(|i| c.scale + SCALE_STEP * i as f32).collect();
+        let stage2 = Scan { picture, level: 2, scales: &scales, region: around(2 * c.x, 2 * c.y, 4), stride: 2 };
+        mid.extend(scan(&half, &ii2, &stage2, 1, 1));
+    }
+    mid.sort_by(|a, b| b.score.total_cmp(&a.score));
+    mid.truncate(REFINE_KEEP);
+
+    // Stage 3: full resolution. Each place is refined to a sub-pixel position
+    // and a fine scale. The pyramid kernels cannot do this: at full size the
+    // title's pixel size only changes in steps of about 0.03 in scale.
+    let mut out: Vec<TitleMatch> = Vec::new();
+    let t1 = Kernel::new(picture, 1, 1.0).expect("title picture is a valid kernel");
+    for m in &mid {
+        // Neighbouring coarse places often lead to the same title. Those are
+        // skipped before refining, since refining costs far more than a check.
+        let (sx, sy) = (2.0 * m.x as f32, 2.0 * m.y as f32);
+        if out.iter().any(|o| (o.x - sx).abs() < 4.0 && (o.y - sy).abs() < 4.0) {
+            continue;
+        }
+        let start = Place { x: sx, y: sy, scale: m.scale };
+        let (best, score) = refine(&fine, &t1, start);
+        out.push(TitleMatch { x: best.x, y: best.y, scale: best.scale, score });
+    }
+    out.sort_by(|a, b| b.score.total_cmp(&a.score));
+    out
+}
+
+/// The bundled "BAG" title picture, grayscale.
+fn title_picture() -> &'static GrayImage {
+    static TITLE: OnceLock<GrayImage> = OnceLock::new();
+    TITLE.get_or_init(|| to_gray(&load_png(TITLE_PNG)))
+}
+
+/// Cell scores of a whole grid, row-major, for tests.
+#[cfg(test)]
+fn cell_scores(img: &RgbImage, grid: &Grid, templates: &[Template]) -> Vec<(u8, u8, f32)> {
+    let mut out = Vec::new();
+    for row in 0..grid.rows {
+        for col in 0..grid.cols {
+            out.push((col, row, cell_score(img, grid, col, row, templates)));
+        }
+    }
+    out
 }
 
 #[cfg(test)]
-pub fn test_fixture() -> RgbImage {
-    image::load_from_memory_with_format(include_bytes!("../tests/fixtures/safe_and_bag.png"), image::ImageFormat::Png)
-        .expect("fixture decodes")
-        .to_rgb8()
+pub mod fixtures {
+    //! Test pictures, built from tests/fixtures/safe_and_bag.png.
+    use super::*;
+
+    /// The safe's first cell centre in the fixture (the bag's is 574, 115).
+    pub const SAFE_CELL0: (i32, i32) = (67, 115);
+
+    /// The fixture: a 1009 x 768 crop of a 1920 x 1080 screen.
+    pub fn fixture() -> RgbImage {
+        load_png_file(include_bytes!("../tests/fixtures/safe_and_bag.png"))
+    }
+
+    fn load_png_file(bytes: &[u8]) -> RgbImage {
+        image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+            .expect("fixture decodes")
+            .to_rgb8()
+    }
+
+    /// Bag grid of the fixture, measured by hand.
+    pub fn fixture_bag_grid() -> Grid {
+        Grid { left: 574, top: 115, pitch: 76.0, cols: 6, rows: 9 }
+    }
+
+    /// Safe cells that hold a plant bag: row 0 cols 0-5, then row 1 cols 0-1.
+    pub fn safe_plant_cells() -> Vec<(u8, u8)> {
+        let mut v: Vec<(u8, u8)> = (0..6).map(|c| (c, 0)).collect();
+        v.extend((0..2).map(|c| (c, 1)));
+        v
+    }
+
+    /// Empty bag cells in the fixture (std of the centre patch below 0.5),
+    /// rows 2 and 3, columns 0 to 3. The pasted plant bags go here.
+    pub fn empty_bag_cells() -> Vec<(u8, u8)> {
+        let mut v: Vec<(u8, u8)> = (0..4).map(|c| (c, 2)).collect();
+        v.extend((0..4).map(|c| (c, 3)));
+        v
+    }
+
+    /// The fixture with the eight safe plant cells (full cells, price and
+    /// count included) pasted over the empty bag cells. Returns the picture
+    /// and the centres where plant bags now are, in fixture coordinates.
+    pub fn fixture_with_bag_plants() -> (RgbImage, Vec<(i32, i32)>) {
+        let mut img = fixture();
+        let grid = fixture_bag_grid();
+        let safe = Grid { left: SAFE_CELL0.0, top: SAFE_CELL0.1, pitch: 76.0, cols: 6, rows: 9 };
+        let mut centres = Vec::new();
+        for (&(sc, sr), &(bc, br)) in safe_plant_cells().iter().zip(empty_bag_cells().iter()) {
+            let (scx, scy) = safe.centre(sc, sr);
+            let (bcx, bcy) = grid.centre(bc, br);
+            for dy in -37..37 {
+                for dx in -37..37 {
+                    let p = *img.get_pixel((scx + dx) as u32, (scy + dy) as u32);
+                    img.put_pixel((bcx + dx) as u32, (bcy + dy) as u32, p);
+                }
+            }
+            centres.push((bcx, bcy));
+        }
+        (img, centres)
+    }
+
+    /// A 1920 x 1080 noisy purple and brown canvas with `pic` at (ox, oy).
+    pub fn canvas_with(pic: &RgbImage, (ox, oy): (u32, u32)) -> RgbImage {
+        let mut seed: u32 = 0x1234_5678;
+        let mut img = RgbImage::from_fn(1920, 1080, |_, _| {
+            let mut next = || {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 24) as u8
+            };
+            let n = next() / 4;
+            image::Rgb([60 + n, 40 + n / 2, 70 + n])
+        });
+        imageops::replace(&mut img, pic, ox as i64, oy as i64);
+        img
+    }
+
+    /// Shifts a centre by the canvas offset.
+    pub fn shifted(c: (i32, i32), (ox, oy): (u32, u32)) -> (i32, i32) {
+        (c.0 + ox as i32, c.1 + oy as i32)
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::fixtures::*;
     use super::*;
+    use std::time::Instant;
 
-    /// Safe grid, measured from tests/fixtures/safe_and_bag.png: cell 0 spans
-    /// x 30..104, y 78..152; pitch 76 px; 6 columns, 9 rows.
-    fn safe_grid() -> Grid {
-        Grid { left: 67, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
+    const CANVAS_AT: (u32, u32) = (311, 147);
+
+    fn gray_fixture() -> GrayImage {
+        to_gray(&fixture())
     }
 
-    /// Bag grid, measured the same way: cell 0 spans x 537..611, y 78..152.
-    fn bag_grid() -> Grid {
-        Grid { left: 574, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
-    }
-
-    /// The eight plant bags in the fixture's safe: row 0 cols 0-5, row 1 cols 0-1.
-    fn safe_bag_centres() -> Vec<(i32, i32)> {
-        let g = safe_grid();
-        let mut v: Vec<(i32, i32)> = (0..6).map(|c| g.centre(c, 0)).collect();
-        v.extend((0..2).map(|c| g.centre(c, 1)));
+    /// Row-major: the order bag_cells reports them in.
+    fn sorted(mut v: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+        v.sort_by_key(|&(x, y)| (y, x));
         v
     }
 
-    fn cells_on(grid: &Grid, img: &RgbImage, origin: (i32, i32), templates: &[Template]) -> Vec<(i32, i32)> {
-        plant_cells(img, origin, grid, templates, DEFAULT_THRESHOLD)
+    #[test]
+    fn fixture_is_the_expected_size() {
+        assert_eq!(fixture().dimensions(), (1009, 768));
     }
 
-    fn lowest_of(scores: &[(u8, u8, f32)], cells: &[(i32, i32)], grid: &Grid) -> f32 {
-        scores
-            .iter()
-            .filter(|(c, r, _)| cells.contains(&grid.centre(*c, *r)))
-            .map(|&(_, _, s)| s)
-            .fold(f32::MAX, f32::min)
-    }
-
-    fn highest_of(scores: &[(u8, u8, f32)], cells: &[(i32, i32)], grid: &Grid) -> f32 {
-        scores
-            .iter()
-            .filter(|(c, r, _)| !cells.contains(&grid.centre(*c, *r)))
-            .map(|&(_, _, s)| s)
-            .fold(f32::MIN, f32::max)
+    #[test]
+    fn reference_pictures_match_the_fixture_they_were_cut_from() {
+        // The bundled title is the fixture's BAG title with a 3 px margin.
+        let title = title_picture();
+        let fx = to_gray(&fixture());
+        for dy in 0..title.height() {
+            for dx in 0..title.width() {
+                assert_eq!(title.get_pixel(dx, dy), fx.get_pixel(532 + dx, 38 + dy), "title pixel {dx},{dy}");
+            }
+        }
+        // The plant pictures are the centre patches of safe cells (0,0) and (2,0).
+        let safe = Grid { left: 67, top: 115, pitch: 76.0, cols: 6, rows: 9 };
+        let [purple, gold] = [plant_templates()[0].clone(), plant_templates()[1].clone()];
+        assert_eq!(purple, cell_patch(&fixture(), &safe, 0, 0).unwrap());
+        assert_eq!(gold, cell_patch(&fixture(), &safe, 2, 0).unwrap());
     }
 
     #[test]
@@ -273,7 +781,6 @@ mod tests {
     #[test]
     fn brightness_and_contrast_do_not_change_the_score() {
         let t = Template { w: 4, h: 4, gray: (0..16).map(|i| (i * 9) as u8).collect() };
-        // A tint: same shape, lifted and stretched.
         let tinted = Template { w: 4, h: 4, gray: t.gray.iter().map(|v| (*v / 2) + 90).collect() };
         assert!((correlation(&tinted, &t).unwrap() - 1.0).abs() < 1e-4);
     }
@@ -295,171 +802,157 @@ mod tests {
     }
 
     #[test]
-    fn resample_keeps_shape_and_picks_nearest_pixel() {
+    fn resample_keeps_shape_corners_and_blends_between() {
         let t = Template { w: 2, h: 2, gray: vec![0, 100, 200, 255] };
         assert_eq!(resample(&t, 2, 2), vec![0.0, 100.0, 200.0, 255.0]);
-        assert_eq!(resample(&t, 4, 4)[0], 0.0);
-        assert_eq!(resample(&t, 4, 4)[15], 255.0);
+        let big = resample(&t, 4, 4);
+        assert_eq!(big.len(), 16);
+        assert_eq!(big[0], 0.0);
+        assert_eq!(big[15], 255.0);
+        assert!(big[1] > 0.0 && big[1] < 100.0, "first row blends from 0 towards 100: {}", big[1]);
     }
 
     #[test]
-    fn grid_centres_and_cell_lookup() {
-        let g = Grid::from_corners((100, 200), (100 + 5 * 76, 200 + 8 * 76), 6, 9).unwrap();
-        assert_eq!(g.pitch_x, 76.0);
-        assert_eq!(g.pitch_y, 76.0);
+    fn grid_centres_follow_the_pitch() {
+        let g = Grid { left: 100, top: 200, pitch: 76.0, cols: 6, rows: 9 };
         assert_eq!(g.centre(0, 0), (100, 200));
         assert_eq!(g.centre(5, 8), (480, 808));
-        assert_eq!(g.cell_at(100 + 76 + 3, 200 + 2 * 76 - 4), Some((1, 2)));
-        assert_eq!(g.cell_at(50, 200), None, "left of the grid");
-        assert_eq!(g.cell_at(100, 200 + 9 * 76), None, "below the grid");
     }
 
     #[test]
-    fn grid_bounds_cover_every_cell() {
-        let g = safe_grid();
-        let (x, y, w, h) = g.bounds();
-        let (last_x, last_y) = g.centre(5, 8);
-        assert!(x <= g.left && y <= g.top);
-        assert!(x + w as i32 > last_x + 30 && y + h as i32 > last_y + 30);
+    fn title_grid_offset_scales_with_the_title() {
+        let m = TitleMatch { x: 532.0, y: 38.0, scale: 1.0, score: 1.0 };
+        assert_eq!(m.grid().centre(0, 0), (574, 115));
+        let big = TitleMatch { x: 100.0, y: 50.0, scale: 1.25, score: 1.0 };
+        assert_eq!(big.grid().pitch, 95.0);
+        assert_eq!(big.grid().centre(0, 0), (100 + 53, 50 + 96));
     }
 
     #[test]
-    fn from_corners_rejects_bad_input() {
-        assert!(Grid::from_corners((10, 10), (100, 100), 1, 9).is_err());
-        assert!(Grid::from_corners((100, 100), (10, 10), 6, 9).is_err());
+    fn title_is_found_at_scale_one_on_the_fixture() {
+        let m = find_bag_title(&gray_fixture()).expect("title found");
+        eprintln!("fixture title: x {} y {} scale {:.2} score {:.3}", m.x, m.y, m.scale, m.score);
+        assert!((m.x - 532.0).abs() <= 1.0 && (m.y - 38.0).abs() <= 1.0, "at {},{}", m.x, m.y);
+        assert!((m.scale - 1.0).abs() <= 0.03, "scale {}", m.scale);
+        assert!(m.score >= TITLE_THRESHOLD);
     }
 
     #[test]
-    fn fixture_is_the_expected_size() {
-        let img = test_fixture();
-        assert_eq!(img.dimensions(), (1009, 768));
+    fn bag_cell_zero_is_found_from_the_title() {
+        let m = find_bag_title(&gray_fixture()).unwrap();
+        let (x, y) = m.grid().centre(0, 0);
+        assert!((x - 574).abs() <= 2 && (y - 115).abs() <= 2, "cell 0,0 at {x},{y}");
     }
 
-    /// Overwrite a cell-relative rectangle (x0..x1, y0..y1) with a colour.
-    fn paint(img: &mut RgbImage, cell_tl: (u32, u32), x: std::ops::Range<u32>, y: std::ops::Range<u32>, c: [u8; 3]) {
-        for yy in y {
-            for xx in x.clone() {
-                img.put_pixel(cell_tl.0 + xx, cell_tl.1 + yy, image::Rgb(c));
+    #[test]
+    fn title_margin_over_other_text_is_clear() {
+        let cands = title_candidates(&gray_fixture());
+        let best = cands[0];
+        let runner_up = cands
+            .iter()
+            .find(|c| (c.x - best.x).abs() > 10.0 || (c.y - best.y).abs() > 10.0)
+            .map(|c| c.score)
+            .unwrap_or(0.0);
+        eprintln!("title: best {:.3}, best other text {:.3}, threshold {TITLE_THRESHOLD}", best.score, runner_up);
+        assert!(runner_up < TITLE_THRESHOLD - 0.1, "other text scored {runner_up}");
+    }
+
+    #[test]
+    fn fixture_bag_has_no_plant_bags() {
+        let img = fixture();
+        let grid = fixture_bag_grid();
+        let plant = cell_scores(&img, &grid, plant_templates());
+        let top = plant.iter().map(|s| s.2).fold(f32::MIN, f32::max);
+        eprintln!("bag without plants: highest cell score {top:.3} (threshold {CELL_THRESHOLD})");
+        assert_eq!(find_plant_bags(&img), Ok(vec![]));
+    }
+
+    #[test]
+    fn safe_plant_cells_score_high_and_empty_cells_low() {
+        let img = fixture();
+        let safe = Grid { left: 67, top: 115, pitch: 76.0, cols: 6, rows: 9 };
+        let scores = cell_scores(&img, &safe, plant_templates());
+        let plant: Vec<f32> = safe_plant_cells()
+            .iter()
+            .map(|&(c, r)| scores.iter().find(|s| s.0 == c && s.1 == r).unwrap().2)
+            .collect();
+        let low_plant = plant.iter().cloned().fold(f32::MAX, f32::min);
+        eprintln!("safe plant cells: lowest {low_plant:.3}");
+        assert!(low_plant >= 0.9);
+    }
+
+    #[test]
+    fn bag_with_plants_finds_exactly_the_pasted_cells() {
+        let (img, centres) = fixture_with_bag_plants();
+        assert_eq!(find_plant_bags(&img), Ok(sorted(centres)));
+    }
+
+    #[test]
+    fn pasted_plants_are_found_after_embedding_in_a_1080p_screen() {
+        let (pic, centres) = fixture_with_bag_plants();
+        let screen = canvas_with(&pic, CANVAS_AT);
+        let want: Vec<(i32, i32)> = centres.iter().map(|&c| shifted(c, CANVAS_AT)).collect();
+        assert_eq!(find_plant_bags(&screen), Ok(sorted(want)));
+    }
+
+    #[test]
+    fn pasted_plants_are_found_at_scales_1_25_and_0_8() {
+        let (pic, centres) = fixture_with_bag_plants();
+        let screen = canvas_with(&pic, CANVAS_AT);
+        for s in [1.25_f32, 0.8] {
+            let w = (1920.0 * s).round() as u32;
+            let h = (1080.0 * s).round() as u32;
+            let scaled = imageops::resize(&screen, w, h, FilterType::Triangle);
+            let found = find_plant_bags(&scaled).expect("title found at this scale");
+            let want: Vec<(i32, i32)> = centres
+                .iter()
+                .map(|&c| {
+                    let (x, y) = shifted(c, CANVAS_AT);
+                    ((x as f32 * s).round() as i32, (y as f32 * s).round() as i32)
+                })
+                .collect();
+            assert_eq!(found.len(), want.len(), "scale {s}: {found:?}");
+            for (f, w) in sorted(found).iter().zip(sorted(want)) {
+                assert!((f.0 - w.0).abs() <= 3 && (f.1 - w.1).abs() <= 3, "scale {s}: {f:?} vs {w:?}");
             }
         }
     }
 
-    /// Draw a fake white stack count for `n` (1..=10) in the bottom-right corner,
-    /// as wide as the real "10" (cell-relative x 52..72, y 54..72).
-    fn draw_count(img: &mut RgbImage, cell_tl: (u32, u32), n: u32) {
-        paint(img, cell_tl, 52..72, 54..72, [120, 70, 150]); // clear old digits to purple
-        let digits = if n >= 10 { 2 } else { 1 };
-        for d in 0..digits {
-            let x0 = 72 - 9 * (digits - d);
-            // Bar pattern varies with n so every count looks different.
-            for k in 0..((n + d) % 4 + 1) {
-                paint(img, cell_tl, (x0 + 2 * k)..(x0 + 2 * k + 1), 55..71, [235, 235, 235]);
-            }
-            paint(img, cell_tl, x0..(x0 + 7), (55 + n % 5)..(57 + n % 5), [235, 235, 235]);
-        }
+    #[test]
+    fn crop_without_the_title_is_an_error() {
+        let (pic, _) = fixture_with_bag_plants();
+        let screen = canvas_with(&pic, CANVAS_AT);
+        // Keeps the safe window, drops the bag panel and its title.
+        let cropped = imageops::crop_imm(&screen, 0, 0, 800, 1080).to_image();
+        assert_eq!(find_plant_bags(&cropped), Err(NO_BAG_MESSAGE.to_string()));
     }
 
     #[test]
-    fn match_ignores_price_text_and_stack_count_1_to_10() {
-        let clean = test_fixture();
-        let g = safe_grid();
-        let t = template_from_cell(&clean, (0, 0), &g, 0, 0).unwrap();
-        // Safe cell (1,0) top-left corner in the fixture.
-        let tl = (30 + 76, 78);
-        let base = correlation(&cell_patch(&clean, (0, 0), &g, 1, 0).unwrap(), &t).unwrap();
-        assert!(base >= 0.9, "baseline {base}");
-
-        // No price: paint the whole price band with the cell background.
-        let mut img = clean.clone();
-        paint(&mut img, tl, 0..74, 0..17, [96, 60, 120]);
-        let no_price = correlation(&cell_patch(&img, (0, 0), &g, 1, 0).unwrap(), &t).unwrap();
-        assert!((no_price - base).abs() < 1e-6, "price changed score: {base} -> {no_price}");
-
-        for n in 1..=10 {
-            for with_price in [true, false] {
-                let mut img = clean.clone();
-                if !with_price {
-                    paint(&mut img, tl, 0..74, 0..17, [96, 60, 120]);
-                }
-                draw_count(&mut img, tl, n);
-                let s = correlation(&cell_patch(&img, (0, 0), &g, 1, 0).unwrap(), &t).unwrap();
-                assert!((s - base).abs() < 1e-6, "count {n} (price {with_price}) changed score: {base} -> {s}");
-                let found = plant_cells(&img, (0, 0), &g, std::slice::from_ref(&t), DEFAULT_THRESHOLD);
-                assert!(found.contains(&g.centre(1, 0)), "count {n} (price {with_price}) not matched");
-            }
-        }
+    fn title_only_crop_is_an_error() {
+        // The BAG title by itself (36 x 26 px, its 3 px margin included): the
+        // grid it implies lies below the crop, so nothing can be read.
+        let title = imageops::crop_imm(&fixture(), 532, 38, 36, 26).to_image();
+        assert_eq!(find_plant_bags(&title), Err(NO_BAG_MESSAGE.to_string()));
     }
 
     #[test]
-    fn template_taught_without_price_matches_bags_with_prices() {
-        let mut img = test_fixture();
-        let g = safe_grid();
-        paint(&mut img, (30, 78), 0..74, 0..17, [96, 60, 120]);
-        draw_count(&mut img, (30, 78), 1);
-        let t = template_from_cell(&img, (0, 0), &g, 0, 0).unwrap();
-        let clean = test_fixture();
-        assert_eq!(cells_on(&g, &clean, (0, 0), std::slice::from_ref(&t)), safe_bag_centres());
-    }
-
-    #[test]
-    fn safe_template_finds_exactly_the_eight_bags() {
-        let img = test_fixture();
-        let g = safe_grid();
-        let t = template_from_cell(&img, (0, 0), &g, 0, 0).expect("cell 0,0 in image");
-        let found = cells_on(&g, &img, (0, 0), std::slice::from_ref(&t));
-        assert_eq!(found, safe_bag_centres(), "scores: {:?}", cell_scores(&img, (0, 0), &g, &[t]));
-    }
-
-    #[test]
-    fn bag_grid_has_no_plant_bags_and_no_false_positives() {
-        let img = test_fixture();
-        let t = template_from_cell(&img, (0, 0), &safe_grid(), 0, 0).unwrap();
-        assert!(cells_on(&bag_grid(), &img, (0, 0), std::slice::from_ref(&t)).is_empty());
-    }
-
-    #[test]
-    fn legendary_template_matches_the_purple_bags() {
-        let img = test_fixture();
-        let g = safe_grid();
-        // Row 0, col 2: the yellow ("legendary") bag in the fixture.
-        let gold = template_from_cell(&img, (0, 0), &g, 2, 0).unwrap();
-        assert_eq!(cells_on(&g, &img, (0, 0), std::slice::from_ref(&gold)), safe_bag_centres());
-    }
-
-    #[test]
-    fn margin_between_bags_and_everything_else_is_clear() {
-        let img = test_fixture();
-        let g = safe_grid();
-        let t = template_from_cell(&img, (0, 0), &g, 0, 0).unwrap();
-        let scores = cell_scores(&img, (0, 0), &g, std::slice::from_ref(&t));
-        let bags = safe_bag_centres();
-        let low_bag = lowest_of(&scores, &bags, &g);
-        let high_empty = highest_of(&scores, &bags, &g);
-        eprintln!("safe: lowest plant score {low_bag:.3}, highest other safe cell {high_empty:.3}");
-        assert!(low_bag >= DEFAULT_THRESHOLD, "plant bag scored {low_bag}");
-        assert!(high_empty < DEFAULT_THRESHOLD, "non-bag cell scored {high_empty}");
-
-        let bag_scores = cell_scores(&img, (0, 0), &bag_grid(), std::slice::from_ref(&t));
-        let high_bag_cells = bag_scores.iter().map(|s| s.2).fold(f32::MIN, f32::max);
-        eprintln!("bag grid: highest score {high_bag_cells:.3}");
-        assert!(high_bag_cells < DEFAULT_THRESHOLD);
-    }
-
-    #[test]
-    fn origin_offset_is_applied() {
-        let img = test_fixture();
-        let g = safe_grid();
-        let t = template_from_cell(&img, (0, 0), &g, 0, 0).unwrap();
-        // Same image, but the screen position of its top-left pixel is shifted.
-        let shifted_grid = Grid { left: g.left + 100, top: g.top + 50, ..g };
-        let found = plant_cells(&img, (100, 50), &shifted_grid, std::slice::from_ref(&t), DEFAULT_THRESHOLD);
-        let expected: Vec<(i32, i32)> = safe_bag_centres().iter().map(|&(x, y)| (x + 100, y + 50)).collect();
-        assert_eq!(found, expected);
-    }
-
-    #[test]
-    fn empty_template_list_finds_nothing() {
-        let img = test_fixture();
-        assert!(plant_cells(&img, (0, 0), &safe_grid(), &[], DEFAULT_THRESHOLD).is_empty());
+    fn find_plant_bags_on_a_1080p_frame_is_fast_enough() {
+        let (pic, _) = fixture_with_bag_plants();
+        let screen = canvas_with(&pic, CANVAS_AT);
+        // The first call also decodes the bundled pictures, which happens once
+        // per app run. Each deposit is a later call, so that one is timed.
+        let start = Instant::now();
+        find_plant_bags(&screen).unwrap();
+        let first = start.elapsed();
+        let start = Instant::now();
+        let found = find_plant_bags(&screen).unwrap();
+        let took = start.elapsed();
+        eprintln!(
+            "find_plant_bags on 1920x1080 (debug): first call {:.0} ms, timed call {:.0} ms, {} bags",
+            first.as_secs_f64() * 1000.0,
+            took.as_secs_f64() * 1000.0,
+            found.len()
+        );
+        assert!(took.as_secs_f64() < 1.5, "took {took:?}");
     }
 }

@@ -2,8 +2,8 @@
 
 ReMouse Harvest is a desktop app (Rust + egui) that records and replays a
 harvesting route: mouse and keyboard input are captured once, then played back
-to walk a fixed loop through the tables and the deposit safe, and to fill
-inventory slots.
+to walk a fixed loop through the tables and the deposit safe, and to move
+harvested plant bags into the safe.
 
 Design (Figma): https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB
 
@@ -25,32 +25,42 @@ published as pre-releases named `v<version>-<branch>`.
 
 ## First-time setup
 
-1. Start the app and press `-` to start recording.
-2. Stand at **Home** and press `F`.
-3. Walk to **Table 1**, press `F`. Repeat for each table, **Table 2** through
+Deposits need no calibration: the app finds your bag by itself.
+
+1. Start **ROB RUN.exe** in windowed or borderless mode. Exclusive fullscreen is
+   not supported, because the app reads the game window as it is drawn.
+2. Start the app and press `-` to start recording.
+3. Stand at **Home** and press `F`.
+4. Walk to **Table 1**, press `F`. Repeat for each table, **Table 2** through
    **Table 6**, pressing `F` at each one.
-4. Press `Enter` to finish the table route.
-5. Walk to the **deposit safe** and press `F`.
-6. Walk back **Home** and press `F` to close the loop.
-7. Set up the bag scan (Setup tab, **Bag scan**). It clicks every harvested
-   plant bag in your bag into the safe at each deposit:
-   - Open the **Large Safe** and your **Bag** side by side. Set **Columns** and
-     **Rows** for the bag (6 and 9 for the usual layout).
-   - Click **Calibrate grid**. Hover the **centre** of the top-left bag cell and
-     press `F7`. Then hover the **centre** of the bottom-right bag cell and press
-     `F7` again.
-   - Hover a harvested plant bag in your bag and press `F9` to teach it. Teach
-     one for each rarity (up to four), so purple, gold and green bags all match.
-   - Click **Save bag scan** to keep it in the loaded config. A new route is
-     saved with it by **Save as config**.
-8. Or, the older way: press `F7` on each inventory slot in the safe. Configs
-   with slots and no bag scan keep working this way.
-9. Save the configuration.
+5. Press `Enter` to finish the table route.
+6. Walk to the **deposit safe** and press `F`.
+7. Walk back **Home** and press `F` to close the loop.
+8. Save the configuration (Setup tab, **Save as config**).
 
 Run and stop with the hotkeys: **F6** to run the route, **F8** to stop.
 
-After a bag scan the replay closes the safe with **Esc** (change it under
-Settings, Bag scan).
+## How deposits work
+
+At the safe, the app finds the **BAG** title of your bag panel in the game
+window, works out where each bag cell is from that title, and clicks every
+harvested plant bag into the safe with the click button from Settings. It
+checks the bag at each deposit, and again if a click leaves a plant bag behind
+(up to three passes). Then it closes the safe with **Esc** (change the key under
+Settings, Safe).
+
+If the BAG title cannot be seen, nothing is clicked, the safe is closed, and the
+Run tab says why. Keep the bag panel on screen at the deposit.
+
+The game window has to be open and not minimised. The app checks for it before
+a run starts and before each deposit. If it is missing, the run stops with
+"ROB RUN.exe isn't open (or is minimised). Start the game, then press Start."
+The Run tab shows **Game window: found (W x H)** or **Game window: not found**,
+refreshed every 2 seconds.
+
+The app only copies pixels from the game window. It never reads or writes the
+game's memory. Deposits need Windows: on macOS and Linux the run still plays
+the route, but a deposit clicks nothing and says so.
 
 ### Anti-AFK (optional)
 
@@ -59,11 +69,6 @@ When it is on, the replay taps **A** then **D** (120 ms each) every 90 seconds
 during the regrow wait, so the character ends where it started. Stop ends it
 straight away. The interval can be set in the same section.
 
-### Match threshold
-
-Settings, **Bag scan**, sets how closely a cell must look to a taught plant bag
-(default 0.6). Raise it if empty cells get clicked; lower it if plant bags are
-skipped.
 
 ## Settings
 

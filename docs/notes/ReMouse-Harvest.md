@@ -17,8 +17,9 @@ continuous route and replays it. Crate `remouse-harvest`, binary
   events (key down/up, relative mouse deltas, mouse buttons) so replay
   reproduces walking and camera turns.
 - **Input** (`rdev` for capture, `enigo` for replay): global hotkeys F6 run,
-  F8 stop. F7 is used during setup: it records an inventory slot, or sets a
-  bag grid corner while calibrating. F9 teaches a plant bag template.
+  F8 stop.
+- **Game window** (`src/capture.rs`, Windows only): finds `ROB RUN.exe` and
+  copies its client area with GDI. The app never reads or writes game memory.
 - **GUI** (`eframe`/`egui` 0.29): the main window for recording, settings and
   status.
 - **Config and logs**: stored per OS (see README). `log` macros throughout.
@@ -114,91 +115,125 @@ Verified (by the agent that wrote this):
   Memory about 125 MB RSS (debug build with software GL).
 - Update check could not reach GitHub from the build sandbox (proxy TLS), failed gracefully.
 - Not verified: replay into the real game, any Windows/macOS runtime behaviour,
-  the colour check (Windows only), macOS compile.
+  macOS compile. (The colour check was removed in 0.3.0.)
 
-## Vision (bag scan, v0.2.0)
+## Vision (zero-setup bag scan, v0.3.0)
 
-Replaces clicking every inventory slot with F7. At each deposit the bag grid is
-scanned and every plant bag is clicked into the safe. Old configs with slots
-and no bag scan keep the slot behaviour.
+Deposits find the bag by itself. There is no grid calibration, no teaching and
+no inventory slots. At the safe the bot finds the bag panel's **BAG** title in
+the game window, derives the bag grid from it, classifies each cell, and clicks
+the plant bags into the safe. Old configs keep loading (extra fields are
+ignored, and are dropped the next time the config is saved).
 
 Files: `src/vision.rs` (pure pixel functions, all tests), `src/capture.rs`
-(screen rectangle: GDI on Windows, `None` elsewhere), `src/player.rs`
-(`deposit_bag`, `Output::capture`), `src/main.rs` and `src/ui.rs` (calibration,
-teaching, Setup card).
+(`find_game_window`: `EnumWindows`, image name `ROB RUN.exe`, client-rect
+origin; `screen_rect`: GDI `BitBlt`; both `None`/empty off Windows),
+`src/player.rs` (`Runner::deposit_bag`, `Output::game_frame`, `GAME_NOT_OPEN`),
+`src/main.rs` (game-window check before a run, 2 s poll thread) and
+`src/ui.rs` (Run tab game-status line, Setup checklist).
+Bundled pictures: `assets/bag_title.png` (36 x 26, the BAG title with its 3 px
+margin, cut from the fixture at 532,38), `assets/plant_bag_purple.png` and
+`assets/plant_bag_gold.png` (32 x 32, safe cells 0,0 and 2,0).
 
-Calibration (Setup, Bag scan):
-- Columns and rows (default 6 x 9, range 2..=12 and 2..=20).
-- F7 on the centre of the top-left cell, then F7 on the centre of the
-  bottom-right cell. `Grid::from_corners`: pitch = (br - tl) / (count - 1).
-- `Grid` stores the centre of cell (0,0), the pitches, cols and rows. Cell
-  (c, r) is centred at `left + c * pitch_x`, `top + r * pitch_y`, rounded.
+### Title search (`title_candidates`, `find_bag_title`)
 
-Teaching: F9 with the cursor over a cell learns that cell's centre patch as a
-grayscale `Template` (up to `MAX_TEMPLATES` = 4, one per rarity in practice).
+Normalised cross-correlation (NCC) of the title picture against the frame,
+zero mean and unit spread, using f64 integral images for window sums. Three
+stages, coarse to fine:
 
-Matching, per cell:
-1. Patch = the centre 42% of the cell: a square with half-size
-   `round(pitch * 0.21)` either side of the cell centre (32 x 32 px at pitch 76).
-   This keeps out the green price text (top-left, ends ~19% down the cell) and the
-   white stack count (bottom-right, from ~70% across; "10" is the widest), so a bag
-   matches the same with or without a price and with any count 1-10. Proven by
-   `match_ignores_price_text_and_stack_count_1_to_10` (score unchanged to 1e-6 for
-   every count, with and without price); the old 0.25 patch fails that test.
-   Fixture margin after the change: plant bags >= 0.979, other safe cells <= 0.273,
-   bag items (ammo, plates, grenades, pills, syringes) <= 0.401, threshold 0.6.
-   This leaves out the price text (top-left) and the stack count (bottom-right).
-2. Grayscale: `0.299 R + 0.587 G + 0.114 B`, rounded.
-3. Resample the patch to the template size (nearest neighbour).
-4. Normalise to zero mean and unit spread. Spread below `MIN_SPREAD` = 2.0
-   means a flat (empty) cell, which never matches. This removes the brightness
-   and most of the rarity tint.
-5. Score = normalised cross-correlation with each template, in -1..=1. The cell
-   score is the best template score. A cell is a plant bag when it reaches the
-   threshold (`Settings::match_threshold`, default `DEFAULT_THRESHOLD` = 0.6).
+1. Quarter resolution (box downsample), every 2nd position and every 2nd scale
+   from `SCALE_MIN` 0.6 to `SCALE_MAX` 1.6 (0.1 apart). Best `COARSE_KEEP` = 100.
+2. Half resolution, around each coarse place (+-4 px, every 2nd pixel) and its
+   scale (+-0.2 in 0.05 steps). Best `REFINE_KEEP` = 6 places kept.
+3. Full resolution. Each place is refined to a sub-pixel position and a fine
+   scale by bilinear sampling: a sweep of 17 scales (+-0.1, step 0.0125), then a
+   pattern search that tries 26 neighbours, halving its steps when a round finds
+   nothing better. Ends near 0.03 px and 0.0002 in scale. Starts that fall
+   within 4 px of a refined place are skipped.
 
-Scan and click (`Runner::deposit_bag`):
-- Capture the grid bounds (cell 0 centre minus half a pitch, to the last cell
-  plus half a pitch). Find the plant cells in row-major order.
-- Click them last to first. If items move towards the start of the bag when one
-  leaves, the cells still to click do not move.
-- Per click: move to the centre, wait 120 ms, click the configured button,
-  wait 150 ms, and report `Deposited`.
-- Scan again, up to `MAX_BAG_PASSES` = 3 scans. Stop early when a scan finds
-  nothing. Then tap the close key (default Esc, `Settings::close_key`) and wait
-  300 ms.
-- No screen capture (not Windows): a warning is logged and nothing is clicked.
+Why sub-pixel: at full size the title's integer kernel dimensions are the same
+over a range of scales, so a pyramid alone cannot tell 0.9875 from 1.0. Without
+the refinement the grid was about 9 px off on the bottom rows.
 
-Anti-AFK (`Runner::wait_regrow`, `Runner::nudge`): only during the regrow wait,
-only when `anti_afk` is on. Every `anti_afk_every_secs` (default 90) the replay
-holds A for 120 ms, then D for 120 ms. The schedule is fixed from the start of
-the wait, so 300 s with 90 s gives nudges at 90 s, 180 s and 270 s. Keys held by
-a nudge are released by the replay's usual release on stop. This is plain
-enigo key input. Nothing is randomised and nothing tries to look human.
+The title is accepted at `TITLE_THRESHOLD` = 0.85.
 
-Measured on `tests/fixtures/safe_and_bag.png` (1009 x 768, 2026-12-02):
-- Safe grid: cell 0 spans x 30..104, y 78..152, pitch 76 px (edges every 76 px
-  on both axes), 6 x 9 cells. Centre of cell (0,0) = (67, 115).
-- Bag grid: cell 0 spans x 537..611, y 78..152, pitch 76, 6 x 9. Centre (0,0) =
-  (574, 115).
-- Template from safe cell (0,0). Lowest score on the 8 plant bags: 0.955.
-  Highest score on any other safe cell: 0.306. Highest score on any bag grid
-  cell (ammo, grenades, armour plates, pills, syringes): 0.476. The threshold
-  of 0.6 sits between them. The bag grid margin (0.12) is the one to watch on
-  real screens.
-- A template from the yellow (legendary) bag matches all 8 purple and yellow
-  bags in the safe (test).
+Grid from the title (`TitleMatch::grid`): cell (0,0) centre = title top-left +
+`TITLE_TO_CELL0` (42, 77) x scale; pitch `BAG_PITCH` (76) x scale; 6 columns,
+9 rows. `find_plant_bags` returns `Err(NO_BAG_MESSAGE)` when no title is found,
+or when cell (0,0)'s patch does not fit in the frame (the title alone, or a crop
+without the bag panel).
+
+### Cell classification (`bag_cells`, `cell_score`)
+
+Per cell: a grayscale patch, centred on the cell, half-size
+`round(pitch * PATCH_HALF_FRACTION)` = `round(pitch * 0.21)` (32 x 32 px at pitch
+76). This leaves out the green price text and the white stack count, as before.
+The patch and each bundled template are resampled to the same size (bilinear),
+softened with a 3 x 3 mean filter, and normalised. A patch whose spread is below
+`MIN_SPREAD` = 2.0 is empty and never matches. A cell is a plant bag when its
+best NCC with the two templates reaches `CELL_THRESHOLD` = 0.6. Cells are
+reported row-major. Rows to scan: the bag's 9 rows, plus further rows while
+their centre patch still lies in the frame.
+
+The 3 x 3 softening and bilinear resample came from a scale problem: with
+nearest-neighbour resampling a plant at 0.8 scored 0.577 and at 0.7 scored
+0.442 against the 0.6 threshold.
+
+### Deposit (`Runner::deposit_bag`)
+
+1. `Output::game_frame()`: `Found` (client origin and size), `Closed` (stop the
+   run with `GAME_NOT_OPEN`), or `Unsupported` (not Windows: a note says so and
+   nothing is clicked or closed).
+2. Capture the game client area, `find_plant_bags`. On `Err` a note is shown,
+   nothing is clicked, and the safe is still closed.
+3. Click each plant cell last to first, at origin + centre, with
+   `click_button`: move, wait 120 ms, press and release, wait 150 ms.
+4. Scan again, up to `MAX_BAG_PASSES` = 3, while plant bags are found. Then tap
+   `close_key` (default Esc) and wait 300 ms.
+
+The game window is checked before each run starts (`start_run`, Windows only)
+and before each deposit. The Run tab polls it every 2 s (`spawn_game_poll`).
+
+### Measured (fixture `tests/fixtures/safe_and_bag.png`, 1009 x 768, and synthetic 1920 x 1080 canvases)
+
+- Title, scales 0.6 to 1.6 (fixture on a 1920 x 1080 canvas at 311,147): found
+  at every scale. True title score at least 0.936 (1.000 at scale 1.0). Best
+  non-title place at most 0.762 ("LARGE SAFE"). Margins to `TITLE_THRESHOLD` 0.85:
+  0.086 below the weakest true title, 0.088 above the strongest rival.
+- Title scale error: at most 0.003 (0.7030 for 0.7). Scale 1.0 gives 0.9984 to
+  1.0016 on the fixture. Bottom-right cell error at most 2.5 px across scales.
+- Plant cells, scales 0.6 to 1.6: weakest plant 0.622 (scale 0.7). Strongest
+  empty cell 0.576. Threshold 0.6 sits between them: margins 0.022 and 0.024.
+  This is the thinnest margin in the design.
+- Fixture with no plant bags: zero plants found. Fixture with eight pasted plant
+  bags: exactly those eight centres, at scale 1.0 and when embedded at (311,147).
+- Timing, 1920 x 1080 frame, debug build: about 1.2 to 1.35 s per warm call,
+  first call 1.3 to 1.5 s (includes decoding the bundled pictures). Limit 1.5 s.
+  Stage split: quarter-resolution scan about 450 ms, half-resolution about
+  250 ms, sub-pixel refinement about 300 ms. This machine varies by about 15%
+  run to run, and the figure is higher under the full parallel test run.
+
+Tests (in `src/vision.rs` and `src/player.rs`): fixture title at scale 1.0
+within 0.03; cell (0,0) within 2 px of (574,115); no plants on the fixture;
+exact eight plants; plants embedded at (311,147); plants at scales 1.25 and 0.8
+within 3 px; title-only crop is an error; crop without the title is an error;
+1080p timing. In `player`: clicks at pasted centres plus origin, configured
+button, then close key; title-only crop clicks nothing; game window missing
+stops the run with the message; non-Windows clicks nothing and says so.
+`capture::is_game_exe` covers the four name cases.
 
 Not verified:
-- Real Windows screen capture (GDI `BitBlt`/`GetDIBits`) and the real game.
-- Multi-monitor layouts: capture uses `GetDC(0)` with the rectangle in screen
-  coordinates. Negative coordinates are not tested.
-- DPI scaling: the grid is calibrated in screen pixels, so calibrate at the
-  resolution the game runs at.
-- The effect of the rarity tint and the purple glow on other rarities than the
-  three in the fixture.
-- Whether items shift after a click (the three-scan limit covers it, but a real
-  bag has not been checked).
+- Real Windows capture (`BitBlt`, `EnumWindows`) and the real game. The
+  Windows code compiles (`cargo check --target x86_64-pc-windows-gnu`) and
+  nothing runs it.
+- Other UI scales than the fixture's, and other rarities than the three
+  pictures in the fixture. The 0.6-to-1.6 sweep is synthetic (the fixture
+  resampled).
+- Exclusive fullscreen: capture reads what is drawn in the window, so this
+  mode is unsupported.
+- DPI scaling and multi-monitor placement (capture uses screen coordinates).
+- Occluding windows: `BitBlt` copies whatever is on top of the game.
+- Whether items shift after a click (the three-pass limit covers it).
 
 ## Design (anti-vibe polish pass, v0.1.0)
 

@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::keys;
 use crate::route::Route;
-use crate::vision::{self, Grid, Template};
 
 /// Where everything lives. `root` is the data folder; tests use a temp folder.
 #[derive(Clone, Debug, PartialEq)]
@@ -61,7 +60,7 @@ impl Paths {
     }
 }
 
-/// Mouse button used for the inventory click.
+/// Mouse button used for the bag clicks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ClickButton {
     Left,
@@ -107,8 +106,6 @@ pub struct Hotkeys {
     pub start: u32,
     pub stop: u32,
     pub harvest: u32,
-    pub slot: u32,
-    pub teach: u32,
 }
 
 impl Default for Hotkeys {
@@ -119,8 +116,6 @@ impl Default for Hotkeys {
             start: keys::VK_F6,
             stop: keys::VK_F8,
             harvest: keys::VK_E,
-            slot: keys::VK_F7,
-            teach: keys::VK_F9,
         }
     }
 }
@@ -132,20 +127,11 @@ pub enum HotkeyKind {
     Start,
     Stop,
     Harvest,
-    Slot,
-    Teach,
 }
 
 impl HotkeyKind {
-    pub const ALL: [HotkeyKind; 7] = [
-        HotkeyKind::Record,
-        HotkeyKind::Mark,
-        HotkeyKind::Start,
-        HotkeyKind::Stop,
-        HotkeyKind::Harvest,
-        HotkeyKind::Slot,
-        HotkeyKind::Teach,
-    ];
+    pub const ALL: [HotkeyKind; 5] =
+        [HotkeyKind::Record, HotkeyKind::Mark, HotkeyKind::Start, HotkeyKind::Stop, HotkeyKind::Harvest];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -154,8 +140,6 @@ impl HotkeyKind {
             HotkeyKind::Start => "Start the run",
             HotkeyKind::Stop => "Stop the run",
             HotkeyKind::Harvest => "Harvest key used in the game",
-            HotkeyKind::Slot => "Record an inventory slot, or set a bag grid corner",
-            HotkeyKind::Teach => "Teach a harvested plant bag",
         }
     }
 
@@ -166,8 +150,6 @@ impl HotkeyKind {
             HotkeyKind::Start => h.start,
             HotkeyKind::Stop => h.stop,
             HotkeyKind::Harvest => h.harvest,
-            HotkeyKind::Slot => h.slot,
-            HotkeyKind::Teach => h.teach,
         }
     }
 
@@ -178,8 +160,6 @@ impl HotkeyKind {
             HotkeyKind::Start => h.start = code,
             HotkeyKind::Stop => h.stop = code,
             HotkeyKind::Harvest => h.harvest = code,
-            HotkeyKind::Slot => h.slot = code,
-            HotkeyKind::Teach => h.teach = code,
         }
     }
 }
@@ -212,8 +192,6 @@ pub struct Settings {
     pub table_wait_ms: u64,
     pub regrow_wait_secs: u64,
     pub click_button: ClickButton,
-    pub color_filter: bool,
-    pub tolerance: u8,
     pub pinned_config: Option<String>,
     pub start_with_os: bool,
     pub last_window: Option<WindowPos>,
@@ -222,9 +200,7 @@ pub struct Settings {
     pub anti_afk: bool,
     /// Seconds between nudges while `anti_afk` is on.
     pub anti_afk_every_secs: u64,
-    /// Bag scan: how closely a cell must match a plant template (0..=1).
-    pub match_threshold: f32,
-    /// Key that closes the safe after a bag scan (a key code, see `keys`).
+    /// Key that closes the safe after a deposit (a key code, see `keys`).
     pub close_key: u32,
 }
 
@@ -235,38 +211,23 @@ impl Default for Settings {
             table_wait_ms: 5500,
             regrow_wait_secs: 600,
             click_button: ClickButton::default(),
-            color_filter: false,
-            tolerance: 30,
             pinned_config: None,
             start_with_os: false,
             last_window: None,
             anti_afk: false,
             anti_afk_every_secs: 90,
-            match_threshold: vision::DEFAULT_THRESHOLD,
             close_key: keys::VK_ESCAPE,
         }
     }
 }
 
-/// An inventory slot: where to click, and optionally the colour sampled at
-/// record time for the colour check.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Slot {
-    pub x: i32,
-    pub y: i32,
-    pub reference: Option<[u8; 3]>,
-}
-
-/// Contents of configs/<name>.json. Configs saved before the bag scan have
-/// no `bag_grid` or `templates`; they keep clicking the inventory slots.
+/// Contents of configs/<name>.json. Older files may also hold inventory
+/// slots, a bag grid and templates; those fields are ignored and dropped the
+/// next time the config is saved.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NamedConfig {
     pub route: Route,
-    pub inventory_slots: Vec<Slot>,
-    pub bag_grid: Option<Grid>,
-    pub templates: Vec<Template>,
 }
 
 /// Writes `data` to `path` through `path.tmp`, then renames it into place.
@@ -372,15 +333,12 @@ mod tests {
         s.table_wait_ms = 6000;
         s.regrow_wait_secs = 120;
         s.click_button = ClickButton::Right;
-        s.color_filter = true;
-        s.tolerance = 12;
         s.pinned_config = Some("Main farm".into());
         s.start_with_os = true;
         s.last_window = Some(WindowPos { x: 10.0, y: 20.0 });
         s.hotkeys.start = 0x70;
         s.anti_afk = true;
         s.anti_afk_every_secs = 120;
-        s.match_threshold = 0.72;
         s.close_key = keys::VK_TAB;
         save_settings(&paths, &s).unwrap();
         let (loaded, warning) = load_settings(&paths);
@@ -428,20 +386,19 @@ mod tests {
                     end_ms: 900,
                 }],
             },
-            inventory_slots: vec![Slot { x: 10, y: 20, reference: Some([1, 2, 3]) }, Slot { x: 30, y: 40, reference: None }],
-            bag_grid: Some(Grid { left: 574, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }),
-            templates: vec![Template { w: 2, h: 2, gray: vec![0, 10, 20, 30] }],
         };
         save_config(&paths, "Main farm", &cfg).unwrap();
         assert_eq!(load_config(&paths, "Main farm").unwrap(), cfg);
         assert_eq!(list_configs(&paths), vec!["Main farm".to_string()]);
 
-        fs::write(paths.config_file("old"), r#"{ "inventory_slots": [{"x": 1, "y": 2, "extra": true}], "mystery": 1 }"#).unwrap();
+        // A config saved before the bag scan: its extra fields are ignored.
+        fs::write(
+            paths.config_file("old"),
+            r#"{ "inventory_slots": [{"x": 1, "y": 2}], "bag_grid": {"left": 574}, "templates": [], "mystery": 1 }"#,
+        )
+        .unwrap();
         let old = load_config(&paths, "old").unwrap();
         assert!(old.route.segments.is_empty());
-        assert_eq!(old.inventory_slots, vec![Slot { x: 1, y: 2, reference: None }]);
-        assert_eq!(old.bag_grid, None, "a config without a bag scan keeps the slot behaviour");
-        assert!(old.templates.is_empty());
     }
 
     #[test]
@@ -488,8 +445,7 @@ mod tests {
         assert!(check_hotkey(&h, HotkeyKind::Mark, keys::VK_F6).is_err(), "F6 is Start");
         assert!(check_hotkey(&h, HotkeyKind::Mark, 0x51).is_ok(), "Q is free");
         assert!(check_hotkey(&h, HotkeyKind::Stop, keys::VK_F8).is_ok(), "rebinding to own key is fine");
-        assert!(check_hotkey(&h, HotkeyKind::Mark, keys::VK_F9).is_err(), "F9 is Teach");
-        assert!(check_hotkey(&h, HotkeyKind::Slot, keys::VK_F9).is_err(), "F9 is Teach");
+        assert!(check_hotkey(&h, HotkeyKind::Mark, 0x78).is_ok(), "F9 is free now that teach is gone");
     }
 
     #[test]
@@ -502,8 +458,7 @@ mod tests {
         assert_eq!(s.table_wait_ms, 6100);
         assert!(!s.anti_afk);
         assert_eq!(s.anti_afk_every_secs, 90);
-        assert_eq!(s.match_threshold, vision::DEFAULT_THRESHOLD);
         assert_eq!(s.close_key, keys::VK_ESCAPE);
-        assert_eq!(s.hotkeys.teach, keys::VK_F9, "missing teach hotkey gets its default");
+        assert_eq!(s.hotkeys.harvest, 69);
     }
 }

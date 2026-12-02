@@ -1,6 +1,6 @@
-//! Replay. A `Plan` (route + inventory slots + options) is played against an
-//! `Output`. The real output drives enigo; tests use a mock that records
-//! calls against a fake clock.
+//! Replay. A `Plan` (route + options) is played against an `Output`. The real
+//! output drives enigo and captures the game window; tests use a mock that
+//! records calls against a fake clock.
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -9,18 +9,14 @@ use std::time::Instant;
 use image::RgbImage;
 
 use crate::capture;
-use crate::config::Slot;
 use crate::keys;
-use crate::pixel;
 use crate::route::{InputEvent, PointKind, Route, Segment};
-use crate::vision::{self, Grid, Template};
+use crate::vision;
 
 /// Stop requests are checked at least this often while waiting.
 pub const SLICE_MS: u64 = 50;
 /// Wait after tapping Harvest at Deposit, for the safe UI to open.
 pub const DEPOSIT_UI_WAIT_MS: u64 = 800;
-/// Wait after clicking one inventory slot.
-pub const SLOT_WAIT_MS: u64 = 150;
 /// Wait after moving onto a bag cell, before clicking it.
 pub const BAG_SETTLE_MS: u64 = 120;
 /// Wait after clicking a bag cell.
@@ -33,6 +29,29 @@ pub const CLOSE_WAIT_MS: u64 = 300;
 pub const MAX_BAG_PASSES: u32 = 3;
 /// How long each half (A, then D) of an anti-AFK nudge is held.
 pub const NUDGE_MS: u64 = 120;
+/// Shown and returned when the game window is missing before a run or a deposit.
+pub const GAME_NOT_OPEN: &str = "ROB RUN.exe isn't open (or is minimised). Start the game, then press Start.";
+/// Noted instead of depositing on systems that cannot find the game window.
+pub const WINDOWS_ONLY_NOTE: &str = "Deposit only works on Windows, where the app finds ROB RUN.exe. Nothing was clicked.";
+
+/// Where the game's client area is on screen, in screen pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GameFrame {
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+}
+
+/// What the output can say about the game window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GameState {
+    Found(GameFrame),
+    /// Windows, but no visible, non-minimised ROB RUN.exe window.
+    Closed,
+    /// This system cannot find game windows, so deposit clicks nothing.
+    Unsupported,
+}
 
 /// Input the player can send. Keys are key codes from `keys`.
 pub trait Output {
@@ -45,9 +64,8 @@ pub trait Output {
     fn now_ms(&self) -> u64;
     /// Sleep (real sleep, or advance a fake clock in tests).
     fn sleep(&mut self, ms: u64);
-    /// True when the pixel at x,y matches `reference`. True when the pixel
-    /// cannot be read on this platform.
-    fn pixel_matches(&mut self, x: i32, y: i32, reference: [u8; 3], tolerance: u8) -> bool;
+    /// Where the game window is right now.
+    fn game_frame(&mut self) -> GameState;
     /// Copies the screen rectangle (x, y, w, h). None when this system cannot
     /// capture the screen.
     fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage>;
@@ -58,13 +76,9 @@ pub struct Options {
     pub table_wait_ms: u64,
     pub regrow_wait_ms: u64,
     pub harvest_key: u32,
-    /// Button index, see `Output::button`.
+    /// Button index, see `Output::button`. Used for the bag clicks.
     pub click_button: u8,
-    pub color_filter: bool,
-    pub tolerance: u8,
-    /// Bag scan: match threshold, see `vision`.
-    pub match_threshold: f32,
-    /// Bag scan: key that closes the safe afterwards.
+    /// Key that closes the safe after a deposit.
     pub close_key: u32,
     /// Anti-AFK nudge during the regrow wait.
     pub anti_afk: bool,
@@ -74,11 +88,6 @@ pub struct Options {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
     pub route: Route,
-    pub slots: Vec<Slot>,
-    /// With a grid and at least one template, deposit scans the bag and clicks
-    /// the plant bags. Otherwise deposit clicks `slots` as before.
-    pub bag_grid: Option<Grid>,
-    pub templates: Vec<Template>,
     pub opts: Options,
 }
 
@@ -216,8 +225,14 @@ impl Output for EnigoOutput {
         std::thread::sleep(std::time::Duration::from_millis(ms));
     }
 
-    fn pixel_matches(&mut self, x: i32, y: i32, reference: [u8; 3], tolerance: u8) -> bool {
-        pixel::matches(pixel::read_pixel(x, y), reference, tolerance)
+    fn game_frame(&mut self) -> GameState {
+        if !cfg!(windows) {
+            return GameState::Unsupported;
+        }
+        match capture::find_game_window() {
+            Some(w) => GameState::Found(GameFrame { x: w.origin.0, y: w.origin.1, w: w.size.0, h: w.size.1 }),
+            None => GameState::Closed,
+        }
     }
 
     fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
@@ -240,9 +255,6 @@ struct Runner<'a, O: Output> {
     out: &'a mut O,
     stop: &'a AtomicBool,
     opts: &'a Options,
-    slots: &'a [Slot],
-    bag_grid: Option<&'a Grid>,
-    templates: &'a [Template],
     report: &'a mut dyn FnMut(Report),
     held: BTreeSet<Held>,
     deposited: u32,
@@ -393,13 +405,7 @@ impl<O: Output> Runner<'_, O> {
                 (self.report)(Report::Step("Depositing".to_string()));
                 self.tap_harvest()?;
                 self.wait_for(DEPOSIT_UI_WAIT_MS)?;
-                match self.bag_grid.filter(|_| !self.templates.is_empty()) {
-                    Some(grid) => {
-                        let templates = self.templates;
-                        self.deposit_bag(grid, templates)?;
-                    }
-                    None => self.deposit_slots()?,
-                }
+                self.deposit_bag()?;
             }
             PointKind::HomeReturn => {
                 (self.report)(Report::Step("Waiting for regrow".to_string()));
@@ -409,45 +415,37 @@ impl<O: Output> Runner<'_, O> {
         Ok(())
     }
 
-    fn deposit_slots(&mut self) -> Result<(), Halt> {
-        let slots = self.slots;
-        let button = self.opts.click_button;
-        for (i, slot) in slots.iter().enumerate() {
-            self.check_stop()?;
-            self.out.move_abs(slot.x, slot.y)?;
-            if self.opts.color_filter {
-                if let Some(reference) = slot.reference {
-                    if !self.out.pixel_matches(slot.x, slot.y, reference, self.opts.tolerance) {
-                        (self.report)(Report::Note(format!("Slot {} skipped: colour does not match", i + 1)));
-                        continue;
-                    }
-                }
+    /// Finds the plant bags in the game window and clicks each one into the
+    /// safe. The window is captured again after each pass (up to
+    /// MAX_BAG_PASSES), because items can move. Cells are clicked last to
+    /// first, so a click does not shift a cell still to be clicked.
+    ///
+    /// Stops the run with GAME_NOT_OPEN when the game window is missing. When
+    /// the title is not found, nothing is clicked and the safe is still closed.
+    fn deposit_bag(&mut self) -> Result<(), Halt> {
+        let frame = match self.out.game_frame() {
+            GameState::Found(f) => f,
+            GameState::Closed => return Err(Halt::Failed(GAME_NOT_OPEN.to_string())),
+            GameState::Unsupported => {
+                log::warn!("{WINDOWS_ONLY_NOTE}");
+                (self.report)(Report::Note(WINDOWS_ONLY_NOTE.to_string()));
+                return Ok(());
             }
-            self.out.button(button, true)?;
-            self.out.button(button, false)?;
-            self.deposited += 1;
-            (self.report)(Report::Deposited(self.deposited));
-            self.wait_for(SLOT_WAIT_MS)?;
-        }
-        Ok(())
-    }
-
-    /// Scans the bag grid and clicks every plant bag into the safe. The bag is
-    /// scanned again after each pass (up to MAX_BAG_PASSES), because items can
-    /// move. Cells are clicked last to first, so a click does not shift a cell
-    /// still to be clicked when items move towards the start of the bag.
-    fn deposit_bag(&mut self, grid: &Grid, templates: &[Template]) -> Result<(), Halt> {
-        let (x, y, w, h) = grid.bounds();
+        };
         let button = self.opts.click_button;
-        let threshold = self.opts.match_threshold;
         for pass in 1..=MAX_BAG_PASSES {
             self.check_stop()?;
-            let Some(img) = self.out.capture(x, y, w, h) else {
-                log::warn!("The bag scan needs screen capture, which this system does not have. No plant bags were clicked.");
-                (self.report)(Report::Note("Bag scan needs screen capture here, so nothing was clicked".to_string()));
+            let Some(img) = self.out.capture(frame.x, frame.y, frame.w, frame.h) else {
+                (self.report)(Report::Note("Couldn't capture the game window, so nothing was clicked".to_string()));
                 break;
             };
-            let cells = vision::plant_cells(&img, (x, y), grid, templates, threshold);
+            let cells = match vision::find_plant_bags(&img) {
+                Ok(cells) => cells,
+                Err(msg) => {
+                    (self.report)(Report::Note(msg));
+                    break;
+                }
+            };
             if cells.is_empty() {
                 if pass == 1 {
                     (self.report)(Report::Note("No plant bags found in the bag".to_string()));
@@ -457,7 +455,7 @@ impl<O: Output> Runner<'_, O> {
             (self.report)(Report::Note(format!("Pass {pass}: {} plant bag(s) found", cells.len())));
             for (cx, cy) in cells.into_iter().rev() {
                 self.check_stop()?;
-                self.out.move_abs(cx, cy)?;
+                self.out.move_abs(frame.x + cx, frame.y + cy)?;
                 self.wait_for(BAG_SETTLE_MS)?;
                 self.out.button(button, true)?;
                 self.out.button(button, false)?;
@@ -484,20 +482,7 @@ pub fn run<O: Output>(
     if plan.route.segments.is_empty() {
         return Err("The loaded config has no route. Record one in the Setup tab.".to_string());
     }
-    if plan.bag_grid.is_some() && plan.templates.is_empty() {
-        log::warn!("The config has a bag grid but no taught plant bag; the inventory slots are used instead");
-    }
-    let mut runner = Runner {
-        out,
-        stop,
-        opts: &plan.opts,
-        slots: &plan.slots,
-        bag_grid: plan.bag_grid.as_ref(),
-        templates: &plan.templates,
-        report,
-        held: BTreeSet::new(),
-        deposited: 0,
-    };
+    let mut runner = Runner { out, stop, opts: &plan.opts, report, held: BTreeSet::new(), deposited: 0 };
     let mut cycle = 0u32;
     let outcome: Result<End, Halt> = loop {
         if max_cycles.is_some_and(|m| cycle >= m) {
@@ -536,8 +521,11 @@ mod tests {
     use super::*;
     use crate::keys::{VK_A, VK_D, VK_E, VK_ESCAPE};
     use crate::route::TimedEvent;
-    use crate::vision::test_fixture;
+    use crate::vision::fixtures;
     use std::sync::Arc;
+
+    /// Where the fixture sits on the fake screen, so clicks must add it.
+    const ORIGIN: (i32, i32) = (100, 50);
 
     #[derive(Debug, Clone, PartialEq)]
     enum Call {
@@ -548,43 +536,45 @@ mod tests {
     }
 
     /// Fake output: time only moves through `sleep`. Records (time, call).
-    /// `image` is what `capture` returns (cropped to the request). With
-    /// `consume` set, a button click on a cell of that grid empties the cell,
-    /// as if the item moved to the safe.
+    /// `image` is the whole fake screen; `capture` crops it. With `consume`
+    /// set, a button press erases a box round the last move, as if the plant
+    /// bag moved to the safe.
     struct Mock {
         calls: Vec<(u64, Call)>,
         clock: u64,
         sleeps: u32,
         stop_after_sleeps: Option<(u32, Arc<AtomicBool>)>,
-        pixel_ok: bool,
+        game: GameState,
         image: Option<RgbImage>,
-        consume: Option<Grid>,
+        consume: bool,
         last_abs: (i32, i32),
         captures: u32,
     }
 
     impl Mock {
+        /// A fake screen with the fixture (with `pasted` bags) at `ORIGIN`.
+        fn with_picture(pic: &RgbImage) -> Self {
+            let mut m = Self::new();
+            m.image = Some(fixtures::canvas_with(pic, (ORIGIN.0 as u32, ORIGIN.1 as u32)));
+            m.game = GameState::Found(GameFrame { x: ORIGIN.0, y: ORIGIN.1, w: pic.width(), h: pic.height() });
+            m
+        }
         fn new() -> Self {
             Self {
                 calls: Vec::new(),
                 clock: 0,
                 sleeps: 0,
                 stop_after_sleeps: None,
-                pixel_ok: true,
+                game: GameState::Found(GameFrame { x: ORIGIN.0, y: ORIGIN.1, w: 1009, h: 768 }),
                 image: None,
-                consume: None,
+                consume: false,
                 last_abs: (0, 0),
                 captures: 0,
             }
         }
-        fn empty_cell_at_last_move(&mut self) {
-            let (Some(grid), Some(img)) = (self.consume, self.image.as_mut()) else {
-                return;
-            };
-            let Some((col, row)) = grid.cell_at(self.last_abs.0, self.last_abs.1) else {
-                return;
-            };
-            let (cx, cy) = grid.centre(col, row);
+        fn erase_at_last_move(&mut self) {
+            let Some(img) = self.image.as_mut() else { return };
+            let (cx, cy) = self.last_abs;
             for y in (cy - 36)..(cy + 36) {
                 for x in (cx - 36)..(cx + 36) {
                     if x >= 0 && y >= 0 && (x as u32) < img.width() && (y as u32) < img.height() {
@@ -615,8 +605,8 @@ mod tests {
         }
         fn button(&mut self, b: u8, down: bool) -> Result<(), String> {
             self.push(Call::Button(b, down));
-            if down {
-                self.empty_cell_at_last_move();
+            if down && self.consume {
+                self.erase_at_last_move();
             }
             Ok(())
         }
@@ -641,8 +631,8 @@ mod tests {
                 }
             }
         }
-        fn pixel_matches(&mut self, _x: i32, _y: i32, _r: [u8; 3], _t: u8) -> bool {
-            self.pixel_ok
+        fn game_frame(&mut self) -> GameState {
+            self.game
         }
         fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
             self.captures += 1;
@@ -668,17 +658,14 @@ mod tests {
             regrow_wait_ms: 600_000,
             harvest_key: VK_E,
             click_button: 4,
-            color_filter: false,
-            tolerance: 30,
-            match_threshold: vision::DEFAULT_THRESHOLD,
             close_key: VK_ESCAPE,
             anti_afk: false,
             anti_afk_every_ms: 90_000,
         }
     }
 
-    fn slot(x: i32, y: i32, reference: Option<[u8; 3]>) -> Slot {
-        Slot { x, y, reference }
+    fn plan(route: Route) -> Plan {
+        Plan { route, opts: opts() }
     }
 
     /// Home -> Table1 -> Table2 -> Deposit -> HomeReturn, 1 s per leg.
@@ -693,40 +680,14 @@ mod tests {
         }
     }
 
-    fn plan(route: Route, slots: Vec<Slot>) -> Plan {
-        Plan { route, slots, bag_grid: None, templates: Vec::new(), opts: opts() }
-    }
-
-    /// Safe grid, measured from tests/fixtures/safe_and_bag.png (cell 0 centre 67,115; pitch 76).
-    fn safe_grid() -> Grid {
-        Grid { left: 67, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
-    }
-
-    /// Bag grid, same measurement on the right panel (cell 0 centre 574,115).
-    fn bag_grid() -> Grid {
-        Grid { left: 574, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
-    }
-
-    /// The eight plant bags in the fixture's safe, row-major.
-    fn plant_centres() -> Vec<(i32, i32)> {
-        let g = safe_grid();
-        let mut v: Vec<(i32, i32)> = (0..6).map(|c| g.centre(c, 0)).collect();
-        v.extend((0..2).map(|c| g.centre(c, 1)));
-        v
-    }
-
-    fn weed_template() -> Template {
-        vision::template_from_cell(&test_fixture(), (0, 0), &safe_grid(), 0, 0).expect("cell 0,0 in fixture")
-    }
-
-    /// Deposit then regrow, with no waits, so only the bag scan runs.
-    fn bag_plan(grid: Grid, templates: Vec<Template>, slots: Vec<Slot>) -> Plan {
+    /// A deposit then a regrow with no waits, so only the bag scan runs.
+    fn deposit_plan(click_button: u8) -> Plan {
         let route = Route {
             segments: vec![seg(PointKind::Deposit, vec![], 0), seg(PointKind::HomeReturn, vec![], 0)],
         };
-        let mut p = Plan { route, slots, bag_grid: Some(grid), templates, opts: opts() };
+        let mut p = plan(route);
         p.opts.regrow_wait_ms = 0;
-        p.opts.click_button = 1;
+        p.opts.click_button = click_button;
         p
     }
 
@@ -741,7 +702,7 @@ mod tests {
     /// A regrow of 300 s with no route input, anti-AFK on or off.
     fn regrow_plan(anti_afk: bool) -> Plan {
         let route = Route { segments: vec![seg(PointKind::HomeReturn, vec![], 0)] };
-        let mut p = plan(route, vec![]);
+        let mut p = plan(route);
         p.opts.regrow_wait_ms = 300_000;
         p.opts.anti_afk = anti_afk;
         p.opts.anti_afk_every_ms = 90_000;
@@ -754,7 +715,7 @@ mod tests {
 
     #[test]
     fn taps_harvest_at_each_table_and_deposit() {
-        let p = plan(three_point_route(), vec![]);
+        let p = plan(three_point_route());
         let mut m = Mock::new();
         let end = run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
         assert_eq!(end, End::Finished);
@@ -764,7 +725,7 @@ mod tests {
 
     #[test]
     fn every_tap_is_press_then_release() {
-        let p = plan(three_point_route(), vec![]);
+        let p = plan(three_point_route());
         let mut m = Mock::new();
         run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
         let calls = m.only();
@@ -785,7 +746,7 @@ mod tests {
                 1000,
             )],
         };
-        let p = plan(route, vec![]);
+        let p = plan(route);
         let mut m = Mock::new();
         run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
         let rel: Vec<u64> = m.calls.iter().filter(|(_, c)| matches!(c, Call::Rel(..))).map(|(t, _)| *t).collect();
@@ -795,66 +756,9 @@ mod tests {
     }
 
     #[test]
-    fn deposit_clicks_every_slot_with_chosen_button() {
-        let route = Route {
-            segments: vec![seg(PointKind::Deposit, vec![], 0), seg(PointKind::HomeReturn, vec![], 0)],
-        };
-        let slots = vec![slot(100, 200, None), slot(300, 400, None)];
-        let mut p = plan(route, slots);
-        p.opts.regrow_wait_ms = 0;
-        let mut m = Mock::new();
-        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
-        let calls = m.only();
-        let moves: Vec<Call> = calls.iter().filter(|c| matches!(c, Call::Abs(..))).cloned().collect();
-        assert_eq!(moves, vec![Call::Abs(100, 200), Call::Abs(300, 400)]);
-        let clicks: Vec<&Call> = calls.iter().filter(|c| matches!(c, Call::Button(..))).collect();
-        assert_eq!(
-            clicks,
-            vec![&Call::Button(4, true), &Call::Button(4, false), &Call::Button(4, true), &Call::Button(4, false)]
-        );
-    }
-
-    #[test]
-    fn colour_filter_skips_non_matching_slots() {
-        let route = Route {
-            segments: vec![seg(PointKind::Deposit, vec![], 0), seg(PointKind::HomeReturn, vec![], 0)],
-        };
-        let slots = vec![slot(1, 1, Some([10, 20, 30])), slot(2, 2, None)];
-        let mut p = plan(route, slots);
-        p.opts.regrow_wait_ms = 0;
-        p.opts.color_filter = true;
-        let mut m = Mock::new();
-        m.pixel_ok = false;
-        let mut notes = Vec::new();
-        run(&p, &mut m, &no_flag(), Some(1), &mut |r| {
-            if let Report::Note(n) = r {
-                notes.push(n);
-            }
-        })
-        .unwrap();
-        // The referenced slot is skipped; the slot without a reference is clicked.
-        let clicks = m.only().iter().filter(|c| matches!(c, Call::Button(4, true))).count();
-        assert_eq!(clicks, 1);
-        assert_eq!(notes.len(), 1);
-    }
-
-    #[test]
-    fn colour_filter_off_ignores_references() {
-        let route = Route {
-            segments: vec![seg(PointKind::Deposit, vec![], 0), seg(PointKind::HomeReturn, vec![], 0)],
-        };
-        let mut p = plan(route, vec![slot(1, 1, Some([10, 20, 30]))]);
-        p.opts.regrow_wait_ms = 0;
-        let mut m = Mock::new();
-        m.pixel_ok = false;
-        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
-        assert_eq!(m.only().iter().filter(|c| matches!(c, Call::Button(4, true))).count(), 1);
-    }
-
-    #[test]
     fn stop_flag_halts_quickly_during_a_long_wait() {
         let stop = Arc::new(AtomicBool::new(false));
-        let p = plan(three_point_route(), vec![]);
+        let p = plan(three_point_route());
         let mut m = Mock::new();
         m.stop_after_sleeps = Some((3, stop.clone()));
         let end = run(&p, &mut m, &stop, None, &mut |_| {}).unwrap();
@@ -866,7 +770,7 @@ mod tests {
     #[test]
     fn stop_already_set_sends_no_route_input() {
         let stop = AtomicBool::new(true);
-        let p = plan(three_point_route(), vec![]);
+        let p = plan(three_point_route());
         let mut m = Mock::new();
         assert_eq!(run(&p, &mut m, &stop, None, &mut |_| {}).unwrap(), End::Stopped);
         assert!(m.calls.is_empty());
@@ -878,7 +782,7 @@ mod tests {
         let route = Route {
             segments: vec![seg(PointKind::Table(1), vec![(0, InputEvent::KeyDown(0x57))], 10_000)],
         };
-        let p = plan(route, vec![]);
+        let p = plan(route);
         let mut m = Mock::new();
         m.stop_after_sleeps = Some((2, stop.clone()));
         let end = run(&p, &mut m, &stop, None, &mut |_| {}).unwrap();
@@ -893,7 +797,7 @@ mod tests {
         let route = Route {
             segments: vec![seg(PointKind::HomeReturn, vec![(0, InputEvent::KeyDown(0x57))], 0)],
         };
-        let mut p = plan(route, vec![]);
+        let mut p = plan(route);
         p.opts.regrow_wait_ms = 0;
         let mut m = Mock::new();
         run(&p, &mut m, &no_flag(), Some(2), &mut |_| {}).unwrap();
@@ -904,7 +808,7 @@ mod tests {
 
     #[test]
     fn empty_route_is_an_error() {
-        let p = plan(Route::default(), vec![]);
+        let p = plan(Route::default());
         let mut m = Mock::new();
         assert!(run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).is_err());
     }
@@ -931,8 +835,8 @@ mod tests {
             fn sleep(&mut self, ms: u64) {
                 self.0.sleep(ms)
             }
-            fn pixel_matches(&mut self, x: i32, y: i32, r: [u8; 3], t: u8) -> bool {
-                self.0.pixel_matches(x, y, r, t)
+            fn game_frame(&mut self) -> GameState {
+                self.0.game_frame()
             }
             fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
                 self.0.capture(x, y, w, h)
@@ -945,7 +849,7 @@ mod tests {
                 100,
             )],
         };
-        let p = plan(route, vec![]);
+        let p = plan(route);
         let mut f = Failing(Mock::new());
         let err = run(&p, &mut f, &no_flag(), Some(1), &mut |_| {}).unwrap_err();
         assert!(err.contains("refused"));
@@ -953,14 +857,12 @@ mod tests {
     }
 
     #[test]
-    fn bag_scan_clicks_only_plant_cells_with_the_chosen_button_then_closes_the_safe() {
-        let mut m = Mock::new();
-        m.image = Some(test_fixture());
-        m.consume = Some(safe_grid());
-        // A slot is configured too; a bag scan must not click it.
-        let p = bag_plan(safe_grid(), vec![weed_template()], vec![slot(1000, 900, None)]);
+    fn deposit_clicks_each_plant_bag_at_the_game_origin_then_closes_the_safe() {
+        let (pic, centres) = fixtures::fixture_with_bag_plants();
+        let mut m = Mock::with_picture(&pic);
+        m.consume = true;
         let mut last_deposited = 0;
-        let end = run(&p, &mut m, &no_flag(), Some(1), &mut |r| {
+        let end = run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |r| {
             if let Report::Deposited(n) = r {
                 last_deposited = n;
             }
@@ -968,11 +870,10 @@ mod tests {
         .unwrap();
         assert_eq!(end, End::Finished);
 
-        // Cells are clicked last to first.
-        let mut expected = plant_centres();
+        // Cells are clicked last to first, each at the game origin plus its centre.
+        let mut expected: Vec<(i32, i32)> = centres.iter().map(|&c| fixtures::shifted(c, (100, 50))).collect();
         expected.reverse();
         assert_eq!(moves(&m), expected.iter().map(|&(x, y)| Call::Abs(x, y)).collect::<Vec<_>>());
-        assert!(!m.only().contains(&Call::Abs(1000, 900)), "the slot is not clicked in bag mode");
 
         let clicks = button_calls(&m);
         assert_eq!(clicks.len(), 16, "eight presses and eight releases");
@@ -989,11 +890,10 @@ mod tests {
     }
 
     #[test]
-    fn bag_panel_has_no_plant_bags_so_nothing_is_clicked() {
-        let mut m = Mock::new();
-        m.image = Some(test_fixture());
-        let p = bag_plan(bag_grid(), vec![weed_template()], vec![]);
-        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+    fn deposit_with_no_plant_bags_clicks_nothing_and_closes() {
+        let pic = fixtures::fixture();
+        let mut m = Mock::with_picture(&pic);
+        run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
         assert!(moves(&m).is_empty(), "no false positives on ammo, grenades, plates, pills or syringes");
         assert!(button_calls(&m).is_empty());
         assert_eq!(m.taps_of(VK_ESCAPE).len(), 1);
@@ -1001,12 +901,58 @@ mod tests {
     }
 
     #[test]
+    fn unrecognised_title_clicks_nothing_and_still_closes() {
+        // The crop is only the BAG title, so the title can't place the grid.
+        let pic = fixtures::fixture();
+        let mut m = Mock::with_picture(&pic);
+        m.game = GameState::Found(GameFrame { x: ORIGIN.0 + 532, y: ORIGIN.1 + 38, w: 36, h: 26 });
+        let mut notes = Vec::new();
+        run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |r| {
+            if let Report::Note(n) = r {
+                notes.push(n);
+            }
+        })
+        .unwrap();
+        assert!(moves(&m).is_empty(), "no move on a title-only capture");
+        assert!(button_calls(&m).is_empty(), "no click on a title-only capture");
+        assert_eq!(m.taps_of(VK_ESCAPE).len(), 1);
+        assert!(notes.iter().any(|n| n.contains("Couldn't see your bag")), "notes: {notes:?}");
+    }
+
+    #[test]
+    fn game_window_missing_stops_the_run_with_the_message() {
+        let mut m = Mock::new();
+        m.game = GameState::Closed;
+        m.image = Some(fixtures::canvas_with(&fixtures::fixture(), (0, 0)));
+        let err = run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap_err();
+        assert_eq!(err, GAME_NOT_OPEN);
+        assert!(moves(&m).is_empty());
+        assert!(button_calls(&m).is_empty());
+        assert_eq!(m.captures, 0, "nothing is captured without the game window");
+    }
+
+    #[test]
+    fn non_windows_deposit_clicks_nothing_and_says_so() {
+        let mut m = Mock::new();
+        m.game = GameState::Unsupported;
+        let mut notes = Vec::new();
+        run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |r| {
+            if let Report::Note(n) = r {
+                notes.push(n);
+            }
+        })
+        .unwrap();
+        assert!(moves(&m).is_empty());
+        assert!(button_calls(&m).is_empty());
+        assert!(notes.iter().any(|n| n.contains("Windows")));
+    }
+
+    #[test]
     fn no_screen_capture_means_no_clicks_and_no_crash() {
         let mut m = Mock::new();
         m.image = None;
-        let p = bag_plan(safe_grid(), vec![weed_template()], vec![slot(5, 5, None)]);
         let mut notes = Vec::new();
-        run(&p, &mut m, &no_flag(), Some(1), &mut |r| {
+        run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |r| {
             if let Report::Note(n) = r {
                 notes.push(n);
             }
@@ -1019,24 +965,12 @@ mod tests {
 
     #[test]
     fn bag_scan_stops_after_three_passes_if_bags_never_leave() {
-        let mut m = Mock::new();
-        m.image = Some(test_fixture());
-        // consume is None: the bags stay where they are.
-        let p = bag_plan(safe_grid(), vec![weed_template()], vec![]);
-        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+        let (pic, _) = fixtures::fixture_with_bag_plants();
+        let mut m = Mock::with_picture(&pic);
+        // consume is false: the bags stay where they are.
+        run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
         assert_eq!(m.captures, MAX_BAG_PASSES);
         assert_eq!(button_calls(&m).len(), 8 * 2 * MAX_BAG_PASSES as usize);
-    }
-
-    #[test]
-    fn grid_without_a_template_falls_back_to_slots() {
-        let mut m = Mock::new();
-        m.image = Some(test_fixture());
-        let p = bag_plan(safe_grid(), vec![], vec![slot(100, 200, None), slot(300, 400, None)]);
-        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
-        assert_eq!(moves(&m), vec![Call::Abs(100, 200), Call::Abs(300, 400)]);
-        assert_eq!(m.captures, 0, "the bag is not scanned");
-        assert!(m.taps_of(VK_ESCAPE).is_empty(), "the slot path does not close the safe");
     }
 
     #[test]
