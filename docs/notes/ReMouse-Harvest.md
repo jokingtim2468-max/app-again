@@ -138,8 +138,15 @@ Teaching: F9 with the cursor over a cell learns that cell's centre patch as a
 grayscale `Template` (up to `MAX_TEMPLATES` = 4, one per rarity in practice).
 
 Matching, per cell:
-1. Patch = the centre 50% of the cell: a square with half-size
-   `round(pitch * 0.25)` either side of the cell centre (38 x 38 px at pitch 76).
+1. Patch = the centre 42% of the cell: a square with half-size
+   `round(pitch * 0.21)` either side of the cell centre (32 x 32 px at pitch 76).
+   This keeps out the green price text (top-left, ends ~19% down the cell) and the
+   white stack count (bottom-right, from ~70% across; "10" is the widest), so a bag
+   matches the same with or without a price and with any count 1-10. Proven by
+   `match_ignores_price_text_and_stack_count_1_to_10` (score unchanged to 1e-6 for
+   every count, with and without price); the old 0.25 patch fails that test.
+   Fixture margin after the change: plant bags >= 0.979, other safe cells <= 0.273,
+   bag items (ammo, plates, grenades, pills, syringes) <= 0.401, threshold 0.6.
    This leaves out the price text (top-left) and the stack count (bottom-right).
 2. Grayscale: `0.299 R + 0.587 G + 0.114 B`, rounded.
 3. Resample the patch to the template size (nearest neighbour).

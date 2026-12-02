@@ -14,8 +14,11 @@ use serde::{Deserialize, Serialize};
 
 /// Most templates a config can hold (one per rarity, in practice).
 pub const MAX_TEMPLATES: usize = 4;
-/// Half the patch size as a fraction of the cell pitch. 0.25 is the centre 50%.
-pub const PATCH_HALF_FRACTION: f32 = 0.25;
+/// Half the patch size as a fraction of the cell pitch. 0.21 is the centre 42%.
+/// Kept small enough that the green price text (top-left, ends ~19% down the
+/// cell) and the white stack count (bottom-right, starts ~70% across/down,
+/// "10" is the widest) never fall inside the patch, so neither changes a match.
+pub const PATCH_HALF_FRACTION: f32 = 0.21;
 /// A patch whose spread (standard deviation, gray levels 0..255) is below this
 /// is flat, like an empty cell, and never matches.
 pub const MIN_SPREAD: f32 = 2.0;
@@ -330,6 +333,72 @@ mod tests {
     fn fixture_is_the_expected_size() {
         let img = test_fixture();
         assert_eq!(img.dimensions(), (1009, 768));
+    }
+
+    /// Overwrite a cell-relative rectangle (x0..x1, y0..y1) with a colour.
+    fn paint(img: &mut RgbImage, cell_tl: (u32, u32), x: std::ops::Range<u32>, y: std::ops::Range<u32>, c: [u8; 3]) {
+        for yy in y {
+            for xx in x.clone() {
+                img.put_pixel(cell_tl.0 + xx, cell_tl.1 + yy, image::Rgb(c));
+            }
+        }
+    }
+
+    /// Draw a fake white stack count for `n` (1..=10) in the bottom-right corner,
+    /// as wide as the real "10" (cell-relative x 52..72, y 54..72).
+    fn draw_count(img: &mut RgbImage, cell_tl: (u32, u32), n: u32) {
+        paint(img, cell_tl, 52..72, 54..72, [120, 70, 150]); // clear old digits to purple
+        let digits = if n >= 10 { 2 } else { 1 };
+        for d in 0..digits {
+            let x0 = 72 - 9 * (digits - d);
+            // Bar pattern varies with n so every count looks different.
+            for k in 0..((n + d) % 4 + 1) {
+                paint(img, cell_tl, (x0 + 2 * k)..(x0 + 2 * k + 1), 55..71, [235, 235, 235]);
+            }
+            paint(img, cell_tl, x0..(x0 + 7), (55 + n % 5)..(57 + n % 5), [235, 235, 235]);
+        }
+    }
+
+    #[test]
+    fn match_ignores_price_text_and_stack_count_1_to_10() {
+        let clean = test_fixture();
+        let g = safe_grid();
+        let t = template_from_cell(&clean, (0, 0), &g, 0, 0).unwrap();
+        // Safe cell (1,0) top-left corner in the fixture.
+        let tl = (30 + 76, 78);
+        let base = correlation(&cell_patch(&clean, (0, 0), &g, 1, 0).unwrap(), &t).unwrap();
+        assert!(base >= 0.9, "baseline {base}");
+
+        // No price: paint the whole price band with the cell background.
+        let mut img = clean.clone();
+        paint(&mut img, tl, 0..74, 0..17, [96, 60, 120]);
+        let no_price = correlation(&cell_patch(&img, (0, 0), &g, 1, 0).unwrap(), &t).unwrap();
+        assert!((no_price - base).abs() < 1e-6, "price changed score: {base} -> {no_price}");
+
+        for n in 1..=10 {
+            for with_price in [true, false] {
+                let mut img = clean.clone();
+                if !with_price {
+                    paint(&mut img, tl, 0..74, 0..17, [96, 60, 120]);
+                }
+                draw_count(&mut img, tl, n);
+                let s = correlation(&cell_patch(&img, (0, 0), &g, 1, 0).unwrap(), &t).unwrap();
+                assert!((s - base).abs() < 1e-6, "count {n} (price {with_price}) changed score: {base} -> {s}");
+                let found = plant_cells(&img, (0, 0), &g, std::slice::from_ref(&t), DEFAULT_THRESHOLD);
+                assert!(found.contains(&g.centre(1, 0)), "count {n} (price {with_price}) not matched");
+            }
+        }
+    }
+
+    #[test]
+    fn template_taught_without_price_matches_bags_with_prices() {
+        let mut img = test_fixture();
+        let g = safe_grid();
+        paint(&mut img, (30, 78), 0..74, 0..17, [96, 60, 120]);
+        draw_count(&mut img, (30, 78), 1);
+        let t = template_from_cell(&img, (0, 0), &g, 0, 0).unwrap();
+        let clean = test_fixture();
+        assert_eq!(cells_on(&g, &clean, (0, 0), std::slice::from_ref(&t)), safe_bag_centres());
     }
 
     #[test]
