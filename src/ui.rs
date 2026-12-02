@@ -7,6 +7,7 @@ use crate::config::{ClickButton, HotkeyKind};
 use crate::keys;
 use crate::recorder::Stage;
 use crate::route::PointKind;
+use crate::vision::Template;
 use crate::{App, Tab, BOOT_STAGES};
 
 // Grow-room palette: dark potting soil, leaf green for "ready",
@@ -45,6 +46,10 @@ pub enum Action {
     DiscardRecording,
     TablesDone,
     RemoveSlot(usize),
+    BeginBagCalibration,
+    CancelBagCalibration,
+    RemoveTemplate(usize),
+    SaveBagToLoaded,
     BeginRebind(HotkeyKind),
     SetAutostart(bool),
     OpenLogs,
@@ -483,7 +488,18 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     "{tables} table{} recorded, {inputs} moves and key presses in total.",
                     if tables == 1 { "" } else { "s" }
                 ));
-                ui.label(muted(format!("{} safe slot(s) get clicked with {} at each deposit.", loaded.config.inventory_slots.len(), app.settings.click_button.label())));
+                if loaded.config.bag_grid.is_some() && !loaded.config.templates.is_empty() {
+                    ui.label(muted(format!(
+                        "Bag scan: every plant bag in the bag is clicked into the safe with {} at each deposit.",
+                        app.settings.click_button.label()
+                    )));
+                } else {
+                    ui.label(muted(format!(
+                        "{} safe slot(s) get clicked with {} at each deposit.",
+                        loaded.config.inventory_slots.len(),
+                        app.settings.click_button.label()
+                    )));
+                }
             }
         }
     });
@@ -566,13 +582,13 @@ fn draw_setup(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     // Checklist: done = emerald, the first unfinished step = amber, rest grey.
     let done = [
         finished || app.setup_saved,
-        !app.setup_slots.is_empty() || app.setup_saved,
+        !app.setup_slots.is_empty() || (app.setup_bag_grid.is_some() && !app.setup_templates.is_empty()) || app.setup_saved,
         app.setup_saved,
         app.ran_once,
     ];
     let labels = [
         "Record the route".to_string(),
-        "Add inventory slots".to_string(),
+        "Add inventory slots or a bag scan".to_string(),
         "Save as a config".to_string(),
         "Run it from the Run tab".to_string(),
     ];
@@ -654,6 +670,120 @@ fn draw_setup(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.add_space(8.0);
         ui.label(RichText::new(msg.as_str()).color(hex(AMBER)));
     }
+
+    if route_info.is_some() || app.loaded.is_some() {
+        ui.add_space(8.0);
+        bag_scan_card(app, ui, actions, recording);
+    }
+}
+
+/// Small preview of a taught template: the grayscale patch, downsampled.
+fn template_preview(ui: &mut egui::Ui, t: &Template) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, Rounding::same(3.0), hex(BG));
+    if !t.is_valid() {
+        return;
+    }
+    const CELLS: u32 = 12;
+    let step = rect.width() / CELLS as f32;
+    for cy in 0..CELLS {
+        for cx in 0..CELLS {
+            let sx = cx * t.w / CELLS;
+            let sy = cy * t.h / CELLS;
+            let v = t.gray[(sy * t.w + sx) as usize];
+            let min = Pos2::new(rect.left() + cx as f32 * step, rect.top() + cy as f32 * step);
+            p.rect_filled(Rect::from_min_size(min, Vec2::splat(step)), Rounding::ZERO, Color32::from_gray(v));
+        }
+    }
+}
+
+/// Bag scan: calibrate the grid (F7 twice), teach plant bags (F9), and save
+/// the scan into the loaded config.
+fn bag_scan_card(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, recording: bool) {
+    let h = app.settings.hotkeys;
+    let calibrating = app.bag_cal.active;
+    let waiting_top_left = app.bag_cal.top_left.is_none();
+    let grid = app.setup_bag_grid;
+    let template_count = app.setup_templates.len();
+    let unsaved_name = app.loaded.as_ref().and_then(|l| {
+        let differs = l.config.bag_grid != app.setup_bag_grid || l.config.templates != app.setup_templates;
+        differs.then(|| l.name.clone())
+    });
+    let loaded_name = app.loaded.as_ref().map(|l| l.name.clone());
+
+    card(ui, |ui| {
+        section(ui, "Bag scan");
+        ui.label(muted(
+            "Plant bags in your bag are clicked into the safe at each deposit. Calibrate the grid once, then teach one harvested bag per rarity.",
+        ));
+        ui.add_space(6.0);
+
+        if calibrating {
+            let text = if waiting_top_left {
+                format!("Hover the centre of the top-left bag cell and press [{}].", keys::name(h.slot))
+            } else {
+                format!("Hover the centre of the bottom-right bag cell and press [{}].", keys::name(h.slot))
+            };
+            ui.label(RichText::new(text).color(hex(AMBER)));
+            if ui.button("Cancel").clicked() {
+                actions.push(Action::CancelBagCalibration);
+            }
+        } else {
+            ui.horizontal(|ui| {
+                ui.label("Columns");
+                ui.add(egui::DragValue::new(&mut app.bag_cal.cols).range(2..=12));
+                ui.label("Rows");
+                ui.add(egui::DragValue::new(&mut app.bag_cal.rows).range(2..=20));
+                let label = if grid.is_some() { "Recalibrate grid" } else { "Calibrate grid" };
+                if ui.add_enabled(!recording, egui::Button::new(label)).clicked() {
+                    actions.push(Action::BeginBagCalibration);
+                }
+            });
+            match grid {
+                Some(g) => {
+                    ui.label(mono(format!("{} x {} cells, {:.0} px apart", g.cols, g.rows, g.pitch_x)).size(12.0));
+                }
+                None => {
+                    ui.label(muted("Not calibrated yet."));
+                }
+            }
+        }
+
+        ui.add_space(8.0);
+        ui.label(muted(format!("Plant templates: {template_count} of {}", crate::vision::MAX_TEMPLATES)));
+        let mut remove = None;
+        for (i, t) in app.setup_templates.iter().enumerate() {
+            ui.horizontal(|ui| {
+                template_preview(ui, t);
+                ui.label(format!("Template {}", i + 1));
+                if ui.small_button("Remove").clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+        if let Some(i) = remove {
+            actions.push(Action::RemoveTemplate(i));
+        }
+        if grid.is_some() && !calibrating && template_count < crate::vision::MAX_TEMPLATES {
+            ui.label(muted(format!(
+                "Hover a harvested plant bag in your bag and press [{}] to teach it.",
+                keys::name(h.teach)
+            )));
+        }
+
+        if let (Some(name), false) = (loaded_name, recording) {
+            ui.add_space(6.0);
+            let unsaved = unsaved_name.is_some();
+            if unsaved {
+                ui.label(RichText::new(format!("Not saved to \"{name}\" yet. Runs use the saved config.")).color(hex(AMBER)));
+            }
+            let save = egui::Button::new(format!("Save bag scan to \"{name}\""));
+            if ui.add_enabled(unsaved, save).clicked() {
+                actions.push(Action::SaveBagToLoaded);
+            }
+        }
+    });
 }
 
 fn hotkey_button_text(app: &App, kind: HotkeyKind) -> String {
@@ -723,6 +853,44 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             if let Some(name) = &app.settings.pinned_config {
                 ui.label(muted(format!("Loads automatically at start: {name}")));
             }
+        });
+        ui.add_space(8.0);
+
+        card(ui, |ui| {
+            section(ui, "While waiting for regrow");
+            ui.checkbox(&mut app.settings.anti_afk, "Move a little during the wait (anti-AFK)");
+            ui.add_enabled_ui(app.settings.anti_afk, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Nudge every");
+                    let mut secs = app.settings.anti_afk_every_secs as f64;
+                    if ui.add(egui::DragValue::new(&mut secs).speed(1.0).range(30.0..=600.0).suffix(" s")).changed() {
+                        app.settings.anti_afk_every_secs = secs.round() as u64;
+                    }
+                });
+            });
+            ui.label(muted(
+                "Every so often the character taps A, then D, for 120 ms each. It steps one way and back, so it ends where it started. This runs only during the regrow wait of a run, and Stop ends it straight away. Off by default.",
+            ));
+        });
+        ui.add_space(8.0);
+
+        card(ui, |ui| {
+            section(ui, "Bag scan");
+            ui.add(egui::Slider::new(&mut app.settings.match_threshold, 0.3..=0.95).text("Match threshold"));
+            ui.label(muted(
+                "How alike a cell must look to a taught plant bag (1.00 is identical). Raise it if empty cells get clicked; lower it if plant bags are skipped.",
+            ));
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("Close the safe with");
+                egui::ComboBox::from_id_salt("close_key")
+                    .selected_text(keys::name(app.settings.close_key))
+                    .show_ui(ui, |ui| {
+                        for code in [keys::VK_ESCAPE, keys::VK_TAB, keys::VK_SPACE, keys::VK_BACK] {
+                            ui.selectable_value(&mut app.settings.close_key, code, keys::name(code));
+                        }
+                    });
+            });
         });
         ui.add_space(8.0);
 

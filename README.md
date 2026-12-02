@@ -32,10 +32,38 @@ published as pre-releases named `v<version>-<branch>`.
 4. Press `Enter` to finish the table route.
 5. Walk to the **deposit safe** and press `F`.
 6. Walk back **Home** and press `F` to close the loop.
-7. Press `F7` on each inventory slot you want the route to fill.
-8. Save the configuration.
+7. Set up the bag scan (Setup tab, **Bag scan**). It clicks every harvested
+   plant bag in your bag into the safe at each deposit:
+   - Open the **Large Safe** and your **Bag** side by side. Set **Columns** and
+     **Rows** for the bag (6 and 9 for the usual layout).
+   - Click **Calibrate grid**. Hover the **centre** of the top-left bag cell and
+     press `F7`. Then hover the **centre** of the bottom-right bag cell and press
+     `F7` again.
+   - Hover a harvested plant bag in your bag and press `F9` to teach it. Teach
+     one for each rarity (up to four), so purple, gold and green bags all match.
+   - Click **Save bag scan** to keep it in the loaded config. A new route is
+     saved with it by **Save as config**.
+8. Or, the older way: press `F7` on each inventory slot in the safe. Configs
+   with slots and no bag scan keep working this way.
+9. Save the configuration.
 
 Run and stop with the hotkeys: **F6** to run the route, **F8** to stop.
+
+After a bag scan the replay closes the safe with **Esc** (change it under
+Settings, Bag scan).
+
+### Anti-AFK (optional)
+
+Settings, **While waiting for regrow**, has an anti-AFK option. Off by default.
+When it is on, the replay taps **A** then **D** (120 ms each) every 90 seconds
+during the regrow wait, so the character ends where it started. Stop ends it
+straight away. The interval can be set in the same section.
+
+### Match threshold
+
+Settings, **Bag scan**, sets how closely a cell must look to a taught plant bag
+(default 0.6). Raise it if empty cells get clicked; lower it if plant bags are
+skipped.
 
 ## Settings
 

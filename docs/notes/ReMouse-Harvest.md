@@ -17,7 +17,8 @@ continuous route and replays it. Crate `remouse-harvest`, binary
   events (key down/up, relative mouse deltas, mouse buttons) so replay
   reproduces walking and camera turns.
 - **Input** (`rdev` for capture, `enigo` for replay): global hotkeys F6 run,
-  F8 stop, F7 is used during setup on inventory slots.
+  F8 stop. F7 is used during setup: it records an inventory slot, or sets a
+  bag grid corner while calibrating. F9 teaches a plant bag template.
 - **GUI** (`eframe`/`egui` 0.29): the main window for recording, settings and
   status.
 - **Config and logs**: stored per OS (see README). `log` macros throughout.
@@ -115,6 +116,83 @@ Verified (by the agent that wrote this):
 - Not verified: replay into the real game, any Windows/macOS runtime behaviour,
   the colour check (Windows only), macOS compile.
 
+## Vision (bag scan, v0.2.0)
+
+Replaces clicking every inventory slot with F7. At each deposit the bag grid is
+scanned and every plant bag is clicked into the safe. Old configs with slots
+and no bag scan keep the slot behaviour.
+
+Files: `src/vision.rs` (pure pixel functions, all tests), `src/capture.rs`
+(screen rectangle: GDI on Windows, `None` elsewhere), `src/player.rs`
+(`deposit_bag`, `Output::capture`), `src/main.rs` and `src/ui.rs` (calibration,
+teaching, Setup card).
+
+Calibration (Setup, Bag scan):
+- Columns and rows (default 6 x 9, range 2..=12 and 2..=20).
+- F7 on the centre of the top-left cell, then F7 on the centre of the
+  bottom-right cell. `Grid::from_corners`: pitch = (br - tl) / (count - 1).
+- `Grid` stores the centre of cell (0,0), the pitches, cols and rows. Cell
+  (c, r) is centred at `left + c * pitch_x`, `top + r * pitch_y`, rounded.
+
+Teaching: F9 with the cursor over a cell learns that cell's centre patch as a
+grayscale `Template` (up to `MAX_TEMPLATES` = 4, one per rarity in practice).
+
+Matching, per cell:
+1. Patch = the centre 50% of the cell: a square with half-size
+   `round(pitch * 0.25)` either side of the cell centre (38 x 38 px at pitch 76).
+   This leaves out the price text (top-left) and the stack count (bottom-right).
+2. Grayscale: `0.299 R + 0.587 G + 0.114 B`, rounded.
+3. Resample the patch to the template size (nearest neighbour).
+4. Normalise to zero mean and unit spread. Spread below `MIN_SPREAD` = 2.0
+   means a flat (empty) cell, which never matches. This removes the brightness
+   and most of the rarity tint.
+5. Score = normalised cross-correlation with each template, in -1..=1. The cell
+   score is the best template score. A cell is a plant bag when it reaches the
+   threshold (`Settings::match_threshold`, default `DEFAULT_THRESHOLD` = 0.6).
+
+Scan and click (`Runner::deposit_bag`):
+- Capture the grid bounds (cell 0 centre minus half a pitch, to the last cell
+  plus half a pitch). Find the plant cells in row-major order.
+- Click them last to first. If items move towards the start of the bag when one
+  leaves, the cells still to click do not move.
+- Per click: move to the centre, wait 120 ms, click the configured button,
+  wait 150 ms, and report `Deposited`.
+- Scan again, up to `MAX_BAG_PASSES` = 3 scans. Stop early when a scan finds
+  nothing. Then tap the close key (default Esc, `Settings::close_key`) and wait
+  300 ms.
+- No screen capture (not Windows): a warning is logged and nothing is clicked.
+
+Anti-AFK (`Runner::wait_regrow`, `Runner::nudge`): only during the regrow wait,
+only when `anti_afk` is on. Every `anti_afk_every_secs` (default 90) the replay
+holds A for 120 ms, then D for 120 ms. The schedule is fixed from the start of
+the wait, so 300 s with 90 s gives nudges at 90 s, 180 s and 270 s. Keys held by
+a nudge are released by the replay's usual release on stop. This is plain
+enigo key input. Nothing is randomised and nothing tries to look human.
+
+Measured on `tests/fixtures/safe_and_bag.png` (1009 x 768, 2026-12-02):
+- Safe grid: cell 0 spans x 30..104, y 78..152, pitch 76 px (edges every 76 px
+  on both axes), 6 x 9 cells. Centre of cell (0,0) = (67, 115).
+- Bag grid: cell 0 spans x 537..611, y 78..152, pitch 76, 6 x 9. Centre (0,0) =
+  (574, 115).
+- Template from safe cell (0,0). Lowest score on the 8 plant bags: 0.955.
+  Highest score on any other safe cell: 0.306. Highest score on any bag grid
+  cell (ammo, grenades, armour plates, pills, syringes): 0.476. The threshold
+  of 0.6 sits between them. The bag grid margin (0.12) is the one to watch on
+  real screens.
+- A template from the yellow (legendary) bag matches all 8 purple and yellow
+  bags in the safe (test).
+
+Not verified:
+- Real Windows screen capture (GDI `BitBlt`/`GetDIBits`) and the real game.
+- Multi-monitor layouts: capture uses `GetDC(0)` with the rectangle in screen
+  coordinates. Negative coordinates are not tested.
+- DPI scaling: the grid is calibrated in screen pixels, so calibrate at the
+  resolution the game runs at.
+- The effect of the rarity tint and the purple glow on other rarities than the
+  three in the fixture.
+- Whether items shift after a click (the three-scan limit covers it, but a real
+  bag has not been checked).
+
 ## Design (anti-vibe polish pass, v0.1.0)
 
 Figma first draft: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB (agent sketch).
@@ -133,6 +211,10 @@ The polished design lives in code (`src/ui.rs`); screenshots in `docs/design/men
 - App-specific features: live route strip (Home, T1..T6, Safe, Home; hex nodes go green
   when passed, amber on the current one) and a faceted regrow countdown ring.
 - Copy: empty states tell you exactly what to do in game ("stand on your Home spot and press -").
+
+Test results, v0.2.0 (bag scan, anti-AFK): `cargo test` 79/79 (55 earlier, 24
+new: 15 in `vision`, 8 replay in `player`, 1 settings). `cargo check
+--target x86_64-pc-windows-gnu` clean, no warnings. `cargo build` (debug) clean.
 
 Not verified:
 

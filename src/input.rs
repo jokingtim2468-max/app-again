@@ -19,8 +19,11 @@ pub enum Msg {
     /// A hotkey was rebound to this key code.
     Rebound(HotkeyKind, u32),
     RebindCancelled,
-    /// Slot hotkey pressed while a route is ready; the value is the cursor.
+    /// Slot hotkey pressed (not recording); the value is the cursor. The UI
+    /// decides whether it sets a bag grid corner or records an inventory slot.
     SlotAt(i32, i32),
+    /// Teach hotkey pressed (not recording); the value is the cursor.
+    TeachAt(i32, i32),
     /// A new recording started; drafts from an unsaved route are dropped.
     RecordingStarted,
     /// Something the user should see (recorder feedback, refused input).
@@ -129,14 +132,13 @@ impl Hub {
             return;
         }
         if code == h.slot && !st.recorder.is_recording() {
-            if st.recorder.finished().is_some() {
-                let (x, y) = st.mouse;
-                self.notify(Msg::SlotAt(x, y));
-            } else {
-                self.notify(Msg::Notice(
-                    "Record a route first, then hover an inventory slot and press the slot key.".to_string(),
-                ));
-            }
+            let (x, y) = st.mouse;
+            self.notify(Msg::SlotAt(x, y));
+            return;
+        }
+        if code == h.teach && !st.recorder.is_recording() {
+            let (x, y) = st.mouse;
+            self.notify(Msg::TeachAt(x, y));
             return;
         }
         let out = st.recorder.feed(RawEvent::KeyDown(code), clock_ms());

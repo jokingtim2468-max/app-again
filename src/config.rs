@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::keys;
 use crate::route::Route;
+use crate::vision::{self, Grid, Template};
 
 /// Where everything lives. `root` is the data folder; tests use a temp folder.
 #[derive(Clone, Debug, PartialEq)]
@@ -107,6 +108,7 @@ pub struct Hotkeys {
     pub stop: u32,
     pub harvest: u32,
     pub slot: u32,
+    pub teach: u32,
 }
 
 impl Default for Hotkeys {
@@ -118,6 +120,7 @@ impl Default for Hotkeys {
             stop: keys::VK_F8,
             harvest: keys::VK_E,
             slot: keys::VK_F7,
+            teach: keys::VK_F9,
         }
     }
 }
@@ -130,16 +133,18 @@ pub enum HotkeyKind {
     Stop,
     Harvest,
     Slot,
+    Teach,
 }
 
 impl HotkeyKind {
-    pub const ALL: [HotkeyKind; 6] = [
+    pub const ALL: [HotkeyKind; 7] = [
         HotkeyKind::Record,
         HotkeyKind::Mark,
         HotkeyKind::Start,
         HotkeyKind::Stop,
         HotkeyKind::Harvest,
         HotkeyKind::Slot,
+        HotkeyKind::Teach,
     ];
 
     pub fn label(self) -> &'static str {
@@ -149,7 +154,8 @@ impl HotkeyKind {
             HotkeyKind::Start => "Start the run",
             HotkeyKind::Stop => "Stop the run",
             HotkeyKind::Harvest => "Harvest key used in the game",
-            HotkeyKind::Slot => "Record an inventory slot",
+            HotkeyKind::Slot => "Record an inventory slot, or set a bag grid corner",
+            HotkeyKind::Teach => "Teach a harvested plant bag",
         }
     }
 
@@ -161,6 +167,7 @@ impl HotkeyKind {
             HotkeyKind::Stop => h.stop,
             HotkeyKind::Harvest => h.harvest,
             HotkeyKind::Slot => h.slot,
+            HotkeyKind::Teach => h.teach,
         }
     }
 
@@ -172,6 +179,7 @@ impl HotkeyKind {
             HotkeyKind::Stop => h.stop = code,
             HotkeyKind::Harvest => h.harvest = code,
             HotkeyKind::Slot => h.slot = code,
+            HotkeyKind::Teach => h.teach = code,
         }
     }
 }
@@ -209,6 +217,15 @@ pub struct Settings {
     pub pinned_config: Option<String>,
     pub start_with_os: bool,
     pub last_window: Option<WindowPos>,
+    /// Tap a small A/D nudge during the regrow wait, so the character does
+    /// not look idle. Off by default.
+    pub anti_afk: bool,
+    /// Seconds between nudges while `anti_afk` is on.
+    pub anti_afk_every_secs: u64,
+    /// Bag scan: how closely a cell must match a plant template (0..=1).
+    pub match_threshold: f32,
+    /// Key that closes the safe after a bag scan (a key code, see `keys`).
+    pub close_key: u32,
 }
 
 impl Default for Settings {
@@ -223,6 +240,10 @@ impl Default for Settings {
             pinned_config: None,
             start_with_os: false,
             last_window: None,
+            anti_afk: false,
+            anti_afk_every_secs: 90,
+            match_threshold: vision::DEFAULT_THRESHOLD,
+            close_key: keys::VK_ESCAPE,
         }
     }
 }
@@ -237,12 +258,15 @@ pub struct Slot {
     pub reference: Option<[u8; 3]>,
 }
 
-/// Contents of configs/<name>.json.
+/// Contents of configs/<name>.json. Configs saved before the bag scan have
+/// no `bag_grid` or `templates`; they keep clicking the inventory slots.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NamedConfig {
     pub route: Route,
     pub inventory_slots: Vec<Slot>,
+    pub bag_grid: Option<Grid>,
+    pub templates: Vec<Template>,
 }
 
 /// Writes `data` to `path` through `path.tmp`, then renames it into place.
@@ -354,6 +378,10 @@ mod tests {
         s.start_with_os = true;
         s.last_window = Some(WindowPos { x: 10.0, y: 20.0 });
         s.hotkeys.start = 0x70;
+        s.anti_afk = true;
+        s.anti_afk_every_secs = 120;
+        s.match_threshold = 0.72;
+        s.close_key = keys::VK_TAB;
         save_settings(&paths, &s).unwrap();
         let (loaded, warning) = load_settings(&paths);
         assert_eq!(loaded, s);
@@ -401,6 +429,8 @@ mod tests {
                 }],
             },
             inventory_slots: vec![Slot { x: 10, y: 20, reference: Some([1, 2, 3]) }, Slot { x: 30, y: 40, reference: None }],
+            bag_grid: Some(Grid { left: 574, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }),
+            templates: vec![Template { w: 2, h: 2, gray: vec![0, 10, 20, 30] }],
         };
         save_config(&paths, "Main farm", &cfg).unwrap();
         assert_eq!(load_config(&paths, "Main farm").unwrap(), cfg);
@@ -410,6 +440,8 @@ mod tests {
         let old = load_config(&paths, "old").unwrap();
         assert!(old.route.segments.is_empty());
         assert_eq!(old.inventory_slots, vec![Slot { x: 1, y: 2, reference: None }]);
+        assert_eq!(old.bag_grid, None, "a config without a bag scan keeps the slot behaviour");
+        assert!(old.templates.is_empty());
     }
 
     #[test]
@@ -456,5 +488,22 @@ mod tests {
         assert!(check_hotkey(&h, HotkeyKind::Mark, keys::VK_F6).is_err(), "F6 is Start");
         assert!(check_hotkey(&h, HotkeyKind::Mark, 0x51).is_ok(), "Q is free");
         assert!(check_hotkey(&h, HotkeyKind::Stop, keys::VK_F8).is_ok(), "rebinding to own key is fine");
+        assert!(check_hotkey(&h, HotkeyKind::Mark, keys::VK_F9).is_err(), "F9 is Teach");
+        assert!(check_hotkey(&h, HotkeyKind::Slot, keys::VK_F9).is_err(), "F9 is Teach");
+    }
+
+    #[test]
+    fn settings_from_before_the_bag_scan_keep_their_values() {
+        let paths = Paths::new(test_dir("settings-v1"));
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::write(paths.settings_file(), r#"{ "table_wait_ms": 6100, "hotkeys": { "stop": 119, "harvest": 69, "slot": 118, "mark": 70, "record": 189, "start": 117 } }"#).unwrap();
+        let (s, warning) = load_settings(&paths);
+        assert!(warning.is_none());
+        assert_eq!(s.table_wait_ms, 6100);
+        assert!(!s.anti_afk);
+        assert_eq!(s.anti_afk_every_secs, 90);
+        assert_eq!(s.match_threshold, vision::DEFAULT_THRESHOLD);
+        assert_eq!(s.close_key, keys::VK_ESCAPE);
+        assert_eq!(s.hotkeys.teach, keys::VK_F9, "missing teach hotkey gets its default");
     }
 }

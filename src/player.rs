@@ -6,10 +6,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
+use image::RgbImage;
+
+use crate::capture;
 use crate::config::Slot;
 use crate::keys;
 use crate::pixel;
 use crate::route::{InputEvent, PointKind, Route, Segment};
+use crate::vision::{self, Grid, Template};
 
 /// Stop requests are checked at least this often while waiting.
 pub const SLICE_MS: u64 = 50;
@@ -17,6 +21,18 @@ pub const SLICE_MS: u64 = 50;
 pub const DEPOSIT_UI_WAIT_MS: u64 = 800;
 /// Wait after clicking one inventory slot.
 pub const SLOT_WAIT_MS: u64 = 150;
+/// Wait after moving onto a bag cell, before clicking it.
+pub const BAG_SETTLE_MS: u64 = 120;
+/// Wait after clicking a bag cell.
+pub const BAG_CLICK_WAIT_MS: u64 = 150;
+/// Wait after closing the safe.
+pub const CLOSE_WAIT_MS: u64 = 300;
+/// How many scan-and-click passes a bag scan makes. Items can shift after a
+/// click, so the bag is scanned again; the limit stops a click that never
+/// moves its item from looping.
+pub const MAX_BAG_PASSES: u32 = 3;
+/// How long each half (A, then D) of an anti-AFK nudge is held.
+pub const NUDGE_MS: u64 = 120;
 
 /// Input the player can send. Keys are key codes from `keys`.
 pub trait Output {
@@ -32,6 +48,9 @@ pub trait Output {
     /// True when the pixel at x,y matches `reference`. True when the pixel
     /// cannot be read on this platform.
     fn pixel_matches(&mut self, x: i32, y: i32, reference: [u8; 3], tolerance: u8) -> bool;
+    /// Copies the screen rectangle (x, y, w, h). None when this system cannot
+    /// capture the screen.
+    fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage>;
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,12 +62,23 @@ pub struct Options {
     pub click_button: u8,
     pub color_filter: bool,
     pub tolerance: u8,
+    /// Bag scan: match threshold, see `vision`.
+    pub match_threshold: f32,
+    /// Bag scan: key that closes the safe afterwards.
+    pub close_key: u32,
+    /// Anti-AFK nudge during the regrow wait.
+    pub anti_afk: bool,
+    pub anti_afk_every_ms: u64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
     pub route: Route,
     pub slots: Vec<Slot>,
+    /// With a grid and at least one template, deposit scans the bag and clicks
+    /// the plant bags. Otherwise deposit clicks `slots` as before.
+    pub bag_grid: Option<Grid>,
+    pub templates: Vec<Template>,
     pub opts: Options,
 }
 
@@ -189,6 +219,10 @@ impl Output for EnigoOutput {
     fn pixel_matches(&mut self, x: i32, y: i32, reference: [u8; 3], tolerance: u8) -> bool {
         pixel::matches(pixel::read_pixel(x, y), reference, tolerance)
     }
+
+    fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
+        capture::screen_rect(x, y, w, h)
+    }
 }
 
 enum Halt {
@@ -207,6 +241,8 @@ struct Runner<'a, O: Output> {
     stop: &'a AtomicBool,
     opts: &'a Options,
     slots: &'a [Slot],
+    bag_grid: Option<&'a Grid>,
+    templates: &'a [Template],
     report: &'a mut dyn FnMut(Report),
     held: BTreeSet<Held>,
     deposited: u32,
@@ -275,10 +311,59 @@ impl<O: Output> Runner<'_, O> {
         Ok(())
     }
 
-    fn tap_harvest(&mut self) -> Result<(), Halt> {
-        let key = self.opts.harvest_key;
+    /// Presses and releases a key the replay does not need to hold.
+    fn tap(&mut self, key: u32) -> Result<(), Halt> {
         self.out.key(key, true)?;
         self.out.key(key, false)?;
+        Ok(())
+    }
+
+    fn tap_harvest(&mut self) -> Result<(), Halt> {
+        let key = self.opts.harvest_key;
+        self.tap(key)
+    }
+
+    /// Holds a key and records it, so a stop releases it.
+    fn press(&mut self, code: u32) -> Result<(), Halt> {
+        self.out.key(code, true)?;
+        self.held.insert(Held::Key(code));
+        Ok(())
+    }
+
+    fn release(&mut self, code: u32) -> Result<(), Halt> {
+        self.out.key(code, false)?;
+        self.held.remove(&Held::Key(code));
+        Ok(())
+    }
+
+    /// Waits out the regrow. With anti-AFK on, a nudge runs every
+    /// `anti_afk_every_ms` from the start of the wait (the schedule does not
+    /// drift with the nudge length).
+    fn wait_regrow(&mut self) -> Result<(), Halt> {
+        let every = self.opts.anti_afk_every_ms;
+        if !self.opts.anti_afk || every == 0 {
+            return self.wait_for(self.opts.regrow_wait_ms);
+        }
+        let start = self.out.now_ms();
+        let end = start + self.opts.regrow_wait_ms;
+        let mut next = start + every;
+        while next < end {
+            self.wait_until(next)?;
+            self.nudge()?;
+            next += every;
+        }
+        self.wait_until(end)
+    }
+
+    /// A and then D, each held for NUDGE_MS. The character ends where it started.
+    fn nudge(&mut self) -> Result<(), Halt> {
+        self.press(keys::VK_A)?;
+        self.wait_for(NUDGE_MS)?;
+        self.release(keys::VK_A)?;
+        self.press(keys::VK_D)?;
+        self.wait_for(NUDGE_MS)?;
+        self.release(keys::VK_D)?;
+        log::info!("Anti-AFK nudge (A then D)");
         Ok(())
     }
 
@@ -308,11 +393,17 @@ impl<O: Output> Runner<'_, O> {
                 (self.report)(Report::Step("Depositing".to_string()));
                 self.tap_harvest()?;
                 self.wait_for(DEPOSIT_UI_WAIT_MS)?;
-                self.deposit_slots()?;
+                match self.bag_grid.filter(|_| !self.templates.is_empty()) {
+                    Some(grid) => {
+                        let templates = self.templates;
+                        self.deposit_bag(grid, templates)?;
+                    }
+                    None => self.deposit_slots()?,
+                }
             }
             PointKind::HomeReturn => {
                 (self.report)(Report::Step("Waiting for regrow".to_string()));
-                self.wait_for(self.opts.regrow_wait_ms)?;
+                self.wait_regrow()?;
             }
         }
         Ok(())
@@ -340,6 +431,45 @@ impl<O: Output> Runner<'_, O> {
         }
         Ok(())
     }
+
+    /// Scans the bag grid and clicks every plant bag into the safe. The bag is
+    /// scanned again after each pass (up to MAX_BAG_PASSES), because items can
+    /// move. Cells are clicked last to first, so a click does not shift a cell
+    /// still to be clicked when items move towards the start of the bag.
+    fn deposit_bag(&mut self, grid: &Grid, templates: &[Template]) -> Result<(), Halt> {
+        let (x, y, w, h) = grid.bounds();
+        let button = self.opts.click_button;
+        let threshold = self.opts.match_threshold;
+        for pass in 1..=MAX_BAG_PASSES {
+            self.check_stop()?;
+            let Some(img) = self.out.capture(x, y, w, h) else {
+                log::warn!("The bag scan needs screen capture, which this system does not have. No plant bags were clicked.");
+                (self.report)(Report::Note("Bag scan needs screen capture here, so nothing was clicked".to_string()));
+                break;
+            };
+            let cells = vision::plant_cells(&img, (x, y), grid, templates, threshold);
+            if cells.is_empty() {
+                if pass == 1 {
+                    (self.report)(Report::Note("No plant bags found in the bag".to_string()));
+                }
+                break;
+            }
+            (self.report)(Report::Note(format!("Pass {pass}: {} plant bag(s) found", cells.len())));
+            for (cx, cy) in cells.into_iter().rev() {
+                self.check_stop()?;
+                self.out.move_abs(cx, cy)?;
+                self.wait_for(BAG_SETTLE_MS)?;
+                self.out.button(button, true)?;
+                self.out.button(button, false)?;
+                self.deposited += 1;
+                (self.report)(Report::Deposited(self.deposited));
+                self.wait_for(BAG_CLICK_WAIT_MS)?;
+            }
+        }
+        let close = self.opts.close_key;
+        self.tap(close)?;
+        self.wait_for(CLOSE_WAIT_MS)
+    }
 }
 
 /// Plays the route until `stop` is set (or `max_cycles` cycles have run).
@@ -354,11 +484,16 @@ pub fn run<O: Output>(
     if plan.route.segments.is_empty() {
         return Err("The loaded config has no route. Record one in the Setup tab.".to_string());
     }
+    if plan.bag_grid.is_some() && plan.templates.is_empty() {
+        log::warn!("The config has a bag grid but no taught plant bag; the inventory slots are used instead");
+    }
     let mut runner = Runner {
         out,
         stop,
         opts: &plan.opts,
         slots: &plan.slots,
+        bag_grid: plan.bag_grid.as_ref(),
+        templates: &plan.templates,
         report,
         held: BTreeSet::new(),
         deposited: 0,
@@ -399,8 +534,9 @@ pub fn run<O: Output>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::keys::VK_E;
+    use crate::keys::{VK_A, VK_D, VK_E, VK_ESCAPE};
     use crate::route::TimedEvent;
+    use crate::vision::test_fixture;
     use std::sync::Arc;
 
     #[derive(Debug, Clone, PartialEq)]
@@ -412,17 +548,50 @@ mod tests {
     }
 
     /// Fake output: time only moves through `sleep`. Records (time, call).
+    /// `image` is what `capture` returns (cropped to the request). With
+    /// `consume` set, a button click on a cell of that grid empties the cell,
+    /// as if the item moved to the safe.
     struct Mock {
         calls: Vec<(u64, Call)>,
         clock: u64,
         sleeps: u32,
         stop_after_sleeps: Option<(u32, Arc<AtomicBool>)>,
         pixel_ok: bool,
+        image: Option<RgbImage>,
+        consume: Option<Grid>,
+        last_abs: (i32, i32),
+        captures: u32,
     }
 
     impl Mock {
         fn new() -> Self {
-            Self { calls: Vec::new(), clock: 0, sleeps: 0, stop_after_sleeps: None, pixel_ok: true }
+            Self {
+                calls: Vec::new(),
+                clock: 0,
+                sleeps: 0,
+                stop_after_sleeps: None,
+                pixel_ok: true,
+                image: None,
+                consume: None,
+                last_abs: (0, 0),
+                captures: 0,
+            }
+        }
+        fn empty_cell_at_last_move(&mut self) {
+            let (Some(grid), Some(img)) = (self.consume, self.image.as_mut()) else {
+                return;
+            };
+            let Some((col, row)) = grid.cell_at(self.last_abs.0, self.last_abs.1) else {
+                return;
+            };
+            let (cx, cy) = grid.centre(col, row);
+            for y in (cy - 36)..(cy + 36) {
+                for x in (cx - 36)..(cx + 36) {
+                    if x >= 0 && y >= 0 && (x as u32) < img.width() && (y as u32) < img.height() {
+                        img.put_pixel(x as u32, y as u32, image::Rgb([30, 30, 30]));
+                    }
+                }
+            }
         }
         fn push(&mut self, c: Call) {
             self.calls.push((self.clock, c));
@@ -446,6 +615,9 @@ mod tests {
         }
         fn button(&mut self, b: u8, down: bool) -> Result<(), String> {
             self.push(Call::Button(b, down));
+            if down {
+                self.empty_cell_at_last_move();
+            }
             Ok(())
         }
         fn move_rel(&mut self, dx: i32, dy: i32) -> Result<(), String> {
@@ -453,6 +625,7 @@ mod tests {
             Ok(())
         }
         fn move_abs(&mut self, x: i32, y: i32) -> Result<(), String> {
+            self.last_abs = (x, y);
             self.push(Call::Abs(x, y));
             Ok(())
         }
@@ -470,6 +643,14 @@ mod tests {
         }
         fn pixel_matches(&mut self, _x: i32, _y: i32, _r: [u8; 3], _t: u8) -> bool {
             self.pixel_ok
+        }
+        fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
+            self.captures += 1;
+            let img = self.image.as_ref()?;
+            if x < 0 || y < 0 || x as u32 + w > img.width() || y as u32 + h > img.height() {
+                return None;
+            }
+            Some(image::imageops::crop_imm(img, x as u32, y as u32, w, h).to_image())
         }
     }
 
@@ -489,6 +670,10 @@ mod tests {
             click_button: 4,
             color_filter: false,
             tolerance: 30,
+            match_threshold: vision::DEFAULT_THRESHOLD,
+            close_key: VK_ESCAPE,
+            anti_afk: false,
+            anti_afk_every_ms: 90_000,
         }
     }
 
@@ -509,7 +694,58 @@ mod tests {
     }
 
     fn plan(route: Route, slots: Vec<Slot>) -> Plan {
-        Plan { route, slots, opts: opts() }
+        Plan { route, slots, bag_grid: None, templates: Vec::new(), opts: opts() }
+    }
+
+    /// Safe grid, measured from tests/fixtures/safe_and_bag.png (cell 0 centre 67,115; pitch 76).
+    fn safe_grid() -> Grid {
+        Grid { left: 67, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
+    }
+
+    /// Bag grid, same measurement on the right panel (cell 0 centre 574,115).
+    fn bag_grid() -> Grid {
+        Grid { left: 574, top: 115, pitch_x: 76.0, pitch_y: 76.0, cols: 6, rows: 9 }
+    }
+
+    /// The eight plant bags in the fixture's safe, row-major.
+    fn plant_centres() -> Vec<(i32, i32)> {
+        let g = safe_grid();
+        let mut v: Vec<(i32, i32)> = (0..6).map(|c| g.centre(c, 0)).collect();
+        v.extend((0..2).map(|c| g.centre(c, 1)));
+        v
+    }
+
+    fn weed_template() -> Template {
+        vision::template_from_cell(&test_fixture(), (0, 0), &safe_grid(), 0, 0).expect("cell 0,0 in fixture")
+    }
+
+    /// Deposit then regrow, with no waits, so only the bag scan runs.
+    fn bag_plan(grid: Grid, templates: Vec<Template>, slots: Vec<Slot>) -> Plan {
+        let route = Route {
+            segments: vec![seg(PointKind::Deposit, vec![], 0), seg(PointKind::HomeReturn, vec![], 0)],
+        };
+        let mut p = Plan { route, slots, bag_grid: Some(grid), templates, opts: opts() };
+        p.opts.regrow_wait_ms = 0;
+        p.opts.click_button = 1;
+        p
+    }
+
+    fn button_calls(m: &Mock) -> Vec<Call> {
+        m.only().into_iter().filter(|c| matches!(c, Call::Button(..))).collect()
+    }
+
+    fn moves(m: &Mock) -> Vec<Call> {
+        m.only().into_iter().filter(|c| matches!(c, Call::Abs(..))).collect()
+    }
+
+    /// A regrow of 300 s with no route input, anti-AFK on or off.
+    fn regrow_plan(anti_afk: bool) -> Plan {
+        let route = Route { segments: vec![seg(PointKind::HomeReturn, vec![], 0)] };
+        let mut p = plan(route, vec![]);
+        p.opts.regrow_wait_ms = 300_000;
+        p.opts.anti_afk = anti_afk;
+        p.opts.anti_afk_every_ms = 90_000;
+        p
     }
 
     fn no_flag() -> AtomicBool {
@@ -698,6 +934,9 @@ mod tests {
             fn pixel_matches(&mut self, x: i32, y: i32, r: [u8; 3], t: u8) -> bool {
                 self.0.pixel_matches(x, y, r, t)
             }
+            fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
+                self.0.capture(x, y, w, h)
+            }
         }
         let route = Route {
             segments: vec![seg(
@@ -711,5 +950,126 @@ mod tests {
         let err = run(&p, &mut f, &no_flag(), Some(1), &mut |_| {}).unwrap_err();
         assert!(err.contains("refused"));
         assert_eq!(f.0.calls.last().map(|(_, c)| c.clone()), Some(Call::Key(0x57, false)));
+    }
+
+    #[test]
+    fn bag_scan_clicks_only_plant_cells_with_the_chosen_button_then_closes_the_safe() {
+        let mut m = Mock::new();
+        m.image = Some(test_fixture());
+        m.consume = Some(safe_grid());
+        // A slot is configured too; a bag scan must not click it.
+        let p = bag_plan(safe_grid(), vec![weed_template()], vec![slot(1000, 900, None)]);
+        let mut last_deposited = 0;
+        let end = run(&p, &mut m, &no_flag(), Some(1), &mut |r| {
+            if let Report::Deposited(n) = r {
+                last_deposited = n;
+            }
+        })
+        .unwrap();
+        assert_eq!(end, End::Finished);
+
+        // Cells are clicked last to first.
+        let mut expected = plant_centres();
+        expected.reverse();
+        assert_eq!(moves(&m), expected.iter().map(|&(x, y)| Call::Abs(x, y)).collect::<Vec<_>>());
+        assert!(!m.only().contains(&Call::Abs(1000, 900)), "the slot is not clicked in bag mode");
+
+        let clicks = button_calls(&m);
+        assert_eq!(clicks.len(), 16, "eight presses and eight releases");
+        assert!(clicks.iter().all(|c| matches!(c, Call::Button(1, _))), "configured button only");
+        assert_eq!(last_deposited, 8);
+
+        // One scan that finds the bags, one re-scan that finds none.
+        assert_eq!(m.captures, 2);
+        let esc = m.taps_of(VK_ESCAPE);
+        assert_eq!(esc.len(), 1, "the safe is closed once");
+        let last_click = m.calls.iter().filter(|(_, c)| matches!(c, Call::Button(..))).map(|(t, _)| *t).max().unwrap();
+        assert!(esc[0] >= last_click, "Esc comes after the last click");
+        assert_eq!(m.clock, esc[0] + CLOSE_WAIT_MS, "waits 300 ms after closing");
+    }
+
+    #[test]
+    fn bag_panel_has_no_plant_bags_so_nothing_is_clicked() {
+        let mut m = Mock::new();
+        m.image = Some(test_fixture());
+        let p = bag_plan(bag_grid(), vec![weed_template()], vec![]);
+        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+        assert!(moves(&m).is_empty(), "no false positives on ammo, grenades, plates, pills or syringes");
+        assert!(button_calls(&m).is_empty());
+        assert_eq!(m.taps_of(VK_ESCAPE).len(), 1);
+        assert_eq!(m.captures, 1, "nothing found, so no re-scan");
+    }
+
+    #[test]
+    fn no_screen_capture_means_no_clicks_and_no_crash() {
+        let mut m = Mock::new();
+        m.image = None;
+        let p = bag_plan(safe_grid(), vec![weed_template()], vec![slot(5, 5, None)]);
+        let mut notes = Vec::new();
+        run(&p, &mut m, &no_flag(), Some(1), &mut |r| {
+            if let Report::Note(n) = r {
+                notes.push(n);
+            }
+        })
+        .unwrap();
+        assert!(moves(&m).is_empty());
+        assert!(button_calls(&m).is_empty(), "nothing clicked without a capture");
+        assert!(notes.iter().any(|n| n.contains("nothing was clicked")));
+    }
+
+    #[test]
+    fn bag_scan_stops_after_three_passes_if_bags_never_leave() {
+        let mut m = Mock::new();
+        m.image = Some(test_fixture());
+        // consume is None: the bags stay where they are.
+        let p = bag_plan(safe_grid(), vec![weed_template()], vec![]);
+        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+        assert_eq!(m.captures, MAX_BAG_PASSES);
+        assert_eq!(button_calls(&m).len(), 8 * 2 * MAX_BAG_PASSES as usize);
+    }
+
+    #[test]
+    fn grid_without_a_template_falls_back_to_slots() {
+        let mut m = Mock::new();
+        m.image = Some(test_fixture());
+        let p = bag_plan(safe_grid(), vec![], vec![slot(100, 200, None), slot(300, 400, None)]);
+        run(&p, &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+        assert_eq!(moves(&m), vec![Call::Abs(100, 200), Call::Abs(300, 400)]);
+        assert_eq!(m.captures, 0, "the bag is not scanned");
+        assert!(m.taps_of(VK_ESCAPE).is_empty(), "the slot path does not close the safe");
+    }
+
+    #[test]
+    fn anti_afk_nudges_three_times_in_a_five_minute_regrow() {
+        let mut m = Mock::new();
+        run(&regrow_plan(true), &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+        assert_eq!(m.taps_of(VK_A), vec![90_000, 180_000, 270_000]);
+        assert_eq!(m.taps_of(VK_D), vec![90_120, 180_120, 270_120]);
+        assert_eq!(m.clock, 300_000, "the full regrow still runs");
+        let presses = m.only().iter().filter(|c| matches!(c, Call::Key(_, true))).count();
+        let releases = m.only().iter().filter(|c| matches!(c, Call::Key(_, false))).count();
+        assert_eq!(presses, releases, "every key taken down is let go");
+    }
+
+    #[test]
+    fn anti_afk_off_sends_no_nudges() {
+        let mut m = Mock::new();
+        run(&regrow_plan(false), &mut m, &no_flag(), Some(1), &mut |_| {}).unwrap();
+        assert!(m.taps_of(VK_A).is_empty());
+        assert!(m.taps_of(VK_D).is_empty());
+        assert_eq!(m.clock, 300_000);
+    }
+
+    #[test]
+    fn stop_during_a_nudge_releases_the_key_straight_away() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut m = Mock::new();
+        // The 1801st sleep is the first slice of the A hold after the 90 s mark.
+        m.stop_after_sleeps = Some((1801, stop.clone()));
+        let end = run(&regrow_plan(true), &mut m, &stop, None, &mut |_| {}).unwrap();
+        assert_eq!(end, End::Stopped);
+        assert!(m.clock <= 90_000 + SLICE_MS, "stopped at {} ms", m.clock);
+        assert_eq!(m.only().last(), Some(&Call::Key(VK_A, false)), "A is released last");
+        assert!(m.taps_of(VK_D).is_empty(), "no D after the stop");
     }
 }

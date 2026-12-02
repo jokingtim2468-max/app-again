@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod autostart;
+mod capture;
 mod config;
 mod input;
 mod instance;
@@ -14,6 +15,7 @@ mod recorder;
 mod route;
 mod ui;
 mod updater;
+mod vision;
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -27,6 +29,7 @@ use config::{HotkeyKind, NamedConfig, Paths, Settings, Slot};
 use input::{Hub, Msg};
 use instance::Acquire;
 use player::{End, Options, Plan, Report};
+use vision::{Grid, Template};
 
 pub const APP_NAME: &str = "ReMouse Harvest";
 pub const WINDOW_SIZE: [f32; 2] = [720.0, 520.0];
@@ -78,6 +81,22 @@ pub struct UpdateState {
     pub progress: Arc<AtomicU32>,
 }
 
+/// Bag grid calibration in progress (Setup tab). Corners are set with F7.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BagCal {
+    pub active: bool,
+    /// Centre of the top-left cell, once it has been hovered and F7 pressed.
+    pub top_left: Option<(i32, i32)>,
+    pub cols: u8,
+    pub rows: u8,
+}
+
+impl Default for BagCal {
+    fn default() -> Self {
+        Self { active: false, top_left: None, cols: 6, rows: 9 }
+    }
+}
+
 pub struct Boot {
     pub started: Instant,
     pub stage: usize,
@@ -110,6 +129,11 @@ pub struct App {
     pub show_configs: bool,
     pub setup_slots: Vec<Slot>,
     pub setup_saved: bool,
+    /// Bag scan being edited in Setup. For a loaded config it starts as that
+    /// config's scan; "Save bag scan" writes it back.
+    pub setup_bag_grid: Option<Grid>,
+    pub setup_templates: Vec<Template>,
+    pub bag_cal: BagCal,
     pub save_name: String,
     pub config_message: Option<String>,
     pub notice: String,
@@ -159,6 +183,9 @@ impl App {
             show_configs: false,
             setup_slots: Vec::new(),
             setup_saved: false,
+            setup_bag_grid: None,
+            setup_templates: Vec::new(),
+            bag_cal: BagCal::default(),
             save_name: String::new(),
             config_message: None,
             notice: String::new(),
@@ -199,6 +226,14 @@ impl App {
         self.configs = config::list_configs(&self.paths);
     }
 
+    /// Makes `name` the config the Run tab uses. Its bag scan becomes the
+    /// working copy in Setup.
+    fn set_loaded(&mut self, name: String, config: NamedConfig) {
+        self.setup_bag_grid = config.bag_grid;
+        self.setup_templates = config.templates.clone();
+        self.loaded = Some(Loaded { name, config });
+    }
+
     // ----- boot --------------------------------------------------------
 
     /// Runs one loading stage at a time, so each stage is visible.
@@ -221,7 +256,7 @@ impl App {
                         match config::load_config(&self.paths, &name) {
                             Ok(config) => {
                                 log::info!("Loaded pinned config '{name}'");
-                                self.loaded = Some(Loaded { name, config });
+                                self.set_loaded(name, config);
                             }
                             Err(e) => {
                                 log::error!("Pinned config not loaded: {e}");
@@ -386,6 +421,7 @@ impl App {
                 }
                 self.setup_slots.clear();
                 self.config_message = None;
+                self.bag_cal.active = false;
             }
             Msg::Rebound(kind, code) => {
                 self.rebind_ui = None;
@@ -408,12 +444,107 @@ impl App {
                 self.rebind_ui = None;
                 log::info!("Hotkey change cancelled");
             }
-            Msg::SlotAt(x, y) => self.record_slot(x, y),
+            Msg::SlotAt(x, y) => self.slot_key_at(x, y),
+            Msg::TeachAt(x, y) => self.teach_bag_template(x, y),
             Msg::Notice(text) => {
                 log::info!("{text}");
                 self.notice = text;
             }
             Msg::InputError(text) => self.input_error = Some(text),
+        }
+    }
+
+    /// The slot key does two jobs: it sets a bag grid corner while calibrating,
+    /// and otherwise records an inventory slot once a route is recorded.
+    fn slot_key_at(&mut self, x: i32, y: i32) {
+        if self.bag_cal.active {
+            self.bag_calibration_corner(x, y);
+            return;
+        }
+        let finished = self.hub.lock().recorder.finished().is_some();
+        if finished {
+            self.record_slot(x, y);
+        } else {
+            self.notice = "Record a route first, then hover an inventory slot and press the slot key.".to_string();
+        }
+    }
+
+    fn bag_calibration_corner(&mut self, x: i32, y: i32) {
+        match self.bag_cal.top_left {
+            None => {
+                self.bag_cal.top_left = Some((x, y));
+                self.notice = format!("Top-left bag cell set at {x}, {y}. Now hover the bottom-right bag cell and press F7.");
+                log::info!("Bag grid: top-left cell at {x},{y}");
+            }
+            Some(tl) => {
+                let (cols, rows) = (self.bag_cal.cols, self.bag_cal.rows);
+                match Grid::from_corners(tl, (x, y), cols, rows) {
+                    Ok(grid) => {
+                        log::info!(
+                            "Bag grid calibrated: {cols} x {rows} cells from {},{} to {x},{y}",
+                            tl.0,
+                            tl.1
+                        );
+                        self.notice = format!("Bag grid set: {cols} x {rows} cells. Teach a plant bag next.");
+                        self.setup_bag_grid = Some(grid);
+                        self.bag_cal = BagCal { cols, rows, ..BagCal::default() };
+                    }
+                    Err(e) => {
+                        log::warn!("Bag grid not set: {e}");
+                        self.notice = e;
+                        self.bag_cal.top_left = None;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Teach hotkey: learns the hovered cell's centre as a plant template.
+    fn teach_bag_template(&mut self, x: i32, y: i32) {
+        let Some(grid) = self.setup_bag_grid else {
+            self.notice = "Set the bag grid first (Setup tab, Bag scan).".to_string();
+            return;
+        };
+        if self.setup_templates.len() >= vision::MAX_TEMPLATES {
+            self.notice = format!("Up to {} plant templates. Remove one first.", vision::MAX_TEMPLATES);
+            return;
+        }
+        let Some((col, row)) = grid.cell_at(x, y) else {
+            self.notice = "Hover over a bag cell, then press the teach key.".to_string();
+            return;
+        };
+        let (bx, by, bw, bh) = grid.bounds();
+        let Some(img) = capture::screen_rect(bx, by, bw, bh) else {
+            self.notice = "This system cannot capture the screen, so a plant bag cannot be taught here.".to_string();
+            log::warn!("Teach skipped: no screen capture");
+            return;
+        };
+        match vision::template_from_cell(&img, (bx, by), &grid, col, row) {
+            Some(t) => {
+                log::info!("Plant template {} taught from cell {},{}", self.setup_templates.len() + 1, col + 1, row + 1);
+                self.setup_templates.push(t);
+                self.notice = format!("Plant template {} taught from row {}, column {}.", self.setup_templates.len(), row + 1, col + 1);
+            }
+            None => self.notice = "That cell is too close to the edge of the screen to read.".to_string(),
+        }
+    }
+
+    fn save_bag_to_loaded(&mut self) {
+        let Some(loaded) = self.loaded.as_mut() else {
+            return;
+        };
+        loaded.config.bag_grid = self.setup_bag_grid;
+        loaded.config.templates = self.setup_templates.clone();
+        let name = loaded.name.clone();
+        match config::save_config(&self.paths, &name, &loaded.config) {
+            Ok(()) => {
+                log::info!("Bag scan saved to config '{name}'");
+                self.notice = format!("Bag scan saved to \"{name}\".");
+            }
+            Err(e) => {
+                log::error!("Bag scan not saved: {e}");
+                self.notice = format!("Bag scan not saved: {e}");
+            }
         }
     }
 
@@ -454,6 +585,8 @@ impl App {
         let plan = Plan {
             route: loaded.config.route.clone(),
             slots: loaded.config.inventory_slots.clone(),
+            bag_grid: loaded.config.bag_grid,
+            templates: loaded.config.templates.clone(),
             opts: Options {
                 table_wait_ms: s.table_wait_ms,
                 regrow_wait_ms: s.regrow_wait_secs * 1000,
@@ -461,13 +594,19 @@ impl App {
                 click_button: s.click_button.index(),
                 color_filter: s.color_filter,
                 tolerance: s.tolerance,
+                match_threshold: s.match_threshold,
+                close_key: s.close_key,
+                anti_afk: s.anti_afk,
+                anti_afk_every_ms: s.anti_afk_every_secs * 1000,
             },
         };
         log::info!(
-            "Run started ({source}): config '{}', {} segments, {} slots",
+            "Run started ({source}): config '{}', {} segments, {} slots, bag scan {} ({} template(s))",
             loaded.name,
             plan.route.segments.len(),
-            plan.slots.len()
+            plan.slots.len(),
+            if plan.bag_grid.is_some() { "on" } else { "off" },
+            plan.templates.len()
         );
         self.hub.stop.store(false, Ordering::SeqCst);
         self.hub.playing.store(true, Ordering::SeqCst);
@@ -519,7 +658,7 @@ impl App {
             Ok(config) => {
                 log::info!("Config '{name}' loaded");
                 self.notice = format!("Loaded \"{name}\".");
-                self.loaded = Some(Loaded { name: name.to_string(), config });
+                self.set_loaded(name.to_string(), config);
             }
             Err(e) => {
                 log::error!("{e}");
@@ -559,13 +698,22 @@ impl App {
             ));
             return;
         }
-        let config = NamedConfig { route, inventory_slots: self.setup_slots.clone() };
+        let config = NamedConfig {
+            route,
+            inventory_slots: self.setup_slots.clone(),
+            bag_grid: self.setup_bag_grid,
+            templates: self.setup_templates.clone(),
+        };
         match config::save_config(&self.paths, &name, &config) {
             Ok(()) => {
-                log::info!("Config '{name}' saved with {} slots", config.inventory_slots.len());
+                log::info!(
+                    "Config '{name}' saved with {} slots and bag scan {}",
+                    config.inventory_slots.len(),
+                    if config.bag_grid.is_some() { "on" } else { "off" }
+                );
                 self.config_message = Some(format!("Saved \"{name}\"."));
                 self.notice = format!("Saved \"{name}\".");
-                self.loaded = Some(Loaded { name, config });
+                self.set_loaded(name, config);
                 self.hub.lock().recorder.discard();
                 self.setup_slots.clear();
                 self.setup_saved = true;
@@ -615,6 +763,24 @@ impl App {
                     log::info!("Inventory slot {} removed", i + 1);
                 }
             }
+            A::BeginBagCalibration => {
+                log::info!("Bag grid calibration started");
+                self.bag_cal.active = true;
+                self.bag_cal.top_left = None;
+                self.notice = "Hover the centre of the top-left bag cell and press F7.".to_string();
+            }
+            A::CancelBagCalibration => {
+                self.bag_cal.active = false;
+                self.bag_cal.top_left = None;
+                self.notice = "Bag grid calibration cancelled.".to_string();
+            }
+            A::RemoveTemplate(i) => {
+                if i < self.setup_templates.len() {
+                    self.setup_templates.remove(i);
+                    log::info!("Plant template {} removed", i + 1);
+                }
+            }
+            A::SaveBagToLoaded => self.save_bag_to_loaded(),
             A::BeginRebind(kind) => {
                 log::info!("Waiting for a new key for '{}'", kind.label());
                 self.rebind_error = None;
@@ -653,7 +819,13 @@ impl App {
                 self.start_update_check();
             }
             A::InstallUpdate => self.start_install(),
-            A::SetTab(t) => self.tab = t,
+            A::SetTab(t) => {
+                // Corner presses only count on the Setup tab.
+                if t != Tab::Setup {
+                    self.bag_cal.active = false;
+                }
+                self.tab = t;
+            }
         }
     }
 

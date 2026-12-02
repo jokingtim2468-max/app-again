@@ -6,13 +6,18 @@
 /// VK codes used directly by the app.
 #[allow(dead_code)] // only used by the non-Windows key map
 pub const VK_BACK: u32 = 0x08;
+pub const VK_TAB: u32 = 0x09;
 pub const VK_RETURN: u32 = 0x0D;
 pub const VK_ESCAPE: u32 = 0x1B;
+pub const VK_SPACE: u32 = 0x20;
+pub const VK_A: u32 = 0x41;
+pub const VK_D: u32 = 0x44;
 pub const VK_E: u32 = 0x45;
 pub const VK_F: u32 = 0x46;
 pub const VK_F6: u32 = 0x75;
 pub const VK_F7: u32 = 0x76;
 pub const VK_F8: u32 = 0x77;
+pub const VK_F9: u32 = 0x78;
 pub const VK_OEM_MINUS: u32 = 0xBD;
 
 pub struct KeyInfo {
