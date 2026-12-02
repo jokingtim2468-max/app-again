@@ -5,13 +5,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use crate::capture;
 use crate::config::{HotkeyKind, Hotkeys};
 use crate::keys;
 use crate::recorder::{clock_ms, Output, RawEvent, Recorder};
+use crate::route::PointKind;
 
 /// Messages from the listener to the UI thread.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
+    /// A point was marked while recording (drives the point dots).
+    Marked(PointKind),
     /// Start hotkey pressed (not recording, not running).
     Start,
     /// Stop hotkey pressed. The stop flag is already set.
@@ -138,7 +142,17 @@ impl Hub {
                     "Recording started. Stand at Home and press the Mark key.".to_string(),
                 ));
             }
-            Output::Marked(_) => self.repaint(),
+            Output::Marked(kind) => {
+                // The view is grabbed on this thread, right at the mark. The
+                // HomeReturn mark takes none: the route reuses the Home view.
+                if kind != PointKind::HomeReturn {
+                    match capture::grab_snapshot() {
+                        Some(snap) => self.lock().recorder.attach_snapshot(kind, snap),
+                        None => log::info!("No view saved for this mark: the game window was not found"),
+                    }
+                }
+                self.notify(Msg::Marked(kind));
+            }
             Output::TablesDone(n) => self.notify(Msg::Notice(format!(
                 "{n} table(s) marked. Walk to Deposit and press the Mark key."
             ))),

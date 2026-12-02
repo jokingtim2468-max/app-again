@@ -64,10 +64,28 @@ the route, but a deposit clicks nothing and says so.
 
 ### Anti-AFK (optional)
 
-Settings, **While waiting for regrow**, has an anti-AFK option. Off by default.
-When it is on, the replay taps **A** then **D** (120 ms each) every 90 seconds
-during the regrow wait, so the character ends where it started. Stop ends it
-straight away. The interval can be set in the same section.
+Settings, **Anti-AFK**, has an option to move a little during the regrow wait.
+Off by default. When it is on, every 5 minutes (set the interval in the same
+card, 1 to 30 minutes) the replay takes a short random walk: 2 to 5 random
+**W**, **A**, **S** or **D** holds, sometimes with a mouse turn. It then walks
+the same steps back in reverse, and returns to **Home**. Stop ends it straight
+away.
+
+### Navigation checks (visual correction)
+
+At each mark (Home, each table, the deposit safe) the app saves a small picture
+of the compass strip and the scene around the character. On replay, before it
+acts at that point, it compares the live view with the saved one. If the
+heading is off, it turns the mouse to line it up. If the scene looks too big or
+too small, it steps back or forward. If the scene is shifted sideways, it
+strafes. If the view no longer matches at all, the run stops with a message
+saying where it lost the view. Settings, **Visual checks**, turns this off.
+
+Point dots (Windows only) draw a transparent overlay on the game window while a
+point is being checked: a muted dot where the saved view is centred and an
+amber dot where the current view puts it. Each marked point also flashes its
+name briefly. The overlay ignores the mouse and is turned off in Settings, under
+**Visual checks**. Keep the game windowed or borderless for the dots to line up.
 
 
 ## Settings

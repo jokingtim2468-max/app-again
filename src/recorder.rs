@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::keys::{VK_ESCAPE, VK_RETURN};
-use crate::route::{InputEvent, PointKind, Route, Segment, TimedEvent};
+use crate::route::{InputEvent, PointKind, Route, Segment, Snapshot, TimedEvent};
 
 pub const MAX_TABLES: u8 = 6;
 /// Larger relative mouse jumps are treated as the game re-centring the
@@ -76,6 +76,8 @@ pub struct Recorder {
     seg_events: Vec<TimedEvent>,
     segments: Vec<Segment>,
     route: Option<Route>,
+    /// The view at the Home mark. Copied onto the final leg, which arrives Home.
+    home_snap: Option<Snapshot>,
     /// Physically held inputs, used to ignore key auto-repeat.
     physical: HashSet<Held>,
     /// Inputs whose press was stored, so their release is stored too.
@@ -93,9 +95,25 @@ impl Recorder {
             seg_events: Vec::new(),
             segments: Vec::new(),
             route: None,
+            home_snap: None,
             physical: HashSet::new(),
             stored: HashSet::new(),
             last_pos: None,
+        }
+    }
+
+    /// Stores the view captured at a mark. Call it right after `feed` returns
+    /// `Output::Marked(to)`, before the next event. The Home view is kept
+    /// for the final leg. The HomeReturn mark itself takes no view.
+    pub fn attach_snapshot(&mut self, to: PointKind, snap: Snapshot) {
+        match to {
+            PointKind::Home => self.home_snap = Some(snap),
+            PointKind::HomeReturn => {}
+            _ => {
+                if let Some(seg) = self.segments.last_mut().filter(|s| s.to == to) {
+                    seg.snapshot = Some(snap);
+                }
+            }
         }
     }
 
@@ -150,6 +168,7 @@ impl Recorder {
         self.seg_events.clear();
         self.segments.clear();
         self.route = None;
+        self.home_snap = None;
         self.stored.clear();
     }
 
@@ -167,7 +186,7 @@ impl Recorder {
     fn close_segment(&mut self, to: PointKind, now: u64) {
         let events = std::mem::take(&mut self.seg_events);
         let end_ms = now.saturating_sub(self.seg_start);
-        self.segments.push(Segment { to, events, end_ms });
+        self.segments.push(Segment { to, events, end_ms, snapshot: None });
         self.seg_start = now;
     }
 
@@ -283,6 +302,9 @@ impl Recorder {
             }
             Stage::AwaitHomeReturn => {
                 self.close_segment(PointKind::HomeReturn, now);
+                if let (Some(last), Some(home)) = (self.segments.last_mut(), self.home_snap.clone()) {
+                    last.snapshot = Some(home);
+                }
                 self.stored.clear();
                 self.route = Some(Route { segments: std::mem::take(&mut self.segments) });
                 self.stage = Stage::Done;
@@ -523,5 +545,71 @@ mod tests {
         full_route(&mut r);
         assert_eq!(press(&mut r, REC, 5000), Output::Started);
         assert!(r.finished().is_none());
+    }
+
+    fn snap(tag: u8) -> Snapshot {
+        use crate::route::Gray;
+        let g = Gray { w: 1, h: 1, px: vec![tag] };
+        Snapshot { frame_w: 1920, frame_h: 1080, heading: g.clone(), view: g }
+    }
+
+    /// Like `full_route`, but each mark takes a snapshot the way the app does.
+    fn route_with_views(r: &mut Recorder) -> Route {
+        press(r, REC, 0);
+        press(r, VK_F, 1000);
+        r.attach_snapshot(PointKind::Home, snap(1));
+        press(r, VK_F, 2000);
+        r.attach_snapshot(PointKind::Table(1), snap(2));
+        press(r, VK_RETURN, 2100);
+        press(r, VK_F, 3000);
+        r.attach_snapshot(PointKind::Deposit, snap(3));
+        press(r, VK_F, 4000);
+        r.finished().cloned().expect("route finished")
+    }
+
+    #[test]
+    fn marks_keep_their_views_and_the_final_leg_gets_the_home_view() {
+        let mut r = recorder();
+        let route = route_with_views(&mut r);
+        assert_eq!(route.segments[0].snapshot, Some(snap(2)), "table view");
+        assert_eq!(route.segments[1].snapshot, Some(snap(3)), "deposit view");
+        assert_eq!(route.segments[2].snapshot, Some(snap(1)), "Home view, copied from the Home mark");
+    }
+
+    #[test]
+    fn a_route_recorded_without_a_game_window_has_no_views() {
+        let mut r = recorder();
+        let route = full_route(&mut r);
+        assert!(route.segments.iter().all(|s| s.snapshot.is_none()));
+    }
+
+    #[test]
+    fn a_view_attached_to_the_wrong_point_is_ignored() {
+        let mut r = recorder();
+        press(&mut r, REC, 0);
+        press(&mut r, VK_F, 1000);
+        press(&mut r, VK_F, 2000);
+        r.attach_snapshot(PointKind::Deposit, snap(9)); // the mark was a table
+        press(&mut r, VK_RETURN, 2100);
+        press(&mut r, VK_F, 3000);
+        press(&mut r, VK_F, 4000);
+        let route = r.finished().cloned().unwrap();
+        assert_eq!(route.segments[0].snapshot, None);
+    }
+
+    #[test]
+    fn discarding_clears_the_home_view() {
+        let mut r = recorder();
+        press(&mut r, REC, 0);
+        press(&mut r, VK_F, 1000);
+        r.attach_snapshot(PointKind::Home, snap(1));
+        r.discard();
+        press(&mut r, REC, 2000);
+        press(&mut r, VK_F, 3000); // Home again
+        press(&mut r, VK_F, 3100); // Table 1
+        press(&mut r, VK_RETURN, 3200);
+        press(&mut r, VK_F, 3300); // Deposit
+        press(&mut r, VK_F, 3400); // Home return
+        assert_eq!(r.finished().unwrap().segments[2].snapshot, None);
     }
 }

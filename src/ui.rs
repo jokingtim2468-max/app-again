@@ -733,19 +733,35 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.add_space(8.0);
 
         card(ui, |ui| {
-            section(ui, "While waiting for regrow");
-            ui.checkbox(&mut app.settings.anti_afk, "Move a little during the wait (anti-AFK)");
+            section(ui, "Anti-AFK");
+            ui.checkbox(&mut app.settings.anti_afk, "Move a little during the regrow wait");
             ui.add_enabled_ui(app.settings.anti_afk, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Nudge every");
-                    let mut secs = app.settings.anti_afk_every_secs as f64;
-                    if ui.add(egui::DragValue::new(&mut secs).speed(1.0).range(30.0..=600.0).suffix(" s")).changed() {
-                        app.settings.anti_afk_every_secs = secs.round() as u64;
+                    ui.label("Every");
+                    let mut mins = app.settings.anti_afk_every_mins as f64;
+                    let bounds = crate::config::ANTI_AFK_MINS;
+                    let range = *bounds.start() as f64..=*bounds.end() as f64;
+                    if ui.add(egui::DragValue::new(&mut mins).speed(0.2).range(range).suffix(" min")).changed() {
+                        app.settings.anti_afk_every_mins = mins.round() as u64;
                     }
                 });
             });
             ui.label(muted(
-                "Every so often the character taps A, then D, for 120 ms each. It steps one way and back, so it ends where it started. This runs only during the regrow wait of a run, and Stop ends it straight away. Off by default.",
+                "Every few minutes the character takes two to five short steps in random directions (W, A, S or D), turns a little, then walks the same steps back and lines the view up with Home. It ends where it started. This runs only during the regrow wait, and Stop ends it straight away. Off by default.",
+            ));
+        });
+        ui.add_space(8.0);
+
+        card(ui, |ui| {
+            section(ui, "Visual checks");
+            ui.checkbox(&mut app.settings.visual_correction, "Check the view at each point before acting");
+            ui.label(muted(
+                "At each table, the safe and Home, the app compares what the game shows with what it saw while you recorded, and turns or steps to match. If the view is nothing like the saved one, the run stops and says where. Turn it off to replay without checks.",
+            ));
+            ui.add_space(6.0);
+            ui.checkbox(&mut app.settings.show_point_markers, "Show point dots over the game");
+            ui.label(muted(
+                "Windows only. A dot with the point's name flashes when you mark a point. During a run, dots show how far the view is from the saved one. Dots do not take clicks. Keep the game windowed or borderless.",
             ));
         });
         ui.add_space(8.0);

@@ -9,6 +9,8 @@ mod input;
 mod instance;
 mod keys;
 mod logging;
+mod nav;
+mod overlay;
 mod player;
 mod recorder;
 mod route;
@@ -27,7 +29,7 @@ use eframe::egui;
 use config::{HotkeyKind, NamedConfig, Paths, Settings};
 use input::{Hub, Msg};
 use instance::Acquire;
-use player::{End, Options, Plan, Report};
+use player::{Aim, End, Options, Plan, Report};
 
 pub const APP_NAME: &str = "ReMouse Harvest";
 pub const WINDOW_SIZE: [f32; 2] = [720.0, 520.0];
@@ -54,6 +56,8 @@ pub struct RunStatus {
     pub error: Option<String>,
     /// When the current step began (drives the regrow countdown ring).
     pub step_started: Option<std::time::Instant>,
+    /// The view check in progress (drives the point dots).
+    pub aim: Option<Aim>,
 }
 
 /// The config the Run tab uses.
@@ -137,6 +141,7 @@ pub struct App {
     pub ran_once: bool,
     pub settings_warning: Option<String>,
     _instance: Option<instance::Instance>,
+    overlay: overlay::Overlay,
     version: &'static str,
 }
 
@@ -196,6 +201,7 @@ impl App {
             ran_once: false,
             settings_warning,
             _instance: instance,
+            overlay: overlay::Overlay::new(),
             version: env!("CARGO_PKG_VERSION"),
         }
     }
@@ -395,6 +401,7 @@ impl App {
 
     fn handle_msg(&mut self, msg: Msg) {
         match msg {
+            Msg::Marked(kind) => self.overlay.flash(player::point_name(kind)),
             Msg::Start => self.start_run("F-key"),
             Msg::Stop => {
                 if self.hub.playing.load(Ordering::SeqCst) {
@@ -468,7 +475,9 @@ impl App {
                 click_button: s.click_button.index(),
                 close_key: s.close_key,
                 anti_afk: s.anti_afk,
-                anti_afk_every_ms: s.anti_afk_every_secs * 1000,
+                anti_afk_every_ms: s.anti_afk_every_mins * 60_000,
+                visual_correction: s.visual_correction,
+                seed: run_seed(),
             },
         };
         log::info!("Run started ({source}): config '{}', {} segments", loaded.name, plan.route.segments.len());
@@ -684,13 +693,23 @@ fn apply_report(run: &Arc<Mutex<RunStatus>>, report: &Report) {
             log::info!("Run note: {s}");
             r.note = Some(s.clone());
         }
+        Report::Aim(a) => r.aim = a.clone(),
     }
+}
+
+/// Seed for the anti-AFK walks, from the clock, so each run walks differently.
+fn run_seed() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0x5EED)
 }
 
 fn finish_run(hub: &Hub, run: &Arc<Mutex<RunStatus>>, result: Result<End, String>) {
     hub.playing.store(false, Ordering::SeqCst);
     let mut r = run.lock().unwrap_or_else(|p| p.into_inner());
     r.running = false;
+    r.aim = None;
     match result {
         Ok(End::Stopped) => {
             log::info!("Run stopped");
@@ -779,6 +798,15 @@ impl eframe::App for App {
         ui::draw_main(self, ctx, &mut actions);
         for a in actions {
             self.apply_action(a);
+        }
+
+        // Point dots over the game window. The window exists only while a dot
+        // is showing, and it is redrawn only then.
+        if self.settings.show_point_markers {
+            let aim = self.run.lock().ok().and_then(|r| r.aim.clone());
+            if self.overlay.show(ctx, aim.as_ref()) {
+                ctx.request_repaint_after(Duration::from_millis(33));
+            }
         }
 
         // Only busy states need regular repaints; otherwise repaint on events.

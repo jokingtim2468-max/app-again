@@ -169,6 +169,14 @@ pub fn screen_rect(_x: i32, _y: i32, _w: u32, _h: u32) -> Option<RgbImage> {
     None
 }
 
+/// The game window's view right now, as a snapshot for visual correction.
+/// None when the window is not visible or cannot be copied.
+pub fn grab_snapshot() -> Option<crate::route::Snapshot> {
+    let w = find_game_window()?;
+    let img = screen_rect(w.origin.0, w.origin.1, w.size.0, w.size.1)?;
+    Some(crate::nav::snapshot_of(&img))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

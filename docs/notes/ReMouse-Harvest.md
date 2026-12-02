@@ -235,6 +235,94 @@ Not verified:
 - Occluding windows: `BitBlt` copies whatever is on top of the game.
 - Whether items shift after a click (the three-pass limit covers it).
 
+## Navigation (v0.4.0)
+
+Snapshots are taken by screen capture only (`capture::grab_snapshot`, the same
+path as the deposit read). Nothing reads or writes game memory, and the minimap
+is not used.
+
+### What is saved
+
+- At each mark (Home, each table, the deposit safe) the recorder keeps a
+  `Snapshot` on the segment that ends there: a compass strip and a scene view.
+  The Home snapshot is also copied onto the final leg (the return to Home).
+- `Gray` is stored in the route JSON as base64 of a PNG. Segments and settings
+  use `serde(default)`, so routes and configs written by 0.3.0 still load.
+- Settings from 0.3.0 with `anti_afk_every_secs` are migrated to minutes on
+  load and not written back.
+
+### How the view is matched (`src/nav.rs`)
+
+- Compass heading: the strip (x 0.35 to 0.65, y 0.035 to 0.075 of the frame)
+  is reduced to a column profile. A 1-D normalised cross-correlation gives the
+  shift in pixels, refined to sub-pixel by a parabola through the peak.
+  Sign: a shift `s` means the current strip content has moved right by `s`.
+- Scene: a 320 x 90 view from the centre of the frame, central 60 percent used
+  for matching. A 2-D NCC with bilinear sampling runs coarse to fine (quarter
+  resolution, then full), searching scale and offset. `scale > 1` means the
+  scene looks bigger (too close), so the app steps back (S). `dx > 0` means the
+  content moved right, so the app strafes right (D).
+- Mouse gain (mouse pixels per strip pixel) is measured once per run by a
+  200 px turn, then reused.
+
+### Correction loop (`Runner::correct_view`)
+
+Each point is checked before acting, up to 12 tries. Each try: align heading
+(turn if off by more than 3 px), measure the view, then tap S or W to fix scale
+(tolerance 0.03) and A or D to fix the strafe (tolerance 0.04). If the match
+score falls below 0.45 the run stops with "Lost at <point>: the view doesn't
+match what was saved. Walk there and press Start again." Taps are 120 ms for
+scale, 100 ms for strafe, 150 ms settle.
+
+### Anti-AFK walk
+
+Every N minutes (default 5, range 1 to 30) during the regrow wait, the replay
+draws 2 to 5 random holds of W, A, S or D, each with a chance of a mouse turn,
+then plays the exact inverse (reversed, W and S swapped, A and D swapped, turns
+negated), then returns to Home. `nav::Rng` is xorshift64, seeded from the clock
+in the app and from fixed seeds in tests.
+
+### Point dots (`src/overlay.rs`, Windows)
+
+A transparent, borderless, always-on-top, mouse-passthrough viewport placed over
+the game's client area. A marked point flashes its name for 1.2 s. During a
+view check it draws a muted dot at the saved view centre and an amber dot where
+the current view puts it. The viewport exists only while something is drawn, so
+an idle app does not repaint. The game window is polled every 2 s.
+
+### Measured (test fixtures, debug build)
+
+- Compass, synthetic 20 px offset: |shift| about 20, negative, score 1.0 on
+  self-match.
+- Compass, walk frames 01 to 04: -64.91 px, score 0.907. That is about 1.2 label
+  steps, not one 15 degree step.
+- Compass, walk frames 01 to 27: +53.12 px, score 0.906. Frame 27 is one label
+  step from 01 in the other direction, not the same heading.
+- Scene, zoom 1.08: scale 1.0813, dx 0, score 0.984.
+- Scene, 30 px shift: dx 31, scale 0.9875, score 0.964.
+- Unrelated view (safe and bag): score 0.397. The best scale hit the search
+  edge at 0.85. The margin to the 0.45 threshold is only 0.05. This is the main
+  risk for false "Lost" stops and for false matches.
+- Walk generation: 2 to 5 holds, bounded holds, inverse mirrors exactly.
+
+### Fixture discrepancies
+
+- The walk HUD fixtures were described as having the compass at about x 470 to
+  860. Measurement shows the labels at x 700 to 1210 and y 46 to 62 in the walk
+  frames, and the matcher band is at 700, 40, 510 x 28. The 1080 p centred
+  layout may not match the real game at other widths.
+
+### Not verified
+
+- Real game behaviour, including lighting changes, other players in view, and
+  the scale and offset tolerances on live frames.
+- The Windows overlay: transparency, mouse passthrough, and pixels_per_point
+  positioning on mixed DPI.
+- Mouse gain on real hardware, and the sign of W/S and A/D against the real
+  camera.
+- Window size changes between recording and replay. The current behaviour is an
+  explicit stop with a message.
+
 ## Design (anti-vibe polish pass, v0.1.0)
 
 Figma first draft: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB (agent sketch).

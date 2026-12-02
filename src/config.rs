@@ -195,13 +195,22 @@ pub struct Settings {
     pub pinned_config: Option<String>,
     pub start_with_os: bool,
     pub last_window: Option<WindowPos>,
-    /// Tap a small A/D nudge during the regrow wait, so the character does
-    /// not look idle. Off by default.
+    /// Short random walk during the regrow wait, so the character does not
+    /// look idle. Off by default.
     pub anti_afk: bool,
-    /// Seconds between nudges while `anti_afk` is on.
-    pub anti_afk_every_secs: u64,
+    /// Minutes between walks while `anti_afk` is on (1 to 30).
+    pub anti_afk_every_mins: u64,
+    /// Compare the view with the saved one at each point, and correct the
+    /// heading and position before acting. On by default.
+    pub visual_correction: bool,
+    /// Draw dots over the game window as points are marked and corrected.
+    pub show_point_markers: bool,
     /// Key that closes the safe after a deposit (a key code, see `keys`).
     pub close_key: u32,
+    /// Read from files written before 0.4.0 (seconds between nudges). Turned
+    /// into `anti_afk_every_mins` on load and never written back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anti_afk_every_secs: Option<u64>,
 }
 
 impl Default for Settings {
@@ -215,9 +224,26 @@ impl Default for Settings {
             start_with_os: false,
             last_window: None,
             anti_afk: false,
-            anti_afk_every_secs: 90,
+            anti_afk_every_mins: 5,
+            visual_correction: true,
+            show_point_markers: true,
             close_key: keys::VK_ESCAPE,
+            anti_afk_every_secs: None,
         }
+    }
+}
+
+/// Bounds for `anti_afk_every_mins`.
+pub const ANTI_AFK_MINS: std::ops::RangeInclusive<u64> = 1..=30;
+
+impl Settings {
+    /// Brings a loaded file up to date: an old seconds setting becomes minutes,
+    /// and out-of-range values are clamped.
+    fn migrate(&mut self) {
+        if let Some(secs) = self.anti_afk_every_secs.take() {
+            self.anti_afk_every_mins = secs / 60;
+        }
+        self.anti_afk_every_mins = self.anti_afk_every_mins.clamp(*ANTI_AFK_MINS.start(), *ANTI_AFK_MINS.end());
     }
 }
 
@@ -253,7 +279,10 @@ pub fn load_settings(paths: &Paths) -> (Settings, Option<String>) {
     let path = paths.settings_file();
     match fs::read_to_string(&path) {
         Ok(text) => match serde_json::from_str::<Settings>(&text) {
-            Ok(s) => (s, None),
+            Ok(mut s) => {
+                s.migrate();
+                (s, None)
+            }
             Err(e) => (
                 Settings::default(),
                 Some(format!("Settings file could not be read ({e}). Default settings are used; the file is kept.")),
@@ -338,7 +367,9 @@ mod tests {
         s.last_window = Some(WindowPos { x: 10.0, y: 20.0 });
         s.hotkeys.start = 0x70;
         s.anti_afk = true;
-        s.anti_afk_every_secs = 120;
+        s.anti_afk_every_mins = 3;
+        s.visual_correction = false;
+        s.show_point_markers = false;
         s.close_key = keys::VK_TAB;
         save_settings(&paths, &s).unwrap();
         let (loaded, warning) = load_settings(&paths);
@@ -384,6 +415,7 @@ mod tests {
                     to: PointKind::Table(1),
                     events: vec![TimedEvent { t_ms: 5, ev: InputEvent::KeyDown(0x57) }],
                     end_ms: 900,
+                    snapshot: None,
                 }],
             },
         };
@@ -457,8 +489,36 @@ mod tests {
         assert!(warning.is_none());
         assert_eq!(s.table_wait_ms, 6100);
         assert!(!s.anti_afk);
-        assert_eq!(s.anti_afk_every_secs, 90);
+        assert_eq!(s.anti_afk_every_mins, 5);
+        assert!(s.visual_correction, "new switches default on");
+        assert!(s.show_point_markers);
         assert_eq!(s.close_key, keys::VK_ESCAPE);
         assert_eq!(s.hotkeys.harvest, 69);
+    }
+
+    #[test]
+    fn old_anti_afk_seconds_become_minutes_and_are_not_written_back() {
+        let paths = Paths::new(test_dir("settings-anti-afk"));
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::write(paths.settings_file(), r#"{ "anti_afk": true, "anti_afk_every_secs": 240 }"#).unwrap();
+        let (s, _) = load_settings(&paths);
+        assert_eq!(s.anti_afk_every_mins, 4);
+        assert_eq!(s.anti_afk_every_secs, None);
+        save_settings(&paths, &s).unwrap();
+        let text = fs::read_to_string(paths.settings_file()).unwrap();
+        assert!(!text.contains("anti_afk_every_secs"), "{text}");
+        assert!(text.contains("anti_afk_every_mins"));
+    }
+
+    #[test]
+    fn anti_afk_interval_is_kept_in_range() {
+        let paths = Paths::new(test_dir("settings-range"));
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::write(paths.settings_file(), r#"{ "anti_afk_every_mins": 90 }"#).unwrap();
+        assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 30);
+        fs::write(paths.settings_file(), r#"{ "anti_afk_every_mins": 0 }"#).unwrap();
+        assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 1);
+        fs::write(paths.settings_file(), r#"{ "anti_afk_every_secs": 30 }"#).unwrap();
+        assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 1, "under a minute rounds up to the minimum");
     }
 }
