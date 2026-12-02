@@ -1,0 +1,86 @@
+{
+ "mode": "small",
+ "train_coins": [
+  "BOME",
+  "CHILLGUY",
+  "GIGA",
+  "MICHI",
+  "MOG",
+  "PENGU",
+  "PONKE",
+  "RETARDIO",
+  "SPX",
+  "TURBO"
+ ],
+ "unseen_test_coins": [
+  "BONK",
+  "BRETT",
+  "FLOKI",
+  "GOAT",
+  "MEW",
+  "MOODENG",
+  "MYRO",
+  "NEIRO",
+  "PEPE",
+  "POPCAT",
+  "TRUMP"
+ ],
+ "bars_per_coin": 1997,
+ "train_fitness": 0.01393256801613895,
+ "genome": [
+  0.8189303504718882,
+  -0.6508643160566112,
+  -0.1115008668166199,
+  0.27636002328362363,
+  0.21820516951090357,
+  -0.3706186289683162,
+  0.15607223869852688,
+  0.3958750726560801,
+  -0.7294855671496793,
+  -0.625748840602756,
+  3.949142051408227,
+  0.21135994171922645,
+  0.3239968336950432,
+  0.24043888546936917,
+  63.0,
+  0.3500853819018717
+ ],
+ "rules": {
+  "ret1": 0.819,
+  "ret6": -0.651,
+  "ret24": -0.112,
+  "vol_z": 0.276,
+  "whale_z": 0.218,
+  "range_z": -0.371,
+  "close_pos": 0.156,
+  "rsi": 0.396,
+  "dd_from_high": -0.729,
+  "social_z": -0.626,
+  "threshold": 3.949,
+  "stop_loss": "21.1%",
+  "take_profit": "32.4%",
+  "trailing": "24.0%",
+  "max_hold_h": 63,
+  "size": "35%"
+ },
+ "test": {
+  "$20": {
+   "portfolio_avg_final": 19.81,
+   "median_final": 20.0,
+   "coins_profitable": "4/11",
+   "avg_max_drawdown": "6.8%",
+   "trades": 65,
+   "win_rate": "56.9%",
+   "buy_and_hold_avg_final": 13.78
+  },
+  "$100": {
+   "portfolio_avg_final": 94.79,
+   "median_final": 100.12,
+   "coins_profitable": "7/11",
+   "avg_max_drawdown": "12.0%",
+   "trades": 77,
+   "win_rate": "51.9%",
+   "buy_and_hold_avg_final": 68.88
+  }
+ }
+}

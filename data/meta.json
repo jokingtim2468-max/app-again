@@ -1,0 +1,210 @@
+[
+ {
+  "symbol": "BONK",
+  "chain": "solana",
+  "pool": "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+  "token": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  "liquidity_usd": 216390.37,
+  "bars": 1999
+ },
+ {
+  "symbol": "POPCAT",
+  "chain": "solana",
+  "pool": "FRhB8L7Y9Qq41qZXYLtC2nw8An1RJfLLxRF2x9RwLLMo",
+  "token": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+  "liquidity_usd": 2355911.91,
+  "bars": 1999
+ },
+ {
+  "symbol": "MEW",
+  "chain": "solana",
+  "pool": "879F697iuDJGMevRkRcnW21fcXiAeLJK1ffsw2ATebce",
+  "token": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+  "liquidity_usd": 6342144.29,
+  "bars": 1999
+ },
+ {
+  "symbol": "BOME",
+  "chain": "solana",
+  "pool": "DSUvc5qf5LJHHV5e2tD184ixotSnCnwj7i4jJa4Xsrmt",
+  "token": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+  "liquidity_usd": 10120801.04,
+  "bars": 1999
+ },
+ {
+  "symbol": "GOAT",
+  "chain": "solana",
+  "pool": "9Tb2ohu5P16BpBarqd3N27WnkF51Ukfs8Z1GzzLDxVZW",
+  "token": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+  "liquidity_usd": 1107975.02,
+  "bars": 1999
+ },
+ {
+  "symbol": "MOODENG",
+  "chain": "solana",
+  "pool": "22WrmyTj8x2TRVQen3fxxi2r4Rn6JDHWoMTpsSmn8RUd",
+  "token": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+  "liquidity_usd": 1914002.52,
+  "bars": 1999
+ },
+ {
+  "symbol": "SPX",
+  "chain": "solana",
+  "pool": "9t1H1uDJ558iMPNkEPSN1fqkpC4XSPQ6cqSf6uEsTfTR",
+  "token": "J3NKxxXZcnNiMjKw9hYb2K4LUxgwB6t1FtPtQVsv3KFr",
+  "liquidity_usd": 1531709.46,
+  "bars": 1999
+ },
+ {
+  "symbol": "PENGU",
+  "chain": "solana",
+  "pool": "FAqh648xeeaTqL7du49sztp9nfj5PjRQrfvaMccyd9cz",
+  "token": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+  "liquidity_usd": 2361262.51,
+  "bars": 1999
+ },
+ {
+  "symbol": "TRUMP",
+  "chain": "solana",
+  "pool": "3C5YE97HADPDxZehYq9Cis8AXr9aNyrUsczKzE1nDbW9",
+  "token": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+  "liquidity_usd": 3550288.71,
+  "bars": 1999
+ },
+ {
+  "symbol": "GIGA",
+  "chain": "solana",
+  "pool": "4xxM4cdb6MEsCxM52xvYqkNbzvdeWWsPDZrBcTqVGUar",
+  "token": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+  "liquidity_usd": 1082207.65,
+  "bars": 1999
+ },
+ {
+  "symbol": "RETARDIO",
+  "chain": "solana",
+  "pool": "5eLRsN6qDQTQSBF8KdW4B8mVpeeAzHCCwaDptzMyszxH",
+  "token": "6ogzHhzdrQr9Pgv6hZ2MNze7UrzBMAFyBBWUYp1Fhitx",
+  "liquidity_usd": 201265.8,
+  "bars": 1999
+ },
+ {
+  "symbol": "CHILLGUY",
+  "chain": "solana",
+  "pool": "93tjgwff5Ac5ThyMi8C4WejVVQq4tuMeMuYW1LEYZ7bu",
+  "token": "Df6yfrKC8kZE3KNkrHERKzAetSxbrWeniQfyJY4Jpump",
+  "liquidity_usd": 966183.47,
+  "bars": 1999
+ },
+ {
+  "symbol": "MOTHER",
+  "chain": "solana",
+  "pool": "HcPgh6B2yHNvT6JsEmkrHYT8pVHu9Xiaoxm4Mmn2ibWw",
+  "token": "3S8qX1MsMqRbiwKg2cQyx7nis1oHMgaCuc9c4VfvVdPN",
+  "liquidity_usd": 156448.88,
+  "bars": 710
+ },
+ {
+  "symbol": "WEN",
+  "chain": "solana",
+  "pool": "6p7NkAXTiwBJJijzpPnhNqNULXv49uDLbeRj4h3DpJCt",
+  "token": "WENAZ2WyPbmgvUcKfQ8hyMDfBQP9bZ65hsZ5KTFrRGZ",
+  "liquidity_usd": 71576.55,
+  "bars": 679
+ },
+ {
+  "symbol": "MYRO",
+  "chain": "solana",
+  "pool": "CV2m2hK9wfugve2dySNLSWQuyM9R2tRwXeUTuUWzh8Dr",
+  "token": "Bm3dgkZrjH7eaz1GBH1R2ZHkp7nZUoPNJhjekoxepump",
+  "liquidity_usd": 87960.45,
+  "bars": 1999
+ },
+ {
+  "symbol": "MICHI",
+  "chain": "solana",
+  "pool": "22FSz9QP7dS1PvrJKuHr16ymghZP92xPu3Bj7uuzu2bG",
+  "token": "AywAYdNJnSLSXwKWYxDciPjqGRnwp4iZdQptuuQTpump",
+  "liquidity_usd": 120568.96,
+  "bars": 1999
+ },
+ {
+  "symbol": "PONKE",
+  "chain": "solana",
+  "pool": "5uTwG3y3F5cx4YkodgTjWEHDrX5HDKZ5bZZ72x8eQ6zE",
+  "token": "5z3EqYQo9HiCEs3R84RCDMu2n7anpDMxRhdK8PSWmrRC",
+  "liquidity_usd": 934280.64,
+  "bars": 1999
+ },
+ {
+  "symbol": "SLERF",
+  "chain": "solana",
+  "pool": "AgFnRLUScRD2E4nWQxW73hdbSN7eKEUb2jHX7tx9YTYc",
+  "token": "7BgBvyjrZX1YKz4oh9mjb8ZScatkkwb8DzFx7LoiVkM3",
+  "liquidity_usd": 12405427.32,
+  "bars": 920
+ },
+ {
+  "symbol": "PEPE",
+  "chain": "ethereum",
+  "pool": "0xA43fe16908251ee70EF74718545e4FE6C5cCEc9f",
+  "token": "0x6982508145454Ce325dDbE47a25d4ec3d2311933",
+  "liquidity_usd": 22753411.1,
+  "bars": 1999
+ },
+ {
+  "symbol": "FLOKI",
+  "chain": "bsc",
+  "pool": "0x231d9e7181E8479A8B40930961e93E7ed798542C",
+  "token": "0xfb5B838b6cfEEdC2873aB27866079AC55363D37E",
+  "liquidity_usd": 6514604.93,
+  "bars": 1999
+ },
+ {
+  "symbol": "BRETT",
+  "chain": "base",
+  "pool": "0xBA3F945812a83471d709BCe9C3CA699A19FB46f7",
+  "token": "0x532f27101965dd16442E59d40670FaF5eBB142E4",
+  "liquidity_usd": 793346.35,
+  "bars": 1999
+ },
+ {
+  "symbol": "MOG",
+  "chain": "ethereum",
+  "pool": "0xc2eaB7d33d3cB97692eCB231A5D0e4A649Cb539d",
+  "token": "0xaaeE1A9723aaDB7afA2810263653A34bA2C21C7a",
+  "liquidity_usd": 3888975.13,
+  "bars": 1999
+ },
+ {
+  "symbol": "TURBO",
+  "chain": "ethereum",
+  "pool": "0x7baecE5d47f1BC5E1953FBE0E9931D54DAB6D810",
+  "token": "0xA35923162C49cF95e6BF26623385eb431ad920D3",
+  "liquidity_usd": 53217.52,
+  "bars": 1968
+ },
+ {
+  "symbol": "NEIRO",
+  "chain": "ethereum",
+  "pool": "0xC555D55279023E732CcD32D812114cAF5838fD46",
+  "token": "0x812Ba41e071C7b7fA4EBcFB62dF5F45f6fA853Ee",
+  "liquidity_usd": 2212504.02,
+  "bars": 1999
+ },
+ {
+  "symbol": "DOGE",
+  "chain": "solana",
+  "pool": "8JWZxNhbU4Svkz5REbUS4z6c1ZZwhcMCAfSrfxL5HBFW",
+  "token": "Ci11wAJVj4tMeBo4EJUUKNnejAvHorcktcMSHmSLQdx4",
+  "liquidity_usd": 73732666.34,
+  "bars": 928
+ },
+ {
+  "symbol": "SHIB",
+  "chain": "solana",
+  "pool": "6jw5agmwfxnFofp38GvfqThVLLLFNZUGERcC8m6MUS3Q",
+  "token": "9bMvs6e2PRpmBUsNd9SHGNBMR1jxQ6PN1UbSZgjvEyrt",
+  "liquidity_usd": 5679553.94,
+  "bars": 884
+ }
+]

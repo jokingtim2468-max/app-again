@@ -1,0 +1,95 @@
+{
+ "train_coins": [
+  "BOME",
+  "CHILLGUY",
+  "GIGA",
+  "MICHI",
+  "MOG",
+  "PENGU",
+  "PONKE",
+  "RETARDIO",
+  "SPX",
+  "TURBO"
+ ],
+ "unseen_test_coins": [
+  "BONK",
+  "BRETT",
+  "FLOKI",
+  "GOAT",
+  "MEW",
+  "MOODENG",
+  "MYRO",
+  "NEIRO",
+  "PEPE",
+  "POPCAT",
+  "TRUMP"
+ ],
+ "train_fitness": -0.01519457893458056,
+ "test": {
+  "$20": {
+   "per_coin_final": {
+    "BONK": 19.06,
+    "BRETT": 20.0,
+    "FLOKI": 20.0,
+    "GOAT": 19.45,
+    "MEW": 19.8,
+    "MOODENG": 20.18,
+    "MYRO": 22.68,
+    "NEIRO": 20.0,
+    "PEPE": 20.0,
+    "POPCAT": 19.94,
+    "TRUMP": 20.0
+   },
+   "avg_final": 20.1,
+   "buy_and_hold_avg_final": 13.78
+  },
+  "$100": {
+   "per_coin_final": {
+    "BONK": 95.33,
+    "BRETT": 100.0,
+    "FLOKI": 100.0,
+    "GOAT": 97.65,
+    "MEW": 99.18,
+    "MOODENG": 101.06,
+    "MYRO": 112.03,
+    "NEIRO": 100.0,
+    "PEPE": 100.0,
+    "POPCAT": 100.0,
+    "TRUMP": 100.0
+   },
+   "avg_final": 100.48,
+   "buy_and_hold_avg_final": 68.88
+  },
+  "$1000": {
+   "per_coin_final": {
+    "BONK": 937.75,
+    "BRETT": 1000.0,
+    "FLOKI": 1000.0,
+    "GOAT": 968.08,
+    "MEW": 991.58,
+    "MOODENG": 1009.1,
+    "MYRO": 874.87,
+    "NEIRO": 1000.0,
+    "PEPE": 1000.0,
+    "POPCAT": 997.63,
+    "TRUMP": 1000.0
+   },
+   "avg_final": 979.91,
+   "buy_and_hold_avg_final": 688.78
+  }
+ },
+ "W": [
+  -0.11132561252616277,
+  -0.04077450906522591,
+  0.19141535887920724,
+  0.031876689615487765,
+  -0.16034689843111793,
+  0.10846560434633559,
+  0.2670384000267531,
+  0.19160026977486255,
+  -0.21179048345768264,
+  -0.3523388454853391,
+  -0.18586500145140294,
+  -0.9971071080763914
+ ]
+}
