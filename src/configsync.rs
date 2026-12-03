@@ -8,6 +8,8 @@
 //! - `dirty`: a change here that the server has not got yet (sent at next sign-in),
 //! - `pending_delete`: deleted here, and the delete still has to reach the server.
 use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +17,9 @@ use crate::config::{self, NamedConfig, Paths};
 
 /// Longest config name the app keeps (the same limit as the Setup tab).
 const MAX_NAME: usize = 60;
+/// Folder inside `configs/` that keeps copies of configs deleted on another PC.
+/// It has no `.json` files of its own, so `config::list_configs` never sees them.
+pub const BACKUP_DIR: &str = ".deleted";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -113,6 +118,71 @@ pub fn decide(local: Local, entry: Option<&Entry>, server_updated_at: &str) -> D
     }
 }
 
+/// What to do with a config the server has deleted (a tombstone: the server
+/// keeps the name with `deleted: true` and the time of the delete).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tombstone {
+    /// No local copy here: nothing to do.
+    Nothing,
+    /// Synced before, not changed here since, and the delete is newer than the
+    /// last sync: the copy moves to the backup folder and is not uploaded.
+    Remove,
+    /// Never synced from this PC, so it is new work here: keep it and upload it.
+    KeepNew,
+    /// Changed here after the last sync: keep it and upload it (this re-creates the config).
+    KeepEdited,
+    /// Synced before, not changed here, and the delete is not newer than the last
+    /// sync: keep it and upload it.
+    KeepUnchanged,
+}
+
+/// The rule for a config the server has deleted. `deleted_at` is the tombstone's
+/// `updated_at`.
+pub fn decide_tombstone(local_exists: bool, entry: Option<&Entry>, deleted_at: &str) -> Tombstone {
+    if !local_exists {
+        return Tombstone::Nothing;
+    }
+    match entry {
+        Some(Entry { base: Some(base), dirty, .. }) => {
+            if *dirty {
+                Tombstone::KeepEdited
+            } else if is_later(deleted_at, base) {
+                Tombstone::Remove
+            } else {
+                Tombstone::KeepUnchanged
+            }
+        }
+        _ => Tombstone::KeepNew,
+    }
+}
+
+/// True when the RFC 3339 time `a` is strictly later than `b`. Times that do not parse are never later.
+fn is_later(a: &str, b: &str) -> bool {
+    match (chrono::DateTime::parse_from_rfc3339(a), chrono::DateTime::parse_from_rfc3339(b)) {
+        (Ok(a), Ok(b)) => a > b,
+        _ => false,
+    }
+}
+
+/// Moves a config's file into `configs/.deleted/` with `stamp` in its name, so a
+/// delete made on another PC never loses the copy kept here. Returns the new path.
+pub fn move_to_backup(paths: &Paths, name: &str, stamp: &str) -> Result<PathBuf, String> {
+    let from = paths.config_file(name);
+    let dir = paths.configs_dir().join(BACKUP_DIR);
+    fs::create_dir_all(&dir).map_err(|e| format!("couldn't create {} ({e})", dir.display()))?;
+    let mut n = 1;
+    let to = loop {
+        let file = if n == 1 { format!("{name}-{stamp}.json") } else { format!("{name}-{stamp}-{n}.json") };
+        let candidate = dir.join(file);
+        if !candidate.exists() {
+            break candidate;
+        }
+        n += 1;
+    };
+    fs::rename(&from, &to).map_err(|e| format!("couldn't move {} ({e})", from.display()))?;
+    Ok(to)
+}
+
 /// How the local copy of `name` compares with `server`.
 pub fn local_state(paths: &Paths, name: &str, server: &NamedConfig) -> Local {
     if !paths.config_file(name).exists() {
@@ -203,5 +273,62 @@ mod tests {
         std::fs::create_dir_all(&paths.root).unwrap();
         std::fs::write(SyncState::file(&paths), "{ nope").unwrap();
         assert_eq!(SyncState::load(&paths), SyncState::default());
+    }
+
+    const SYNCED: &str = "2026-12-03T10:00:00Z";
+    const LATER: &str = "2026-12-03T11:00:00Z";
+
+    #[test]
+    fn a_config_deleted_on_another_pc_is_removed_here_when_unchanged_since_the_last_sync() {
+        // Synced at 10:00, not touched here, deleted on the server at 11:00.
+        let e = entry(Some(SYNCED), false);
+        assert_eq!(decide_tombstone(true, Some(&e), LATER), Tombstone::Remove);
+        // A delete older than our last sync does not remove it.
+        assert_eq!(decide_tombstone(true, Some(&e), "2026-12-03T09:00:00Z"), Tombstone::KeepUnchanged);
+        // A time that does not parse is never treated as newer.
+        assert_eq!(decide_tombstone(true, Some(&e), "not a time"), Tombstone::KeepUnchanged);
+    }
+
+    #[test]
+    fn a_config_never_synced_from_this_pc_is_kept_and_uploaded_against_a_tombstone() {
+        assert_eq!(decide_tombstone(true, None, LATER), Tombstone::KeepNew, "made here, never synced");
+        assert_eq!(decide_tombstone(true, Some(&entry(None, true)), LATER), Tombstone::KeepNew, "saved offline, never synced");
+    }
+
+    #[test]
+    fn a_config_edited_here_after_the_last_sync_is_kept_and_uploaded_against_a_tombstone() {
+        let e = entry(Some(SYNCED), true);
+        assert_eq!(decide_tombstone(true, Some(&e), LATER), Tombstone::KeepEdited);
+    }
+
+    #[test]
+    fn no_local_copy_means_nothing_to_do_for_a_tombstone() {
+        assert_eq!(decide_tombstone(false, Some(&entry(Some(SYNCED), false)), LATER), Tombstone::Nothing);
+        assert_eq!(decide_tombstone(false, None, LATER), Tombstone::Nothing);
+    }
+
+    #[test]
+    fn a_removed_config_moves_to_the_backup_folder_with_its_content() {
+        let paths = Paths::new(test_dir("sync-backup"));
+        let cfg = NamedConfig::default();
+        config::save_config(&paths, "Main farm", &cfg).unwrap();
+        let moved = move_to_backup(&paths, "Main farm", "20261203-110000").unwrap();
+        assert_eq!(moved, paths.configs_dir().join(BACKUP_DIR).join("Main farm-20261203-110000.json"));
+        assert!(!paths.config_file("Main farm").exists(), "the live name is gone");
+        assert!(config::load_config(&paths, "Main farm").is_err(), "the live name no longer loads");
+        assert_eq!(std::fs::read_to_string(&moved).unwrap(), serde_json::to_string_pretty(&cfg).unwrap());
+        assert!(config::list_configs(&paths).is_empty(), "the backup is not a live config");
+    }
+
+    #[test]
+    fn two_backups_in_the_same_second_never_overwrite_each_other() {
+        let paths = Paths::new(test_dir("sync-backup-twice"));
+        config::save_config(&paths, "Farm", &NamedConfig::default()).unwrap();
+        let first = move_to_backup(&paths, "Farm", "stamp").unwrap();
+        config::save_config(&paths, "Farm", &NamedConfig::default()).unwrap();
+        let second = move_to_backup(&paths, "Farm", "stamp").unwrap();
+        assert_ne!(first, second);
+        assert!(second.ends_with("Farm-stamp-2.json"), "{}", second.display());
+        assert!(first.exists() && second.exists());
     }
 }

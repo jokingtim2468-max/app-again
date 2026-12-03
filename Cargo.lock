@@ -1207,6 +1207,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "greenhouse"
+version = "0.7.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "dirs",
+ "ed25519-dalek",
+ "eframe",
+ "egui",
+ "enigo",
+ "fs4",
+ "getrandom 0.2.17",
+ "hmac",
+ "image",
+ "log",
+ "rdev",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "windows-sys 0.52.0",
+ "winresource",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2334,32 +2360,6 @@ dependencies = [
  "getrandom 0.2.17",
  "libredox",
  "thiserror 1.0.69",
-]
-
-[[package]]
-name = "remouse-harvest"
-version = "0.6.0"
-dependencies = [
- "base64",
- "chrono",
- "dirs",
- "ed25519-dalek",
- "eframe",
- "egui",
- "enigo",
- "fs4",
- "getrandom 0.2.17",
- "hmac",
- "image",
- "log",
- "rdev",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "ureq",
- "windows-sys 0.52.0",
- "winresource",
 ]
 
 [[package]]

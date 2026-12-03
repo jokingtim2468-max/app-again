@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds ReMouseHarvest.app and a drag-to-Applications disk image.
+# Builds Greenhouse.app and a drag-to-Applications disk image.
 # Usage: installer/make_dmg.sh <path-to-binary> <version> [output-dir]
 # Must run on macOS (uses hdiutil; sips/iconutil/codesign are used when present).
 set -eu
@@ -25,25 +25,25 @@ fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-APP="$WORK/ReMouseHarvest.app"
+APP="$WORK/Greenhouse.app"
 STAGE="$WORK/stage"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$STAGE"
 
-cp "$BIN" "$APP/Contents/MacOS/remouse-harvest"
-chmod 755 "$APP/Contents/MacOS/remouse-harvest"
+cp "$BIN" "$APP/Contents/MacOS/greenhouse"
+chmod 755 "$APP/Contents/MacOS/greenhouse"
 
 ICON_KEY=""
 if [ -f "$ICON_PNG" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
-    ICONSET="$WORK/ReMouseHarvest.iconset"
+    ICONSET="$WORK/Greenhouse.iconset"
     mkdir -p "$ICONSET"
     for size in 16 32 128 256 512; do
         sips -z "$size" "$size" "$ICON_PNG" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
         double=$((size * 2))
         sips -z "$double" "$double" "$ICON_PNG" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
     done
-    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/ReMouseHarvest.icns"
+    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Greenhouse.icns"
     ICON_KEY="    <key>CFBundleIconFile</key>
-    <string>ReMouseHarvest</string>"
+    <string>Greenhouse</string>"
 else
     echo "warning: sips/iconutil missing or icon not found; app will have no icon" >&2
 fi
@@ -54,13 +54,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>ReMouse Harvest</string>
+    <string>Greenhouse</string>
     <key>CFBundleDisplayName</key>
-    <string>ReMouse Harvest</string>
+    <string>Greenhouse</string>
     <key>CFBundleIdentifier</key>
     <string>com.remouse.harvest</string>
     <key>CFBundleExecutable</key>
-    <string>remouse-harvest</string>
+    <string>greenhouse</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -85,7 +85,7 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 
 mkdir -p "$OUT_DIR"
-DMG="$OUT_DIR/ReMouseHarvest.dmg"
+DMG="$OUT_DIR/greenhouse.dmg"
 rm -f "$DMG"
-hdiutil create -volname "ReMouse Harvest $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+hdiutil create -volname "Greenhouse $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 echo "Built $DMG"

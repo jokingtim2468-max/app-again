@@ -41,13 +41,13 @@ jobs:
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
           $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
-          & $iscc "/DMyAppVersion=$version" installer\remouse-harvest.iss
+          & $iscc "/DMyAppVersion=$version" installer\greenhouse.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: installer/Output/ReMouseHarvest-Setup.exe
+          path: installer/Output/greenhouse-setup.exe
           if-no-files-found: error
 
   macos:
@@ -72,15 +72,15 @@ jobs:
       - name: Make universal binary and disk image
         run: |
           VERSION=$(python3 -c "import json; print(json.load(open('version.json'))['version'])")
-          lipo -create -output remouse-harvest \
-            target/aarch64-apple-darwin/release/remouse-harvest \
-            target/x86_64-apple-darwin/release/remouse-harvest
-          sh installer/make_dmg.sh remouse-harvest "$VERSION" dist
+          lipo -create -output greenhouse \
+            target/aarch64-apple-darwin/release/greenhouse \
+            target/x86_64-apple-darwin/release/greenhouse
+          sh installer/make_dmg.sh greenhouse "$VERSION" dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
-          path: dist/ReMouseHarvest.dmg
+          path: dist/greenhouse.dmg
           if-no-files-found: error
 
   linux:
@@ -112,13 +112,13 @@ jobs:
       - name: Package tarball
         run: |
           mkdir -p dist/pkg
-          cp target/release/remouse-harvest assets/icon.png installer/install.sh installer/uninstall.sh dist/pkg/
-          tar -czf dist/remouse-harvest-linux.tar.gz -C dist/pkg remouse-harvest icon.png install.sh uninstall.sh
+          cp target/release/greenhouse assets/icon.png installer/install.sh installer/uninstall.sh dist/pkg/
+          tar -czf dist/greenhouse-linux.tar.gz -C dist/pkg greenhouse icon.png install.sh uninstall.sh
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-tarball
-          path: dist/remouse-harvest-linux.tar.gz
+          path: dist/greenhouse-linux.tar.gz
           if-no-files-found: error
 
   release:
@@ -148,12 +148,24 @@ jobs:
           echo "Release tag: $TAG"
           ls -la dist
 
+      - name: Add the old asset names (ReMouse Harvest 0.6.0 downloads these)
+        # The 0.6.0 updater asks for the ReMouse Harvest names, so this release
+        # carries the same installers under them too. Remove this step and the
+        # old names from the files list from 0.8.0 on.
+        run: |
+          cp dist/greenhouse-setup.exe dist/ReMouseHarvest-Setup.exe
+          cp dist/greenhouse.dmg dist/ReMouseHarvest.dmg
+          cp dist/greenhouse-linux.tar.gz dist/remouse-harvest-linux.tar.gz
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: ReMouse Harvest ${{ steps.tag.outputs.tag }}
+          name: Greenhouse ${{ steps.tag.outputs.tag }}
           target_commitish: ${{ github.sha }}
           files: |
+            dist/greenhouse-setup.exe
+            dist/greenhouse.dmg
+            dist/greenhouse-linux.tar.gz
             dist/ReMouseHarvest-Setup.exe
             dist/ReMouseHarvest.dmg
             dist/remouse-harvest-linux.tar.gz

@@ -22,17 +22,17 @@ impl Paths {
         Self { root }
     }
 
-    /// Windows: %LOCALAPPDATA%\ReMouseHarvest. macOS: ~/Library/Application
-    /// Support/ReMouseHarvest. Linux: ~/.config/remouse-harvest.
+    /// Windows: %LOCALAPPDATA%\Greenhouse. macOS: ~/Library/Application
+    /// Support/Greenhouse. Linux: ~/.config/greenhouse.
     pub fn default_root() -> Self {
-        let root = if cfg!(windows) {
-            dirs::data_local_dir().map(|d| d.join("ReMouseHarvest"))
-        } else if cfg!(target_os = "macos") {
-            dirs::data_dir().map(|d| d.join("ReMouseHarvest"))
-        } else {
-            dirs::config_dir().map(|d| d.join("remouse-harvest"))
-        };
-        Self::new(root.unwrap_or_else(|| PathBuf::from(".remouse-harvest")))
+        let root = user_folder(DATA_FOLDER, LINUX_FOLDER);
+        Self::new(root.unwrap_or_else(|| PathBuf::from(".greenhouse")))
+    }
+
+    /// The folder the app used before the rename to Greenhouse (0.6.0 and
+    /// earlier), in the same place as `default_root`.
+    pub fn legacy_root() -> Option<PathBuf> {
+        user_folder(LEGACY_FOLDER, LEGACY_LINUX_FOLDER)
     }
 
     pub fn settings_file(&self) -> PathBuf {
@@ -52,7 +52,7 @@ impl Paths {
     }
 
     pub fn lock_file(&self) -> PathBuf {
-        self.root.join("app.lock")
+        self.root.join("greenhouse.lock")
     }
 
     pub fn focus_file(&self) -> PathBuf {
@@ -63,6 +63,83 @@ impl Paths {
     pub fn debug_dir(&self) -> PathBuf {
         self.root.join("debug")
     }
+}
+
+/// Per-user data folder name on Windows and macOS (under the OS data folder).
+pub const DATA_FOLDER: &str = "Greenhouse";
+/// Per-user config folder name on Linux (under ~/.config).
+pub const LINUX_FOLDER: &str = "greenhouse";
+/// The names used up to 0.6.0 (ReMouse Harvest).
+pub const LEGACY_FOLDER: &str = "ReMouseHarvest";
+pub const LEGACY_LINUX_FOLDER: &str = "remouse-harvest";
+/// Written into the old folder after its contents are copied to the new one.
+pub const MOVED_NOTE: &str = "MOVED-TO-GREENHOUSE.txt";
+/// Top-level files that are never copied: they belong to a running copy.
+const NOT_COPIED: [&str; 3] = ["app.lock", "greenhouse.lock", "focus.req"];
+
+/// The folder called `name_other` on Windows and macOS (under the OS data
+/// folder), or `name_linux` on Linux (under the config folder).
+fn user_folder(name_other: &str, name_linux: &str) -> Option<PathBuf> {
+    if cfg!(windows) {
+        dirs::data_local_dir().map(|d| d.join(name_other))
+    } else if cfg!(target_os = "macos") {
+        dirs::data_dir().map(|d| d.join(name_other))
+    } else {
+        dirs::config_dir().map(|d| d.join(name_linux))
+    }
+}
+
+/// What `migrate_legacy` did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Migration {
+    /// Nothing to do: the new folder exists, or there was no old folder.
+    NotNeeded,
+    /// This many files were copied from the old folder.
+    Copied(usize),
+}
+
+/// On the first start of Greenhouse, copies the settings, configs, logs and
+/// debug captures from the old folder into the new one, when the new folder does
+/// not exist yet. The old folder is kept, with a note saying where the data went.
+/// A copy that fails part way is removed, so the next start tries again.
+pub fn migrate_legacy(old: &Path, new: &Path) -> Result<Migration, String> {
+    if new.exists() || !old.is_dir() {
+        return Ok(Migration::NotNeeded);
+    }
+    let mut copied = 0;
+    if let Err(e) = copy_tree(old, new, true, &mut copied) {
+        let _ = fs::remove_dir_all(new);
+        return Err(format!("couldn't copy {} to {} ({e})", old.display(), new.display()));
+    }
+    let note = format!(
+        "Greenhouse keeps its settings, configs, logs and debug captures in {} now.\n\
+         This folder was copied there on first start. Greenhouse no longer uses it.\n",
+        new.display()
+    );
+    if let Err(e) = fs::write(old.join(MOVED_NOTE), note) {
+        log::warn!("Could not leave the moved-folder note in the old folder ({e})");
+    }
+    Ok(Migration::Copied(copied))
+}
+
+fn copy_tree(src: &Path, dst: &Path, top: bool, copied: &mut usize) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if top && NOT_COPIED.iter().any(|n| name == *n) {
+            continue;
+        }
+        let from = entry.path();
+        let to = dst.join(&name);
+        if entry.file_type()?.is_dir() {
+            copy_tree(&from, &to, false, copied)?;
+        } else {
+            fs::copy(&from, &to)?;
+            *copied += 1;
+        }
+    }
+    Ok(())
 }
 
 /// Mouse button used for the bag clicks.
@@ -588,5 +665,70 @@ mod tests {
         assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 1);
         fs::write(paths.settings_file(), r#"{ "anti_afk_every_secs": 30 }"#).unwrap();
         assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 1, "under a minute rounds up to the minimum");
+    }
+
+    #[test]
+    fn the_old_folder_is_copied_to_the_new_one_on_first_start() {
+        let base = test_dir("migrate-copy");
+        let old = base.join("ReMouseHarvest");
+        let new = base.join("Greenhouse");
+        fs::create_dir_all(old.join("configs")).unwrap();
+        fs::create_dir_all(old.join("debug").join("2026-12-03_14-05-09_lost")).unwrap();
+        fs::create_dir_all(old.join("logs")).unwrap();
+        fs::write(old.join("settings.json"), r#"{"table_wait_ms": 6100}"#).unwrap();
+        fs::write(old.join("configs").join("Main farm.json"), "{}").unwrap();
+        fs::write(old.join("debug").join("2026-12-03_14-05-09_lost").join("info.txt"), "why").unwrap();
+        fs::write(old.join("logs").join("remouse-harvest.log"), "log").unwrap();
+        // Lock and focus files belong to the running copy and are not copied.
+        fs::write(old.join("app.lock"), "").unwrap();
+        fs::write(old.join("focus.req"), "focus").unwrap();
+
+        let result = migrate_legacy(&old, &new).unwrap();
+        // settings, one config, one capture file, one log: four files.
+        assert_eq!(result, Migration::Copied(4));
+        assert_eq!(fs::read_to_string(new.join("settings.json")).unwrap(), r#"{"table_wait_ms": 6100}"#);
+        assert!(new.join("configs").join("Main farm.json").exists());
+        assert_eq!(
+            fs::read_to_string(new.join("debug").join("2026-12-03_14-05-09_lost").join("info.txt")).unwrap(),
+            "why"
+        );
+        assert!(new.join("logs").join("remouse-harvest.log").exists());
+        assert!(!new.join("app.lock").exists());
+        assert!(!new.join("focus.req").exists());
+        // The old folder stays, with a note saying where the data went.
+        assert!(old.join("settings.json").exists());
+        let note = fs::read_to_string(old.join(MOVED_NOTE)).unwrap();
+        assert!(note.contains(&new.display().to_string()), "{note}");
+    }
+
+    #[test]
+    fn an_existing_new_folder_is_never_overwritten_or_merged() {
+        let base = test_dir("migrate-existing");
+        let old = base.join("ReMouseHarvest");
+        let new = base.join("Greenhouse");
+        fs::create_dir_all(&old).unwrap();
+        fs::create_dir_all(&new).unwrap();
+        fs::write(old.join("settings.json"), "old").unwrap();
+        fs::write(new.join("settings.json"), "new").unwrap();
+        assert_eq!(migrate_legacy(&old, &new).unwrap(), Migration::NotNeeded);
+        assert_eq!(fs::read_to_string(new.join("settings.json")).unwrap(), "new");
+        assert!(!old.join(MOVED_NOTE).exists(), "nothing moved, so no note");
+    }
+
+    #[test]
+    fn no_old_folder_means_nothing_to_migrate_and_no_new_folder_is_made() {
+        let base = test_dir("migrate-none");
+        let old = base.join("ReMouseHarvest");
+        let new = base.join("Greenhouse");
+        assert_eq!(migrate_legacy(&old, &new).unwrap(), Migration::NotNeeded);
+        assert!(!new.exists());
+    }
+
+    #[test]
+    fn the_new_folder_names_are_greenhouse_and_the_old_ones_are_kept_for_migration() {
+        assert_eq!(DATA_FOLDER, "Greenhouse");
+        assert_eq!(LINUX_FOLDER, "greenhouse");
+        assert_eq!(LEGACY_FOLDER, "ReMouseHarvest");
+        assert_eq!(LEGACY_LINUX_FOLDER, "remouse-harvest");
     }
 }

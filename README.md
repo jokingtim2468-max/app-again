@@ -1,6 +1,6 @@
-# ReMouse Harvest
+# Greenhouse
 
-ReMouse Harvest is a desktop app (Rust + egui) that records and replays a
+Greenhouse is a desktop app (Rust + egui) that records and replays a
 harvesting route: mouse and keyboard input are captured once, then played back
 to walk a fixed loop through the tables and the deposit safe, and to move
 harvested plant bags into the safe.
@@ -14,11 +14,15 @@ Download the installer for your system from the
 
 | System  | File                              | How to install                                        |
 |---------|-----------------------------------|-------------------------------------------------------|
-| Windows | `ReMouseHarvest-Setup.exe`        | Run it. Installs per user, no admin rights needed. A desktop icon is always created. |
-| macOS   | `ReMouseHarvest.dmg`              | Open it and drag ReMouse Harvest into Applications. The app is not notarized, so right-click, Open the first time. |
-| Linux   | `remouse-harvest-linux.tar.gz`    | Extract it and run `sh install.sh`. Installs under `~/.local/share/remouse-harvest` and starts the app. |
+| Windows | `greenhouse-setup.exe`            | Run it. Installs per user, no admin rights needed. A desktop icon is always created. |
+| macOS   | `greenhouse.dmg`                  | Open it and drag Greenhouse into Applications. The app is not notarized, so right-click, Open the first time. |
+| Linux   | `greenhouse-linux.tar.gz`         | Extract it and run `sh install.sh`. Installs under `~/.local/share/greenhouse` and starts the app. |
 
-Linux uninstall: run `sh ~/.local/share/remouse-harvest/uninstall.sh`.
+Linux uninstall: run `sh ~/.local/share/greenhouse/uninstall.sh`.
+
+Upgrading from ReMouse Harvest (0.6.0 or earlier): the new installer replaces it.
+Your settings, configs and logs are copied to the Greenhouse folder on first start,
+and the old folder is kept with a note saying where they went.
 
 Releases from `main` are the stable builds. Builds from other branches are
 published as pre-releases named `v<version>-<branch>`.
@@ -49,6 +53,10 @@ works once, on that account.
 Saved configs sync across your PCs while you are signed in. A config saved here
 is uploaded at once. If you are offline, it is kept on this PC and uploaded at
 your next sign-in. Deleting a config deletes it here and online.
+
+A config deleted on another PC is removed here too at your next sign-in. Its copy
+moves to the `configs/.deleted` folder, so nothing is lost. If you changed the
+config here after the last sync, this PC's copy is kept and uploaded again instead.
 
 If the same config was changed on two PCs, the online copy keeps its name, and
 this PC's version is saved as "<name> (this PC)". Nothing is lost.
@@ -195,9 +203,9 @@ Settings and logs are kept in:
 
 | System  | Location                                  |
 |---------|-------------------------------------------|
-| Windows | `%LOCALAPPDATA%\ReMouseHarvest`           |
-| macOS   | `~/Library/Application Support/ReMouseHarvest` |
-| Linux   | `~/.config/remouse-harvest`               |
+| Windows | `%LOCALAPPDATA%\Greenhouse`              |
+| macOS   | `~/Library/Application Support/Greenhouse` |
+| Linux   | `~/.config/greenhouse`                    |
 
 
 
@@ -205,7 +213,7 @@ Settings and logs are kept in:
 
 Input capture and replay need Accessibility access. Open
 System Settings → Privacy & Security → Accessibility and allow
-ReMouse Harvest. Without it the hotkeys and replay do nothing.
+Greenhouse. Without it the hotkeys and replay do nothing.
 
 ## Updates
 
@@ -231,7 +239,7 @@ characters when you build (`build.rs` masks it into the executable). Without it
 the app opens, but the sign-in screen says this build can't connect.
 
 Windows installer: install Inno Setup 6, then run
-`ISCC /DMyAppVersion=<version> installer\remouse-harvest.iss` after a release build.
+`ISCC /DMyAppVersion=<version> installer\greenhouse.iss` after a release build.
 
 macOS disk image (on a Mac): `sh installer/make_dmg.sh <binary> <version> dist`.
 

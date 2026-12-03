@@ -1,4 +1,4 @@
-//! Logging: a `log::Log` that writes to <data>/logs/remouse-harvest.log,
+//! Logging: a `log::Log` that writes to <data>/logs/greenhouse.log,
 //! rotating at 1 MB and keeping 4 old files (.1 to .4), and keeps the last
 //! 500 lines in memory for the Log tab.
 use std::collections::VecDeque;
@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 pub const MAX_FILE_BYTES: u64 = 1024 * 1024;
 pub const KEPT_FILES: usize = 4;
 pub const RING_LINES: usize = 500;
-pub const LOG_FILE_NAME: &str = "remouse-harvest.log";
+pub const LOG_FILE_NAME: &str = "greenhouse.log";
 
 pub type Ring = Arc<Mutex<VecDeque<String>>>;
 

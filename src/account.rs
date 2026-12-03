@@ -14,7 +14,7 @@ use ed25519_dalek::VerifyingKey;
 use serde_json::{json, Value};
 
 use crate::config::{self, NamedConfig, Paths};
-use crate::configsync::{self, Decision, Local, SyncState};
+use crate::configsync::{self, Decision, Local, SyncState, Tombstone};
 use crate::hwid;
 use crate::kit::Kit;
 use crate::licence::{self, mask_email, mask_key, Expect, HEARTBEAT_EVERY};
@@ -311,12 +311,14 @@ struct Session {
     secret: Vec<u8>,
 }
 
-/// A config as the server lists it.
+/// A config as the server lists it. A deleted config is a tombstone: `deleted`
+/// is set, `data` is empty, and `updated_at` is the time of the delete.
 #[derive(Clone, Debug)]
 struct Remote {
     name: String,
     data: Value,
     updated_at: String,
+    deleted: bool,
 }
 
 /// Why a call to the server did not give a usable answer.
@@ -760,7 +762,10 @@ impl Worker {
         // The new server time for this config: from the reply, else from a fresh list.
         let stamp = match str_field(&reply, "updated_at") {
             Some(t) => Some(t.to_string()),
-            None => self.fetch_remote().ok().and_then(|list| list.into_iter().find(|r| r.name == name).map(|r| r.updated_at)),
+            None => self
+                .fetch_remote()
+                .ok()
+                .and_then(|list| list.into_iter().find(|r| r.name == name && !r.deleted).map(|r| r.updated_at)),
         };
         match stamp {
             Some(t) => {
@@ -809,7 +814,11 @@ impl Worker {
                 match self.fetch_remote() {
                     Ok(list) => {
                         if let Some(server) = list.into_iter().find(|r| r.name == name) {
-                            let note = self.keep_both(name, &server);
+                            let note = if server.deleted {
+                                self.keep_after_delete(name, &server.updated_at)
+                            } else {
+                                self.keep_both(name, &server)
+                            };
                             self.emit(Evt::ConfigNote(note));
                         } else {
                             self.sync.entry(name).dirty = true;
@@ -844,6 +853,66 @@ impl Worker {
             self.emit(Evt::ConfigNote(format!("\"{name}\" is deleted here. It is deleted online at your next sign-in.")));
         }
         self.save_sync();
+    }
+
+    /// Uploads this PC's copy of a config the server has deleted, which re-creates
+    /// it online. Returns true when it was saved; otherwise the copy stays marked
+    /// as changed and goes up at the next sign-in.
+    fn reupload_after_delete(&mut self, name: &str, deleted_at: &str) -> bool {
+        self.sync.entry(name).dirty = true;
+        matches!(self.put(name, Some(deleted_at.to_string())), PutResult::Saved)
+    }
+
+    /// Applies a server delete (a tombstone) to this PC's copy of a config.
+    fn apply_tombstone(&mut self, r: &Remote, notes: &mut Vec<String>, changed: &mut bool) {
+        let name = r.name.as_str();
+        let entry = self.sync.configs.get(name).cloned();
+        if entry.as_ref().is_some_and(|e| e.pending_delete) {
+            // Also deleted here, and that delete is already done on the server.
+            self.sync.configs.remove(name);
+            return;
+        }
+        let local_exists = self.paths.config_file(name).exists();
+        match configsync::decide_tombstone(local_exists, entry.as_ref(), &r.updated_at) {
+            Tombstone::Nothing => {
+                self.sync.configs.remove(name);
+            }
+            Tombstone::Remove => {
+                let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+                match configsync::move_to_backup(&self.paths, name, &stamp) {
+                    Ok(_) => {
+                        self.sync.configs.remove(name);
+                        *changed = true;
+                        log::info!("A config deleted on another PC was removed here (backup kept)");
+                        notes.push(format!(
+                            "'{name}' was deleted on another PC, so it was removed here too (a backup is in the configs folder)."
+                        ));
+                    }
+                    Err(e) => {
+                        log::error!("Config not removed after a delete on another PC: {e}");
+                        notes.push(format!(
+                            "'{name}' was deleted on another PC, but it could not be removed here ({e}). This PC's copy is kept."
+                        ));
+                    }
+                }
+            }
+            Tombstone::KeepNew | Tombstone::KeepUnchanged => {
+                // New work on this PC, or nothing changed since the last sync: the
+                // upload brings the config back online.
+                let _ = self.reupload_after_delete(name, &r.updated_at);
+            }
+            Tombstone::KeepEdited => {
+                let uploaded = self.reupload_after_delete(name, &r.updated_at);
+                notes.push(edited_note(name, uploaded));
+            }
+        }
+    }
+
+    /// A config deleted on another PC while this PC had changed it: this PC's copy
+    /// is kept and uploaded again. Returns the plain-words note.
+    fn keep_after_delete(&mut self, name: &str, deleted_at: &str) -> String {
+        let uploaded = self.reupload_after_delete(name, deleted_at);
+        edited_note(name, uploaded)
     }
 
     /// Keeps the server's copy under `name` and this PC's copy under a conflict name,
@@ -907,6 +976,10 @@ impl Worker {
             server_names.insert(r.name.clone());
             if !configsync::usable_name(&r.name) {
                 log::warn!("A server config with an unusable name was skipped");
+                continue;
+            }
+            if r.deleted {
+                self.apply_tombstone(r, &mut notes, &mut changed);
                 continue;
             }
             let Ok(server_cfg) = serde_json::from_value::<NamedConfig>(r.data.clone()) else {
@@ -998,11 +1071,20 @@ fn parse_remote(v: &Value) -> Vec<Remote> {
                         Some(other) => other.to_string(),
                         None => String::new(),
                     };
-                    Some(Remote { name, data: c.get("data").cloned().unwrap_or(Value::Null), updated_at })
+                    let deleted = c.get("deleted").and_then(Value::as_bool) == Some(true);
+                    Some(Remote { name, data: c.get("data").cloned().unwrap_or(Value::Null), updated_at, deleted })
                 })
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The note for a config that another PC deleted but this PC had changed.
+fn edited_note(name: &str, uploaded: bool) -> String {
+    let tail = if uploaded { "" } else { " It goes online at your next sign-in." };
+    format!(
+        "'{name}' was deleted on another PC, but it was changed here after the last sync, so this PC's copy is kept and uploaded again.{tail}"
+    )
 }
 
 /// The sign-in message in plain words. Unknown server text is passed through.
@@ -1053,6 +1135,20 @@ mod tests {
     }
 
     #[test]
+    fn a_server_delete_arrives_as_a_tombstone_in_the_list() {
+        let reply = json!({"configs": [
+            {"name": "Gone farm", "deleted": true, "updated_at": "2026-12-03T11:00:00Z"},
+            {"name": "Main farm", "data": {"route": {"segments": []}}, "updated_at": "2026-12-03T10:00:00Z"}
+        ]});
+        let list = parse_remote(&reply);
+        assert_eq!(list.len(), 2, "a tombstone stays in the list so this PC can act on it");
+        assert!(list[0].deleted);
+        assert_eq!(list[0].updated_at, "2026-12-03T11:00:00Z");
+        assert!(list[0].data.is_null());
+        assert!(!list[1].deleted);
+    }
+
+    #[test]
     fn sign_in_messages_are_plain_and_never_show_a_token() {
         assert_eq!(friendly(OFFLINE), OFFLINE_TEXT);
         assert!(friendly("Invalid login credentials").starts_with("That email and password don't match"));
@@ -1075,5 +1171,69 @@ mod tests {
             kit: None,
         };
         assert!(!account.is_ready());
+    }
+
+    /// A sync worker with no session: uploads queue up, so nothing goes to the network.
+    fn offline_worker(tag: &str) -> Worker {
+        let (tx, _rx) = channel();
+        Worker {
+            paths: Paths::new(config::test_dir(tag)),
+            tx,
+            wake: Arc::new(|| {}),
+            key: Err("no key in tests".to_string()),
+            auth: None,
+            session: None,
+            sync: SyncState::default(),
+            heartbeat_due: None,
+        }
+    }
+
+    fn tombstone(name: &str, at: &str) -> Remote {
+        Remote { name: name.to_string(), data: Value::Null, updated_at: at.to_string(), deleted: true }
+    }
+
+    #[test]
+    fn a_config_deleted_on_another_pc_is_removed_here_with_a_backup_and_not_uploaded() {
+        let mut w = offline_worker("sync-tomb-remove");
+        config::save_config(&w.paths, "Main farm", &NamedConfig::default()).unwrap();
+        w.sync.entry("Main farm").base = Some("2026-12-03T10:00:00Z".into());
+        let note = w.sync_configs(&[tombstone("Main farm", "2026-12-03T11:00:00Z")]);
+        assert!(!w.paths.config_file("Main farm").exists(), "the live copy is removed");
+        assert!(config::list_configs(&w.paths).is_empty());
+        let backups: Vec<_> = std::fs::read_dir(w.paths.configs_dir().join(configsync::BACKUP_DIR)).unwrap().collect();
+        assert_eq!(backups.len(), 1, "one backup kept");
+        assert_eq!(
+            note.as_deref(),
+            Some("'Main farm' was deleted on another PC, so it was removed here too (a backup is in the configs folder).")
+        );
+        assert!(!w.sync.configs.contains_key("Main farm"), "the sync record forgets it");
+        assert!(w.sync.configs.get("Main farm").is_none_or(|e| !e.dirty), "nothing queued to upload");
+    }
+
+    #[test]
+    fn a_config_made_here_is_kept_and_queued_when_the_server_only_has_a_delete() {
+        let mut w = offline_worker("sync-tomb-new");
+        config::save_config(&w.paths, "Made here", &NamedConfig::default()).unwrap();
+        let note = w.sync_configs(&[tombstone("Made here", "2026-12-03T11:00:00Z")]);
+        assert!(w.paths.config_file("Made here").exists(), "new work is kept");
+        assert_eq!(note, None, "no message for new work");
+        assert!(w.sync.configs["Made here"].dirty, "queued to upload (no connection in this test)");
+    }
+
+    #[test]
+    fn a_config_changed_here_after_the_last_sync_is_kept_and_queued_when_deleted_elsewhere() {
+        let mut w = offline_worker("sync-tomb-edited");
+        config::save_config(&w.paths, "Main farm", &NamedConfig::default()).unwrap();
+        {
+            let e = w.sync.entry("Main farm");
+            e.base = Some("2026-12-03T10:00:00Z".into());
+            e.dirty = true;
+        }
+        let note = w.sync_configs(&[tombstone("Main farm", "2026-12-03T11:00:00Z")]);
+        assert!(w.paths.config_file("Main farm").exists(), "the edit is kept");
+        let note = note.expect("the user is told");
+        assert!(note.contains("'Main farm' was deleted on another PC"), "{note}");
+        assert!(note.contains("changed here after the last sync"), "{note}");
+        assert!(w.sync.configs["Main farm"].dirty, "uploaded again when the server is reachable");
     }
 }

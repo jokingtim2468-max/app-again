@@ -5,7 +5,7 @@ tags: [greenhouse, supabase, licensing, security]
 
 # Greenhouse licensing server
 
-Related: [[ReMouse-Harvest]]
+Related: [[Greenhouse]]
 
 ## Project
 - Supabase project **Greenhouse**, id `glynhonmifzclobexwis`, region us-west-1.

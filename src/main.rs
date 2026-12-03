@@ -1,4 +1,4 @@
-//! ReMouse Harvest: record a route once, then replay it to harvest and
+//! Greenhouse: record a route once, then replay it to harvest and
 //! deposit in a game the app cannot modify.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -42,7 +42,7 @@ use instance::Acquire;
 use player::{Aim, End, Options, Plan, Report};
 use route::PointKind;
 
-pub const APP_NAME: &str = "ReMouse Harvest";
+pub const APP_NAME: &str = "Greenhouse";
 pub const WINDOW_SIZE: [f32; 2] = [720.0, 520.0];
 pub const BOOT_SIZE: [f32; 2] = [420.0, 260.0];
 /// The loading screen stays up at least this long.
@@ -1097,6 +1097,8 @@ fn install_panic_hook() {
 
 fn main() {
     let paths = Paths::default_root();
+    // The ReMouse Harvest folder (0.6.0) is copied to the Greenhouse folder on first start.
+    let migration = Paths::legacy_root().map(|old| (config::migrate_legacy(&old, &paths.root), old));
     let (ring, log_path) = match logging::init(&paths.logs_dir()) {
         Ok(v) => v,
         Err(e) => {
@@ -1112,6 +1114,13 @@ fn main() {
         std::env::consts::OS
     );
     log::info!("Data folder: {}", paths.root.display());
+    match migration {
+        Some((Ok(config::Migration::Copied(n)), old)) => {
+            log::info!("Copied {n} files from the old ReMouse Harvest folder {}", old.display());
+        }
+        Some((Err(e), _)) => log::error!("Could not move the old ReMouse Harvest data: {e}"),
+        _ => {}
+    }
 
     let instance = match instance::acquire(&paths) {
         Ok(Acquire::First(i)) => Some(i),
@@ -1126,6 +1135,12 @@ fn main() {
     };
 
     let (settings, settings_warning) = config::load_settings(&paths);
+    if settings.start_with_os {
+        // Rewrites the startup entry under the Greenhouse name (and its path), and removes the 0.6.0 one.
+        if let Err(e) = autostart::set_enabled(true) {
+            log::warn!("Start with OS could not be updated to Greenhouse: {e}");
+        }
+    }
     let (tx, rx) = mpsc::channel();
     let hub = Arc::new(Hub::new(settings.hotkeys, tx));
     let _ = PANIC_STOP.set(hub.stop.clone());

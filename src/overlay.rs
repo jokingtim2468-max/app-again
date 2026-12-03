@@ -99,7 +99,7 @@ impl Overlay {
         let size_pt = Vec2::new(game.size.0 as f32 / ppp, game.size.1 as f32 / ppp);
         let pos_pt = egui::pos2(game.origin.0 as f32 / ppp, game.origin.1 as f32 / ppp);
         let builder = ViewportBuilder::default()
-            .with_title("ReMouse Harvest point markers")
+            .with_title("Greenhouse point markers")
             .with_position(pos_pt)
             .with_inner_size(size_pt)
             .with_decorations(false)
@@ -111,7 +111,7 @@ impl Overlay {
             .with_active(false)
             .with_resizable(false);
         let aim = aim.cloned();
-        ctx.show_viewport_immediate(ViewportId::from_hash_of("remouse-point-markers"), builder, |ctx, _class| {
+        ctx.show_viewport_immediate(ViewportId::from_hash_of("greenhouse-point-markers"), builder, |ctx, _class| {
             egui::CentralPanel::default().frame(Frame::none()).show(ctx, |ui| {
                 let p = ui.painter();
                 let (w, h) = (size_pt.x, size_pt.y);

@@ -64,7 +64,7 @@ pub fn draw_gate(app: &mut App, ctx: &egui::Context) {
             ui.vertical_centered(|ui| {
                 let (spot, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
                 logo(ctx, ui.painter(), spot.center(), 44.0);
-                ui.label(RichText::new("ReMouse Harvest").size(18.0).strong());
+                ui.label(RichText::new("Greenhouse").size(18.0).strong());
             });
             ui.add_space(10.0);
             match app.account.phase.clone() {

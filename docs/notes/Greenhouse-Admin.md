@@ -5,7 +5,7 @@ tags: [greenhouse, admin, supabase, licensing, security, desktop]
 
 # Greenhouse Admin
 
-Related: [[Licensing]] · [[ReMouse-Harvest]]
+Related: [[Licensing]] · [[Greenhouse]]
 
 Owner-only desktop app to create, delete and control licence keys, and to lift
 bans. Source: `admin/` (its own Cargo package, not a workspace member of the

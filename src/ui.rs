@@ -171,7 +171,7 @@ pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str, signing_in: b
         p.text(
             Pos2::new(cx, rect.top() + 118.0),
             egui::Align2::CENTER_CENTER,
-            "ReMouse Harvest",
+            "Greenhouse",
             egui::FontId::proportional(20.0),
             hex(TEXT),
         );
@@ -227,7 +227,7 @@ pub fn draw_main(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) 
             ui.horizontal(|ui| {
                 let (spot, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
                 logo(ctx, ui.painter(), spot.center(), 26.0);
-                ui.label(RichText::new("ReMouse Harvest").strong().size(16.0));
+                ui.label(RichText::new("Greenhouse").strong().size(16.0));
                 ui.add_space(16.0);
                 for (tab, label) in [(Tab::Run, "Run"), (Tab::Setup, "Setup"), (Tab::Settings, "Settings"), (Tab::Log, "Log")] {
                     let text = RichText::new(label).size(14.0);

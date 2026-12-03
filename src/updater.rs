@@ -37,9 +37,9 @@ pub fn release_tag(version: &str, branch: &str) -> String {
 /// (as in `std::env::consts::OS`).
 fn asset_name_for(os: &str) -> Option<&'static str> {
     match os {
-        "windows" => Some("ReMouseHarvest-Setup.exe"),
-        "macos" => Some("ReMouseHarvest.dmg"),
-        "linux" => Some("remouse-harvest-linux.tar.gz"),
+        "windows" => Some("greenhouse-setup.exe"),
+        "macos" => Some("greenhouse.dmg"),
+        "linux" => Some("greenhouse-linux.tar.gz"),
         _ => None,
     }
 }
@@ -104,7 +104,7 @@ pub fn download_and_install(
     progress: Arc<AtomicU32>,
 ) -> Result<(), String> {
     let asset = asset_name()?;
-    let dir = std::env::temp_dir().join(format!("remouse-update-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("greenhouse-update-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create temp dir: {e}"))?;
     let file_path = dir.join(asset);
 
@@ -242,9 +242,9 @@ mod tests {
 
     #[test]
     fn asset_name_per_os() {
-        assert_eq!(asset_name_for("windows"), Some("ReMouseHarvest-Setup.exe"));
-        assert_eq!(asset_name_for("macos"), Some("ReMouseHarvest.dmg"));
-        assert_eq!(asset_name_for("linux"), Some("remouse-harvest-linux.tar.gz"));
+        assert_eq!(asset_name_for("windows"), Some("greenhouse-setup.exe"));
+        assert_eq!(asset_name_for("macos"), Some("greenhouse.dmg"));
+        assert_eq!(asset_name_for("linux"), Some("greenhouse-linux.tar.gz"));
         assert_eq!(asset_name_for("freebsd"), None);
     }
 

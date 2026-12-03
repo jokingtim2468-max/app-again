@@ -1,4 +1,4 @@
-//! Single instance: an exclusive lock on <data>/app.lock. A second copy
+//! Single instance: an exclusive lock on <data>/greenhouse.lock. A second copy
 //! writes <data>/focus.req and exits; the running copy polls for that file
 //! and brings its window forward.
 use std::fs::{self, File, OpenOptions};

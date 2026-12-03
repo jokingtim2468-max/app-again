@@ -1,14 +1,14 @@
 ---
-title: ReMouse Harvest
-tags: [remouse, rust, egui, packaging, updater, ci]
+title: Greenhouse
+tags: [greenhouse, rust, egui, packaging, updater, ci]
 status: beta
 ---
 
-# ReMouse Harvest
+# Greenhouse
 
 Desktop app written in Rust with egui (eframe, glow backend). It records one
-continuous route and replays it. Crate `remouse-harvest`, binary
-`remouse-harvest`. Design: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB
+continuous route and replays it. Crate `greenhouse`, binary
+`greenhouse`. Design: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB
 
 ## Architecture overview
 
@@ -37,8 +37,10 @@ continuous route and replays it. Crate `remouse-harvest`, binary
   - other branches → `v<version>-<branch with / replaced by ->`
   - Example: `vibe-coded/awesome-pasteur-jkw6z3` at 0.1.0 → `v0.1.0-vibe-coded-awesome-pasteur-jkw6z3`
 - Asset URL: `https://github.com/jokingtim2468-max/app-again/releases/download/<tag>/<asset>`
-  - Windows `ReMouseHarvest-Setup.exe`, macOS `ReMouseHarvest.dmg`,
-    Linux `remouse-harvest-linux.tar.gz`
+  - Windows `greenhouse-setup.exe`, macOS `greenhouse.dmg`,
+    Linux `greenhouse-linux.tar.gz` (0.7.0 and later; 0.6.0 and earlier asked for
+    `ReMouseHarvest-Setup.exe`, `ReMouseHarvest.dmg`, `remouse-harvest-linux.tar.gz`,
+    which the 0.7.0 release still carries, see "Rename to Greenhouse (0.7.0)")
 - `download_and_install()` streams the asset to a temp dir and reports
   progress 0..=1000. Windows runs the Inno installer silently, macOS opens the
   DMG, Linux extracts the tarball and runs `install.sh`. The caller then exits.
@@ -46,21 +48,28 @@ continuous route and replays it. Crate `remouse-harvest`, binary
 
 ## Installers
 
-- **Windows** (`installer/remouse-harvest.iss`, Inno Setup 6): per-user
-  install to `{localappdata}\Programs\ReMouseHarvest`, no admin rights.
+- **Windows** (`installer/greenhouse.iss`, Inno Setup 6): per-user
+  install to `{localappdata}\Programs\Greenhouse`, no admin rights.
   `CloseApplications=yes` closes a running copy. Start Menu entry, desktop
   icon always created. Interactive installs offer to launch; silent installs
-  (auto-update) relaunch the app.
-- **macOS** (`installer/make_dmg.sh`): builds `ReMouseHarvest.app` with
-  `CFBundleExecutable=remouse-harvest`, icon from `assets/icon.png` via
+  (auto-update) relaunch the app. The AppId is the 0.6.0 one, so the install
+  upgrades in place. `UsePreviousAppDir=no` stops it going back to the old
+  `ReMouseHarvest` folder. `[Code]` stops a running `remouse-harvest.exe`
+  (taskkill), and `[InstallDelete]` removes the old Start Menu folder, desktop
+  shortcut and `ReMouseHarvest` install folder.
+- **macOS** (`installer/make_dmg.sh`): builds `Greenhouse.app` with
+  `CFBundleExecutable=greenhouse`, icon from `assets/icon.png` via
   `sips`/`iconutil`, ad-hoc `codesign`, and a DMG with an `/Applications`
   symlink. Universal binary via `lipo` in CI. Not notarized. Needs
   Accessibility permission.
 - **Linux** (`installer/install.sh`, `installer/uninstall.sh`): tarball holds
   the binary, `icon.png`, `install.sh`, `uninstall.sh`. Installs to
-  `~/.local/share/remouse-harvest`, writes a `.desktop` file to
+  `~/.local/share/greenhouse`, writes a `.desktop` file to
   `~/.local/share/applications` and to the Desktop folder, then starts the app
-  with `nohup`. Idempotent. `REMOUSE_NO_LAUNCH=1` skips the launch.
+  with `nohup`. Idempotent. `GREENHOUSE_NO_LAUNCH=1` skips the launch. It also
+  removes the 0.6.0 install (`~/.local/share/remouse-harvest`, its `.desktop`
+  files, and a running copy from that folder). Settings in `~/.config` are left
+  alone: the app moves them on first start.
 
 ## CI (`.github/workflows/build.yml`)
 
@@ -73,6 +82,38 @@ continuous route and replays it. Crate `remouse-harvest`, binary
   `overwrite_files: true`. Non-main branches are pre-releases and not
   "latest".
 - Repo settings required: Actions enabled, workflow permissions read and write.
+- Asset names from 0.7.0: `greenhouse-setup.exe`, `greenhouse.dmg`,
+  `greenhouse-linux.tar.gz`. The 0.6.0 updater still asks for the ReMouse Harvest
+  names, so the release job copies the same three files to `ReMouseHarvest-Setup.exe`,
+  `ReMouseHarvest.dmg`, `remouse-harvest-linux.tar.gz` and publishes both sets.
+  **Remove that copy step, and the old names from `files:`, from 0.8.0 on.**
+  The admin jobs are not affected.
+
+## Rename to Greenhouse (0.7.0)
+
+- Crate and binary `greenhouse`. The Windows exe is `greenhouse.exe` in the build
+  folder; the Inno script installs it as `Greenhouse.exe`.
+- Data folders: Windows `%LOCALAPPDATA%\Greenhouse`, macOS
+  `~/Library/Application Support/Greenhouse`, Linux `~/.config/greenhouse`.
+  `config::migrate_legacy` runs before logging starts. If the new folder does not
+  exist and the old one does, it copies every file and folder except top-level
+  `app.lock`, `greenhouse.lock` and `focus.req`, then writes `MOVED-TO-GREENHOUSE.txt`
+  into the old folder. The old folder is kept. A copy that fails is removed, so the
+  next start tries again. Tested with temp folders (`config` tests).
+- Lock file `greenhouse.lock`; log file `greenhouse.log`.
+- Start with OS: the entry is named Greenhouse (`Greenhouse` Run value,
+  `greenhouse.desktop`, `com.greenhouse.app.plist`). Whenever the entry is set or
+  cleared, the 0.6.0 entry is removed too (`ReMouseHarvest` Run value,
+  `remouse-harvest.desktop`, `com.remouseharvest.app.plist`). At startup, if Start
+  with OS is on, the entry is written again, so its path is current.
+- macOS bundle identifier stays `com.remouse.harvest`. Accessibility permission is
+  keyed to it, so changing it would make every user grant it again. The bundle
+  name, executable and DMG are Greenhouse.
+- Windows AppId is unchanged, so the installer upgrades in place. Other Windows
+  names change: the install folder, the Start Menu folder, the desktop shortcut,
+  the publisher and the exe.
+- Unchanged on purpose: the GitHub repo, the Supabase project and the server
+  function names, and the release tag rule.
 
 ## Design tokens
 
@@ -100,6 +141,34 @@ App icon: emerald hexagon and a leaf mark on the bg colour, rounded square.
   never overwrites its own running binary.
 
 ## Verified / Not verified
+
+Verified for 0.7.0 (2026-12-03, by the agent that wrote this):
+
+- `cargo test`: 224 pass, 0 fail (baseline 210). New: deletion rules and backup
+  move (`configsync`), tombstone parsing (`account`), the three tombstone cases
+  run through `sync_configs` with no session (no network), and the legacy folder
+  migration with temp folders (`config`).
+- `cargo build --release` on Linux, with a dummy `GH_APP_KEY` of 64 zeros:
+  OK, no warnings. `cargo check --target x86_64-pc-windows-gnu`: clean.
+- The release binary under Xvfb with a scratch HOME holding a 0.6.0 folder: the
+  folder was copied (settings, a config, the log), `MOVED-TO-GREENHOUSE.txt`
+  was written in the old folder, and the app reached Ready. Sign-in screen:
+  `docs/design/v0.7.0-signin.png`.
+- `installer/install.sh` in a scratch HOME with a fake 0.6.0 install (and a
+  running copy of it): the old folder, both old `.desktop` files and the running
+  copy are gone, the new files are in place, the config in `~/.config` is kept,
+  and a second run is clean. `uninstall.sh` removes the new install.
+- `.github/workflows/build.yml` parses as YAML, and the admin jobs are unchanged.
+
+Not verified for 0.7.0:
+
+- The Windows installer: Inno Setup is not on this machine, so the `.iss` script
+  is untested. The `[Code]` taskkill, `[InstallDelete]` paths and
+  `UsePreviousAppDir=no` are the parts to check first on a Windows machine.
+- A real release, the 0.6.0 updater downloading the old asset names, and the
+  Windows Run entry (`reg.exe`). The macOS build, DMG and Accessibility grant.
+- Online configs against the live server: a real delete from another PC, and
+  whether `config_put` with a tombstone's `updated_at` as `base` is accepted.
 
 Verified (by the agent that wrote this):
 
@@ -475,9 +544,24 @@ downloads the detection kit from the server.
   changes not yet sent, and deletes not yet sent. Conflicts keep the server copy
   and save this PC's copy as "<name> (this PC)".
 
-Known behaviour: a config deleted on another PC comes back from this PC at the
-next sign-in, because local configs that the server does not have are uploaded
-once. This follows the spec and may need a change.
+Deletes from other PCs (0.7.0): `configs_get` and the login reply can list a
+tombstone, `{name, deleted: true, updated_at}`, with no `data`. `configsync::decide_tombstone`
+then decides per config:
+- synced before, not changed here, delete newer than the last sync: `Remove`. The
+  file moves to `configs/.deleted/<name>-<stamp>.json` and is not uploaded. The
+  user sees "'<name>' was deleted on another PC, so it was removed here too (a
+  backup is in the configs folder)."
+- never synced from this PC (no record, or saved offline): `KeepNew`. Kept and
+  uploaded. This is new work here.
+- changed here after the last sync (`dirty`): `KeepEdited`. Kept and uploaded
+  again, which re-creates the config online, and the user is told so.
+- synced, unchanged, and the delete is not newer than the sync: `KeepUnchanged`. Kept and uploaded.
+The server lists a tombstone for 90 days after the delete (Licensing.md), so a PC
+offline for longer would not see it and would upload its copy as new.
+Uploads after a tombstone send `base` = the tombstone's `updated_at`, which is
+what the app loaded. Not yet checked against the live server: that `config_put`
+with that base accepts a tombstoned name (and the conflict path does the same
+when a server delete races a local edit).
 
 Verified (2026-12-03, by the agent that wrote this):
 
