@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2016" height="1178" viewBox="0 0 2016 1178">
+<rect width="2016" height="1178" fill="#0F151D"/>
+<polygon points="702.80,685.40 1727.60,685.40 1736.00,677.00 1736.00,551.00 1727.60,542.60 702.80,542.60 694.40,551.00 694.40,677.00" fill="#0F151D" stroke="#7FD4FF" stroke-width="2.00" stroke-linejoin="round"/>
+<polygon points="560.00,703.60 985.60,703.60 996.80,692.40 996.80,535.60 985.60,524.40 560.00,524.40 548.80,535.60 548.80,692.40" fill="#0F151D" stroke="#7FD4FF" stroke-width="2.00" stroke-linejoin="round"/>
+<polygon points="537.62,692.40 783.48,692.40 783.48,535.60 537.62,535.60" fill="none" stroke="#3E6A85" stroke-width="1.60" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<polygon points="1243.20,695.20 1691.20,695.20 1702.40,684.00 1702.40,544.00 1691.20,532.80 1243.20,532.80 1232.00,544.00 1232.00,684.00" fill="#0F151D" stroke="#7FD4FF" stroke-width="2.00" stroke-linejoin="round"/>
+<line x1="1450.40" y1="695.20" x2="1450.40" y2="532.80" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="1472.80" y1="695.20" x2="1472.80" y2="532.80" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="1523.20" y1="695.20" x2="1523.20" y2="532.80" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="1545.60" y1="695.20" x2="1545.60" y2="532.80" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="1596.00" y1="695.20" x2="1596.00" y2="532.80" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="1618.40" y1="695.20" x2="1618.40" y2="532.80" stroke="#7FD4FF" stroke-width="1.30"/>
+<polygon points="1092.00,636.40 1405.60,636.40 1411.20,630.80 1411.20,597.20 1405.60,591.60 1092.00,591.60 1086.40,597.20 1086.40,630.80" fill="#0F151D" stroke="#7FD4FF" stroke-width="2.00" stroke-linejoin="round"/>
+<polygon points="280.00,810.00 952.00,810.00 952.00,418.00 280.00,418.00" fill="#0F151D" stroke="#7FD4FF" stroke-width="2.00" stroke-linejoin="round"/>
+<line x1="952.00" y1="810.00" x2="952.00" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="926.42" y1="810.00" x2="926.42" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="853.59" y1="810.00" x2="853.59" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="744.58" y1="810.00" x2="744.58" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="616.00" y1="810.00" x2="616.00" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="487.42" y1="810.00" x2="487.42" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="378.41" y1="810.00" x2="378.41" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="305.58" y1="810.00" x2="305.58" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<line x1="280.00" y1="810.00" x2="280.00" y2="418.00" stroke="#7FD4FF" stroke-width="1.30"/>
+<polygon points="560.00,843.60 672.00,843.60 672.00,810.00 560.00,810.00" fill="#0F151D" stroke="#7FD4FF" stroke-width="2.00" stroke-linejoin="round"/>
+<line x1="280.00" y1="810.00" x2="134.40" y2="810.00" stroke="#FFB347" stroke-width="1.10"/>
+<line x1="280.00" y1="418.00" x2="134.40" y2="418.00" stroke="#FFB347" stroke-width="1.10"/>
+<line x1="134.40" y1="810.00" x2="134.40" y2="418.00" stroke="#FFB347" stroke-width="1.50"/>
+<line x1="126.00" y1="818.40" x2="142.80" y2="801.60" stroke="#FFB347" stroke-width="2.00"/>
+<line x1="126.00" y1="426.40" x2="142.80" y2="409.60" stroke="#FFB347" stroke-width="2.00"/>
+<text x="142.4" y="614.0" font-family="DejaVu Sans Mono" font-size="22" fill="#FFB347" text-anchor="start">DRUM T 70</text>
+<line x1="280.00" y1="810.00" x2="280.00" y2="961.20" stroke="#FFB347" stroke-width="1.10"/>
+<line x1="952.00" y1="810.00" x2="952.00" y2="961.20" stroke="#FFB347" stroke-width="1.10"/>
+<line x1="280.00" y1="961.20" x2="952.00" y2="961.20" stroke="#FFB347" stroke-width="1.50"/>
+<line x1="271.60" y1="969.60" x2="288.40" y2="952.80" stroke="#FFB347" stroke-width="2.00"/>
+<line x1="943.60" y1="969.60" x2="960.40" y2="952.80" stroke="#FFB347" stroke-width="2.00"/>
+<text x="616.0" y="951.2" font-family="DejaVu Sans Mono" font-size="22" fill="#FFB347" text-anchor="middle">DRUM D 120</text>
+<text x="20.0" y="50.0" font-family="DejaVu Sans Mono" font-size="26" fill="#E8EEF4" text-anchor="start">BOTTOM</text>
+<polygon points="1696.00,70.00 1836.00,70.00 1836.00,78.00 1696.00,78.00" fill="#FFB347" stroke="#FFB347" stroke-width="1.00" stroke-linejoin="round"/>
+<polygon points="1836.00,70.00 1976.00,70.00 1976.00,78.00 1836.00,78.00" fill="#0F151D" stroke="#FFB347" stroke-width="1.50" stroke-linejoin="round"/>
+<text x="1696.0" y="58.0" font-family="DejaVu Sans Mono" font-size="20" fill="#FFB347" text-anchor="middle">0</text>
+<text x="1976.0" y="58.0" font-family="DejaVu Sans Mono" font-size="20" fill="#FFB347" text-anchor="middle">50 mm</text>
+<text x="20.0" y="1156.0" font-family="DejaVu Sans Mono" font-size="20" fill="#E8EEF4" text-anchor="start">Glock-style pistol + 50-rd drum — stylized faceted prop — reference blueprint v1</text>
+</svg>
