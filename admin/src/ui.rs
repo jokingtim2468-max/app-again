@@ -257,3 +257,15 @@ pub fn draw_boot(ctx: &Context, stage: usize, stages: &[&str], frac: f32, versio
         p.text(Pos2::new(rect.right() - 12.0, rect.bottom() - 10.0), Align2::RIGHT_BOTTOM, format!("v{version}"), FontId::proportional(12.0), hex(MUTED));
     });
 }
+
+/// Colours for the custom title bar (see titlebar.rs).
+pub fn title_style() -> crate::titlebar::Style {
+    crate::titlebar::Style {
+        bg: hex(PANEL),
+        edge: hex(EDGE),
+        text: hex(TEXT),
+        muted: hex(MUTED),
+        hover: hex(BUTTON_HOVER),
+        close_hover: hex(0xC42B1C),
+    }
+}

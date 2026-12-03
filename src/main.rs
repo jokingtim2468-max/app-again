@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod account;
+mod titlebar;
 mod appkey;
 mod autostart;
 mod configsync;
@@ -341,7 +342,7 @@ impl App {
     }
 
     fn finish_boot(&mut self, ctx: &egui::Context) {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(WINDOW_SIZE.into()));
         match self.settings.last_window {
             Some(p) => ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(p.x, p.y))),
@@ -1063,6 +1064,11 @@ impl eframe::App for App {
             }
             ctx.request_repaint();
         }
+
+        // Our own title bar replaces the Windows one.
+        let bar = ui::title_style();
+        titlebar::show(ctx, "Greenhouse", &bar, |u, r| ui::logo(ctx, u.painter(), r.center(), r.width()));
+        titlebar::resize_grip(ctx, &bar);
 
         // Until an account is signed in with a licence and a kit, only the sign-in gate is shown.
         if !self.account.is_ready() {

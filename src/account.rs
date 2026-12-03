@@ -115,9 +115,17 @@ pub struct Account {
     pub kit: Option<Arc<Kit>>,
 }
 
+/// Sign-in and licence checks. Off for now at the owner's request: the app
+/// opens straight to the main screen with the detection kit built into the exe.
+/// Set to true to turn the account, key and server checks back on.
+pub const LOGIN_REQUIRED: bool = false;
+
 impl Account {
     /// True while the main app may be shown.
     pub fn is_ready(&self) -> bool {
+        if !LOGIN_REQUIRED {
+            return self.kit.is_some();
+        }
         self.phase == Phase::Ready && self.kit.is_some()
     }
 
@@ -269,8 +277,11 @@ pub fn spawn(paths: Paths, wake: Arc<dyn Fn() + Send + Sync>) -> Account {
         message: None,
         approval_reply: None,
         licence: None,
-        kit: None,
+        kit: if LOGIN_REQUIRED { None } else { Some(Arc::new(Kit::bundled())) },
     };
+    if !LOGIN_REQUIRED {
+        log::info!("Sign-in is turned off in this build; using the built-in detection kit");
+    }
     if let Err(e) = spawned {
         log::error!("Account service not started: {e}");
         account.message = Some("The account service could not start. Restart the app.".to_string());

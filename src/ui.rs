@@ -1152,3 +1152,15 @@ fn draw_log(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             }
         });
 }
+
+/// Colours for the custom title bar (see titlebar.rs).
+pub(crate) fn title_style() -> crate::titlebar::Style {
+    crate::titlebar::Style {
+        bg: hex(PANEL),
+        edge: hex(EDGE),
+        text: hex(TEXT),
+        muted: hex(MUTED),
+        hover: hex(BUTTON_HOVER),
+        close_hover: hex(0xC42B1C),
+    }
+}

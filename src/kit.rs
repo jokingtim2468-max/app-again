@@ -250,17 +250,12 @@ pub fn decode_png(bytes: &[u8]) -> Result<RgbImage, String> {
     Ok(img.to_rgb8())
 }
 
-#[cfg(test)]
 pub const BUNDLED_TITLE_PNG: &[u8] = include_bytes!("../assets/bag_title.png");
-#[cfg(test)]
 pub const BUNDLED_PURPLE_PNG: &[u8] = include_bytes!("../assets/plant_bag_purple.png");
-#[cfg(test)]
 pub const BUNDLED_GOLD_PNG: &[u8] = include_bytes!("../assets/plant_bag_gold.png");
-#[cfg(test)]
 pub const BUNDLED_GREEN_PNG: &[u8] = include_bytes!("../assets/plant_bag_green.png");
 
 /// The grid settings the bundled pictures were measured with.
-#[cfg(test)]
 pub const BUNDLED_GRID: GridSettings = GridSettings {
     title_threshold: 0.85,
     scale_min: 0.6,
@@ -272,9 +267,8 @@ pub const BUNDLED_GRID: GridSettings = GridSettings {
     title_to_cell0: (42.0, 77.0),
 };
 
-#[cfg(test)]
 impl Kit {
-    /// The kit built from the pictures in assets/. Tests only.
+    /// The kit built from the pictures in assets/ (used while sign-in is off).
     pub fn bundled() -> Kit {
         Kit {
             version: 0,

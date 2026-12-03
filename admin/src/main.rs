@@ -1,6 +1,7 @@
 //! Greenhouse Admin: a desktop app for the owner of the Greenhouse macro to
 //! create, delete and control licence keys. Talks only to the Greenhouse
 //! backend (Supabase). Tokens stay in memory; see session.rs and worker.rs.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod api;
 mod app;
 mod instance;
@@ -12,6 +13,7 @@ mod screens;
 mod session;
 mod settings;
 mod sign;
+mod titlebar;
 mod ui;
 mod updater;
 mod worker;

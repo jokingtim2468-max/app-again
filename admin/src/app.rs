@@ -232,7 +232,7 @@ impl App {
             Screen::Enroll => (480.0, 700.0, None),
             Screen::Main => (1080.0, 720.0, Some((900.0, 600.0))),
         };
-        ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(screen != Screen::Boot));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(screen != Screen::Boot));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
         if let Some((mw, mh)) = min {
@@ -466,7 +466,13 @@ impl App {
                 Err(e) => log::warn!("{e}"),
             }
         }
-        self.goto(ctx, Screen::SignIn);
+        if crate::api::OWNER_MODE {
+            log::info!("Owner mode: opening the dashboard without sign-in");
+            self.account = "Owner".into();
+            self.goto(ctx, Screen::Main);
+        } else {
+            self.goto(ctx, Screen::SignIn);
+        }
     }
 
     fn boot_step(&mut self, ctx: &Context) {
@@ -520,7 +526,7 @@ impl App {
                         }
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui::button(ui, "Sign out", Kind::Ghost, true).clicked() {
+                        if !crate::api::OWNER_MODE && ui::button(ui, "Sign out", Kind::Ghost, true).clicked() {
                             sign_out = true;
                         }
                         if !self.account.is_empty() {
@@ -678,7 +684,7 @@ impl eframe::App for App {
         if ctx.input(|i| !i.events.is_empty()) {
             self.last_input = Instant::now();
         }
-        if self.signed_in() && idle_lock_due(self.last_input, Instant::now(), IDLE_LOCK) {
+        if !crate::api::OWNER_MODE && self.signed_in() && idle_lock_due(self.last_input, Instant::now(), IDLE_LOCK) {
             self.lock(ctx, Some(SIGNED_OUT_NOTE));
         }
         if self.screen == Screen::Main && self.tab == Tab::Keys && !self.keys_busy {
@@ -687,6 +693,10 @@ impl eframe::App for App {
                 self.request_keys();
             }
         }
+
+        let bar = ui::title_style();
+        crate::titlebar::show(ctx, "Greenhouse Admin", &bar, |u, r| ui::logo(ctx, u.painter(), r.center(), r.width()));
+        crate::titlebar::resize_grip(ctx, &bar);
 
         self.draw_status_and_log(ctx);
         if self.screen == Screen::Main {

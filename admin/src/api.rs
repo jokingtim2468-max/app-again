@@ -213,6 +213,12 @@ pub fn logout(access: &str) -> Result<(), ApiError> {
     finish(agent_post(&auth_url("logout"), Some(access)).send_json(json!({}))).map(|_| ())
 }
 
+/// Owner mode: this admin build is only on the owner's PC, so it skips the
+/// email, password and authenticator steps. Requests are still signed with the
+/// admin build key, and the server can switch owner mode off (vault setting
+/// `admin_owner_mode`). Set to false to bring the sign-in back.
+pub const OWNER_MODE: bool = true;
+
 /// One call to the admin edge function. Returns the whole answer on ok:true.
 pub fn admin_call(access: &str, action: &str, args: Value) -> Result<Value, ApiError> {
     let url = format!("{BASE_URL}/functions/v1/admin");
@@ -223,7 +229,12 @@ pub fn admin_call(access: &str, action: &str, args: Value) -> Result<Value, ApiE
         sign::ApiSignError::NoKey => ApiError::new(Some(NO_KEY_CODE), sign::MISSING_KEY_MESSAGE),
         sign::ApiSignError::Other(m) => ApiError::new(None, m),
     })?;
-    let req = agent_post(&url, Some(access))
+    let token = if access.is_empty() { None } else { Some(access) };
+    let mut req = agent_post(&url, token);
+    if OWNER_MODE && access.is_empty() {
+        req = req.set("x-gh-mode", "owner");
+    }
+    let req = req
         .set("x-gh-ts", &signed.ts)
         .set("x-gh-nonce", &signed.nonce)
         .set("x-gh-sig", &signed.sig);

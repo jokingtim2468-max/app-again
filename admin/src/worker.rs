@@ -105,6 +105,9 @@ fn refresh_or_end(st: &mut State, tx: &Sender<Event>, ctx: &eframe::egui::Contex
 
 /// Access token for a call that needs one; refreshes it first if it is due.
 fn access_for(st: &mut State, tx: &Sender<Event>, ctx: &eframe::egui::Context) -> Option<String> {
+    if api::OWNER_MODE {
+        return Some(String::new());
+    }
     if st.tokens.as_ref().map(|t| t.refresh_due(Utc::now())).unwrap_or(false) && !refresh_or_end(st, tx, ctx) {
         return None;
     }
