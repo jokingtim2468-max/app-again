@@ -236,6 +236,9 @@ pub struct Settings {
     /// Stop after this many cycles, finishing the current one at Home. 0 means
     /// no limit. (Added in 0.5.0.)
     pub stop_after_cycles: u64,
+    /// The email of the last account that signed in on this PC. The only
+    /// account detail kept: never the password, never a token. (Added in 0.6.0.)
+    pub account_email: Option<String>,
 }
 
 impl Default for Settings {
@@ -256,6 +259,7 @@ impl Default for Settings {
             anti_afk_every_secs: None,
             stop_after_hours: 0,
             stop_after_cycles: 0,
+            account_email: None,
         }
     }
 }
@@ -356,6 +360,15 @@ pub fn load_config(paths: &Paths, name: &str) -> Result<NamedConfig, String> {
 pub fn save_config(paths: &Paths, name: &str, config: &NamedConfig) -> Result<(), String> {
     let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     write_atomic(&paths.config_file(name), text.as_bytes())
+}
+
+/// Deletes a saved config's file. A file that is already gone is not an error.
+pub fn delete_config(paths: &Paths, name: &str) -> Result<(), String> {
+    match fs::remove_file(paths.config_file(name)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("couldn't delete config \"{name}\" ({e})")),
+    }
 }
 
 /// Names of saved configs, sorted case-insensitively.

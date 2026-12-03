@@ -2,21 +2,29 @@
 //! deposit in a game the app cannot modify.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod account;
+mod appkey;
 mod autostart;
+mod configsync;
 mod beta;
 mod capture;
 mod config;
 mod debug;
 mod input;
+mod hwid;
 mod instance;
+mod kit;
+mod licence;
 mod keys;
 mod logging;
 mod nav;
 mod overlay;
+mod server;
 mod player;
 mod recorder;
 mod route;
 mod ui;
+mod ui_account;
 mod updater;
 mod vision;
 
@@ -154,6 +162,12 @@ pub struct App {
     pub test: beta::TestState,
     /// True while the safe detection window is open.
     pub detection_open: bool,
+    /// The account: sign-in, the licence and the detection kit (see account.rs).
+    pub account: account::Account,
+    /// What the sign-in screens have typed.
+    pub gate: ui_account::Form,
+    /// The config whose Delete was clicked, waiting for "Yes, delete".
+    pub confirm_delete: Option<String>,
 }
 
 impl App {
@@ -175,6 +189,9 @@ impl App {
         hub.set_hotkeys(settings.hotkeys);
         let game = Arc::new(Mutex::new(GameStatus::Checking));
         spawn_game_poll(hub.clone(), game.clone());
+        let wake_hub = hub.clone();
+        let account = account::spawn(paths.clone(), Arc::new(move || wake_hub.repaint()));
+        let gate = ui_account::Form::new(settings.account_email.clone());
         let now = Instant::now();
         Self {
             paths,
@@ -212,6 +229,9 @@ impl App {
             ran_once: false,
             test: beta::TestState::default(),
             detection_open: false,
+            account,
+            gate,
+            confirm_delete: None,
             settings_warning,
             _instance: instance,
             overlay: overlay::Overlay::new(),
@@ -466,6 +486,11 @@ impl App {
             self.notice = "A run is already going.".to_string();
             return;
         }
+        let Some(kit) = self.account.kit.clone() else {
+            self.notice = "Sign in to use the macro.".to_string();
+            log::warn!("Start ({source}) ignored: not signed in");
+            return;
+        };
         if self.hub.lock().recorder.is_recording() {
             self.notice = "Finish or cancel the recording before starting a run.".to_string();
             return;
@@ -505,6 +530,7 @@ impl App {
                 stop_after_cycles: s.stop_after_cycles,
                 stop_after_hours: s.stop_after_hours,
                 walk_only: walking,
+                kit,
             },
         };
         log::info!("Run started ({source}): config '{}', {} segments", loaded.name, plan.route.segments.len());
@@ -614,6 +640,7 @@ impl App {
         match config::save_config(&self.paths, &name, &config) {
             Ok(()) => {
                 log::info!("Config '{name}' saved");
+                self.account.config_saved(&name);
                 self.config_message = Some(format!("Saved \"{name}\"."));
                 self.notice = format!("Saved \"{name}\".");
                 self.set_loaded(name, config);
@@ -625,6 +652,51 @@ impl App {
                 log::error!("Config not saved: {e}");
                 self.config_message = Some(format!("Not saved: {e}"));
             }
+        }
+    }
+
+    /// Deletes a config here, and online when the account can reach the server.
+    pub fn delete_config(&mut self, name: &str) {
+        self.confirm_delete = None;
+        if let Err(e) = config::delete_config(&self.paths, name) {
+            log::error!("{e}");
+            self.notice = e;
+            return;
+        }
+        log::info!("Config '{name}' deleted");
+        if self.loaded.as_ref().is_some_and(|l| l.name == name) {
+            self.loaded = None;
+        }
+        if self.settings.pinned_config.as_deref() == Some(name) {
+            self.settings.pinned_config = None;
+        }
+        self.account.config_deleted(name);
+        self.refresh_configs();
+        self.notice = format!("Deleted \"{name}\".");
+    }
+
+    /// Acts on what the account worker reported.
+    fn handle_effect(&mut self, effect: account::Effect) {
+        match effect {
+            account::Effect::SignedInAs(email) => self.settings.account_email = Some(email),
+            account::Effect::StopRun(message) => {
+                if self.hub.playing.load(Ordering::SeqCst) {
+                    log::warn!("Stopping the run: the session ended");
+                    self.stop_run("licence");
+                }
+                if !message.is_empty() {
+                    self.notice = message;
+                }
+            }
+            account::Effect::ConfigsChanged => {
+                self.refresh_configs();
+                if self.loaded.is_none() {
+                    if let Some(name) = self.settings.pinned_config.clone() {
+                        self.load_named(&name);
+                    }
+                }
+            }
+            account::Effect::Note(text) => self.notice = text,
         }
     }
 
@@ -705,9 +777,20 @@ impl App {
             }
             A::TestDetection => {
                 log::info!("User ran the safe detection test");
+                let Some(kit) = self.account.kit.clone() else {
+                    self.notice = "Sign in to use the macro.".to_string();
+                    return;
+                };
                 self.detection_open = true;
-                self.test.start_detection();
+                self.test.start_detection(kit);
             }
+            A::AccountSignOut => {
+                log::info!("User signed out");
+                self.account.sign_out();
+            }
+            A::AskDelete(name) => self.confirm_delete = Some(name),
+            A::CancelDelete => self.confirm_delete = None,
+            A::DeleteConfig(name) => self.delete_config(&name),
             A::TestPointCheck => self.test_point_check(),
             A::WalkToPoint => {
                 let Some((label, to)) = self.picked_point() else {
@@ -900,6 +983,9 @@ impl eframe::App for App {
         while let Ok(msg) = self.rx.try_recv() {
             self.handle_msg(msg);
         }
+        for effect in self.account.poll() {
+            self.handle_effect(effect);
+        }
         self.poll_update();
         if self.test.poll() {
             ctx.request_repaint();
@@ -916,11 +1002,25 @@ impl eframe::App for App {
             }
             self.boot_step(ctx);
             if !self.boot.ready {
-                ui::draw_boot(ctx, self.boot.stage, self.version);
+                ui::draw_boot(ctx, self.boot.stage, self.version, self.settings.account_email.is_some());
                 ctx.request_repaint_after(Duration::from_millis(30));
                 return;
             }
             ctx.request_repaint();
+        }
+
+        // Until an account is signed in with a licence and a kit, only the sign-in gate is shown.
+        if !self.account.is_ready() {
+            self.sync_settings();
+            ui_account::draw_gate(self, ctx);
+            if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {
+                self.window_pos = Some([rect.min.x, rect.min.y]);
+            }
+            let busy = self.account.busy.is_some();
+            if busy {
+                ctx.request_repaint_after(Duration::from_millis(100));
+            }
+            return;
         }
 
         self.sync_settings();
@@ -958,6 +1058,7 @@ impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.hub.stop.store(true, Ordering::SeqCst);
         player::release_all_held_now();
+        account::logout_now();
         if let Some(p) = self.window_pos {
             self.settings.last_window = Some(config::WindowPos { x: p[0], y: p[1] });
         }
@@ -988,6 +1089,7 @@ fn install_panic_hook() {
             flag.store(true, Ordering::SeqCst);
         }
         player::release_all_held_now();
+        account::logout_now();
         eprintln!("{APP_NAME} crashed: {info}");
         std::process::exit(1);
     }));

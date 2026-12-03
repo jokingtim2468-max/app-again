@@ -133,6 +133,8 @@ pub struct Options {
     pub stop_after_hours: u64,
     /// Replay only the walk to a point: no harvest, deposit or regrow.
     pub walk_only: bool,
+    /// The detection kit (bag title and plant pictures), from the server login.
+    pub kit: std::sync::Arc<crate::kit::Kit>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1024,7 +1026,7 @@ impl<O: Output> Runner<'_, O> {
                     ..new_capture("safety", SAFETY_MESSAGE)
                 }));
             }
-            let cells = match vision::find_plant_bags(&img) {
+            let cells = match vision::find_plant_bags(&self.opts.kit, &img) {
                 Ok(cells) => cells,
                 Err(msg) => {
                     self.note_capture(Capture {
@@ -1439,6 +1441,7 @@ mod tests {
             stop_after_cycles: 0,
             stop_after_hours: 0,
             walk_only: false,
+            kit: Arc::new(crate::kit::Kit::bundled()),
         }
     }
 

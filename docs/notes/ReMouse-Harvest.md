@@ -445,6 +445,67 @@ Settings.").
   `x86_64-pc-windows-gnu`).
 - The Test tools' drawn window, with real pixels from the game.
 
+## Account, licence, kit and online configs (v0.6.0)
+
+Server contract: [[Licensing]]. The app signs in, checks the licence, and
+downloads the detection kit from the server.
+
+- **Sign-in gate** (`src/account.rs`, `src/ui_account.rs`): sign in, create
+  account, forgot password, redeem key, and the blocked/banned states. Only the
+  email is saved (`settings.json`); tokens and the session secret stay in memory.
+- **Requests** (`src/server.rs`): every POST to `/functions/v1/access` and
+  `/functions/v1/send-approval` carries `x-gh-ts`, `x-gh-nonce` and `x-gh-sig`
+  (HMAC-SHA256 over `ts\nnonce\naction\nsha256(body)`). Login, redeem and
+  send-approval use the app key; session actions use the session secret from
+  the login reply. Redeem goes through `access` with action `redeem`.
+- **App key**: read at build time from `GH_APP_KEY` (64 hex). `build.rs` masks
+  it (XOR with a random mask) into `OUT_DIR`, so the plain key is not in the
+  binary as a string. Without it, sign-in shows "This build has no server key,
+  so it can't connect. Install the official build." The key is never logged.
+- **Licence ticket** (`src/licence.rs`): Ed25519 signature check (`verify_strict`),
+  expiry, nonce, device (hashed HWID) and session checks. Heartbeat every 15 min.
+- **HWID** (`src/hwid.rs`): SHA-256 of a salted machine id (Windows
+  `MachineGuid`, macOS `IOPlatformUUID`, Linux `/etc/machine-id`). The raw id is
+  never stored or logged.
+- **Detection kit** (`src/kit.rs`): the bag-title and plant templates and the
+  grid settings come from the server. Vision code takes the kit as an argument.
+  `tests/fixtures/kit_v1.json` matches the bundled assets byte for byte.
+- **Online configs** (`src/configsync.rs`): `online_configs.json` next to the
+  `configs/` folder records each config's last synced server time, local
+  changes not yet sent, and deletes not yet sent. Conflicts keep the server copy
+  and save this PC's copy as "<name> (this PC)".
+
+Known behaviour: a config deleted on another PC comes back from this PC at the
+next sign-in, because local configs that the server does not have are uploaded
+once. This follows the spec and may need a change.
+
+Verified (2026-12-03, by the agent that wrote this):
+
+- `cargo test`: 209 pass, 0 fail (baseline 164). Covers the signing test vector,
+  mask round trip, nonce format, app/session key choice, ticket verification with a
+  test key, HWID hash known answer, kit parsing against the bundled assets, and the
+  config conflict rules.
+- `cargo build --release` on Linux: OK, built with a dummy `GH_APP_KEY` (test only).
+- `cargo check --target x86_64-pc-windows-gnu`: clean, no warnings.
+- `cargo check --target x86_64-apple-darwin`: NOT verified. The `ring` crate's C
+  build script fails on this Linux host (the host `cc` rejects the Apple flags).
+  This is an environment limit, not from this code.
+- Linux release build under Xvfb (scratch HOME, no account used): sign-in and
+  create-account screens render (`docs/design/v0.6.0-signin.png`,
+  `docs/design/v0.6.0-create.png`). The loading screen is too brief to catch
+  without a saved email, so it has no separate screenshot. Memory about 109 MB
+  RSS at the sign-in screen (release build, software GL).
+
+Not verified: a real login, a real licence or kit from the live server, redeem
+of a key, forgot password, the Windows and macOS runtime, and the macOS compile.
+The live server was not used: no accounts were created and no keys redeemed.
+
+Assumptions to check against the live server: the kit grid is under `grid` or at
+the top level; kit pictures may be standard or URL-safe base64; the config save
+reply is `{ok, updated_at}` (falls back to a read); `lic_exp` may be unix seconds,
+an RFC 3339 string or null; the login reply has a 64-hex `session_secret`; the
+HMAC key is the decoded 32 bytes, not the hex text.
+
 ## Design (anti-vibe polish pass, v0.1.0)
 
 Figma first draft: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB (agent sketch).

@@ -23,6 +23,39 @@ Linux uninstall: run `sh ~/.local/share/remouse-harvest/uninstall.sh`.
 Releases from `main` are the stable builds. Builds from other branches are
 published as pre-releases named `v<version>-<branch>`.
 
+## Account and licence (0.6.0)
+
+The app needs an account and a licence. Create an account (email and a
+password of at least 10 characters), confirm the email link, then sign in. A new
+account asks for a key the first time: type the key from your purchase, and it
+works once, on that account.
+
+- **One PC per licence link.** The first PC is linked at its first sign-in. A
+  new PC gets "Confirm this PC": the app emails a link, and it only works when
+  you click it on the same network the PC is on.
+- **VPN.** If your internet address changed (a VPN or proxy), turn it off and
+  try again.
+- **One session at a time.** Signing in somewhere else ends the session here at
+  its next check (every 15 minutes), and the macro stops.
+- **Signed in on this PC.** Only your email is remembered. Your password is asked
+  every time the app opens, and tokens are kept in memory, not on disk.
+- **Detection kit.** The bag pictures and the bag-scan settings come from the
+  server at sign-in and are kept in memory only. Without them the macro cannot
+  start.
+- **Licence.** Settings shows your tier and when it ends. Sign out there.
+
+## Online configs (0.6.0)
+
+Saved configs sync across your PCs while you are signed in. A config saved here
+is uploaded at once. If you are offline, it is kept on this PC and uploaded at
+your next sign-in. Deleting a config deletes it here and online.
+
+If the same config was changed on two PCs, the online copy keeps its name, and
+this PC's version is saved as "<name> (this PC)". Nothing is lost.
+
+Configs still open the same way from the configs folder, and the folder button
+stays in Settings.
+
 ## First-time setup
 
 Deposits need no calibration: the app finds your bag by itself.
@@ -192,6 +225,10 @@ listed in `.github/workflows/build.yml`.
 cargo build --release
 cargo test
 ```
+
+Signing in needs the app key of the build. Set `GH_APP_KEY` to its 64 hex
+characters when you build (`build.rs` masks it into the executable). Without it
+the app opens, but the sign-in screen says this build can't connect.
 
 Windows installer: install Inno Setup 6, then run
 `ISCC /DMyAppVersion=<version> installer\remouse-harvest.iss` after a release build.

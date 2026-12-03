@@ -9,29 +9,28 @@ use crate::keys;
 use crate::player::{self, PointCheck, LOST_SCORE};
 use crate::recorder::Stage;
 use crate::route::PointKind;
-use crate::vision;
 use crate::{App, GameStatus, Tab, BOOT_STAGES};
 
 // Grow-room palette: dark potting soil, leaf green for "ready",
 // grow-lamp amber for "growing / waiting", clay red for problems.
-const BG: u32 = 0x11130F; // soil
-const PANEL: u32 = 0x191C16; // level 1 surface
-const RAISED: u32 = 0x21251D; // level 2 (hero / modal)
-const EDGE: u32 = 0x2C3227;
-const HIGHLIGHT: u32 = 0x3A4233; // 1px top edge light on raised surfaces
-const TEXT: u32 = 0xECEFE6;
-const MUTED: u32 = 0x8F9886;
-const EMERALD: u32 = 0x7BD389; // leaf green
-const AMBER: u32 = 0xE8A93B; // grow lamp
-const RED: u32 = 0xE5604D; // clay
-const BUTTON: u32 = 0x252A20;
-const BUTTON_HOVER: u32 = 0x2F3529;
+pub(crate) const BG: u32 = 0x11130F; // soil
+pub(crate) const PANEL: u32 = 0x191C16; // level 1 surface
+pub(crate) const RAISED: u32 = 0x21251D; // level 2 (hero / modal)
+pub(crate) const EDGE: u32 = 0x2C3227;
+pub(crate) const HIGHLIGHT: u32 = 0x3A4233; // 1px top edge light on raised surfaces
+pub(crate) const TEXT: u32 = 0xECEFE6;
+pub(crate) const MUTED: u32 = 0x8F9886;
+pub(crate) const EMERALD: u32 = 0x7BD389; // leaf green
+pub(crate) const AMBER: u32 = 0xE8A93B; // grow lamp
+pub(crate) const RED: u32 = 0xE5604D; // clay
+pub(crate) const BUTTON: u32 = 0x252A20;
+pub(crate) const BUTTON_HOVER: u32 = 0x2F3529;
 
-fn hex(v: u32) -> Color32 {
+pub(crate) fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-fn muted(text: impl Into<String>) -> RichText {
+pub(crate) fn muted(text: impl Into<String>) -> RichText {
     RichText::new(text).color(hex(MUTED))
 }
 
@@ -60,6 +59,11 @@ pub enum Action {
     TestDetection,
     TestPointCheck,
     WalkToPoint,
+    AccountSignOut,
+    /// First click on Delete: asks the user to confirm.
+    AskDelete(String),
+    CancelDelete,
+    DeleteConfig(String),
 }
 
 pub fn apply_theme(ctx: &egui::Context) {
@@ -113,7 +117,7 @@ fn logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
 
 /// Draw the logo centred at `centre` with the given side length; falls back
 /// to the faceted hexagon if the image can't be decoded.
-fn logo(ctx: &egui::Context, p: &Painter, centre: Pos2, side: f32) {
+pub(crate) fn logo(ctx: &egui::Context, p: &Painter, centre: Pos2, side: f32) {
     match logo_texture(ctx) {
         Some(t) => {
             let r = Rect::from_center_size(centre, Vec2::splat(side));
@@ -157,7 +161,8 @@ fn sprout(p: &Painter, base: Pos2, grow: f32, colour: Color32) {
 }
 
 /// Loading screen: logo, title, progress bar, stage text, version.
-pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
+/// `signing_in` is true when an account email is remembered: the last stage then reads "Signing in…".
+pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str, signing_in: bool) {
     egui::CentralPanel::default().frame(Frame::none().fill(hex(BG))).show(ctx, |ui| {
         let rect = ui.max_rect();
         let p = ui.painter();
@@ -180,7 +185,7 @@ pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
         p.text(
             Pos2::new(cx, rect.top() + 172.0),
             egui::Align2::CENTER_CENTER,
-            BOOT_STAGES[stage.min(BOOT_STAGES.len() - 1)],
+            boot_label(stage, signing_in),
             egui::FontId::proportional(14.0),
             hex(MUTED),
         );
@@ -192,6 +197,17 @@ pub fn draw_boot(ctx: &egui::Context, stage: usize, version: &str) {
             hex(MUTED),
         );
     });
+}
+
+/// The loading text. The last stage is "Signing in…" for a remembered account.
+/// It is a label only: nothing signs in until the password is typed.
+fn boot_label(stage: usize, signing_in: bool) -> &'static str {
+    let last = BOOT_STAGES.len() - 1;
+    if signing_in && stage >= last {
+        "Signing in…"
+    } else {
+        BOOT_STAGES[stage.min(last)]
+    }
 }
 
 /// Full window once loaded: header, banners, tab content, status line.
@@ -253,7 +269,7 @@ pub fn draw_main(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) 
     draw_detection_window(app, ctx);
 }
 
-fn banner(ui: &mut egui::Ui, colour: u32, text: &str) {
+pub(crate) fn banner(ui: &mut egui::Ui, colour: u32, text: &str) {
     Frame::none()
         .fill(hex(BG))
         .stroke(Stroke::new(1.0_f32, hex(colour)))
@@ -283,7 +299,7 @@ fn update_banner(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 }
 
 /// Level 1 surface: plain content panel, flat, small radius, no border.
-fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     Frame::none()
         .fill(hex(PANEL))
         .rounding(Rounding::same(6.0))
@@ -296,7 +312,7 @@ fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 
 /// Level 2 surface: the one thing that matters on a screen. Raised fill,
 /// bigger radius, soft drop shadow and a light top edge.
-fn hero(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn hero(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     let resp = Frame::none()
         .fill(hex(RAISED))
         .rounding(Rounding::same(12.0))
@@ -311,13 +327,13 @@ fn hero(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// Sentence-case section heading (no tracked ALL-CAPS eyebrows).
-fn section(ui: &mut egui::Ui, title: &str) {
+pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
     ui.label(RichText::new(title).size(15.0).strong().color(hex(TEXT)));
     ui.add_space(2.0);
 }
 
 /// Monospace for numbers/timers/keys so digits don't jitter.
-fn mono(text: impl Into<String>) -> RichText {
+pub(crate) fn mono(text: impl Into<String>) -> RichText {
     RichText::new(text).monospace().size(13.0)
 }
 
@@ -405,12 +421,12 @@ fn regrow_ring(ui: &mut egui::Ui, elapsed_s: f32, total_s: f32) {
     p.text(c, egui::Align2::CENTER_CENTER, format!("{}:{:02}", left / 60, left % 60), egui::FontId::monospace(12.0), hex(TEXT));
 }
 
-fn dot(ui: &mut egui::Ui, colour: u32) {
+pub(crate) fn dot(ui: &mut egui::Ui, colour: u32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
     ui.painter().circle_filled(rect.center(), 5.0, hex(colour));
 }
 
-fn primary_button(text: impl Into<String>, fill: u32) -> egui::Button<'static> {
+pub(crate) fn primary_button(text: impl Into<String>, fill: u32) -> egui::Button<'static> {
     egui::Button::new(RichText::new(text.into()).strong().color(hex(BG))).fill(hex(fill))
 }
 
@@ -580,6 +596,18 @@ fn draw_configs(app: &App, ctx: &egui::Context, actions: &mut Vec<Action>) {
             }
             let pinned = app.settings.pinned_config.clone();
             for name in &app.configs {
+                if app.confirm_delete.as_deref() == Some(name.as_str()) {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(format!("Delete \"{name}\" here and online?")).color(hex(AMBER)));
+                        if ui.button("Yes, delete").clicked() {
+                            actions.push(Action::DeleteConfig(name.clone()));
+                        }
+                        if ui.button("Keep it").clicked() {
+                            actions.push(Action::CancelDelete);
+                        }
+                    });
+                    continue;
+                }
                 ui.horizontal(|ui| {
                     let is_loaded = app.loaded.as_ref().is_some_and(|l| &l.name == name);
                     let label = if is_loaded { RichText::new(name.as_str()).strong() } else { RichText::new(name.as_str()) };
@@ -597,6 +625,9 @@ fn draw_configs(app: &App, ctx: &egui::Context, actions: &mut Vec<Action>) {
                         }
                     } else if ui.button("Pin").clicked() {
                         actions.push(Action::PinConfig(Some(name.clone())));
+                    }
+                    if ui.button("Delete").clicked() {
+                        actions.push(Action::AskDelete(name.clone()));
                     }
                 });
             }
@@ -850,7 +881,7 @@ fn detection_picture(ui: &mut egui::Ui, d: &beta::Detection) {
     // Frame pixels to picture pixels.
     let at = |x: f32, y: f32| rect.min + Vec2::new(x * k, y * k);
     if let Some(t) = &d.inspection.title {
-        let (tw, th) = vision::title_size();
+        let (tw, th) = d.title_size;
         let r = Rect::from_min_size(at(t.x, t.y), Vec2::new(tw as f32 * t.scale * k, th as f32 * t.scale * k));
         painter.rect_stroke(r, 0.0, Stroke::new(2.0_f32, hex(AMBER)));
     }
@@ -881,6 +912,9 @@ fn hotkey_button_text(app: &App, kind: HotkeyKind) -> String {
 
 fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        crate::ui_account::account_card(app, ui, actions);
+        ui.add_space(8.0);
+
         card(ui, |ui| {
             section(ui, "Hotkeys");
             ui.label(muted("Click a key to change it, then press the new key."));

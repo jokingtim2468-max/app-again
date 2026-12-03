@@ -12,7 +12,7 @@
 //! The title search runs coarse to fine: a full scan at a quarter of the
 //! resolution, then the best few places refined at half and full resolution.
 //! A full-resolution scan at every scale would be too slow.
-use std::sync::OnceLock;
+use crate::kit::{GridSettings, Kit};
 
 use image::imageops::{self, FilterType};
 use image::{GrayImage, Luma, RgbImage};
@@ -26,28 +26,8 @@ pub const PATCH_HALF_FRACTION: f32 = 0.21;
 pub const MIN_SPREAD: f32 = 2.0;
 /// A cell is a plant bag when its best template score reaches this.
 pub const CELL_THRESHOLD: f32 = 0.6;
-/// The bag title counts as found when its score reaches this. Measured on the
-/// fixture at scales 0.6 to 1.6: the true title scores at least 0.947, and the
-/// "LARGE SAFE" title, the closest other text, at most 0.760.
-pub const TITLE_THRESHOLD: f32 = 0.85;
-/// Scales searched for the title, relative to the bundled picture (1.0 is the
-/// size in the 1920 x 1080 game at its native resolution).
-pub const SCALE_MIN: f32 = 0.6;
-pub const SCALE_MAX: f32 = 1.6;
-pub const SCALE_STEP: f32 = 0.05;
-/// The bag grid at scale 1.0: 6 columns, 9 visible rows, 76 px pitch.
-pub const BAG_COLS: u8 = 6;
-pub const BAG_ROWS: u8 = 9;
-pub const BAG_PITCH: f32 = 76.0;
-/// From the top-left corner of the title picture (which has a 3 px margin)
-/// to the centre of bag cell (0, 0), at scale 1.0.
-pub const TITLE_TO_CELL0: (f32, f32) = (42.0, 77.0);
 /// Shown when the title cannot be found. Nothing is clicked then.
 pub const NO_BAG_MESSAGE: &str = "Couldn't see your bag in the safe window, so nothing was moved.";
-
-const TITLE_PNG: &[u8] = include_bytes!("../assets/bag_title.png");
-const PURPLE_PNG: &[u8] = include_bytes!("../assets/plant_bag_purple.png");
-const GOLD_PNG: &[u8] = include_bytes!("../assets/plant_bag_gold.png");
 
 /// Ignore title matches scoring below this while searching. Only used to keep
 /// the candidate lists short.
@@ -58,18 +38,12 @@ const COARSE_KEEP: usize = 100;
 const REFINE_KEEP: usize = 6;
 
 /// Grayscale of an RGB pixel, the same formula for templates and frames.
-fn luma(p: [u8; 3]) -> u8 {
+pub fn luma(p: [u8; 3]) -> u8 {
     (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32).round().clamp(0.0, 255.0) as u8
 }
 
-fn to_gray(img: &RgbImage) -> GrayImage {
+pub fn to_gray(img: &RgbImage) -> GrayImage {
     GrayImage::from_fn(img.width(), img.height(), |x, y| Luma([luma(img.get_pixel(x, y).0)]))
-}
-
-fn load_png(bytes: &[u8]) -> RgbImage {
-    image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
-        .expect("bundled picture decodes")
-        .to_rgb8()
 }
 
 /// The bag grid on screen: the centre of cell (0, 0), the pitch, and size.
@@ -110,13 +84,13 @@ pub struct TitleMatch {
 impl TitleMatch {
     /// The bag grid that goes with this title. Its pitch and offsets follow
     /// the scale, so the scale is refined to about 0.001 (see `refine`).
-    pub fn grid(&self) -> Grid {
+    pub fn grid(&self, g: &GridSettings) -> Grid {
         Grid {
-            left: (self.x + TITLE_TO_CELL0.0 * self.scale).round() as i32,
-            top: (self.y + TITLE_TO_CELL0.1 * self.scale).round() as i32,
-            pitch: BAG_PITCH * self.scale,
-            cols: BAG_COLS,
-            rows: BAG_ROWS,
+            left: (self.x + g.title_to_cell0.0 * self.scale).round() as i32,
+            top: (self.y + g.title_to_cell0.1 * self.scale).round() as i32,
+            pitch: g.bag_pitch * self.scale,
+            cols: g.bag_cols,
+            rows: g.bag_rows,
         }
     }
 }
@@ -226,20 +200,6 @@ pub fn correlation(patch: &Template, template: &Template) -> Option<f32> {
     Some(sum / a.len() as f32)
 }
 
-/// The bundled plant bag pictures (purple and gold), as templates.
-pub fn plant_templates() -> &'static [Template] {
-    static TEMPLATES: OnceLock<Vec<Template>> = OnceLock::new();
-    TEMPLATES.get_or_init(|| {
-        [PURPLE_PNG, GOLD_PNG]
-            .iter()
-            .map(|bytes| {
-                let img = load_png(bytes);
-                Template { w: img.width(), h: img.height(), gray: img.pixels().map(|p| luma(p.0)).collect() }
-            })
-            .collect()
-    })
-}
-
 /// Best template score of one cell (0 when its patch cannot be read).
 fn cell_score(img: &RgbImage, grid: &Grid, col: u8, row: u8, templates: &[Template]) -> f32 {
     cell_patch(img, grid, col, row)
@@ -277,15 +237,15 @@ pub fn bag_cells(img: &RgbImage, grid: &Grid, templates: &[Template], threshold:
 /// Finds the plant bags in the bag panel of a game frame. Returns cell
 /// centres in image coordinates, row-major. Err when the bag title is not
 /// on screen, so the caller knows nothing can be clicked.
-pub fn find_plant_bags(img: &RgbImage) -> Result<Vec<(i32, i32)>, String> {
-    let title = find_bag_title(&to_gray(img)).ok_or_else(|| NO_BAG_MESSAGE.to_string())?;
-    let grid = title.grid();
+pub fn find_plant_bags(kit: &Kit, img: &RgbImage) -> Result<Vec<(i32, i32)>, String> {
+    let title = find_bag_title(kit, &to_gray(img)).ok_or_else(|| NO_BAG_MESSAGE.to_string())?;
+    let grid = title.grid(&kit.grid);
     // A title with no bag panel under it (a crop of the title alone) cannot be
     // read: the first cell's patch must lie inside the frame.
     if cell_patch(img, &grid, 0, 0).is_none() {
         return Err(NO_BAG_MESSAGE.to_string());
     }
-    Ok(bag_cells(img, &grid, plant_templates(), CELL_THRESHOLD))
+    Ok(bag_cells(img, &grid, &kit.plant_templates, CELL_THRESHOLD))
 }
 
 /// Standard deviation of the grey levels below which a frame counts as a
@@ -313,12 +273,6 @@ pub fn looks_blank(img: &RgbImage) -> bool {
     grey_spread(img) < BLANK_SPREAD
 }
 
-/// Size of the bundled BAG title picture (margin included), at scale 1.
-pub fn title_size() -> (u32, u32) {
-    let p = title_picture();
-    (p.width(), p.height())
-}
-
 /// One grid cell as the test tool reports it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CellReport {
@@ -336,7 +290,7 @@ pub struct CellReport {
 /// `find_plant_bags` makes the same decisions and returns only the cells.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inspection {
-    /// The BAG title, when it scores at least TITLE_THRESHOLD.
+    /// The BAG title, when it scores at least the kit's title threshold.
     pub title: Option<TitleMatch>,
     /// The best title score in the frame, found or not.
     pub title_best: f32,
@@ -386,13 +340,13 @@ impl Inspection {
 
 /// Runs the whole detector on one frame and keeps every number. Makes the same
 /// decisions as `find_plant_bags`.
-pub fn inspect_frame(img: &RgbImage) -> Inspection {
-    let cands = title_candidates(&to_gray(img));
+pub fn inspect_frame(kit: &Kit, img: &RgbImage) -> Inspection {
+    let cands = title_candidates(kit, &to_gray(img));
     let title_best = cands.first().map(|c| c.score).unwrap_or(0.0);
-    let Some(title) = cands.first().copied().filter(|m| m.score >= TITLE_THRESHOLD) else {
+    let Some(title) = cands.first().copied().filter(|m| m.score >= kit.grid.title_threshold) else {
         return Inspection { title: None, title_best, grid: None, cells: Vec::new(), error: None };
     };
-    let grid = title.grid();
+    let grid = title.grid(&kit.grid);
     if cell_patch(img, &grid, 0, 0).is_none() {
         return Inspection {
             title: Some(title),
@@ -402,7 +356,7 @@ pub fn inspect_frame(img: &RgbImage) -> Inspection {
             error: Some(NO_BAG_MESSAGE.to_string()),
         };
     }
-    let templates = plant_templates();
+    let templates = &kit.plant_templates;
     let mut cells = Vec::new();
     for row in 0..rows_to_scan(&grid, img.height()) {
         for col in 0..grid.cols {
@@ -413,9 +367,9 @@ pub fn inspect_frame(img: &RgbImage) -> Inspection {
     Inspection { title: Some(title), title_best, grid: Some(grid), cells, error: None }
 }
 
-/// The "BAG" title in a grayscale frame, if it scores at least TITLE_THRESHOLD.
-pub fn find_bag_title(gray: &GrayImage) -> Option<TitleMatch> {
-    title_candidates(gray).into_iter().next().filter(|m| m.score >= TITLE_THRESHOLD)
+/// The "BAG" title in a grayscale frame, if it scores at least the kit's title threshold.
+pub fn find_bag_title(kit: &Kit, gray: &GrayImage) -> Option<TitleMatch> {
+    title_candidates(kit, gray).into_iter().next().filter(|m| m.score >= kit.grid.title_threshold)
 }
 
 /// Scales from `lo` to `hi` in steps of `step`, both ends included.
@@ -708,15 +662,16 @@ fn around(cx: usize, cy: usize, radius: usize) -> (usize, usize, usize, usize) {
 /// Every place the title picture matches, best first, at least a few pixels
 /// apart. Coarse to fine: a scan at a quarter of the resolution over every
 /// scale, then the best places refined at half and at full resolution.
-pub fn title_candidates(gray: &GrayImage) -> Vec<TitleMatch> {
-    let picture = title_picture();
+pub fn title_candidates(kit: &Kit, gray: &GrayImage) -> Vec<TitleMatch> {
+    let picture = &kit.title;
+    let g = &kit.grid;
     let fine = Plane::from_gray(gray);
     let half = fine.down(2);
     let quarter = half.down(2);
 
     // Stage 1: quarter resolution. Every second position and every second
     // scale (0.1 apart). Stages 2 and 3 cover the gap: 8 px and 0.05.
-    let coarse_scales = scales_between(SCALE_MIN, SCALE_MAX, 2.0 * SCALE_STEP);
+    let coarse_scales = scales_between(g.scale_min, g.scale_max, 2.0 * g.scale_step);
     let ii4 = Integral::new(&quarter);
     let full4 = (0, quarter.w, 0, quarter.h);
     let stage1 = Scan { picture, level: 4, scales: &coarse_scales, region: full4, stride: 2 };
@@ -728,7 +683,7 @@ pub fn title_candidates(gray: &GrayImage) -> Vec<TitleMatch> {
     let ii2 = Integral::new(&half);
     let mut mid = Vec::new();
     for c in &coarse {
-        let scales: Vec<f32> = (-4..=4).map(|i| c.scale + SCALE_STEP * i as f32).collect();
+        let scales: Vec<f32> = (-4..=4).map(|i| c.scale + g.scale_step * i as f32).collect();
         let stage2 = Scan { picture, level: 2, scales: &scales, region: around(2 * c.x, 2 * c.y, 4), stride: 2 };
         mid.extend(scan(&half, &ii2, &stage2, 1, 1));
     }
@@ -753,12 +708,6 @@ pub fn title_candidates(gray: &GrayImage) -> Vec<TitleMatch> {
     }
     out.sort_by(|a, b| b.score.total_cmp(&a.score));
     out
-}
-
-/// The bundled "BAG" title picture, grayscale.
-fn title_picture() -> &'static GrayImage {
-    static TITLE: OnceLock<GrayImage> = OnceLock::new();
-    TITLE.get_or_init(|| to_gray(&load_png(TITLE_PNG)))
 }
 
 /// Cell scores of a whole grid, row-major, for tests.
@@ -859,7 +808,13 @@ pub mod fixtures {
 mod tests {
     use super::fixtures::*;
     use super::*;
+    use crate::kit::Kit;
     use std::time::Instant;
+
+    /// The kit built from assets/, the same pictures and settings the app ships with.
+    fn kit() -> Kit {
+        Kit::bundled()
+    }
 
     const CANVAS_AT: (u32, u32) = (311, 147);
 
@@ -881,7 +836,7 @@ mod tests {
     #[test]
     fn reference_pictures_match_the_fixture_they_were_cut_from() {
         // The bundled title is the fixture's BAG title with a 3 px margin.
-        let title = title_picture();
+        let title = &kit().title;
         let fx = to_gray(&fixture());
         for dy in 0..title.height() {
             for dx in 0..title.width() {
@@ -890,7 +845,7 @@ mod tests {
         }
         // The plant pictures are the centre patches of safe cells (0,0) and (2,0).
         let safe = Grid { left: 67, top: 115, pitch: 76.0, cols: 6, rows: 9 };
-        let [purple, gold] = [plant_templates()[0].clone(), plant_templates()[1].clone()];
+        let [purple, gold] = [kit().plant_templates[0].clone(), kit().plant_templates[1].clone()];
         assert_eq!(purple, cell_patch(&fixture(), &safe, 0, 0).unwrap());
         assert_eq!(gold, cell_patch(&fixture(), &safe, 2, 0).unwrap());
     }
@@ -947,56 +902,56 @@ mod tests {
     #[test]
     fn title_grid_offset_scales_with_the_title() {
         let m = TitleMatch { x: 532.0, y: 38.0, scale: 1.0, score: 1.0 };
-        assert_eq!(m.grid().centre(0, 0), (574, 115));
+        assert_eq!(m.grid(&kit().grid).centre(0, 0), (574, 115));
         let big = TitleMatch { x: 100.0, y: 50.0, scale: 1.25, score: 1.0 };
-        assert_eq!(big.grid().pitch, 95.0);
-        assert_eq!(big.grid().centre(0, 0), (100 + 53, 50 + 96));
+        assert_eq!(big.grid(&kit().grid).pitch, 95.0);
+        assert_eq!(big.grid(&kit().grid).centre(0, 0), (100 + 53, 50 + 96));
     }
 
     #[test]
     fn title_is_found_at_scale_one_on_the_fixture() {
-        let m = find_bag_title(&gray_fixture()).expect("title found");
+        let m = find_bag_title(&kit(), &gray_fixture()).expect("title found");
         eprintln!("fixture title: x {} y {} scale {:.2} score {:.3}", m.x, m.y, m.scale, m.score);
         assert!((m.x - 532.0).abs() <= 1.0 && (m.y - 38.0).abs() <= 1.0, "at {},{}", m.x, m.y);
         assert!((m.scale - 1.0).abs() <= 0.03, "scale {}", m.scale);
-        assert!(m.score >= TITLE_THRESHOLD);
+        assert!(m.score >= kit().grid.title_threshold);
     }
 
     #[test]
     fn bag_cell_zero_is_found_from_the_title() {
-        let m = find_bag_title(&gray_fixture()).unwrap();
-        let (x, y) = m.grid().centre(0, 0);
+        let m = find_bag_title(&kit(), &gray_fixture()).unwrap();
+        let (x, y) = m.grid(&kit().grid).centre(0, 0);
         assert!((x - 574).abs() <= 2 && (y - 115).abs() <= 2, "cell 0,0 at {x},{y}");
     }
 
     #[test]
     fn title_margin_over_other_text_is_clear() {
-        let cands = title_candidates(&gray_fixture());
+        let cands = title_candidates(&kit(), &gray_fixture());
         let best = cands[0];
         let runner_up = cands
             .iter()
             .find(|c| (c.x - best.x).abs() > 10.0 || (c.y - best.y).abs() > 10.0)
             .map(|c| c.score)
             .unwrap_or(0.0);
-        eprintln!("title: best {:.3}, best other text {:.3}, threshold {TITLE_THRESHOLD}", best.score, runner_up);
-        assert!(runner_up < TITLE_THRESHOLD - 0.1, "other text scored {runner_up}");
+        eprintln!("title: best {:.3}, best other text {:.3}, threshold {}", best.score, runner_up, kit().grid.title_threshold);
+        assert!(runner_up < kit().grid.title_threshold - 0.1, "other text scored {runner_up}");
     }
 
     #[test]
     fn fixture_bag_has_no_plant_bags() {
         let img = fixture();
         let grid = fixture_bag_grid();
-        let plant = cell_scores(&img, &grid, plant_templates());
+        let plant = cell_scores(&img, &grid, &kit().plant_templates);
         let top = plant.iter().map(|s| s.2).fold(f32::MIN, f32::max);
         eprintln!("bag without plants: highest cell score {top:.3} (threshold {CELL_THRESHOLD})");
-        assert_eq!(find_plant_bags(&img), Ok(vec![]));
+        assert_eq!(find_plant_bags(&kit(), &img), Ok(vec![]));
     }
 
     #[test]
     fn safe_plant_cells_score_high_and_empty_cells_low() {
         let img = fixture();
         let safe = Grid { left: 67, top: 115, pitch: 76.0, cols: 6, rows: 9 };
-        let scores = cell_scores(&img, &safe, plant_templates());
+        let scores = cell_scores(&img, &safe, &kit().plant_templates);
         let plant: Vec<f32> = safe_plant_cells()
             .iter()
             .map(|&(c, r)| scores.iter().find(|s| s.0 == c && s.1 == r).unwrap().2)
@@ -1009,7 +964,7 @@ mod tests {
     #[test]
     fn bag_with_plants_finds_exactly_the_pasted_cells() {
         let (img, centres) = fixture_with_bag_plants();
-        assert_eq!(find_plant_bags(&img), Ok(sorted(centres)));
+        assert_eq!(find_plant_bags(&kit(), &img), Ok(sorted(centres)));
     }
 
     #[test]
@@ -1017,7 +972,7 @@ mod tests {
         let (pic, centres) = fixture_with_bag_plants();
         let screen = canvas_with(&pic, CANVAS_AT);
         let want: Vec<(i32, i32)> = centres.iter().map(|&c| shifted(c, CANVAS_AT)).collect();
-        assert_eq!(find_plant_bags(&screen), Ok(sorted(want)));
+        assert_eq!(find_plant_bags(&kit(), &screen), Ok(sorted(want)));
     }
 
     #[test]
@@ -1028,7 +983,7 @@ mod tests {
             let w = (1920.0 * s).round() as u32;
             let h = (1080.0 * s).round() as u32;
             let scaled = imageops::resize(&screen, w, h, FilterType::Triangle);
-            let found = find_plant_bags(&scaled).expect("title found at this scale");
+            let found = find_plant_bags(&kit(), &scaled).expect("title found at this scale");
             let want: Vec<(i32, i32)> = centres
                 .iter()
                 .map(|&c| {
@@ -1049,7 +1004,7 @@ mod tests {
         let screen = canvas_with(&pic, CANVAS_AT);
         // Keeps the safe window, drops the bag panel and its title.
         let cropped = imageops::crop_imm(&screen, 0, 0, 800, 1080).to_image();
-        assert_eq!(find_plant_bags(&cropped), Err(NO_BAG_MESSAGE.to_string()));
+        assert_eq!(find_plant_bags(&kit(), &cropped), Err(NO_BAG_MESSAGE.to_string()));
     }
 
     #[test]
@@ -1057,7 +1012,7 @@ mod tests {
         // The BAG title by itself (36 x 26 px, its 3 px margin included): the
         // grid it implies lies below the crop, so nothing can be read.
         let title = imageops::crop_imm(&fixture(), 532, 38, 36, 26).to_image();
-        assert_eq!(find_plant_bags(&title), Err(NO_BAG_MESSAGE.to_string()));
+        assert_eq!(find_plant_bags(&kit(), &title), Err(NO_BAG_MESSAGE.to_string()));
     }
 
     #[test]
@@ -1067,10 +1022,10 @@ mod tests {
         // The first call also decodes the bundled pictures, which happens once
         // per app run. Each deposit is a later call, so that one is timed.
         let start = Instant::now();
-        find_plant_bags(&screen).unwrap();
+        find_plant_bags(&kit(), &screen).unwrap();
         let first = start.elapsed();
         let start = Instant::now();
-        let found = find_plant_bags(&screen).unwrap();
+        let found = find_plant_bags(&kit(), &screen).unwrap();
         let took = start.elapsed();
         eprintln!(
             "find_plant_bags on 1920x1080 (debug): first call {:.0} ms, timed call {:.0} ms, {} bags",
@@ -1094,7 +1049,7 @@ mod tests {
     #[test]
     fn inspection_of_a_frame_without_the_title_says_so() {
         let noise = fixtures::canvas_with(&RgbImage::from_pixel(1, 1, image::Rgb([0, 0, 0])), (0, 0));
-        let ins = inspect_frame(&noise);
+        let ins = inspect_frame(&kit(), &noise);
         assert!(ins.title.is_none());
         assert!(ins.cells.is_empty());
         assert!(ins.summary().starts_with("The BAG title was not found (best score "), "{}", ins.summary());
@@ -1103,7 +1058,7 @@ mod tests {
     #[test]
     fn inspection_of_the_fixture_with_plants_lists_every_cell_and_the_eight_plants() {
         let (pic, centres) = fixture_with_bag_plants();
-        let ins = inspect_frame(&pic);
+        let ins = inspect_frame(&kit(), &pic);
         assert!(ins.error.is_none());
         assert_eq!(ins.cells.len(), 6 * 9, "the bag's nine rows of six, all inside the frame");
         assert_eq!(ins.plant_count(), 8);
@@ -1123,7 +1078,7 @@ mod tests {
 
     #[test]
     fn inspection_of_an_empty_bag_reports_zero_plants_and_the_best_other_score() {
-        let ins = inspect_frame(&fixture());
+        let ins = inspect_frame(&kit(), &fixture());
         assert_eq!(ins.plant_count(), 0);
         assert!(ins.lowest_plant().is_none());
         assert!(ins.summary().starts_with("Found 0 plant bags (highest non-plant "), "{}", ins.summary());
@@ -1132,7 +1087,7 @@ mod tests {
     #[test]
     fn title_only_crop_reports_the_title_but_no_readable_grid() {
         let title = imageops::crop_imm(&fixture(), 532, 38, 36, 26).to_image();
-        let ins = inspect_frame(&title);
+        let ins = inspect_frame(&kit(), &title);
         assert!(ins.title.is_some(), "the title itself is in the crop (best {:.3})", ins.title_best);
         assert!(ins.grid.is_none());
         assert_eq!(ins.error.as_deref(), Some(NO_BAG_MESSAGE));

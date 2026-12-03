@@ -3,12 +3,14 @@
 //! sends input to the game. "Walk to point" is a normal run with walk-only set
 //! (see main.rs), so it uses the same replay, stop and pause path as Start.
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::Arc;
 
 use eframe::egui;
 use image::imageops::{self, FilterType};
 use image::RgbImage;
 
 use crate::capture;
+use crate::kit::Kit;
 use crate::nav;
 use crate::player::{self, PointCheck};
 use crate::route::Snapshot;
@@ -28,6 +30,8 @@ pub struct Detection {
     pub scale: f32,
     /// Frame size in pixels, before scaling.
     pub frame_size: (u32, u32),
+    /// Size of the kit's BAG title picture, for the title box on the picture.
+    pub title_size: (u32, u32),
     pub inspection: Inspection,
     /// The thumbnail as an egui texture. Made on the UI thread by `ensure_texture`.
     pub texture: Option<egui::TextureHandle>,
@@ -65,8 +69,8 @@ impl TestState {
     }
 
     /// Starts one detection check on its own thread.
-    pub fn start_detection(&mut self) {
-        self.start(move || Job::Detection(detect_now()));
+    pub fn start_detection(&mut self, kit: Arc<Kit>) {
+        self.start(move || Job::Detection(detect_now(&kit)));
     }
 
     /// Starts one view check against `saved`, the view saved for the point `label`.
@@ -141,19 +145,20 @@ fn grab_game() -> Result<RgbImage, String> {
 }
 
 /// One detection check: one frame, read with the same rules as the bag scan.
-fn detect_now() -> Result<Detection, String> {
+fn detect_now(kit: &Kit) -> Result<Detection, String> {
     let frame = grab_game()?;
-    Ok(detection_of(&frame))
+    Ok(detection_of(kit, &frame))
 }
 
 /// The detection picture and numbers for one frame. Pure, so it can be tested.
-pub fn detection_of(frame: &RgbImage) -> Detection {
+pub fn detection_of(kit: &Kit, frame: &RgbImage) -> Detection {
     let (thumb, scale) = thumbnail(frame);
     Detection {
         thumb,
         scale,
         frame_size: frame.dimensions(),
-        inspection: vision::inspect_frame(frame),
+        title_size: kit.title.dimensions(),
+        inspection: vision::inspect_frame(kit, frame),
         texture: None,
     }
 }
@@ -215,7 +220,7 @@ mod tests {
     #[test]
     fn a_blank_frame_finds_no_bags_and_says_so() {
         let frame = RgbImage::from_pixel(640, 480, Rgb([120, 120, 120]));
-        let d = detection_of(&frame);
+        let d = detection_of(&Kit::bundled(), &frame);
         assert_eq!(d.frame_size, (640, 480));
         assert!(d.inspection.title.is_none());
         assert_eq!(d.inspection.plant_count(), 0);
