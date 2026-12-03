@@ -31,7 +31,7 @@ pub const MAX_BAG_PASSES: u32 = 3;
 /// Most tries to line the view up at one point before the run stops.
 pub const CORRECTION_TRIES: u32 = 12;
 /// Below this score the view is not the saved one, so the run stops.
-pub const LOST_SCORE: f32 = 0.45;
+pub const LOST_SCORE: f32 = 0.6;
 /// A scale within this of 1 counts as aligned.
 pub const SCALE_TOL: f32 = 0.03;
 /// A sideways shift within this share of the view width counts as aligned.

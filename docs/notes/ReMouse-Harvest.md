@@ -270,7 +270,7 @@ is not used.
 Each point is checked before acting, up to 12 tries. Each try: align heading
 (turn if off by more than 3 px), measure the view, then tap S or W to fix scale
 (tolerance 0.03) and A or D to fix the strafe (tolerance 0.04). If the match
-score falls below 0.45 the run stops with "Lost at <point>: the view doesn't
+score falls below 0.6 the run stops with "Lost at <point>: the view doesn't
 match what was saved. Walk there and press Start again." Taps are 120 ms for
 scale, 100 ms for strafe, 150 ms settle.
 
@@ -301,8 +301,12 @@ an idle app does not repaint. The game window is polled every 2 s.
 - Scene, zoom 1.08: scale 1.0813, dx 0, score 0.984.
 - Scene, 30 px shift: dx 31, scale 0.9875, score 0.964.
 - Unrelated view (safe and bag): score 0.397. The best scale hit the search
-  edge at 0.85. The margin to the 0.45 threshold is only 0.05. This is the main
-  risk for false "Lost" stops and for false matches.
+  edge at 0.85.
+- Threshold raised 0.45 -> 0.6 (2026-12-03). The user confirmed the game's
+  brightness is fixed per player and never changes during play, so lighting
+  drift is not a concern; true matches score 0.96-0.98 and an unrelated scene
+  0.40, so 0.6 leaves a clear margin on both sides. If real walking views
+  (perspective change, not just zoom) score near 0.6, lower it again.
 - Walk generation: 2 to 5 holds, bounded holds, inverse mirrors exactly.
 
 ### Fixture discrepancies
