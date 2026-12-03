@@ -19,9 +19,11 @@ WizardStyle=modern
 
 [Files]
 Source: "..\target\release\roulette-tracker.exe"; DestDir: "{app}"; DestName: "RouletteTracker.exe"; Flags: ignoreversion
+Source: "..\target\release\rr-extract.exe"; DestDir: "{app}"; DestName: "RouletteExtractor.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Roulette Tracker"; Filename: "{app}\RouletteTracker.exe"
+Name: "{group}\Roulette Number Extractor"; Filename: "{app}\RouletteExtractor.exe"
 Name: "{group}\Uninstall Roulette Tracker"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Roulette Tracker"; Filename: "{app}\RouletteTracker.exe"
 

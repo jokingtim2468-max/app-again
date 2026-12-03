@@ -403,12 +403,14 @@ pub fn run_cli() -> bool {
             true
         }
         Some("--fp-dist") => {
-            let load = |p: &str| -> Option<(usize, usize, Vec<u8>)> {
+            // Optional second box (args 8-11) for the second image, to compare two box placements.
+            let load = |p: &str, k: usize| -> Option<(usize, usize, Vec<u8>)> {
                 let img = image::open(p).ok()?.to_rgba8();
-                let (x, y, w, h) = (num(4)? as u32, num(5)? as u32, num(6)? as u32, num(7)? as u32);
+                let (x, y, w, h) = (num(k)? as u32, num(k + 1)? as u32, num(k + 2)? as u32, num(k + 3)? as u32);
                 Some(crop(&img, x, y, w, h))
             };
-            match (a.get(2).and_then(|p| load(p)), a.get(3).and_then(|p| load(p))) {
+            let k2 = if a.len() >= 12 { 8 } else { 4 };
+            match (a.get(2).and_then(|p| load(p, 4)), a.get(3).and_then(|p| load(p, k2))) {
                 (Some((w1, h1, p1)), Some((w2, h2, p2))) => match (recog::fingerprint(&p1, w1, h1), recog::fingerprint(&p2, w2, h2)) {
                     (Some(f1), Some(f2)) => println!("shape {:.3}  digits {:.3}", recog::distance(&f1, &f2), recog::digit_distance(&f1, &f2)),
                     _ => println!("blank"),

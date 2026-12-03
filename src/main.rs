@@ -1,12 +1,9 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod offline;
-mod predict;
-mod recog;
-mod stats;
 mod updater;
-mod util;
-mod video_import;
+
+use roulette_tracker::{predict, recog, stats, util, video_import};
 
 use eframe::egui::{self, Color32, RichText, Vec2};
 use recog::{Detector, Fingerprint, Templates};

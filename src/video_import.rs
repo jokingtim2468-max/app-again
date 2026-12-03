@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-/// Frames per second of video that are checked. Banners stay up for seconds, so 5 is plenty.
-pub const SCAN_FPS: f64 = 5.0;
+/// Frames per second of video that are checked. Banners stay up for seconds, so 3 is enough
+/// (three steady frames = one second) and keeps long recordings fast.
+pub const SCAN_FPS: f64 = 3.0;
 
 pub struct Found {
     pub fp: Fingerprint,
@@ -203,7 +204,67 @@ pub fn frame_at(path: &Path, t: f64, w: u32, h: u32) -> Result<Vec<u8>, String> 
     Ok(out.stdout[..need].to_vec())
 }
 
-/// Scan the whole video's `region` for result banners on a worker thread.
+/// Seconds each chunk reads past its end, so a banner on a chunk boundary is seen whole.
+const OVERLAP: f64 = 8.0;
+
+/// How many chunks to scan at the same time: one per CPU core, at most 8.
+fn workers() -> usize {
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 8)
+}
+
+/// Scan `[start, start + len)` of the video, returning banners with times from the video start.
+fn scan_chunk(path: &Path, region: util::Region, start: f64, len: f64, job: &Arc<Mutex<Job>>, progress: &Arc<Mutex<Vec<f64>>>, idx: usize) -> Result<Vec<Found>, String> {
+    let ff = ffmpeg().ok_or("ffmpeg is not installed")?;
+    let (w, h) = (region.w as usize, region.h as usize);
+    let mut child = hide_window(
+        Command::new(ff)
+            .args(["-hide_banner", "-loglevel", "error", "-hwaccel", "auto", "-ss", &format!("{start:.3}"), "-t", &format!("{len:.3}"), "-i"])
+            .arg(path)
+            .args(["-vf", &format!("fps={SCAN_FPS},crop={}:{}:{}:{}", region.w, region.h, region.x, region.y), "-an", "-f", "rawvideo", "-pix_fmt", "rgba", "-"]),
+    )
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null())
+    .spawn()
+    .map_err(|e| e.to_string())?;
+    let mut out = child.stdout.take().ok_or("no video output")?;
+    let mut buf = vec![0u8; w * h * 4];
+    let (mut det, mut i, mut found) = (Detector::default(), 0usize, Vec::new());
+    while out.read_exact(&mut buf).is_ok() {
+        let t = start + i as f64 / SCAN_FPS;
+        i += 1;
+        if let Some(fp) = det.feed(recog::fingerprint(&buf, w, h)) {
+            if recog::looks_like_result(&buf, w, h) {
+                found.push(Found { fp, thumb: (w, h, buf.clone()), at: t });
+            }
+        }
+        if i % 15 == 0 {
+            progress.lock().unwrap()[idx] = i as f64 / SCAN_FPS;
+            if job.lock().unwrap().cancel {
+                let _ = child.kill();
+                return Err("Stopped.".into());
+            }
+        }
+    }
+    let _ = child.wait();
+    progress.lock().unwrap()[idx] = len;
+    Ok(found)
+}
+
+/// Merge chunk results in time order, dropping the copy a neighbouring chunk saw in the overlap.
+fn merge(mut all: Vec<Found>) -> Vec<Found> {
+    all.sort_by(|a, b| a.at.total_cmp(&b.at));
+    let mut out: Vec<Found> = Vec::new();
+    for f in all {
+        let dup = out.iter().rev().take_while(|p| f.at - p.at < OVERLAP).any(|p| recog::distance(&p.fp, &f.fp) < 0.25);
+        if !dup {
+            out.push(f);
+        }
+    }
+    out
+}
+
+/// Scan the whole video's `region` for result banners: the video is split into chunks that are
+/// read at the same time (one per CPU core), using the graphics card to decode where possible.
 pub fn scan(path: PathBuf, region: util::Region, duration: f64, job: Arc<Mutex<Job>>, ctx: eframe::egui::Context) {
     {
         let mut j = job.lock().unwrap();
@@ -212,55 +273,46 @@ pub fn scan(path: PathBuf, region: util::Region, duration: f64, job: Arc<Mutex<J
         j.cancel = false;
     }
     std::thread::spawn(move || {
-        log(&format!("Scanning video {} area {region:?}", path.display()));
-        let res = (|| -> Result<(usize, f64), String> {
-            let ff = ffmpeg().ok_or("ffmpeg is not installed")?;
-            let (w, h) = (region.w as usize, region.h as usize);
-            let mut child = hide_window(
-                Command::new(ff)
-                    .args(["-hide_banner", "-loglevel", "error", "-i"])
-                    .arg(&path)
-                    .args(["-vf", &format!("crop={}:{}:{}:{},fps={SCAN_FPS}", region.w, region.h, region.x, region.y), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]),
-            )
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| e.to_string())?;
-            let mut out = child.stdout.take().ok_or("no video output")?;
-            let mut buf = vec![0u8; w * h * 4];
-            let (mut det, mut i, mut banners) = (Detector::default(), 0usize, 0usize);
-            while out.read_exact(&mut buf).is_ok() {
-                let t = i as f64 / SCAN_FPS;
-                i += 1;
-                if let Some(fp) = det.feed(recog::fingerprint(&buf, w, h)) {
-                    if recog::looks_like_result(&buf, w, h) {
-                        banners += 1;
-                        job.lock().unwrap().found.push(Found { fp, thumb: (w, h, buf.clone()), at: t });
-                    }
-                }
-                if i % 25 == 0 {
-                    let mut j = job.lock().unwrap();
-                    if j.cancel {
-                        let _ = child.kill();
-                        return Err("Stopped.".into());
-                    }
-                    j.status = Status::Scanning((t / duration.max(0.1)).min(1.0) as f32);
-                    drop(j);
-                    ctx.request_repaint();
-                }
+        let n = if duration > 120.0 { workers() } else { 1 };
+        let chunk = duration / n as f64;
+        log(&format!("Scanning video {} area {region:?} with {n} parallel chunks", path.display()));
+        let started = std::time::Instant::now();
+        let progress = Arc::new(Mutex::new(vec![0f64; n]));
+        let handles: Vec<_> = (0..n)
+            .map(|k| {
+                let (path, job, progress) = (path.clone(), job.clone(), progress.clone());
+                let start = k as f64 * chunk;
+                let len = if k + 1 == n { duration - start + 1.0 } else { chunk + OVERLAP };
+                std::thread::spawn(move || scan_chunk(&path, region, start, len, &job, &progress, k))
+            })
+            .collect();
+        // Report progress while the chunks run.
+        while !handles.iter().all(|h| h.is_finished()) {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let done: f64 = progress.lock().unwrap().iter().sum();
+            job.lock().unwrap().status = Status::Scanning((done / (duration + OVERLAP * (n - 1) as f64).max(0.1)).min(1.0) as f32);
+            ctx.request_repaint();
+        }
+        let mut all = Vec::new();
+        let mut err = None;
+        for h in handles {
+            match h.join().unwrap_or_else(|_| Err("a scan worker crashed".into())) {
+                Ok(f) => all.extend(f),
+                Err(e) => err = Some(e),
             }
-            let _ = child.wait();
-            Ok((banners, i as f64 / SCAN_FPS))
-        })();
+        }
         let mut j = job.lock().unwrap();
-        j.status = match res {
-            Ok((banners, secs)) => {
-                log(&format!("Video scan finished: {banners} result banners in {secs:.0}s of video"));
-                Status::Done { banners, secs }
-            }
-            Err(e) => {
+        j.status = match err {
+            Some(e) => {
                 log(&format!("Video scan stopped: {e}"));
                 Status::Failed(e)
+            }
+            None => {
+                let found = merge(all);
+                let banners = found.len();
+                j.found = found;
+                log(&format!("Video scan finished: {banners} result banners in {duration:.0}s of video, took {:.1}s", started.elapsed().as_secs_f64()));
+                Status::Done { banners, secs: duration }
             }
         };
         ctx.request_repaint();

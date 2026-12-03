@@ -17,6 +17,7 @@ const DIG_H: usize = 16;
 const DIG_LEN: usize = DIG_W * DIG_H;
 /// Mean per-cell difference (0..1 whiteness) under which two numbers count as the same.
 pub const DIGIT_MATCH: f32 = 0.05;
+const SHAPE_GATE: f32 = 1.2;
 const WHITE: u8 = 170;
 
 /// Layout: diamond shape (normalised grayscale), then the digit map, then mean R, G, B.
@@ -29,12 +30,45 @@ fn shape_len() -> usize {
 
 /// The white number inside the diamond, cropped to its own bounding box and resampled to a
 /// fixed grid, so two numbers on the same-coloured diamond are told apart by their digits.
-fn digit_map(rgba: &[u8], w: usize, h: usize) -> Vec<f32> {
+/// Red, green or near-black: the colours a result badge can be.
+fn badge_colour(px: &[u8]) -> bool {
+    let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
+    (r > 130 && g < 90 && b < 100 && r > g + 60) || (g > 110 && r < 100 && g > r + 40 && g > b + 20) || r.max(g).max(b) < 70
+}
+
+/// White pixels that belong to the number: white runs with badge colour on both sides (within a
+/// few pixels, to step over anti-aliased edges). White chips on the table or text elsewhere are
+/// bordered by other colours, so they never count, wherever the box sits.
+fn digit_pixels(rgba: &[u8], w: usize, h: usize) -> Vec<bool> {
+    const REACH: usize = 4;
     let (wf, hf) = (w as f32, h as f32);
-    let is_white = |x: usize, y: usize| {
-        let i = (y * w + x) * 4;
-        rgba[i].min(rgba[i + 1]).min(rgba[i + 2]) > WHITE && in_diamond(x as f32 + 0.5, y as f32 + 0.5, wf, hf)
-    };
+    let px = |x: usize, y: usize| &rgba[(y * w + x) * 4..(y * w + x) * 4 + 3];
+    let white = |x: usize, y: usize| px(x, y).iter().all(|&c| c > WHITE) && in_diamond(x as f32 + 0.5, y as f32 + 0.5, wf, hf);
+    let mut mask = vec![false; w * h];
+    for y in 0..h {
+        let mut x = 0;
+        while x < w {
+            if !white(x, y) {
+                x += 1;
+                continue;
+            }
+            let start = x;
+            while x < w && white(x, y) {
+                x += 1;
+            }
+            let left = (1..=REACH).filter_map(|d| start.checked_sub(d)).any(|i| badge_colour(px(i, y)));
+            let right = (0..REACH).map(|d| x + d).filter(|&i| i < w).any(|i| badge_colour(px(i, y)));
+            if left && right {
+                mask[y * w + start..y * w + x].iter_mut().for_each(|m| *m = true);
+            }
+        }
+    }
+    mask
+}
+
+fn digit_map(rgba: &[u8], w: usize, h: usize) -> Vec<f32> {
+    let mask = digit_pixels(rgba, w, h);
+    let is_white = |x: usize, y: usize| mask[y * w + x];
     let (mut x0, mut y0, mut x1, mut y1, mut n) = (w, h, 0, 0, 0usize);
     for y in 0..h {
         for x in 0..w {
@@ -227,7 +261,9 @@ impl Templates {
         for (n, t) in &self.items {
             let i = *n as usize;
             if i < 37 {
-                if distance(fp, t) < 2.0 * MATCH_THRESHOLD {
+                // Loose overall-shape check: the box may sit a little differently from when the
+                // number was learned; the digits and colour decide the match.
+                if distance(fp, t) < SHAPE_GATE {
                     best[i] = best[i].min(digit_distance(fp, t));
                 }
             }
@@ -406,6 +442,30 @@ mod tests {
         assert!(!t.is_ignored(&fp));
         t.add_ignored(fp.clone());
         assert!(t.is_ignored(&fp));
+    }
+
+    #[test]
+    fn white_chips_beside_the_badge_are_not_digits() {
+        // A red badge with a white "digit" bar, plus a white chip on green felt in the corner.
+        let (w, h) = (100usize, 100usize);
+        let mut v = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let c = if (45..55).contains(&x) && (35..65).contains(&y) {
+                    [255, 255, 255]
+                } else if (12..20).contains(&x) && (45..50).contains(&y) {
+                    [250, 250, 250]
+                } else if (4..28).contains(&x) && (38..57).contains(&y) {
+                    [11, 93, 46]
+                } else {
+                    [200, 30, 45]
+                };
+                v.extend([c[0], c[1], c[2], 255]);
+            }
+        }
+        let m = digit_pixels(&v, w, h);
+        assert!(m[50 * w + 50], "digit pixel missed");
+        assert!(!m[47 * w + 15], "chip counted as digit");
     }
 
     #[test]
