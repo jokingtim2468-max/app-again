@@ -60,6 +60,16 @@ Open the **Import video** tab:
 
 Reading video needs **ffmpeg**. If it is not installed, the tab offers a one-time download into the app's data folder (Windows and macOS; on Linux, install it with your package manager).
 
+## Roulette Number Extractor (separate program)
+
+A small standalone program, `rr-extract` (installed as **Roulette Number Extractor**), that only pulls the winning numbers out of a recording:
+1. Click the video in **Pick a video** (Captures, Screen Recordings and Videos are listed), drag it onto the window, or paste its path.
+2. Check the gold box (top middle by default; drag a new one if needed) and the playback speed.
+3. **Extract winning numbers.** It reads numbers it already knows and asks once for each new one (with a snapshot); learned numbers are shared with Roulette Tracker.
+4. **Save numbers next to the video** writes `<video>.results.csv` (spin, video time, real time, number, colour) and `<video>.numbers.txt` (comma list). **Copy numbers** puts the list on the clipboard.
+
+Long recordings are fast: the video is split into chunks scanned at the same time (one per CPU core, up to 8), decoded by the graphics card where possible, checking 3 frames a second. On a 4-core machine with no graphics card, one hour of video took 90 seconds (460 of 460 results correct), so 10 hours takes about 15 minutes; more cores or a graphics card make it faster. Command line: `rr-extract --cli <video> [speed] [x y w h]`.
+
 ## Collecting results from videos
 
 `data/spins/` holds roulette results pulled from Rob Run videos, one JSON file per video, split into unbroken runs of consecutive spins.

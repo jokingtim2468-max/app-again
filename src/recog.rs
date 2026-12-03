@@ -286,6 +286,17 @@ pub struct Detector {
     reported: Option<Fingerprint>,
 }
 
+fn has_digits(fp: &[f32]) -> bool {
+    let n = shape_len();
+    fp.len() == n + DIG_LEN + 3 && fp[n..n + DIG_LEN].iter().any(|&v| v > 0.0)
+}
+
+/// Two frames show the same thing: the whole area looks alike, or the same number in the same
+/// colour is on screen while the background behind it moves.
+fn same_screen(a: &[f32], b: &[f32]) -> bool {
+    distance(a, b) < CHANGE_THRESHOLD || (has_digits(a) && has_digits(b) && digit_distance(a, b) < DIGIT_MATCH)
+}
+
 impl Detector {
     pub fn feed(&mut self, fp: Option<Fingerprint>) -> Option<Fingerprint> {
         let Some(fp) = fp else {
@@ -295,12 +306,12 @@ impl Detector {
             return None;
         };
         match &self.last {
-            Some(l) if distance(l, &fp) < CHANGE_THRESHOLD => self.stable += 1,
+            Some(l) if same_screen(l, &fp) => self.stable += 1,
             _ => self.stable = 0,
         }
         self.last = Some(fp.clone());
         if self.stable + 1 == STABLE_FRAMES {
-            let is_new = self.reported.as_ref().map_or(true, |r| distance(r, &fp) >= CHANGE_THRESHOLD);
+            let is_new = self.reported.as_ref().map_or(true, |r| !same_screen(r, &fp));
             if is_new {
                 self.reported = Some(fp.clone());
                 return Some(fp);

@@ -255,7 +255,9 @@ fn merge(mut all: Vec<Found>) -> Vec<Found> {
     all.sort_by(|a, b| a.at.total_cmp(&b.at));
     let mut out: Vec<Found> = Vec::new();
     for f in all {
-        let dup = out.iter().rev().take_while(|p| f.at - p.at < OVERLAP).any(|p| recog::distance(&p.fp, &f.fp) < 0.25);
+        // The same banner seen by two chunks lands within a moment, with the same digits; real
+        // consecutive results are seconds apart and may look alike overall, so they are kept.
+        let dup = out.iter().rev().take_while(|p| f.at - p.at < 1.0).any(|p| recog::digit_distance(&p.fp, &f.fp) < recog::DIGIT_MATCH || recog::distance(&p.fp, &f.fp) < 0.05);
         if !dup {
             out.push(f);
         }
@@ -409,6 +411,19 @@ mod tests {
         let names: Vec<String> = v.iter().map(|r| r.path.file_name().unwrap().to_string_lossy().into_owned()).collect();
         assert_eq!(names, vec!["Rob Run 2026-12-01.mp4", "old.mp4"]);
         let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn merge_drops_overlap_copies_but_keeps_close_results() {
+        let fp = |n: f32| {
+            let mut v = vec![0f32; 300];
+            v[0] = n;
+            v
+        };
+        let f = |at: f64, n: f32| Found { fp: fp(n), thumb: (0, 0, vec![]), at };
+        let out = merge(vec![f(10.0, 1.0), f(10.3, 1.0), f(17.0, 1.0), f(24.0, 2.0)]);
+        let times: Vec<f64> = out.iter().map(|f| f.at).collect();
+        assert_eq!(times, vec![10.0, 17.0, 24.0]);
     }
 
     #[test]

@@ -99,6 +99,13 @@ YouTube downloads fail from the cloud session (age gate, then "confirm you're no
 - `video_import::capture_dirs()`: roots `%USERPROFILE%` (or `$HOME`) + Videos / Movies / Desktop, plus `%OneDrive%`, `%OneDriveConsumer%`, `%OneDriveCommercial%` and `~/OneDrive` + Videos; each with `Captures`, `Screen Recordings`, or the root itself. `recent_videos(12)` returns mp4/mkv/mov/webm/avi, newest first. The Import tab lists them (click = load), with Refresh and Open Captures folder buttons.
 - Verified on Xvfb: files in Videos/Captures and Videos/Screen Recordings were both listed newest first; clicking one loaded it (78 s, 1920×1080).
 
+## v2.0.0: Roulette Number Extractor, faster and box-tolerant reading
+- Shared code moved to a library (`src/lib.rs`: predict, recog, stats, util, video_import); `src/main.rs` uses it, plus `offline` and `updater`. New binary `src/bin/rr-extract.rs` (GUI + `--cli`), shares `<data>/templates.json` with the main app. Saves `<stem>.results.csv` and `<stem>.numbers.txt` beside the video. Installed as RouletteExtractor.exe (Inno Setup, Start Menu) and in the Linux tarball.
+- Digit pixels: white (min channel > 170) inside the 0.92 diamond, counted only in horizontal runs with badge colour (red/green/near-black) within 4 px on both sides. White chips and text on other backgrounds are excluded, so the box can sit differently from when a number was learned. The shape gate in `classify` was loosened to 1.2 (the box shift alone gave about 0.5). Same frame, two boxes: digit distance 0.000.
+- Steadiness: `same_screen` = shape distance < 0.25, or both have digits with digit distance < 0.05.
+- Scan: `workers()` = cores clamped to 1..8 chunks (one chunk if the video is under 120 s); each runs `ffmpeg -hwaccel auto -ss start -t len -i … -vf fps=3,crop=…`; chunks overlap by 8 s; `merge` drops a banner only if another lies within 1 s with the same digits (or near-identical shape). Bug caught in testing: an 8 s shape-only de-duplication dropped real consecutive results (7 s apart in a 2x video), 276 of 460 found → fixed, 460 of 460.
+- Verified: 1 h test video (the 78 s 2x clip looped 46 times), 4 cores, no GPU, 90 s, 460/460 correct in order. Three box placements: 10/10, 9/10 + 1 "?", 9/10 + 1 "?" (no wrong numbers).
+
 ## Decisions
 - Bias verdict only after 185 spins (5× pockets); thresholds p < 0.01 or sector z > 3.5 (the best of 37 overlapping windows inflates z).
 - Colour gate added after a live test misread a green 0 as a red 5 when using grayscale only.
