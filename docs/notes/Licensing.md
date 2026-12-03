@@ -81,6 +81,10 @@ The app must check: signature valid, `exp` in the future, `nonce` matches the on
 - Login also returns `configs`. The app writes them to its local configs folder as files, so they work offline and can be backed up.
 - Tested in rolled-back transactions: the wrong PC was refused, put/get/delete worked, and a stale save from another PC was stopped as a conflict.
 
+## Config deletions sync (tombstones)
+- `config_delete` keeps the row with `data = null` and `deleted_at`. `configs_get` returns live configs plus `{name, deleted:true, updated_at}` for deletions in the last 90 days, so other PCs remove their copy instead of re-uploading it. Saving the same name again brings it back.
+- Tested 2026-12-03 in a rolled-back transaction: a delete shows as a deletion, and saving it again re-creates it.
+
 ## Signed requests and database lockdown (2026-12-03)
 - **Database API closed.** Every table, sequence and function in `public` is revoked from `anon` and `authenticated`, including default privileges for new ones. Only `service_role` (the edge functions) can call in. Tested: `rpc/redeem_key` and `select` on `license_keys` with the public key both return `permission denied`.
 - **Every POST is signed.** Headers `x-gh-ts` (unix s, within ±120 s), `x-gh-nonce` (32 hex, single use, kept 10 min in `request_nonces`), `x-gh-sig` = hex HMAC-SHA256(key, `ts\nnonce\naction\nhex(sha256(body))`).
