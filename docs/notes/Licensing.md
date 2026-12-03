@@ -81,6 +81,17 @@ The app must check: signature valid, `exp` in the future, `nonce` matches the on
 - Login also returns `configs`. The app writes them to its local configs folder as files, so they work offline and can be backed up.
 - Tested in rolled-back transactions: the wrong PC was refused, put/get/delete worked, and a stale save from another PC was stopped as a conflict.
 
+## Signed requests and database lockdown (2026-12-03)
+- **Database API closed.** Every table, sequence and function in `public` is revoked from `anon` and `authenticated`, including default privileges for new ones. Only `service_role` (the edge functions) can call in. Tested: `rpc/redeem_key` and `select` on `license_keys` with the public key both return `permission denied`.
+- **Every POST is signed.** Headers `x-gh-ts` (unix s, within ±120 s), `x-gh-nonce` (32 hex, single use, kept 10 min in `request_nonces`), `x-gh-sig` = hex HMAC-SHA256(key, `ts\nnonce\naction\nhex(sha256(body))`).
+  - `access` login/redeem and `send-approval` (action `send_approval`): Vault secret `app_hmac_key`, baked into official builds from GitHub secret `GREENHOUSE_APP_KEY` (env `GH_APP_KEY`, XOR-masked in the exe).
+  - `access` heartbeat/logout/configs: the per-session secret returned once at login (`session_secret`), memory only.
+  - `admin`: Vault secret `admin_hmac_key`, GitHub secret `GREENHOUSE_ADMIN_KEY` (env `GH_ADMIN_KEY`).
+- For app actions the signature is checked **before** sign-in, key lookup or anything else. Unsigned, forged, stale or replayed requests get the same 403 "This copy of Greenhouse can't connect…". Each is logged as `bad_signature`; 20 in 10 min from one IP bans that IP for 24 h (silently: the same answer keeps coming).
+- Redeem moved to `access` `{action:"redeem", key, hwid}` (`redeem_key_for`). The old `rpc/redeem_key` is unreachable.
+- Tested: unsigned redeem, a forged signature and a stale timestamp were all refused, and the direct database calls were denied.
+- Honest limit: the build key ships inside the app, so a skilled cracker could dig it out. That only gets them as far as the normal checks: account, key, PC link, session secret, bans.
+
 ## Still to set up by the owner
 - Edge Functions → Secrets: `RESEND_API_KEY`, optional `EMAIL_FROM`.
 - Auth → SMTP: Resend SMTP so sign-up emails are not rate-limited.
