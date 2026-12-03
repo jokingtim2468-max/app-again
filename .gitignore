@@ -1,3 +1,5 @@
 target/
 *.tmp
 private/
+__pycache__/
+*.pyc
