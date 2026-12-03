@@ -104,3 +104,7 @@ The app must check: signature valid, `exp` in the future, `nonce` matches the on
 - Migration `sessions_and_server_side_checks` applied; `check_access_for` ran against the real tables.
 - `GET /access` returns the key; `POST` without a signed-in user returns `signed_out`.
 - Not yet tested: a full login with a real account (needs the app side).
+
+## Admin launcher (2026-12-03)
+- `tools/admin_launcher.py`: starts `%LOCALAPPDATA%\Programs\Greenhouse Admin\greenhouse-admin.exe`; `--install` adds it to HKCU Run (value "Greenhouse Admin"), `--uninstall` removes it.
+- The licence server runs on Supabase, so it works when the owner's PC is off.
