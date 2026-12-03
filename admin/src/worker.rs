@@ -266,7 +266,7 @@ fn success_event(action: &str, label: String, v: Value) -> Event {
         "list" => Event::Keys(Ok(crate::keys::parse_keys(&v))),
         "events" => Event::Activity(Ok(crate::keys::parse_events(&v))),
         "bans" => Event::Bans(Ok(api::parse_bans(&v))),
-        "create" => Event::Created(Ok(crate::keys::parse_keys(&v))),
+        "create" => Event::Created(Ok(crate::keys::parse_created(&v, "", ""))),
         _ => {
             let message = v.get("message").and_then(|m| m.as_str()).unwrap_or("Done.").to_string();
             Event::Action { label, result: Ok(message) }

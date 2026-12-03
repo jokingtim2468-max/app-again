@@ -256,8 +256,10 @@ fn keys_tab(app: &mut App, ui: &mut Ui) {
         });
     });
     ui.add_space(8.0);
-    ui.horizontal_wrapped(|ui| {
+    let row = egui::vec2(ui.available_width(), 40.0);
+    ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         text_input(ui, &mut app.filter, "Search key, email, note or IP", false, false, 300.0);
+        ui.add_space(10.0);
         for f in StatusFilter::ALL {
             let kind = if app.status_filter == f { Kind::Primary } else { Kind::Secondary };
             if button(ui, f.label(), kind, true).clicked() {

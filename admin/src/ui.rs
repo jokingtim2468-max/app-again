@@ -173,7 +173,8 @@ pub fn pill(ui: &mut Ui, text: &str, colour: u32) {
 pub fn text_input(ui: &mut Ui, text: &mut String, hint: &str, password: bool, mono: bool, width: f32) -> Response {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 38.0), Sense::hover());
     ui.painter().rect_filled(rect, Rounding::same(8.0), hex(INPUT));
-    let inner = rect.shrink2(Vec2::new(12.0, 8.0));
+    // Centre one line of text vertically in the 38 px box.
+    let inner = Rect::from_min_size(Pos2::new(rect.left() + 12.0, rect.center().y - 10.0), Vec2::new(rect.width() - 24.0, 20.0));
     let font = if mono { FontId::monospace(15.0) } else { FontId::proportional(15.0) };
     let resp = ui
         .allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {

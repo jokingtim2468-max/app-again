@@ -296,7 +296,9 @@ impl App {
     }
 
     pub fn admin(&mut self, action: &'static str, args: serde_json::Value, label: &str) {
-        let _ = self.jobs.send(Job::Admin { action, args, label: label.to_string() });
+        let job = Job::Admin { action, args, label: label.to_string() };
+        self.apply_locally(&job);
+        let _ = self.jobs.send(job);
     }
 
     pub fn set_tab(&mut self, tab: Tab) {
@@ -575,6 +577,27 @@ impl App {
         }
     }
 
+    /// Shows the result of a key action straight away instead of waiting for
+    /// the server and a full refresh. The refresh after the answer corrects it.
+    fn apply_locally(&mut self, job: &Job) {
+        let Job::Admin { action, args, .. } = job else { return };
+        let Some(key) = args.get("key").and_then(|k| k.as_str()) else { return };
+        match *action {
+            "delete" => self.keys.retain(|k| k.key != key),
+            "revoke" | "restore" => {
+                if let Some(k) = self.keys.iter_mut().find(|k| k.key == key) {
+                    k.revoked = *action == "revoke";
+                }
+            }
+            "note" => {
+                if let Some(k) = self.keys.iter_mut().find(|k| k.key == key) {
+                    k.note = args.get("note").and_then(|n| n.as_str()).unwrap_or_default().to_string();
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn draw_dialog(&mut self, ctx: &Context) {
         let Some(mut dialog) = self.dialog.take() else { return };
         let mut close = false;
@@ -641,6 +664,7 @@ impl App {
             }
         }
         if let Some(j) = send {
+            self.apply_locally(&j);
             let _ = self.jobs.send(j);
         }
         if !close {

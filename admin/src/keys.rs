@@ -60,6 +60,34 @@ pub fn parse_keys(v: &Value) -> Vec<Key> {
     v.get("keys").and_then(|k| k.as_array()).map(|a| a.iter().filter_map(Key::from_value).collect()).unwrap_or_default()
 }
 
+/// The answer to "create": the server lists the new keys as plain strings.
+/// Each becomes a fresh, unused key of the tier and note that were asked for.
+pub fn parse_created(v: &Value, tier: &str, note: &str) -> Vec<Key> {
+    v.get("keys")
+        .and_then(|k| k.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| match e.as_str() {
+                    Some(key) => Some(Key {
+                        key: key.to_string(),
+                        tier: tier.to_string(),
+                        note: note.to_string(),
+                        activated_at: None,
+                        expires_at: None,
+                        revoked: false,
+                        email: None,
+                        device_linked: false,
+                        device_ip: None,
+                        last_seen: None,
+                        session_live: false,
+                    }),
+                    None => Key::from_value(e),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn parse_events(v: &Value) -> Vec<ActivityEvent> {
     v.get("events")
         .and_then(|k| k.as_array())
@@ -197,6 +225,16 @@ pub fn matches(k: &Key, query: &str, filter: StatusFilter, now: DateTime<Utc>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn created_keys_are_plain_strings() {
+        let v = serde_json::json!({"ok": true, "keys": ["GH-AAAA-BBBB-CCCC-DDDD", "GH-1111-2222-3333-4444"]});
+        let keys = parse_created(&v, "lifetime", "bob");
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0].key, "GH-AAAA-BBBB-CCCC-DDDD");
+        assert_eq!(keys[1].tier, "lifetime");
+        assert_eq!(keys[1].note, "bob");
+    }
     use chrono::TimeZone;
     use serde_json::json;
 
