@@ -1,0 +1,59 @@
+---
+title: Greenhouse licensing (Supabase)
+tags: [greenhouse, supabase, licensing, security]
+---
+
+# Greenhouse licensing server
+
+Related: [[ReMouse-Harvest]]
+
+## Project
+- Supabase project **Greenhouse**, id `glynhonmifzclobexwis`, region us-west-1.
+- URL: `https://glynhonmifzclobexwis.supabase.co`
+- Publishable key (safe to ship in the app): `sb_publishable_ZNcaaCyAPtuVUJWUl5T-6w_c8L4Sz8M`
+- The service-role key and the ticket seed are **never** in the app or the repo.
+
+## Layers (in order)
+1. Account: email + password through Supabase Auth.
+2. Key: `GH-XXXX-XXXX-XXXX-XXXX`, tier day / month / lifetime. Redeemed once with `rpc/redeem_key` (5 bad tries per hour locks it).
+3. Device: first PC is linked on first login (HWID + IP).
+   - Both match: allowed.
+   - Only the IP changed: `status: "vpn"`, "Turn off any VPN or proxy and try again. If your home internet changed, confirm by email."
+   - HWID changed: `status: "new_device"`, the app offers "Send confirmation email" (edge function `send-approval`), the email has a **Confirm this PC** button (`approve-device?token=`, valid 30 min, 5 per hour).
+4. Session: one live session per account. A new login replaces it, so the old one stops at its next heartbeat. The app keeps the session only in memory: closing the app ends it.
+5. Signed ticket: every login/heartbeat returns an Ed25519-signed ticket that the app verifies offline.
+
+## Edge function `access` (verify_jwt on)
+`POST /functions/v1/access` with `Authorization: Bearer <user access token>`, JSON body:
+
+| action | body | result |
+|---|---|---|
+| `login` | `{hwid, nonce}` | `{status:"ok", session, ticket, license}` or a refusal `{status, message}` |
+| `heartbeat` (every 15 min) | `{hwid, session, nonce}` | same; `session_ended` when replaced |
+| `logout` (on close) | `{session}` | `{status:"signed_out"}` |
+
+`GET` returns the public key. Statuses: `ok`, `no_license`, `vpn`, `new_device`, `bad_device`, `slow_down`, `session_ended`, `signed_out`, `error`.
+
+### Ticket format
+`base64url(json) + "." + base64url(signature)`; the signature is Ed25519 over the JSON bytes.
+Payload: `sub` (user id), `sid` (session), `hwid`, `ip`, `tier`, `lic_exp`, `nonce` (echo of the app's random nonce), `iat`, `exp` (+20 min).
+
+**Public key to embed in the app** (raw 32 bytes, base64url):
+`CnmywiZivNZZ1V2CDvF3z6MfIQbKxU1h3-xUISOcjlM`
+
+The app must check: signature valid, `exp` in the future, `nonce` matches the one it just sent, `hwid` equals its own, `sid` equals its session.
+
+## Database (all tables RLS on, no policies: the app cannot read them directly)
+- `license_keys`, `devices`, `device_approvals`, `app_sessions`, `security_events` (audit log).
+- service_role only: `new_license_key`, `check_access_for`, `start_session`, `touch_session`, `end_session`, `create_device_approval`, `ticket_seed`.
+- Signed-in users: `redeem_key`, `my_license` (intended; the advisor warns about them by design).
+- Making a key: `select public.new_license_key('month', 'note');` in the SQL editor.
+
+## Still to set up by the owner
+- Edge Functions → Secrets: `RESEND_API_KEY`, optional `EMAIL_FROM`.
+- Auth → SMTP: Resend SMTP so sign-up emails are not rate-limited.
+
+## Verified (2026-12-03)
+- Migration `sessions_and_server_side_checks` applied; `check_access_for` ran against the real tables.
+- `GET /access` returns the key; `POST` without a signed-in user returns `signed_out`.
+- Not yet tested: a full login with a real account (needs the app side).
