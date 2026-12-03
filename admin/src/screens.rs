@@ -11,6 +11,7 @@ use crate::keys::{self, Key, Status, StatusFilter};
 use crate::platform;
 use crate::ui::{self, banner, button, card, copy, hex, muted, text_input, Kind, AMBER, LEAF, MUTED, RED, TEXT};
 use crate::updater;
+use crate::sign;
 use crate::worker::Job;
 
 const COLUMN: f32 = 360.0;
@@ -87,6 +88,10 @@ fn sign_out_link(app: &mut App, ctx: &Context, ui: &mut Ui) {
 
 fn sign_in(app: &mut App, ctx: &Context, ui: &mut Ui) {
     header(ctx, ui, "Greenhouse Admin", "Sign in to manage licence keys.");
+    if !sign::has_key() {
+        banner(ui, RED, sign::MISSING_KEY_MESSAGE);
+        ui.add_space(8.0);
+    }
     notice_line(ui, app);
     ui.add_space(6.0);
     ui.label(muted("Email"));
@@ -104,7 +109,7 @@ fn sign_in(app: &mut App, ctx: &Context, ui: &mut Ui) {
     });
     ui.add_space(10.0);
     error_line(ui, &app.error);
-    let ready = !app.email.trim().is_empty() && !app.password.is_empty() && !app.busy;
+    let ready = sign::has_key() && !app.email.trim().is_empty() && !app.password.is_empty() && !app.busy;
     ui.horizontal(|ui| {
         let clicked = button(ui, "Sign in", Kind::Primary, ready).clicked();
         if (clicked || (submit_enter && ready)) && ready {

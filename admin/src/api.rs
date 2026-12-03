@@ -7,11 +7,13 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::session::TokenSet;
+use crate::sign;
 
 pub const BASE_URL: &str = "https://glynhonmifzclobexwis.supabase.co";
 pub const PUBLISHABLE_KEY: &str = "sb_publishable_ZNcaaCyAPtuVUJWUl5T-6w_c8L4Sz8M";
 const TIMEOUT: Duration = Duration::from_secs(20);
 pub const NETWORK_CODE: &str = "network";
+pub const NO_KEY_CODE: &str = "no_key";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApiError {
@@ -214,7 +216,18 @@ pub fn logout(access: &str) -> Result<(), ApiError> {
 /// One call to the admin edge function. Returns the whole answer on ok:true.
 pub fn admin_call(access: &str, action: &str, args: Value) -> Result<Value, ApiError> {
     let url = format!("{BASE_URL}/functions/v1/admin");
-    let v = finish(agent_post(&url, Some(access)).send_json(json!({"action": action, "args": args})))?;
+    // Serialise once, sign exactly these bytes, and send exactly these bytes.
+    let body = serde_json::to_vec(&json!({"action": action, "args": args}))
+        .map_err(|e| ApiError::new(None, format!("Could not prepare the request ({e}).")))?;
+    let signed = sign::sign_body(action, &body).map_err(|e| match e {
+        sign::ApiSignError::NoKey => ApiError::new(Some(NO_KEY_CODE), sign::MISSING_KEY_MESSAGE),
+        sign::ApiSignError::Other(m) => ApiError::new(None, m),
+    })?;
+    let req = agent_post(&url, Some(access))
+        .set("x-gh-ts", &signed.ts)
+        .set("x-gh-nonce", &signed.nonce)
+        .set("x-gh-sig", &signed.sig);
+    let v = finish(req.send_bytes(&body))?;
     if v.get("ok").and_then(|x| x.as_bool()) == Some(true) {
         Ok(v)
     } else {

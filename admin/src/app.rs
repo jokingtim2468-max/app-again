@@ -205,6 +205,9 @@ impl App {
             dialog: None,
             last_input: now,
         };
+        if !crate::sign::has_key() {
+            log::error!("{}", crate::sign::MISSING_KEY_MESSAGE);
+        }
         if settings.check_updates_on_start {
             app.update_status = "Checking for updates…".into();
             let _ = app.jobs.send(Job::CheckUpdate);

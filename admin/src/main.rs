@@ -11,6 +11,7 @@ mod qr;
 mod screens;
 mod session;
 mod settings;
+mod sign;
 mod ui;
 mod updater;
 mod worker;

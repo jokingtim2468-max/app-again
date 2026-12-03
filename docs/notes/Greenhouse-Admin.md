@@ -40,8 +40,29 @@ Base `https://glynhonmifzclobexwis.supabase.co`, publishable key sent as `apikey
   `delete`, `extend`, `note`, `reset_device`, `end_session`, and for bans
   `bans` (open bans, newest first) and `unban` (args `{id}`; lifts that ban plus
   any other open ban on the same account or PC).
+- **Request signing (required).** Every `POST /functions/v1/admin` carries
+  `x-gh-ts` (unix seconds), `x-gh-nonce` (16 random bytes, 32 lowercase hex, new
+  per request) and `x-gh-sig` = lowercase hex of
+  HMAC-SHA256(key, `ts + "\n" + nonce + "\n" + action + "\n" + sha256_hex(body)`).
+  The body is serialised once and the same bytes are signed and sent. Auth
+  endpoints are not signed. Without a valid signature the server answers 403
+  "This copy of Greenhouse Admin can't connect".
 - Errors: `{ok:false, code?, message}`. Codes handled: `signed_out`, `need_mfa`,
   `not_admin`. The message is shown as-is.
+
+## Signing key (build time)
+- Source: `GH_ADMIN_KEY` env var, 64 hex characters. CI: secret
+  `GREENHOUSE_ADMIN_KEY`, set on the admin build steps only.
+- `admin/build.rs` draws a random 32-byte mask at build time (getrandom) and writes
+  `KEY XOR mask` and `mask` into `OUT_DIR/admin_key.rs`; `admin/src/sign.rs`
+  includes it and unmasks only while signing. Empty or missing: `ADMIN_KEY = None`,
+  a build warning, and the sign-in screen shows "This build has no server key, so
+  it can't connect. Install the official build." with Sign in disabled. The line is
+  also logged. A malformed key fails the build.
+- Never logged. Checked: a 32-byte probe key does not appear in the binary, in bytes
+  or hex.
+- Main app: its build steps also receive `GH_APP_KEY` from `GREENHOUSE_APP_KEY`
+  (nothing in `src/` reads it yet).
 
 ## Decisions
 - **Tokens in memory only.** Wiped on drop, on sign-out, on lock and on close
@@ -76,11 +97,15 @@ INPUT `#0D0F0B`. Monospace for keys and numbers. No purple, no gradients, no
 emoji.
 
 ## Verified (2026-12-03)
-- `cargo test` in `admin/`: 38 unit tests pass (tag rule, key masking, status
+- `cargo test` in `admin/`: 46 unit tests pass (tag rule, key masking, status
   from expiry and flags, filters, settings with missing and unknown fields,
   atomic write, token refresh timing, idle lock, log rotation, QR rendering,
-  API parsing including bans).
-- `cargo build --release` on Linux: builds, no warnings.
+  API parsing including bans, request signing: fixed vector computed with Python
+  hmac, message format, mask round trip, nonce format and uniqueness).
+- Signing check run with no key: sign-in screen shows the message
+  (`docs/design/admin-signin-nokey.png`), Sign in disabled, log line written.
+- `cargo check --target x86_64-pc-windows-gnu`: passes with and without the key.
+- `cargo build --release` on Linux: builds (no-key build warns, as intended).
 - `cargo check --target x86_64-pc-windows-gnu`: passes.
 - Xvfb run on Linux: loading screen and sign-in screen rendered
   (`docs/design/admin-loading.png`, `docs/design/admin-signin.png`); a second

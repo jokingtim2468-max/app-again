@@ -28,6 +28,7 @@ jobs:
         shell: bash
         env:
           APP_BRANCH: ${{ github.ref_name }}
+          GH_APP_KEY: ${{ secrets.GREENHOUSE_APP_KEY }}
         run: cargo build --release --target x86_64-pc-windows-msvc
 
       - name: Install Inno Setup
@@ -63,6 +64,7 @@ jobs:
       - name: Build both architectures
         env:
           APP_BRANCH: ${{ github.ref_name }}
+          GH_APP_KEY: ${{ secrets.GREENHOUSE_APP_KEY }}
         run: |
           cargo build --release --target aarch64-apple-darwin
           cargo build --release --target x86_64-apple-darwin
@@ -104,6 +106,7 @@ jobs:
       - name: Build release binary
         env:
           APP_BRANCH: ${{ github.ref_name }}
+          GH_APP_KEY: ${{ secrets.GREENHOUSE_APP_KEY }}
         run: cargo build --release
 
       - name: Package tarball
@@ -181,6 +184,7 @@ jobs:
         working-directory: admin
         env:
           APP_BRANCH: ${{ github.ref_name }}
+          GH_ADMIN_KEY: ${{ secrets.GREENHOUSE_ADMIN_KEY }}
         run: cargo build --release --target x86_64-pc-windows-msvc
 
       - name: Install Inno Setup
@@ -221,6 +225,7 @@ jobs:
         working-directory: admin
         env:
           APP_BRANCH: ${{ github.ref_name }}
+          GH_ADMIN_KEY: ${{ secrets.GREENHOUSE_ADMIN_KEY }}
         run: |
           cargo build --release --target aarch64-apple-darwin
           cargo build --release --target x86_64-apple-darwin
@@ -266,6 +271,7 @@ jobs:
         working-directory: admin
         env:
           APP_BRANCH: ${{ github.ref_name }}
+          GH_ADMIN_KEY: ${{ secrets.GREENHOUSE_ADMIN_KEY }}
         run: cargo build --release
 
       - name: Package tarball

@@ -49,7 +49,9 @@ Downloads come from the GitHub release tagged `admin-vX.Y.Z` (main) or
   the app starts.
 
 Security: the password and the tokens are kept in memory only and are never
-written to disk or to the log. The app signs out after 15 minutes without input,
+written to disk or to the log. Every admin request is signed with the build's
+key (HMAC-SHA256 over timestamp, nonce, action and the body), so a copy without
+the key cannot act on the server. The app signs out after 15 minutes without input,
 and signs out when closed. Keys are masked in the log.
 
 ## Where things live
@@ -70,11 +72,27 @@ No passwords, tokens or keys.
 Requires a stable Rust toolchain. Linux needs the system libraries listed in
 `.github/workflows/build.yml` (the `admin-linux` job).
 
+**A build from source needs the server key.** Every request to the admin API is
+signed, and the server answers 403 to any build without a valid signature
+("This copy of Greenhouse Admin can't connect"). Set `GH_ADMIN_KEY` to the
+64-character hex key (32 bytes) when you build:
+
 ```sh
 cd admin
+export GH_ADMIN_KEY=<64 hex characters>   # never commit this
 cargo test
 cargo build --release
 ```
+
+Without `GH_ADMIN_KEY` the build still compiles, but the sign-in screen says
+"This build has no server key, so it can't connect. Install the official build."
+and Sign in is disabled. The key is masked at build time (a random mask is
+stored next to it) so the plain key is not in the binary. A malformed key fails
+the build. Do not put the key in source, logs or issue reports.
+
+The official builds get the key from the repository secret `GREENHOUSE_ADMIN_KEY`
+(admin build steps in `.github/workflows/build.yml`). The main ReMouse Harvest
+app also reads `GREENHOUSE_APP_KEY` from its build steps (`GH_APP_KEY`).
 
 The branch used for update checks is baked in at build time from `APP_BRANCH`,
 or else from `git rev-parse --abbrev-ref HEAD`. The version lives in
