@@ -66,6 +66,8 @@ pub enum Dialog {
     Confirm { title: String, body: String, label: String, danger: bool, job: Option<Job> },
     AddDays { key: String, text: String },
     EditNote { key: String, text: String },
+    /// Delete every key in the list (from "Select" mode).
+    DeleteMany { keys: Vec<String> },
 }
 
 pub struct EnrollInfo {
@@ -117,6 +119,9 @@ pub struct App {
     pub keys_error: Option<String>,
     pub keys_requested_at: Option<Instant>,
     pub filter: String,
+    /// "Select" mode on the Keys tab: tick boxes show and Delete lives there.
+    pub selecting: bool,
+    pub selected: std::collections::BTreeSet<String>,
     pub status_filter: StatusFilter,
 
     pub activity: Vec<ActivityEvent>,
@@ -189,6 +194,8 @@ impl App {
             keys_error: None,
             keys_requested_at: None,
             filter: String::new(),
+            selecting: false,
+            selected: Default::default(),
             status_filter: StatusFilter::All,
             activity: Vec::new(),
             activity_busy: false,
@@ -613,6 +620,32 @@ impl App {
                         let kind = if *danger { Kind::Danger } else { Kind::Primary };
                         if ui::button(ui, label.as_str(), kind, true).clicked() {
                             send = job.take();
+                            close = true;
+                        }
+                        if ui::button(ui, "Cancel", Kind::Secondary, true).clicked() {
+                            close = true;
+                        }
+                    });
+                });
+            }
+            Dialog::DeleteMany { keys } => {
+                let n = keys.len();
+                ui::modal(ctx, "deletemany", 400.0, |ui| {
+                    let title = if n == 1 { "Delete 1 key?".to_string() } else { format!("Delete {n} keys?") };
+                    ui.label(RichText::new(title).strong().size(17.0));
+                    ui.add_space(6.0);
+                    ui.label(ui::muted("They are removed for good and stop working at once. This cannot be undone."));
+                    ui.add_space(16.0);
+                    ui.horizontal(|ui| {
+                        let label = if n == 1 { "Delete 1 key".to_string() } else { format!("Delete {n} keys") };
+                        if ui::button(ui, &label, Kind::Danger, true).clicked() {
+                            for k in keys.iter() {
+                                let job = Job::Admin { action: "delete", args: json!({"key": k}), label: format!("Deleted {n} key(s)") };
+                                self.apply_locally(&job);
+                                let _ = self.jobs.send(job);
+                            }
+                            self.selected.clear();
+                            self.selecting = false;
                             close = true;
                         }
                         if ui::button(ui, "Cancel", Kind::Secondary, true).clicked() {

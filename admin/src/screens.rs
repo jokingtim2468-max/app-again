@@ -250,6 +250,11 @@ fn keys_tab(app: &mut App, ui: &mut Ui) {
             if button(ui, "Refresh", Kind::Secondary, !app.keys_busy).clicked() {
                 app.request_keys();
             }
+            let label = if app.selecting { "Done selecting" } else { "Select" };
+            if button(ui, label, Kind::Secondary, true).clicked() {
+                app.selecting = !app.selecting;
+                app.selected.clear();
+            }
             if app.keys_busy {
                 ui.spinner();
             }
@@ -270,6 +275,30 @@ fn keys_tab(app: &mut App, ui: &mut Ui) {
     ui.add_space(8.0);
     error_line(ui, &app.keys_error);
     let shown: Vec<Key> = app.keys.iter().filter(|k| keys::matches(k, &app.filter, app.status_filter, now)).cloned().collect();
+    if app.selecting {
+        // Forget ticks on keys that are gone.
+        let present: std::collections::BTreeSet<String> = app.keys.iter().map(|k| k.key.clone()).collect();
+        app.selected.retain(|k| present.contains(k));
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("{} selected", app.selected.len())).strong());
+                if button(ui, "Select all shown", Kind::Secondary, !shown.is_empty()).clicked() {
+                    app.selected.extend(shown.iter().map(|k| k.key.clone()));
+                }
+                if button(ui, "Clear", Kind::Ghost, !app.selected.is_empty()).clicked() {
+                    app.selected.clear();
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let n = app.selected.len();
+                    let label = if n == 0 { "Delete selected".to_string() } else { format!("Delete selected ({n})") };
+                    if button(ui, &label, Kind::Danger, n > 0).clicked() {
+                        app.dialog = Some(crate::app::Dialog::DeleteMany { keys: app.selected.iter().cloned().collect() });
+                    }
+                });
+            });
+        });
+        ui.add_space(8.0);
+    }
     if app.keys.is_empty() && app.keys_loaded {
         ui.label(muted("No keys yet. Use Create keys to make some."));
     } else if shown.is_empty() && app.keys_loaded {
@@ -287,6 +316,24 @@ fn key_card(app: &mut App, ui: &mut Ui, k: &Key, now: DateTime<Utc>) {
     let status = keys::status(k, now);
     card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
+            if app.selecting {
+                let mut on = app.selected.contains(&k.key);
+                let changed = ui
+                    .scope(|ui| {
+                        let w = &mut ui.visuals_mut().widgets;
+                        w.inactive.bg_stroke = egui::Stroke::new(1.5_f32, hex(0x8F9886));
+                        w.hovered.bg_stroke = egui::Stroke::new(1.5_f32, hex(0xE8A93B));
+                        ui.checkbox(&mut on, "").changed()
+                    })
+                    .inner;
+                if changed {
+                    if on {
+                        app.selected.insert(k.key.clone());
+                    } else {
+                        app.selected.remove(&k.key);
+                    }
+                }
+            }
             ui.label(RichText::new(&k.key).monospace().size(14.0).color(hex(TEXT)));
             if button(ui, "Copy", Kind::Ghost, true).clicked() {
                 copy(ui, k.key.clone());
@@ -346,15 +393,6 @@ fn key_card(app: &mut App, ui: &mut Ui, k: &Key, now: DateTime<Utc>) {
             }
             if k.session_live && button(ui, "Kick", Kind::Secondary, true).clicked() {
                 app.admin("end_session", json!({"key": k.key}), "Session ended");
-            }
-            if button(ui, "Delete", Kind::Danger, true).clicked() {
-                app.dialog = Some(Dialog::Confirm {
-                    title: "Delete this key?".into(),
-                    body: format!("{} is removed for good. This cannot be undone.", keys::mask_key(&k.key)),
-                    label: "Delete key".into(),
-                    danger: true,
-                    job: Some(Job::Admin { action: "delete", args: json!({"key": k.key}), label: "Key deleted".into() }),
-                });
             }
         });
     });
