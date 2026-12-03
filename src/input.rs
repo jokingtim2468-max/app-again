@@ -45,6 +45,8 @@ pub struct Hub {
     pub stop: Arc<AtomicBool>,
     /// True while the replay thread runs.
     pub playing: AtomicBool,
+    /// True while a run is paused by the pause key (see `handle_key_down`).
+    pub pause: AtomicBool,
     /// True while a text box in the UI has keyboard focus.
     pub typing: AtomicBool,
     tx: Sender<Msg>,
@@ -61,6 +63,7 @@ impl Hub {
             }),
             stop: Arc::new(AtomicBool::new(false)),
             playing: AtomicBool::new(false),
+            pause: AtomicBool::new(false),
             typing: AtomicBool::new(false),
             tx,
             ctx: Mutex::new(None),
@@ -113,6 +116,15 @@ impl Hub {
         if code == h.stop {
             self.stop.store(true, Ordering::SeqCst);
             self.notify(Msg::Stop);
+            return;
+        }
+        // Pause toggles only during a run, and not while a text box has focus.
+        if code == h.pause && self.playing.load(Ordering::SeqCst) && !self.typing.load(Ordering::SeqCst) {
+            let paused = !self.pause.load(Ordering::SeqCst);
+            self.pause.store(paused, Ordering::SeqCst);
+            log::info!("Pause key: run {}", if paused { "paused" } else { "resumed" });
+            drop(st);
+            self.repaint();
             return;
         }
         if self.typing.load(Ordering::SeqCst) || self.playing.load(Ordering::SeqCst) {
@@ -246,5 +258,45 @@ mod tests {
         assert_eq!(button_index(rdev::Button::Unknown(8)), Some(3));
         assert_eq!(button_index(rdev::Button::Unknown(9)), Some(4));
         assert_eq!(button_index(rdev::Button::Unknown(42)), None);
+    }
+
+    fn hub() -> Hub {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        Hub::new(Hotkeys::default(), tx)
+    }
+
+    #[test]
+    fn pause_key_toggles_only_while_a_run_is_going() {
+        let hub = hub();
+        let key = Hotkeys::default().pause;
+
+        hub.handle_key_down(key);
+        assert!(!hub.pause.load(Ordering::SeqCst), "no run: nothing to pause");
+
+        hub.playing.store(true, Ordering::SeqCst);
+        hub.handle_key_down(key);
+        assert!(hub.pause.load(Ordering::SeqCst), "first press pauses");
+        hub.handle_key_down(key);
+        assert!(!hub.pause.load(Ordering::SeqCst), "second press resumes");
+    }
+
+    #[test]
+    fn pause_key_is_ignored_while_a_text_box_has_focus() {
+        let hub = hub();
+        let key = Hotkeys::default().pause;
+        hub.playing.store(true, Ordering::SeqCst);
+        hub.typing.store(true, Ordering::SeqCst);
+        hub.handle_key_down(key);
+        assert!(!hub.pause.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn stop_key_still_works_while_paused() {
+        let hub = hub();
+        let stop = Hotkeys::default().stop;
+        hub.playing.store(true, Ordering::SeqCst);
+        hub.pause.store(true, Ordering::SeqCst);
+        hub.handle_key_down(stop);
+        assert!(hub.stop.load(Ordering::SeqCst));
     }
 }

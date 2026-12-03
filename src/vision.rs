@@ -288,6 +288,131 @@ pub fn find_plant_bags(img: &RgbImage) -> Result<Vec<(i32, i32)>, String> {
     Ok(bag_cells(img, &grid, plant_templates(), CELL_THRESHOLD))
 }
 
+/// Standard deviation of the grey levels below which a frame counts as a
+/// loading, black or blank screen (the safety stop in player.rs).
+pub const BLANK_SPREAD: f32 = 6.0;
+
+/// Standard deviation of a frame's grey levels (0..255).
+pub fn grey_spread(img: &RgbImage) -> f32 {
+    let n = img.width() as f64 * img.height() as f64;
+    if n == 0.0 {
+        return 0.0;
+    }
+    let (mut sum, mut sq) = (0.0_f64, 0.0_f64);
+    for p in img.pixels() {
+        let v = luma(p.0) as f64;
+        sum += v;
+        sq += v * v;
+    }
+    let mean = sum / n;
+    (sq / n - mean * mean).max(0.0).sqrt() as f32
+}
+
+/// True when a game frame is nearly one colour: a loading, black or blank screen.
+pub fn looks_blank(img: &RgbImage) -> bool {
+    grey_spread(img) < BLANK_SPREAD
+}
+
+/// Size of the bundled BAG title picture (margin included), at scale 1.
+pub fn title_size() -> (u32, u32) {
+    let p = title_picture();
+    (p.width(), p.height())
+}
+
+/// One grid cell as the test tool reports it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CellReport {
+    pub col: u8,
+    pub row: u8,
+    /// Centre in frame pixels.
+    pub centre: (i32, i32),
+    /// Best template score of the cell's centre patch.
+    pub score: f32,
+    /// True when the score reaches CELL_THRESHOLD.
+    pub plant: bool,
+}
+
+/// Every number the detector produces for one frame, for the Setup tab's test.
+/// `find_plant_bags` makes the same decisions and returns only the cells.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Inspection {
+    /// The BAG title, when it scores at least TITLE_THRESHOLD.
+    pub title: Option<TitleMatch>,
+    /// The best title score in the frame, found or not.
+    pub title_best: f32,
+    /// The bag grid, when the title was found and its grid lies in the frame.
+    pub grid: Option<Grid>,
+    /// Every cell of the grid, row-major (empty without a grid).
+    pub cells: Vec<CellReport>,
+    /// Why no cells were read, when the title was found but its grid is not in the frame.
+    pub error: Option<String>,
+}
+
+impl Inspection {
+    pub fn plant_count(&self) -> usize {
+        self.cells.iter().filter(|c| c.plant).count()
+    }
+
+    /// Lowest score among the cells that are plant bags.
+    pub fn lowest_plant(&self) -> Option<f32> {
+        self.cells.iter().filter(|c| c.plant).map(|c| c.score).reduce(f32::min)
+    }
+
+    /// Highest score among the cells that are not plant bags.
+    pub fn highest_other(&self) -> Option<f32> {
+        self.cells.iter().filter(|c| !c.plant).map(|c| c.score).reduce(f32::max)
+    }
+
+    /// The one-line result shown on the Setup tab.
+    pub fn summary(&self) -> String {
+        if self.grid.is_none() {
+            return match (&self.title, &self.error) {
+                (Some(_), Some(e)) => e.clone(),
+                _ => format!("The BAG title was not found (best score {:.3}), so no cells were read.", self.title_best),
+            };
+        }
+        let other = match self.highest_other() {
+            Some(v) => format!("{v:.3}"),
+            None => "none".to_string(),
+        };
+        match (self.plant_count(), self.lowest_plant()) {
+            (0, _) => format!("Found 0 plant bags (highest non-plant {other})."),
+            (1, Some(low)) => format!("Found 1 plant bag (lowest score {low:.3}, highest non-plant {other})."),
+            (n, Some(low)) => format!("Found {n} plant bags (lowest score {low:.3}, highest non-plant {other})."),
+            (n, None) => format!("Found {n} plant bags (highest non-plant {other})."),
+        }
+    }
+}
+
+/// Runs the whole detector on one frame and keeps every number. Makes the same
+/// decisions as `find_plant_bags`.
+pub fn inspect_frame(img: &RgbImage) -> Inspection {
+    let cands = title_candidates(&to_gray(img));
+    let title_best = cands.first().map(|c| c.score).unwrap_or(0.0);
+    let Some(title) = cands.first().copied().filter(|m| m.score >= TITLE_THRESHOLD) else {
+        return Inspection { title: None, title_best, grid: None, cells: Vec::new(), error: None };
+    };
+    let grid = title.grid();
+    if cell_patch(img, &grid, 0, 0).is_none() {
+        return Inspection {
+            title: Some(title),
+            title_best,
+            grid: None,
+            cells: Vec::new(),
+            error: Some(NO_BAG_MESSAGE.to_string()),
+        };
+    }
+    let templates = plant_templates();
+    let mut cells = Vec::new();
+    for row in 0..rows_to_scan(&grid, img.height()) {
+        for col in 0..grid.cols {
+            let score = cell_score(img, &grid, col, row, templates);
+            cells.push(CellReport { col, row, centre: grid.centre(col, row), score, plant: score >= CELL_THRESHOLD });
+        }
+    }
+    Inspection { title: Some(title), title_best, grid: Some(grid), cells, error: None }
+}
+
 /// The "BAG" title in a grayscale frame, if it scores at least TITLE_THRESHOLD.
 pub fn find_bag_title(gray: &GrayImage) -> Option<TitleMatch> {
     title_candidates(gray).into_iter().next().filter(|m| m.score >= TITLE_THRESHOLD)
@@ -954,5 +1079,62 @@ mod tests {
             found.len()
         );
         assert!(took.as_secs_f64() < 1.5, "took {took:?}");
+    }
+
+    #[test]
+    fn flat_and_black_frames_look_blank_and_the_game_does_not() {
+        let black = RgbImage::from_pixel(640, 360, image::Rgb([0, 0, 0]));
+        let grey = RgbImage::from_pixel(640, 360, image::Rgb([90, 90, 90]));
+        assert!(looks_blank(&black));
+        assert!(looks_blank(&grey), "one colour, whatever the level");
+        assert!(!looks_blank(&fixture()), "the fixture is a real game frame");
+        assert!(grey_spread(&fixture()) > 20.0);
+    }
+
+    #[test]
+    fn inspection_of_a_frame_without_the_title_says_so() {
+        let noise = fixtures::canvas_with(&RgbImage::from_pixel(1, 1, image::Rgb([0, 0, 0])), (0, 0));
+        let ins = inspect_frame(&noise);
+        assert!(ins.title.is_none());
+        assert!(ins.cells.is_empty());
+        assert!(ins.summary().starts_with("The BAG title was not found (best score "), "{}", ins.summary());
+    }
+
+    #[test]
+    fn inspection_of_the_fixture_with_plants_lists_every_cell_and_the_eight_plants() {
+        let (pic, centres) = fixture_with_bag_plants();
+        let ins = inspect_frame(&pic);
+        assert!(ins.error.is_none());
+        assert_eq!(ins.cells.len(), 6 * 9, "the bag's nine rows of six, all inside the frame");
+        assert_eq!(ins.plant_count(), 8);
+        let plant_centres: Vec<(i32, i32)> = ins.cells.iter().filter(|c| c.plant).map(|c| c.centre).collect();
+        assert_eq!(sorted(plant_centres), sorted(centres), "the same cells find_plant_bags returns");
+        assert!(ins.lowest_plant().unwrap() >= 0.9);
+        assert!(ins.highest_other().unwrap() < CELL_THRESHOLD);
+        assert_eq!(
+            ins.summary(),
+            format!(
+                "Found 8 plant bags (lowest score {:.3}, highest non-plant {:.3}).",
+                ins.lowest_plant().unwrap(),
+                ins.highest_other().unwrap()
+            )
+        );
+    }
+
+    #[test]
+    fn inspection_of_an_empty_bag_reports_zero_plants_and_the_best_other_score() {
+        let ins = inspect_frame(&fixture());
+        assert_eq!(ins.plant_count(), 0);
+        assert!(ins.lowest_plant().is_none());
+        assert!(ins.summary().starts_with("Found 0 plant bags (highest non-plant "), "{}", ins.summary());
+    }
+
+    #[test]
+    fn title_only_crop_reports_the_title_but_no_readable_grid() {
+        let title = imageops::crop_imm(&fixture(), 532, 38, 36, 26).to_image();
+        let ins = inspect_frame(&title);
+        assert!(ins.title.is_some(), "the title itself is in the crop (best {:.3})", ins.title_best);
+        assert!(ins.grid.is_none());
+        assert_eq!(ins.error.as_deref(), Some(NO_BAG_MESSAGE));
     }
 }

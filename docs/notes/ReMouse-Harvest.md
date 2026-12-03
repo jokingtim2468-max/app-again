@@ -327,6 +327,124 @@ an idle app does not repaint. The game window is polled every 2 s.
 - Window size changes between recording and replay. The current behaviour is an
   explicit stop with a message.
 
+## Test tools, pause, limits and debug captures (v0.5.0)
+
+### Where it lives
+
+- `src/beta.rs`: the Test tools' state and workers (`TestState`, `detection_of`,
+  `thumbnail`). Each check runs on its own thread (`test-check`) and comes back
+  through `poll`. Neither check sends input.
+- `src/player.rs`: `Runner::gate` (before every key, click, mouse move and screen
+  copy), `Runner::step` (a pause restarts the step), `Runner::wait_resumed`,
+  `Runner::walk_segment` (resumes at the event it stopped on), `run_paused`,
+  `check_point`, `route_points`, `walk_route`.
+- `src/debug.rs`: `folder_name`, `is_capture_folder`, `prune`, `save`,
+  `info_text`.
+- `src/input.rs`: the pause branch in `Hub::handle_key_down` and `Hub::pause`.
+- `src/overlay.rs`: the point dots window is created with `with_active(false)`, so
+  it cannot take focus and look like ROB RUN losing focus.
+- `src/capture.rs`: `game_focused` (GetForegroundWindow, then the process image
+  name). Non-Windows always says true.
+- `src/vision.rs`: `looks_blank`, `inspect_frame`, `Inspection`, `CellReport`.
+
+### Constants
+
+| Name | Value | Meaning |
+|------|-------|---------|
+| `FOCUS_RESUME_MS` | 1000 | ROB RUN must be in front this long before a focus pause ends |
+| `BAD_VIEW_SCORE` | 0.3 | A view score below this is far off, not a slight drift |
+| `BAD_VIEW_LIMIT` | 3 | Far-off views in a row that stop the run for safety |
+| `LOST_SCORE` | 0.6 | Unchanged: below this the view counts as lost |
+| `HOUR_MS` | 3 600 000 | One hour, for the hour limit |
+| `debug::KEEP` | 20 | Capture folders kept; the oldest are deleted |
+| `beta::THUMB_MAX` | 640 x 400 | Largest size of the detection picture |
+| `config::STOP_HOURS` | 0..=72 | Range of the hour limit (0 is off) |
+| `config::STOP_CYCLES` | 0..=500 | Range of the cycle limit (0 is off) |
+| `Hotkeys.pause` | F7 (0x76) | Pause or resume the run |
+
+Messages: `FOCUS_PAUSE_TEXT` ("Paused: ROB RUN isn't the active window. Click the
+game to continue."), `MANUAL_PAUSE_TEXT`, `SAFETY_MESSAGE` ("The game screen
+doesn't look normal (loading, death or disconnect screen?). Stopped to be
+safe."), `Limit::message` ("Stopped after N cycles / H hours as set in
+Settings.").
+
+### Decisions
+
+- **One gate, one restart rule.** Every input and screen copy passes `gate`.
+  Key and button releases never pass it, so a pause cannot leave a key down.
+  A pause ends the current attempt; `step` waits for the run to resume, then
+  runs the body again.
+- **Arrival actions are split into steps** (tap harvest, wait, deposit, close,
+  regrow), so a pause never presses the harvest key twice or closes a safe
+  twice.
+- **Walk segments resume at the event they stopped on**, not at the segment's
+  start. The brief says "continue the current step from its start". For a walk
+  the character is part way along the route at a pause, so replaying from the
+  start would walk from the wrong place. This is a deliberate deviation.
+- **Restarted waits.** A pause during the regrow wait restarts that wait. It is
+  longer, but it never repeats a harvest. Anti-AFK walks resume at the move
+  they stopped on.
+- **Calibration turn-back is gated.** The 200 px test turn is undone through
+  `step`, so it is never sent while ROB RUN is not in front.
+- **Pause releases keys and lets go of the mouse only through `release_held`.**
+  A KeyUp or ButtonUp replayed for a key that is not down is skipped, so no key
+  is released twice.
+- **Walk to point** is a normal run: `walk_route` gives a Home check plus the
+  legs to the point, `walk_only` skips harvest, deposit and regrow, and
+  `max_cycles` is 1. It uses the same stop flag, pause flag and report path.
+- **No BAG title at a deposit** stays a note, not a stop (behaviour unchanged).
+  It does save a `no-bag-title` capture. This is a judgement call: a stop there
+  would end the run on every safe that is out of view.
+- **Hour limit counts pause time**, as the brief asks. The cycle limit is
+  checked at the end of a cycle, so the run always ends at Home.
+- **Captures are saved on the replay thread**, next to the settings JSON the run
+  used. A failed save is logged and never stops the run.
+
+### Known limitations
+
+- A pause in the middle of a calibration can leave the camera turned until the
+  next view check corrects it.
+- A pause in the middle of an anti-AFK walk leaves a few steps of offset; the
+  next Home check (at the start of the next cycle) corrects small offsets. A
+  large offset stops the run as lost, which is the safe result.
+- The hour limit counts time paused.
+- Minimising or closing the game during a focus pause stops the run with the
+  window message.
+- The point check and the walk use the same comparison rules; the Lost path for
+  scores between 0.3 and 0.6 has no fixture of its own (only the far-off path,
+  which is tested).
+
+### Tests
+
+- `player`: focus pause releases W, makes no key press while unfocused, and
+  resumes after one second in front; pause key holds the run until pressed
+  again; stop during a pause releases every key; window missing during a focus
+  pause stops with the message; a blank screen stops for safety with the frame
+  saved; a far-off view stops on the third look; cycle limit stops after
+  exactly N cycles; hour limit stops at the end of the cycle that passes it;
+  limits at zero are off; walk-only does not harvest; `route_points` and
+  `walk_route`; `step_for` directions; a window of another size gives a note,
+  not a lost view.
+- `input`: the pause key toggles only while a run is going and not while typing;
+  the stop key still works while paused.
+- `debug`: folder naming; capture-folder matching; pruning to 20 leaves other
+  folders alone; saving with and without pictures; a second capture in the same
+  second gets `-2`; saving prunes.
+- `beta`: thumbnail fits (wide, tall, small); a blank frame finds no bags and
+  says so; polling with no job changes nothing.
+- `vision`: blank detection, the no-title frame, a fixture with plants, an
+  empty bag, and a title-only crop.
+
+### Not verified
+
+- The real Windows focus check (`GetForegroundWindow` with ROB RUN in front and
+  behind another window) and the process image lookup.
+- A run against the real game, including the pause key, the focus pause, the
+  screen-sanity stop and the limits.
+- `BitBlt`, `EnumWindows` and `GetDIBits` at runtime (the code compiles for
+  `x86_64-pc-windows-gnu`).
+- The Test tools' drawn window, with real pixels from the game.
+
 ## Design (anti-vibe polish pass, v0.1.0)
 
 Figma first draft: https://www.figma.com/design/FXPMBL0FTA7neZ0QjLZgcB (agent sketch).

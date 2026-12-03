@@ -3,8 +3,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod autostart;
+mod beta;
 mod capture;
 mod config;
+mod debug;
 mod input;
 mod instance;
 mod keys;
@@ -30,6 +32,7 @@ use config::{HotkeyKind, NamedConfig, Paths, Settings};
 use input::{Hub, Msg};
 use instance::Acquire;
 use player::{Aim, End, Options, Plan, Report};
+use route::PointKind;
 
 pub const APP_NAME: &str = "ReMouse Harvest";
 pub const WINDOW_SIZE: [f32; 2] = [720.0, 520.0];
@@ -58,6 +61,10 @@ pub struct RunStatus {
     pub step_started: Option<std::time::Instant>,
     /// The view check in progress (drives the point dots).
     pub aim: Option<Aim>,
+    /// Why the run is paused, while it is (the pause key, or ROB RUN not in front).
+    pub paused: Option<String>,
+    /// The debug folder of the last capture, for "Open debug folder".
+    pub debug_folder: Option<std::path::PathBuf>,
 }
 
 /// The config the Run tab uses.
@@ -143,6 +150,10 @@ pub struct App {
     _instance: Option<instance::Instance>,
     overlay: overlay::Overlay,
     version: &'static str,
+    /// The Test tools' results and their worker thread.
+    pub test: beta::TestState,
+    /// True while the safe detection window is open.
+    pub detection_open: bool,
 }
 
 impl App {
@@ -199,6 +210,8 @@ impl App {
             boot: Boot { started: now, stage: 0, stage_started: now, update_wait_since: None, ready: false, centred: false },
             window_pos: None,
             ran_once: false,
+            test: beta::TestState::default(),
+            detection_open: false,
             settings_warning,
             _instance: instance,
             overlay: overlay::Overlay::new(),
@@ -442,6 +455,13 @@ impl App {
     // ----- actions --------------------------------------------------------
 
     pub fn start_run(&mut self, source: &str) {
+        self.start_with(source, None);
+    }
+
+    /// Starts a run. `walk` is None for a normal run; `Some(to)` walks from Home
+    /// to the route index `to` (None: just the Home check) and stops there. A
+    /// walk harvests, deposits and regrows nothing.
+    fn start_with(&mut self, source: &str, walk: Option<Option<usize>>) {
         if self.hub.playing.load(Ordering::SeqCst) {
             self.notice = "A run is already going.".to_string();
             return;
@@ -466,8 +486,12 @@ impl App {
             return;
         }
         let s = &self.settings;
+        let walking = walk.is_some();
         let plan = Plan {
-            route: loaded.config.route.clone(),
+            route: match walk {
+                None => loaded.config.route.clone(),
+                Some(to) => player::walk_route(&loaded.config.route, to),
+            },
             opts: Options {
                 table_wait_ms: s.table_wait_ms,
                 regrow_wait_ms: s.regrow_wait_secs * 1000,
@@ -478,10 +502,17 @@ impl App {
                 anti_afk_every_ms: s.anti_afk_every_mins * 60_000,
                 visual_correction: s.visual_correction,
                 seed: run_seed(),
+                stop_after_cycles: s.stop_after_cycles,
+                stop_after_hours: s.stop_after_hours,
+                walk_only: walking,
             },
         };
         log::info!("Run started ({source}): config '{}', {} segments", loaded.name, plan.route.segments.len());
         self.hub.stop.store(false, Ordering::SeqCst);
+        self.hub.pause.store(false, Ordering::SeqCst);
+        // Captures are saved on the replay thread, next to the settings they ran with.
+        let debug_dir = self.paths.debug_dir();
+        let settings_json = serde_json::to_string_pretty(&self.settings).unwrap_or_default();
         self.hub.playing.store(true, Ordering::SeqCst);
         self.ran_once = true;
         {
@@ -493,19 +524,27 @@ impl App {
                 ..RunStatus::default()
             };
         }
-        self.notice = "Run started.".to_string();
+        self.notice = if walking {
+            "Walking to the chosen point. Nothing is harvested.".to_string()
+        } else {
+            "Run started.".to_string()
+        };
+        // A walk is one pass to the point; a run goes until it is stopped.
+        let max_cycles = if walking { Some(1) } else { None };
 
         let hub = self.hub.clone();
         let run = self.run.clone();
         let spawned = std::thread::Builder::new().name("replay".into()).spawn(move || {
             let result = match player::EnigoOutput::new() {
                 Ok(mut out) => {
-                    let stop = hub.stop.clone();
                     let mut report = |r: Report| {
+                        if let Report::Capture(c) = &r {
+                            save_capture(&run, &debug_dir, &settings_json, c);
+                        }
                         apply_report(&run, &r);
                         hub.repaint();
                     };
-                    player::run(&plan, &mut out, &stop, None, &mut report)
+                    player::run_paused(&plan, &mut out, &hub.stop, &hub.pause, max_cycles, &mut report)
                 }
                 Err(e) => Err(e),
             };
@@ -604,11 +643,80 @@ impl App {
         }
     }
 
+    /// The point picked on the Test tab: its label and its route index
+    /// (None is Home). Falls back to Home when the pick is out of range.
+    pub fn picked_point(&self) -> Option<(String, Option<usize>)> {
+        let loaded = self.loaded.as_ref()?;
+        let points = player::route_points(&loaded.config.route);
+        let idx = self.test.point.min(points.len().saturating_sub(1));
+        points.into_iter().nth(idx)
+    }
+
+    /// One view check against the saved view of the picked point. No input.
+    fn test_point_check(&mut self) {
+        let Some((label, to)) = self.picked_point() else {
+            self.notice = "Load a config first.".to_string();
+            return;
+        };
+        let Some(loaded) = self.loaded.as_ref() else {
+            return;
+        };
+        let snapshot = match to {
+            Some(i) => loaded.config.route.segments.get(i).and_then(|s| s.snapshot.clone()),
+            None => loaded
+                .config
+                .route
+                .segments
+                .last()
+                .filter(|s| s.to == PointKind::HomeReturn)
+                .and_then(|s| s.snapshot.clone()),
+        };
+        match snapshot {
+            Some(saved) => {
+                log::info!("Test: point check at {label}");
+                self.test.start_check(label, saved);
+            }
+            None => self.notice = format!("No view was saved for {label}. Record the route again to save one."),
+        }
+    }
+
     fn apply_action(&mut self, action: ui::Action) {
         use ui::Action as A;
         match action {
             A::StartRun => self.start_run("button"),
             A::StopRun => self.stop_run("button"),
+            A::PauseRun => {
+                log::info!("User paused the run");
+                self.hub.pause.store(true, Ordering::SeqCst);
+            }
+            A::ResumeRun => {
+                log::info!("User resumed the run");
+                self.hub.pause.store(false, Ordering::SeqCst);
+            }
+            A::OpenDebugFolder => {
+                let folder = self.run.lock().unwrap_or_else(|p| p.into_inner()).debug_folder.clone();
+                let dir = folder.unwrap_or_else(|| self.paths.debug_dir());
+                let _ = std::fs::create_dir_all(&dir);
+                log::info!("User opened the debug folder");
+                if let Err(e) = autostart::open_folder(&dir) {
+                    log::error!("{e}");
+                    self.notice = e;
+                }
+            }
+            A::TestDetection => {
+                log::info!("User ran the safe detection test");
+                self.detection_open = true;
+                self.test.start_detection();
+            }
+            A::TestPointCheck => self.test_point_check(),
+            A::WalkToPoint => {
+                let Some((label, to)) = self.picked_point() else {
+                    self.notice = "Load a config first.".to_string();
+                    return;
+                };
+                log::info!("User asked to walk to {label}");
+                self.start_with("walk", Some(to));
+            }
             A::ToggleConfigs => {
                 self.show_configs = !self.show_configs;
                 self.refresh_configs();
@@ -694,6 +802,21 @@ fn apply_report(run: &Arc<Mutex<RunStatus>>, report: &Report) {
             r.note = Some(s.clone());
         }
         Report::Aim(a) => r.aim = a.clone(),
+        Report::Paused(p) => r.paused = p.clone(),
+        // Saved by save_capture before this runs.
+        Report::Capture(_) => {}
+    }
+}
+
+/// Saves a capture to the debug folder and records where it went, so the
+/// error banner can open it. A failed save is logged; it never stops the run.
+fn save_capture(run: &Arc<Mutex<RunStatus>>, debug_dir: &std::path::Path, settings_json: &str, capture: &player::Capture) {
+    match debug::save(debug_dir, chrono::Local::now().naive_local(), capture, settings_json) {
+        Ok(folder) => {
+            log::info!("Debug capture saved to {}", folder.display());
+            run.lock().unwrap_or_else(|p| p.into_inner()).debug_folder = Some(folder);
+        }
+        Err(e) => log::error!("Couldn't save the debug capture: {e}"),
     }
 }
 
@@ -710,6 +833,7 @@ fn finish_run(hub: &Hub, run: &Arc<Mutex<RunStatus>>, result: Result<End, String
     let mut r = run.lock().unwrap_or_else(|p| p.into_inner());
     r.running = false;
     r.aim = None;
+    r.paused = None;
     match result {
         Ok(End::Stopped) => {
             log::info!("Run stopped");
@@ -718,6 +842,10 @@ fn finish_run(hub: &Hub, run: &Arc<Mutex<RunStatus>>, result: Result<End, String
         Ok(End::Finished) => {
             log::info!("Run finished");
             r.state = "Finished.".to_string();
+        }
+        Ok(End::LimitReached(limit)) => {
+            log::info!("Run stopped at a limit: {limit:?}");
+            r.state = limit.message();
         }
         Err(e) => {
             log::error!("Run stopped with an error: {e}");
@@ -773,6 +901,13 @@ impl eframe::App for App {
             self.handle_msg(msg);
         }
         self.poll_update();
+        if self.test.poll() {
+            ctx.request_repaint();
+        }
+        self.test.ensure_texture(ctx);
+        if self.test.busy {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
         // The loading screen runs first and is the only thing drawn until ready.
         if !self.boot.ready {
             if !self.boot.centred && ctx.input(|i| i.viewport().monitor_size).is_some() {

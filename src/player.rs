@@ -11,7 +11,7 @@ use image::RgbImage;
 use crate::capture;
 use crate::keys;
 use crate::nav::{self, Move, Rng};
-use crate::route::{InputEvent, PointKind, Route, Segment, Snapshot};
+use crate::route::{Gray, InputEvent, PointKind, Route, Segment, Snapshot};
 use crate::vision;
 
 /// Stop requests are checked at least this often while waiting.
@@ -54,6 +54,21 @@ pub const VIEW_UNSUPPORTED_NOTE: &str = "Visual checks are skipped: this system 
 pub const GAME_NOT_OPEN: &str = "ROB RUN.exe isn't open (or is minimised). Start the game, then press Start.";
 /// Noted instead of depositing on systems that cannot find the game window.
 pub const WINDOWS_ONLY_NOTE: &str = "Deposit only works on Windows, where the app finds ROB RUN.exe. Nothing was clicked.";
+/// Shown while ROB RUN is not the active window. The run carries on by itself
+/// once the game is back in front.
+pub const FOCUS_PAUSE_TEXT: &str = "Paused: ROB RUN isn't the active window. Click the game to continue.";
+/// Shown while the pause key (F7 by default) is on.
+pub const MANUAL_PAUSE_TEXT: &str = "Paused. Press Resume or the pause key to carry on.";
+/// How long the game must stay in front before a focus pause ends.
+pub const FOCUS_RESUME_MS: u64 = 1000;
+/// Shown when the screen does not look like the game (loading, death or disconnect).
+pub const SAFETY_MESSAGE: &str =
+    "The game screen doesn't look normal (loading, death or disconnect screen?). Stopped to be safe.";
+/// A view score below this is far off (the wrong scene, not a slight drift).
+pub const BAD_VIEW_SCORE: f32 = 0.3;
+/// This many far-off views in a row stop the run for safety.
+pub const BAD_VIEW_LIMIT: u32 = 3;
+pub const HOUR_MS: u64 = 3_600_000;
 
 /// Where the game's client area is on screen, in screen pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +102,9 @@ pub trait Output {
     fn sleep(&mut self, ms: u64);
     /// Where the game window is right now.
     fn game_frame(&mut self) -> GameState;
+    /// True when ROB RUN.exe is the active window. Input is only sent while this
+    /// is true. Systems without Windows always say true.
+    fn game_focused(&mut self) -> bool;
     /// Copies the screen rectangle (x, y, w, h). None when this system cannot
     /// capture the screen.
     fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage>;
@@ -108,6 +126,13 @@ pub struct Options {
     pub visual_correction: bool,
     /// Seed for the walk steps. The app seeds it from the clock.
     pub seed: u64,
+    /// Stop after this many cycles (0 is off). Checked at the end of a cycle.
+    pub stop_after_cycles: u64,
+    /// Stop after this many hours of run time, pauses included (0 is off).
+    /// Checked at the end of a cycle.
+    pub stop_after_hours: u64,
+    /// Replay only the walk to a point: no harvest, deposit or regrow.
+    pub walk_only: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -125,6 +150,10 @@ pub enum Report {
     /// How the view stands against the saved one for the point being
     /// checked. `None` clears it.
     Aim(Option<Aim>),
+    /// The run is paused, with the reason. `None` means it is running again.
+    Paused(Option<String>),
+    /// A debug capture for a stop, or a note that needs its pictures saved.
+    Capture(Box<Capture>),
 }
 
 /// The view check at one point. `dx` and `dy` are in view pixels (the
@@ -152,6 +181,25 @@ pub enum End {
     Stopped,
     /// `max_cycles` reached (used by tests; the app runs until stopped).
     Finished,
+    /// A limit set in Settings was reached after a finished cycle.
+    LimitReached(Limit),
+}
+
+/// Which Settings limit ended a run, and its value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    Cycles(u64),
+    Hours(u64),
+}
+
+impl Limit {
+    /// The message shown when the run stops at this limit.
+    pub fn message(self) -> String {
+        match self {
+            Limit::Cycles(n) => format!("Stopped after {n} cycles as set in Settings."),
+            Limit::Hours(h) => format!("Stopped after {h} hours as set in Settings."),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -283,13 +331,20 @@ impl Output for EnigoOutput {
         }
     }
 
+    fn game_focused(&mut self) -> bool {
+        capture::game_focused()
+    }
+
     fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
         capture::screen_rect(x, y, w, h)
     }
 }
 
+/// Why a step could not finish. `Paused` is not an error: the step runs again
+/// once the run may carry on (see `Runner::step`).
 enum Halt {
     Stopped,
+    Paused,
     Failed(String),
 }
 
@@ -299,9 +354,44 @@ impl From<String> for Halt {
     }
 }
 
+/// The pause flag for a run that was started without one (tests use `run`).
+#[cfg(test)]
+static NOT_PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// A debug capture for a stop: the picture and numbers needed to see why the
+/// run stopped. debug.rs writes it to disk.
+#[derive(Clone, Debug)]
+pub struct Capture {
+    /// Slug used in the folder name: "lost", "safety", "window-missing",
+    /// "no-bag-title" or "error".
+    pub reason: &'static str,
+    pub message: String,
+    pub point: Option<String>,
+    /// Lines for info.txt: the view scores and offsets.
+    pub scores: Vec<String>,
+    /// The game window at the moment of the stop, when it could be copied.
+    pub frame: Option<RgbImage>,
+    /// The view saved for the point, when the point has one.
+    pub reference: Option<Gray>,
+}
+
+impl PartialEq for Capture {
+    fn eq(&self, other: &Self) -> bool {
+        self.reason == other.reason
+            && self.message == other.message
+            && self.point == other.point
+            && self.scores == other.scores
+    }
+}
+
+fn new_capture(reason: &'static str, message: impl Into<String>) -> Capture {
+    Capture { reason, message: message.into(), point: None, scores: Vec::new(), frame: None, reference: None }
+}
+
 struct Runner<'a, O: Output> {
     out: &'a mut O,
     stop: &'a AtomicBool,
+    pause: &'a AtomicBool,
     opts: &'a Options,
     report: &'a mut dyn FnMut(Report),
     held: BTreeSet<Held>,
@@ -311,6 +401,10 @@ struct Runner<'a, O: Output> {
     gain: Option<f32>,
     gain_failed: bool,
     view_noted: bool,
+    /// Views in a row that were far off (score below BAD_VIEW_SCORE).
+    bad_looks: u32,
+    /// Set once a capture has been sent for a stop, so the end of the run does not send another.
+    captured: bool,
 }
 
 impl<O: Output> Runner<'_, O> {
@@ -322,11 +416,94 @@ impl<O: Output> Runner<'_, O> {
         }
     }
 
-    /// Waits until the output clock reaches `deadline`, checking the stop
-    /// flag at least every `SLICE_MS`.
-    fn wait_until(&mut self, deadline: u64) -> Result<(), Halt> {
+    /// Checked before every key press, click, mouse move and screen copy. Nothing
+    /// is sent while the pause key is on, or while ROB RUN is not the active window.
+    fn gate(&mut self) -> Result<(), Halt> {
+        self.check_stop()?;
+        if self.pause.load(Ordering::SeqCst) || !self.out.game_focused() {
+            return Err(Halt::Paused);
+        }
+        Ok(())
+    }
+
+    /// Runs one step. A pause ends the attempt; once the run may carry on, the
+    /// body runs again (it decides where it restarts).
+    fn step<T>(&mut self, mut body: impl FnMut(&mut Self) -> Result<T, Halt>) -> Result<T, Halt> {
+        loop {
+            match body(self) {
+                Err(Halt::Paused) => self.wait_resumed()?,
+                other => return other,
+            }
+        }
+    }
+
+    /// Lets go of every key and button, reports the pause, and waits until the
+    /// run may carry on. The pause key resumes at once. A focus pause resumes
+    /// once ROB RUN has been the active window for FOCUS_RESUME_MS. If the game
+    /// window is gone by then, the run stops instead of waiting.
+    fn wait_resumed(&mut self) -> Result<(), Halt> {
+        self.release_held().map_err(Halt::Failed)?;
+        let mut last: Option<&'static str> = None;
+        let mut focus_back_since: Option<u64> = None;
         loop {
             self.check_stop()?;
+            let want = if self.pause.load(Ordering::SeqCst) {
+                Some(MANUAL_PAUSE_TEXT)
+            } else if !self.out.game_focused() {
+                Some(FOCUS_PAUSE_TEXT)
+            } else {
+                None
+            };
+            match want {
+                Some(text) => {
+                    focus_back_since = None;
+                    if last != Some(text) {
+                        log::info!("Run paused: {text}");
+                        (self.report)(Report::Paused(Some(text.to_string())));
+                        last = Some(text);
+                    }
+                    if text == FOCUS_PAUSE_TEXT && self.out.game_frame() == GameState::Closed {
+                        return Err(self.halt_window_missing());
+                    }
+                }
+                None => {
+                    let now = self.out.now_ms();
+                    let since = *focus_back_since.get_or_insert(now);
+                    let settle = if last == Some(FOCUS_PAUSE_TEXT) { FOCUS_RESUME_MS } else { 0 };
+                    if now.saturating_sub(since) >= settle {
+                        log::info!("Run resumed");
+                        (self.report)(Report::Paused(None));
+                        return Ok(());
+                    }
+                }
+            }
+            self.out.sleep(SLICE_MS);
+        }
+    }
+
+    /// Sends a capture for a stop, then returns the stop as a failure with the
+    /// same message.
+    fn halt_with(&mut self, capture: Capture) -> Halt {
+        let message = capture.message.clone();
+        self.captured = true;
+        (self.report)(Report::Capture(Box::new(capture)));
+        Halt::Failed(message)
+    }
+
+    fn halt_window_missing(&mut self) -> Halt {
+        self.halt_with(new_capture("window-missing", GAME_NOT_OPEN))
+    }
+
+    /// Sends a capture that does not stop the run.
+    fn note_capture(&mut self, capture: Capture) {
+        (self.report)(Report::Capture(Box::new(capture)));
+    }
+
+    /// Waits until the output clock reaches `deadline`, checking the stop
+    /// flag and the pause at least every `SLICE_MS`.
+    fn wait_until(&mut self, deadline: u64) -> Result<(), Halt> {
+        loop {
+            self.gate()?;
             let now = self.out.now_ms();
             if now >= deadline {
                 return Ok(());
@@ -341,25 +518,32 @@ impl<O: Output> Runner<'_, O> {
     }
 
     fn apply(&mut self, ev: InputEvent) -> Result<(), Halt> {
-        self.check_stop()?;
         match ev {
             InputEvent::KeyDown(c) => {
+                self.gate()?;
                 self.out.key(c, true)?;
                 self.held.insert(Held::Key(c));
             }
+            // Releases are never gated, so a pause can never leave a key down.
             InputEvent::KeyUp(c) => {
-                self.out.key(c, false)?;
-                self.held.remove(&Held::Key(c));
+                if self.held.remove(&Held::Key(c)) {
+                    self.out.key(c, false)?;
+                }
             }
             InputEvent::ButtonDown(b) => {
+                self.gate()?;
                 self.out.button(b, true)?;
                 self.held.insert(Held::Button(b));
             }
             InputEvent::ButtonUp(b) => {
-                self.out.button(b, false)?;
-                self.held.remove(&Held::Button(b));
+                if self.held.remove(&Held::Button(b)) {
+                    self.out.button(b, false)?;
+                }
             }
-            InputEvent::MouseDelta { dx, dy } => self.out.move_rel(dx, dy)?,
+            InputEvent::MouseDelta { dx, dy } => {
+                self.gate()?;
+                self.out.move_rel(dx, dy)?;
+            }
         }
         Ok(())
     }
@@ -378,6 +562,7 @@ impl<O: Output> Runner<'_, O> {
 
     /// Presses and releases a key the replay does not need to hold.
     fn tap(&mut self, key: u32) -> Result<(), Halt> {
+        self.gate()?;
         self.out.key(key, true)?;
         self.out.key(key, false)?;
         Ok(())
@@ -388,8 +573,9 @@ impl<O: Output> Runner<'_, O> {
         self.tap(key)
     }
 
-    /// Holds a key and records it, so a stop releases it.
+    /// Holds a key and records it, so a stop or pause releases it.
     fn press(&mut self, code: u32) -> Result<(), Halt> {
+        self.gate()?;
         self.out.key(code, true)?;
         self.held.insert(Held::Key(code));
         Ok(())
@@ -408,10 +594,30 @@ impl<O: Output> Runner<'_, O> {
         self.release(code)
     }
 
+    /// A relative mouse move, sent only while the game is the active window.
+    fn move_rel(&mut self, dx: i32, dy: i32) -> Result<(), Halt> {
+        self.gate()?;
+        self.out.move_rel(dx, dy).map_err(Halt::Failed)
+    }
+
+    fn move_abs(&mut self, x: i32, y: i32) -> Result<(), Halt> {
+        self.gate()?;
+        self.out.move_abs(x, y).map_err(Halt::Failed)
+    }
+
+    /// A click (press and release) with the configured button.
+    fn click(&mut self, button: u8) -> Result<(), Halt> {
+        self.gate()?;
+        self.out.button(button, true)?;
+        self.out.button(button, false)?;
+        Ok(())
+    }
+
     /// Waits out the regrow. With anti-AFK on, a short walk runs every
     /// `anti_afk_every_ms` from the start of the wait (the schedule does not
     /// drift with the walk's length). After each walk the view is lined up
-    /// with the Home view again, when the route has one.
+    /// with the Home view again, when the route has one. A pause during the
+    /// wait starts the wait again: longer, but never a second harvest.
     fn wait_regrow(&mut self, home: Option<&Snapshot>) -> Result<(), Halt> {
         let every = self.opts.anti_afk_every_ms;
         if !self.opts.anti_afk || every == 0 {
@@ -427,7 +633,7 @@ impl<O: Output> Runner<'_, O> {
             (self.report)(Report::Note(format!("Anti-AFK walk {walks}: a few steps out, then back")));
             self.anti_afk_walk()?;
             if let Some(h) = home {
-                self.correct_view(h, "Home")?;
+                self.step(|r| r.correct_view(h, "Home"))?;
             }
             next += every;
         }
@@ -435,33 +641,56 @@ impl<O: Output> Runner<'_, O> {
     }
 
     /// A few random steps (turns and W, A, S or D holds), then the same steps
-    /// undone in reverse. The character ends where it started.
+    /// undone in reverse. The character ends where it started. A pause resumes
+    /// at the move it stopped on, so the walk is never repeated from the start.
     fn anti_afk_walk(&mut self) -> Result<(), Halt> {
         let forward = nav::plan_walk(&mut self.rng);
         let back = nav::inverse(&forward);
         log::info!("Anti-AFK walk: {} steps out, {} back", forward.len(), back.len());
-        for m in forward.iter().chain(back.iter()) {
-            self.check_stop()?;
-            match *m {
-                Move::Turn(dx) => self.out.move_rel(dx, 0)?,
-                Move::Hold(key, ms) => self.tap_for(key, ms)?,
+        let moves: Vec<Move> = forward.iter().chain(back.iter()).copied().collect();
+        let mut next = 0usize;
+        self.step(|r| {
+            while next < moves.len() {
+                match moves[next] {
+                    Move::Turn(dx) => r.move_rel(dx, 0)?,
+                    Move::Hold(key, ms) => r.tap_for(key, ms)?,
+                }
+                next += 1;
             }
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
-    /// What the game looks like now, or None when this system cannot see it.
-    /// Stops the run when the window is gone or cannot be copied.
-    fn grab_snapshot(&mut self) -> Result<Option<Snapshot>, Halt> {
+    /// A copy of the game window's client area, or None when this system cannot
+    /// see the game. Stops the run when the window is gone, cannot be copied,
+    /// or shows a blank screen. `point` and `reference` label any capture.
+    fn grab_frame(&mut self, point: &str, reference: Option<&Gray>) -> Result<Option<RgbImage>, Halt> {
+        self.gate()?;
         let frame = match self.out.game_frame() {
             GameState::Found(f) => f,
-            GameState::Closed => return Err(Halt::Failed(GAME_NOT_OPEN.to_string())),
+            GameState::Closed => return Err(self.halt_window_missing()),
             GameState::Unsupported => return Ok(None),
         };
         let Some(img) = self.out.capture(frame.x, frame.y, frame.w, frame.h) else {
-            return Err(Halt::Failed("Couldn't capture the game window, so the view could not be checked.".to_string()));
+            return Err(self.halt_with(Capture {
+                point: Some(point.to_string()),
+                ..new_capture("error", "Couldn't capture the game window, so the view could not be checked.")
+            }));
         };
-        Ok(Some(nav::snapshot_of(&img)))
+        if vision::looks_blank(&img) {
+            return Err(self.halt_with(Capture {
+                point: Some(point.to_string()),
+                reference: reference.cloned(),
+                frame: Some(img),
+                ..new_capture("safety", SAFETY_MESSAGE)
+            }));
+        }
+        Ok(Some(img))
+    }
+
+    /// What the game looks like now, or None when this system cannot see it.
+    fn grab_snapshot(&mut self, point: &str, reference: Option<&Gray>) -> Result<Option<Snapshot>, Halt> {
+        Ok(self.grab_frame(point, reference)?.map(|img| nav::snapshot_of(&img)))
     }
 
     fn note_view_unsupported(&mut self) {
@@ -475,20 +704,21 @@ impl<O: Output> Runner<'_, O> {
     /// Mouse pixels per compass pixel, measured by turning the mouse
     /// CALIBRATE_PX and back. None when the compass could not be read; then
     /// heading correction is off for the rest of the run.
-    fn turn_gain(&mut self) -> Result<Option<f32>, Halt> {
+    fn turn_gain(&mut self, point: &str, reference: &Gray) -> Result<Option<f32>, Halt> {
         if let Some(g) = self.gain {
             return Ok(Some(g));
         }
         if self.gain_failed {
             return Ok(None);
         }
-        let before = self.grab_snapshot();
-        self.out.move_rel(CALIBRATE_PX, 0)?;
-        self.wait_for(CALIBRATE_WAIT_MS)?;
-        let after = self.grab_snapshot();
-        self.out.move_rel(-CALIBRATE_PX, 0)?;
-        self.wait_for(CALIBRATE_WAIT_MS)?;
-        let (before, after) = (before?, after?);
+        let before = self.grab_snapshot(point, Some(reference))?;
+        self.move_rel(CALIBRATE_PX, 0)?;
+        let read = self
+            .wait_for(CALIBRATE_WAIT_MS)
+            .and_then(|_| self.grab_snapshot(point, Some(reference)));
+        // Turn back whatever happened in between, so a test turn never stays.
+        self.step(|r| r.move_rel(-CALIBRATE_PX, 0))?;
+        let after = read?;
         let measured = match (before, after) {
             (Some(a), Some(b)) => nav::compass_shift(&a.heading, &b.heading),
             _ => None,
@@ -513,14 +743,14 @@ impl<O: Output> Runner<'_, O> {
 
     /// Turns the camera towards the saved heading when the compass is off by
     /// more than HEADING_TOL_PX. True when it turned, so the caller looks again.
-    fn align_heading(&mut self, saved: &Snapshot, now: &Snapshot) -> Result<bool, Halt> {
+    fn align_heading(&mut self, point: &str, saved: &Snapshot, now: &Snapshot) -> Result<bool, Halt> {
         let Some((shift, score)) = nav::compass_shift(&saved.heading, &now.heading) else {
             return Ok(false);
         };
         if shift.abs() < HEADING_TOL_PX || score < HEADING_MIN_SCORE {
             return Ok(false);
         }
-        let Some(gain) = self.turn_gain()? else {
+        let Some(gain) = self.turn_gain(point, &saved.view)? else {
             return Ok(false);
         };
         let turn = (-shift * gain).round().clamp(-600.0, 600.0) as i32;
@@ -528,7 +758,7 @@ impl<O: Output> Runner<'_, O> {
             return Ok(false);
         }
         log::info!("Correction: compass off by {shift:.1} px, turning the mouse {turn} px");
-        self.out.move_rel(turn, 0)?;
+        self.move_rel(turn, 0)?;
         self.wait_for(SETTLE_MS)?;
         Ok(true)
     }
@@ -537,34 +767,46 @@ impl<O: Output> Runner<'_, O> {
     /// first, then steps forward or back (scale) and strafes (horizontal
     /// shift) until the scene matches. Each action is followed by a fresh
     /// look, at most CORRECTION_TRIES times. Stops the run when the view is
-    /// not the saved one.
+    /// not the saved one. A look far off (score below BAD_VIEW_SCORE) is
+    /// looked at again, and BAD_VIEW_LIMIT of them in a row stop the run for safety.
     fn correct_view(&mut self, saved: &Snapshot, point: &str) -> Result<(), Halt> {
         if !self.opts.visual_correction {
             return Ok(());
         }
-        let lost = || {
-            Halt::Failed(format!(
-                "Lost at {point}: the view doesn't match what was saved. Walk there and press Start again."
-            ))
-        };
+        let lost_message =
+            format!("Lost at {point}: the view doesn't match what was saved. Walk there and press Start again.");
+        let mut last_frame: Option<RgbImage> = None;
         for attempt in 1..=CORRECTION_TRIES {
-            self.check_stop()?;
-            let Some(now) = self.grab_snapshot()? else {
+            let Some(img) = self.grab_frame(point, Some(&saved.view))? else {
                 self.note_view_unsupported();
                 return Ok(());
             };
+            let now = nav::snapshot_of(&img);
+            last_frame = Some(img);
             if (now.frame_w, now.frame_h) != (saved.frame_w, saved.frame_h) {
-                return Err(Halt::Failed(format!(
+                let message = format!(
                     "The game window is {}x{}, but this route was recorded at {}x{}. Record it again at this size, or turn off visual correction in Settings.",
                     now.frame_w, now.frame_h, saved.frame_w, saved.frame_h
-                )));
+                );
+                return Err(self.halt_with(Capture {
+                    point: Some(point.to_string()),
+                    reference: Some(saved.view.clone()),
+                    frame: last_frame.take(),
+                    ..new_capture("error", message)
+                }));
             }
-            if self.align_heading(saved, &now)? {
+            if self.align_heading(point, saved, &now)? {
                 continue;
             }
             let Some(off) = nav::view_offset(&saved.view, &now.view) else {
                 (self.report)(Report::Aim(None));
-                return Err(lost());
+                return Err(self.halt_with(Capture {
+                    point: Some(point.to_string()),
+                    reference: Some(saved.view.clone()),
+                    frame: last_frame.take(),
+                    scores: vec!["The view could not be compared (too flat to match).".to_string()],
+                    ..new_capture("lost", lost_message.clone())
+                }));
             };
             let aligned = (off.scale - 1.0).abs() <= SCALE_TOL && off.dx.abs() <= STRAFE_TOL * nav::VIEW_W as f32;
             (self.report)(Report::Aim(Some(Aim {
@@ -574,10 +816,42 @@ impl<O: Output> Runner<'_, O> {
                 scale: off.scale,
                 done: aligned && off.score >= LOST_SCORE,
             })));
+            let scores = vec![
+                format!("View score {:.3} (the view counts as lost below {LOST_SCORE})", off.score),
+                format!("Scale {:.3}, sideways shift {:.1} px", off.scale, off.dx),
+                format!("Look {attempt} of {CORRECTION_TRIES}"),
+            ];
+            if off.score < BAD_VIEW_SCORE {
+                self.bad_looks += 1;
+                if self.bad_looks >= BAD_VIEW_LIMIT {
+                    (self.report)(Report::Aim(None));
+                    return Err(self.halt_with(Capture {
+                        point: Some(point.to_string()),
+                        reference: Some(saved.view.clone()),
+                        frame: last_frame.take(),
+                        scores,
+                        ..new_capture("safety", SAFETY_MESSAGE)
+                    }));
+                }
+                log::warn!(
+                    "Look {attempt} at {point}: view score {:.3} is far off ({} in a row); looking again",
+                    off.score,
+                    self.bad_looks
+                );
+                self.wait_for(SETTLE_MS)?;
+                continue;
+            }
+            self.bad_looks = 0;
             if off.score < LOST_SCORE {
                 log::warn!("Correction at {point}: view score {:.3} is below {LOST_SCORE}; stopping", off.score);
                 (self.report)(Report::Aim(None));
-                return Err(lost());
+                return Err(self.halt_with(Capture {
+                    point: Some(point.to_string()),
+                    reference: Some(saved.view.clone()),
+                    frame: last_frame.take(),
+                    scores,
+                    ..new_capture("lost", lost_message.clone())
+                }));
             }
             if (off.scale - 1.0).abs() > SCALE_TOL {
                 let key = if off.scale > 1.0 { keys::VK_S } else { keys::VK_W };
@@ -599,77 +873,165 @@ impl<O: Output> Runner<'_, O> {
             self.wait_for(SETTLE_MS)?;
         }
         (self.report)(Report::Aim(None));
-        Err(Halt::Failed(format!(
-            "Lost at {point}: couldn't line the view up with the saved one after {CORRECTION_TRIES} tries. Walk there and press Start again."
-        )))
+        Err(self.halt_with(Capture {
+            point: Some(point.to_string()),
+            reference: Some(saved.view.clone()),
+            frame: last_frame.take(),
+            ..new_capture(
+                "lost",
+                format!(
+                    "Lost at {point}: couldn't line the view up with the saved one after {CORRECTION_TRIES} tries. Walk there and press Start again."
+                ),
+            )
+        }))
     }
 
-    fn run_segment(&mut self, seg: &Segment) -> Result<(), Halt> {
-        self.check_stop()?;
+    /// Replays the recorded input of one segment, then lines the view up with
+    /// its saved view. A pause resumes at the event it stopped on, not at the
+    /// segment's start, because the character is part way along the route by then.
+    fn walk_segment(&mut self, seg: &Segment) -> Result<(), Halt> {
         (self.report)(Report::Step(match seg.to {
             PointKind::Home => "Going Home".to_string(),
             PointKind::Table(i) => format!("Walking to table {i}"),
             PointKind::Deposit => "Walking to Deposit".to_string(),
             PointKind::HomeReturn => "Walking back Home".to_string(),
         }));
-        let start = self.out.now_ms();
-        for te in &seg.events {
-            self.wait_until(start + te.t_ms)?;
-            self.apply(te.ev)?;
-        }
-        self.wait_until(start + seg.end_ms)?;
-        if let Some(saved) = &seg.snapshot {
-            self.correct_view(saved, &point_name(seg.to))?;
-        }
+        let mut next = 0usize;
+        let mut attempts = 0u32;
+        self.step(|r| {
+            // Event `next` is due `t_ms` after the base time. The first attempt
+            // starts now; a resumed one is rebased so that event `next` is due
+            // at this moment, which keeps the spacing from where it stopped.
+            let due = |i: usize| seg.events.get(i).map_or(seg.end_ms, |e| e.t_ms);
+            let now = r.out.now_ms();
+            let base = if attempts == 0 { now } else { now.saturating_sub(due(next)) };
+            attempts += 1;
+            while next < seg.events.len() {
+                r.wait_until(base + due(next))?;
+                r.apply(seg.events[next].ev)?;
+                next += 1;
+            }
+            r.wait_until(base + seg.end_ms)?;
+            if let Some(saved) = &seg.snapshot {
+                r.correct_view(saved, &point_name(seg.to))?;
+            }
+            Ok(())
+        })
+    }
 
+    /// The arrival action at a point: harvest a table, deposit at the safe, or
+    /// wait for the regrow. Each part is its own step, so a pause never presses
+    /// the harvest key twice.
+    fn arrive(&mut self, seg: &Segment) -> Result<(), Halt> {
         match seg.to {
-            PointKind::Home => {}
+            PointKind::Home => Ok(()),
             PointKind::Table(i) => {
                 (self.report)(Report::Step(format!("Harvesting table {i}")));
-                self.tap_harvest()?;
-                self.wait_for(self.opts.table_wait_ms)?;
+                self.step(|r| r.tap_harvest())?;
+                let wait = self.opts.table_wait_ms;
+                self.step(|r| r.wait_for(wait))
             }
             PointKind::Deposit => {
                 (self.report)(Report::Step("Depositing".to_string()));
-                self.tap_harvest()?;
-                self.wait_for(DEPOSIT_UI_WAIT_MS)?;
-                self.deposit_bag()?;
+                self.step(|r| r.tap_harvest())?;
+                self.step(|r| r.wait_for(DEPOSIT_UI_WAIT_MS))?;
+                let close = self.step(|r| r.deposit_bag())?;
+                if close {
+                    self.step(|r| r.close_safe())?;
+                }
+                Ok(())
             }
             PointKind::HomeReturn => {
                 (self.report)(Report::Step("Waiting for regrow".to_string()));
-                self.wait_regrow(seg.snapshot.as_ref())?;
+                self.step(|r| r.wait_regrow(seg.snapshot.as_ref()))
             }
+        }
+    }
+
+    fn run_segment(&mut self, seg: &Segment) -> Result<(), Halt> {
+        self.check_stop()?;
+        self.walk_segment(seg)?;
+        if self.opts.walk_only {
+            return Ok(());
+        }
+        self.arrive(seg)
+    }
+
+    /// One cycle: line up with Home, then every segment in order.
+    fn run_cycle(&mut self, segments: &[Segment], home: Option<&Snapshot>) -> Result<(), Halt> {
+        if let Some(h) = home {
+            self.step(|r| r.correct_view(h, "Home"))?;
+        }
+        for seg in segments {
+            self.run_segment(seg)?;
         }
         Ok(())
     }
 
-    /// Finds the plant bags in the game window and clicks each one into the
-    /// safe. The window is captured again after each pass (up to
-    /// MAX_BAG_PASSES), because items can move. Cells are clicked last to
-    /// first, so a click does not shift a cell still to be clicked.
+    /// The limit that a finished cycle has reached, if any.
+    fn limit_reached(&self, cycles_done: u32, started_ms: u64) -> Option<Limit> {
+        let max_cycles = self.opts.stop_after_cycles;
+        if max_cycles > 0 && u64::from(cycles_done) >= max_cycles {
+            return Some(Limit::Cycles(max_cycles));
+        }
+        let hours = self.opts.stop_after_hours;
+        if hours > 0 && self.out.now_ms().saturating_sub(started_ms) >= hours * HOUR_MS {
+            return Some(Limit::Hours(hours));
+        }
+        None
+    }
+
+    /// Sends the capture for an error that no step captured (an input error, say).
+    fn capture_error(&mut self, message: &str) {
+        let frame = match self.out.game_frame() {
+            GameState::Found(f) => self.out.capture(f.x, f.y, f.w, f.h),
+            _ => None,
+        };
+        let capture = Capture { frame, ..new_capture("error", message) };
+        (self.report)(Report::Capture(Box::new(capture)));
+    }
+
+    /// Finds the plant bags in the bag panel and clicks each one into the safe.
+    /// The window is captured again after each pass (up to MAX_BAG_PASSES),
+    /// because items can move. Cells are clicked last to first, so a click does
+    /// not shift a cell still to be clicked.
     ///
-    /// Stops the run with GAME_NOT_OPEN when the game window is missing. When
-    /// the title is not found, nothing is clicked and the safe is still closed.
-    fn deposit_bag(&mut self) -> Result<(), Halt> {
+    /// Returns whether the safe should now be closed. Stops the run when the
+    /// game window is missing. When the title is not found, nothing is clicked,
+    /// a capture is sent, and the safe is still closed.
+    fn deposit_bag(&mut self) -> Result<bool, Halt> {
+        self.gate()?;
         let frame = match self.out.game_frame() {
             GameState::Found(f) => f,
-            GameState::Closed => return Err(Halt::Failed(GAME_NOT_OPEN.to_string())),
+            GameState::Closed => return Err(self.halt_window_missing()),
             GameState::Unsupported => {
                 log::warn!("{WINDOWS_ONLY_NOTE}");
                 (self.report)(Report::Note(WINDOWS_ONLY_NOTE.to_string()));
-                return Ok(());
+                return Ok(false);
             }
         };
         let button = self.opts.click_button;
         for pass in 1..=MAX_BAG_PASSES {
-            self.check_stop()?;
+            self.gate()?;
             let Some(img) = self.out.capture(frame.x, frame.y, frame.w, frame.h) else {
                 (self.report)(Report::Note("Couldn't capture the game window, so nothing was clicked".to_string()));
                 break;
             };
+            if vision::looks_blank(&img) {
+                return Err(self.halt_with(Capture {
+                    point: Some("Safe".to_string()),
+                    frame: Some(img),
+                    ..new_capture("safety", SAFETY_MESSAGE)
+                }));
+            }
             let cells = match vision::find_plant_bags(&img) {
                 Ok(cells) => cells,
                 Err(msg) => {
+                    self.note_capture(Capture {
+                        point: Some("Safe".to_string()),
+                        frame: Some(img),
+                        ..new_capture("no-bag-title", msg.clone())
+                    });
                     (self.report)(Report::Note(msg));
                     break;
                 }
@@ -682,24 +1044,29 @@ impl<O: Output> Runner<'_, O> {
             }
             (self.report)(Report::Note(format!("Pass {pass}: {} plant bag(s) found", cells.len())));
             for (cx, cy) in cells.into_iter().rev() {
-                self.check_stop()?;
-                self.out.move_abs(frame.x + cx, frame.y + cy)?;
+                self.move_abs(frame.x + cx, frame.y + cy)?;
                 self.wait_for(BAG_SETTLE_MS)?;
-                self.out.button(button, true)?;
-                self.out.button(button, false)?;
+                self.click(button)?;
                 self.deposited += 1;
                 (self.report)(Report::Deposited(self.deposited));
                 self.wait_for(BAG_CLICK_WAIT_MS)?;
             }
         }
+        Ok(true)
+    }
+
+    /// Closes the safe and waits for it to go.
+    fn close_safe(&mut self) -> Result<(), Halt> {
         let close = self.opts.close_key;
         self.tap(close)?;
         self.wait_for(CLOSE_WAIT_MS)
     }
 }
 
-/// Plays the route until `stop` is set (or `max_cycles` cycles have run).
-/// Keys still held when the replay ends are released.
+/// Plays the route until `stop` is set (or `max_cycles` cycles have run), with
+/// no pause flag. The app uses `run_paused`. Keys still held when the replay
+/// ends are released.
+#[cfg(test)]
 pub fn run<O: Output>(
     plan: &Plan,
     out: &mut O,
@@ -707,12 +1074,28 @@ pub fn run<O: Output>(
     max_cycles: Option<u32>,
     report: &mut dyn FnMut(Report),
 ) -> Result<End, String> {
+    run_paused(plan, out, stop, &NOT_PAUSED, max_cycles, report)
+}
+
+/// As `run`, with a pause flag. While `pause` is set, nothing is sent to the
+/// game and every key is released. The run also pauses whenever ROB RUN is
+/// not the active window. A stop still ends the run during a pause.
+pub fn run_paused<O: Output>(
+    plan: &Plan,
+    out: &mut O,
+    stop: &AtomicBool,
+    pause: &AtomicBool,
+    max_cycles: Option<u32>,
+    report: &mut dyn FnMut(Report),
+) -> Result<End, String> {
     if plan.route.segments.is_empty() {
         return Err("The loaded config has no route. Record one in the Setup tab.".to_string());
     }
+    let started = out.now_ms();
     let mut runner = Runner {
         out,
         stop,
+        pause,
         opts: &plan.opts,
         report,
         held: BTreeSet::new(),
@@ -721,6 +1104,8 @@ pub fn run<O: Output>(
         gain: None,
         gain_failed: false,
         view_noted: false,
+        bad_looks: 0,
+        captured: false,
     };
     // The Home view is carried by the final leg, which arrives Home.
     let home = plan
@@ -736,22 +1121,7 @@ pub fn run<O: Output>(
         }
         cycle += 1;
         (runner.report)(Report::Cycle(cycle));
-        let mut failed = None;
-        // Return to Home: the view is lined up with the Home view before each cycle.
-        if let Some(h) = home {
-            if let Err(e) = runner.correct_view(h, "Home") {
-                failed = Some(e);
-            }
-        }
-        if failed.is_none() {
-            for seg in &plan.route.segments {
-                if let Err(h) = runner.run_segment(seg) {
-                    failed = Some(h);
-                    break;
-                }
-            }
-        }
-        if let Some(h) = failed {
+        if let Err(h) = runner.run_cycle(&plan.route.segments, home) {
             break Err(h);
         }
         // Keys held across the cycle boundary are released so the game
@@ -759,15 +1129,142 @@ pub fn run<O: Output>(
         if let Err(e) = runner.release_held() {
             break Err(Halt::Failed(e));
         }
+        if let Some(limit) = runner.limit_reached(cycle, started) {
+            break Ok(End::LimitReached(limit));
+        }
     };
 
     let release = runner.release_held();
-    // Keep the shared held-set in sync for the panic hook.
     match outcome {
         Ok(end) => release.map(|_| end),
         Err(Halt::Stopped) => release.map(|_| End::Stopped),
-        Err(Halt::Failed(e)) => Err(e),
+        // Every step handles its own pause, so a pause reaching here is a bug.
+        Err(Halt::Paused) => Err("Internal error: the run paused outside a step.".to_string()),
+        Err(Halt::Failed(e)) => {
+            if !runner.captured {
+                runner.capture_error(&e);
+            }
+            Err(e)
+        }
     }
+}
+
+/// Where a view check says the character should move next, in the words the
+/// Test tab shows. `Turn` comes first, as in the correction loop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Forward,
+    Back,
+    Left,
+    Right,
+    Turn,
+    Nothing,
+}
+
+impl Step {
+    pub fn label(self) -> &'static str {
+        match self {
+            Step::Forward => "forward",
+            Step::Back => "back",
+            Step::Left => "left",
+            Step::Right => "right",
+            Step::Turn => "turn",
+            Step::Nothing => "none",
+        }
+    }
+}
+
+/// The result of one view check. No input is sent to make it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PointCheck {
+    pub label: String,
+    /// Compass shift in strip pixels (positive: the scene moved right), and its score.
+    pub heading: Option<(f32, f32)>,
+    /// How the view sits against the saved one.
+    pub view: Option<nav::ViewOffset>,
+    pub step: Step,
+    /// Set instead of a comparison when the window size differs from the saved one.
+    pub size_note: Option<String>,
+}
+
+impl PointCheck {
+    /// True when the view is too different from the saved one to act on.
+    pub fn lost(&self) -> bool {
+        if self.size_note.is_some() {
+            return false;
+        }
+        match self.view {
+            None => true,
+            Some(v) => v.score < LOST_SCORE,
+        }
+    }
+}
+
+/// Compares the live view with a saved one, and says what the correction loop
+/// would do next. A pure function, so the Test tab and the tests use the same rules.
+pub fn check_point(label: &str, saved: &Snapshot, now: &Snapshot) -> PointCheck {
+    if (now.frame_w, now.frame_h) != (saved.frame_w, saved.frame_h) {
+        return PointCheck {
+            label: label.to_string(),
+            heading: None,
+            view: None,
+            step: Step::Nothing,
+            size_note: Some(format!(
+                "The game window is {}x{}, but this point was recorded at {}x{}.",
+                now.frame_w, now.frame_h, saved.frame_w, saved.frame_h
+            )),
+        };
+    }
+    let heading = nav::compass_shift(&saved.heading, &now.heading);
+    let view = nav::view_offset(&saved.view, &now.view);
+    let turn = heading.is_some_and(|(shift, score)| shift.abs() >= HEADING_TOL_PX && score >= HEADING_MIN_SCORE);
+    let step = if turn { Step::Turn } else { step_for(view) };
+    PointCheck { label: label.to_string(), heading, view, step, size_note: None }
+}
+
+/// The view step the correction loop would take (scale first, then strafe).
+pub fn step_for(view: Option<nav::ViewOffset>) -> Step {
+    let Some(off) = view else {
+        return Step::Nothing;
+    };
+    if off.score < LOST_SCORE {
+        return Step::Nothing;
+    }
+    if (off.scale - 1.0).abs() > SCALE_TOL {
+        return if off.scale > 1.0 { Step::Back } else { Step::Forward };
+    }
+    if off.dx.abs() > STRAFE_TOL * nav::VIEW_W as f32 {
+        return if off.dx > 0.0 { Step::Right } else { Step::Left };
+    }
+    Step::Nothing
+}
+
+/// The points a route can be walked to, in route order. Home comes first and
+/// has no segment (`None`); the others carry the index of their segment.
+pub fn route_points(route: &Route) -> Vec<(String, Option<usize>)> {
+    let mut out = vec![("Home".to_string(), None)];
+    for (i, seg) in route.segments.iter().enumerate() {
+        if seg.to != PointKind::HomeReturn {
+            out.push((point_name(seg.to), Some(i)));
+        }
+    }
+    out
+}
+
+/// The route to replay to reach a point: a Home check first, then the legs up
+/// to the point (`None` means only the Home check). Replay it with
+/// `Options::walk_only` set, so no harvest, deposit or regrow happens.
+pub fn walk_route(route: &Route, to: Option<usize>) -> Route {
+    let home = route
+        .segments
+        .last()
+        .filter(|s| s.to == PointKind::HomeReturn)
+        .and_then(|s| s.snapshot.clone());
+    let mut segments = vec![Segment { to: PointKind::HomeReturn, events: Vec::new(), end_ms: 0, snapshot: home }];
+    if let Some(i) = to {
+        segments.extend(route.segments.iter().take(i + 1).cloned());
+    }
+    Route { segments }
 }
 
 #[cfg(test)]
@@ -807,6 +1304,10 @@ mod tests {
         consume: bool,
         last_abs: (i32, i32),
         captures: u32,
+        /// The fake clock range (from, until) during which ROB RUN is not in front.
+        focus_lost: Option<(u64, u64)>,
+        /// Sets a flag to a value once the fake clock has slept this many times.
+        flag_at_sleep: Vec<(u32, Arc<AtomicBool>, bool)>,
     }
 
     impl Mock {
@@ -828,6 +1329,8 @@ mod tests {
                 consume: false,
                 last_abs: (0, 0),
                 captures: 0,
+                focus_lost: None,
+                flag_at_sleep: Vec::new(),
             }
         }
         fn erase_at_last_move(&mut self) {
@@ -888,9 +1391,20 @@ mod tests {
                     flag.store(true, Ordering::SeqCst);
                 }
             }
+            for (n, flag, value) in &self.flag_at_sleep {
+                if self.sleeps == *n {
+                    flag.store(*value, Ordering::SeqCst);
+                }
+            }
         }
         fn game_frame(&mut self) -> GameState {
             self.game
+        }
+        fn game_focused(&mut self) -> bool {
+            match self.focus_lost {
+                Some((from, until)) => !(self.clock >= from && self.clock < until),
+                None => true,
+            }
         }
         fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
             self.captures += 1;
@@ -922,6 +1436,9 @@ mod tests {
             anti_afk_every_ms: 300_000,
             visual_correction: true,
             seed: 1,
+            stop_after_cycles: 0,
+            stop_after_hours: 0,
+            walk_only: false,
         }
     }
 
@@ -1103,6 +1620,9 @@ mod tests {
             }
             fn game_frame(&mut self) -> GameState {
                 self.0.game_frame()
+            }
+            fn game_focused(&mut self) -> bool {
+                self.0.game_focused()
             }
             fn capture(&mut self, x: i32, y: i32, w: u32, h: u32) -> Option<RgbImage> {
                 self.0.capture(x, y, w, h)
@@ -1400,6 +1920,9 @@ mod tests {
         fn game_frame(&mut self) -> GameState {
             GameState::Found(GameFrame { x: 0, y: 0, w: self.base.width(), h: self.base.height() })
         }
+        fn game_focused(&mut self) -> bool {
+            true
+        }
         fn capture(&mut self, _x: i32, _y: i32, _w: u32, _h: u32) -> Option<RgbImage> {
             Some(self.render())
         }
@@ -1487,8 +2010,9 @@ mod tests {
     }
 
     #[test]
-    fn correction_that_never_converges_stops_with_lost() {
-        // A view of a different scene: the match stays poor, so the run stops.
+    fn a_view_of_another_scene_stops_for_safety_after_three_far_off_looks() {
+        // A view of a different scene: the score stays far below BAD_VIEW_SCORE,
+        // so three looks in a row stop the run as a screen that does not look normal.
         let other = image::load_from_memory(UNRELATED).unwrap().to_rgb8();
         let other = imageops::resize(&other, 960, 540, FilterType::Triangle);
         let mut saved = nav::snapshot_of(&other);
@@ -1496,8 +2020,12 @@ mod tests {
         saved.frame_h = 540;
         let mut scene = Scene::new(1.0, 0.0, 0.0);
         let p = corrected_plan(saved, PointKind::Table(2));
-        let err = run(&p, &mut scene, &no_flag(), Some(1), &mut |_| {}).unwrap_err();
-        assert!(err.starts_with("Lost at T2: the view doesn't match what was saved."), "{err}");
+        let mut reports = Vec::new();
+        let err = run(&p, &mut scene, &no_flag(), Some(1), &mut |r| reports.push(r)).unwrap_err();
+        assert_eq!(err, SAFETY_MESSAGE);
+        let looks = reports.iter().filter(|r| matches!(r, Report::Aim(Some(_)))).count();
+        assert_eq!(looks, 3, "stops on the third far-off look");
+        assert!(reports.iter().any(|r| matches!(r, Report::Capture(c) if c.reason == "safety")));
     }
 
     #[test]
@@ -1575,5 +2103,230 @@ mod tests {
         .unwrap();
         assert!(!key_taps(&scene).is_empty());
         assert!(aims.iter().all(|l| l == "Home"), "every check is against Home: {aims:?}");
+    }
+
+    /// One table leg: walk forward from 0 to 2 s (W held), then 3 s in all.
+    fn one_held_key_route() -> Route {
+        Route {
+            segments: vec![seg(
+                PointKind::Table(1),
+                vec![(0, InputEvent::KeyDown(VK_W)), (2000, InputEvent::KeyUp(VK_W))],
+                3000,
+            )],
+        }
+    }
+
+    /// The times at which any key went down.
+    fn key_down_times(m: &Mock) -> Vec<u64> {
+        m.calls
+            .iter()
+            .filter(|(_, c)| matches!(c, Call::Key(_, true)))
+            .map(|(t, _)| *t)
+            .collect()
+    }
+
+    #[test]
+    fn losing_focus_releases_the_key_pauses_and_resumes_after_a_second_in_front() {
+        // ROB RUN is not in front from 0.5 s to 2.5 s of the fake clock.
+        let mut m = Mock::new();
+        m.focus_lost = Some((500, 2500));
+        let mut reports = Vec::new();
+        let p = plan(one_held_key_route());
+        let end = run(&p, &mut m, &no_flag(), Some(1), &mut |r| reports.push(r)).unwrap();
+        assert_eq!(end, End::Finished);
+
+        // W was pressed once, before the pause, and let go during it.
+        assert_eq!(key_down_times(&m).iter().filter(|t| **t <= 500).count(), 1, "W pressed before the pause");
+        let w_up = m.calls.iter().find(|(_, c)| *c == Call::Key(VK_W, false)).map(|(t, _)| *t);
+        assert!(matches!(w_up, Some(t) if t >= 500 && t < 2500), "W released during the pause: {w_up:?}");
+        // No key goes down while the game is not in front, and the run resumes after the settle.
+        assert!(key_down_times(&m).iter().all(|t| *t < 500 || *t >= 3500), "{:?}", key_down_times(&m));
+        assert!(reports.contains(&Report::Paused(Some(FOCUS_PAUSE_TEXT.to_string()))));
+        assert!(reports.contains(&Report::Paused(None)), "the resume is reported");
+        assert_balanced(&m);
+    }
+
+    #[test]
+    fn the_pause_key_holds_the_run_until_pressed_again() {
+        let mut m = Mock::new();
+        let pause = no_flag();
+        let pause_arc = Arc::new(AtomicBool::new(false));
+        m.flag_at_sleep = vec![(5, pause_arc.clone(), true), (40, pause_arc.clone(), false)];
+        let p = plan(one_held_key_route());
+        let mut reports = Vec::new();
+        let stop = no_flag();
+        let end = run_paused(&p, &mut m, &stop, &pause_arc, Some(1), &mut |r| reports.push(r)).unwrap();
+        assert_eq!(end, End::Finished);
+        drop(pause);
+        assert!(reports.contains(&Report::Paused(Some(MANUAL_PAUSE_TEXT.to_string()))));
+        assert!(reports.contains(&Report::Paused(None)));
+        // Nothing is pressed while paused: the only presses are W at the start and the harvest after.
+        assert!(key_down_times(&m).iter().all(|t| *t == 0 || *t >= 3000), "{:?}", key_down_times(&m));
+        assert_balanced(&m);
+    }
+
+    #[test]
+    fn stop_during_a_pause_ends_the_run_and_releases_every_key() {
+        let mut m = Mock::new();
+        let pause = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
+        m.flag_at_sleep = vec![(5, pause.clone(), true)];
+        m.stop_after_sleeps = Some((20, stop.clone()));
+        let p = plan(one_held_key_route());
+        let end = run_paused(&p, &mut m, &stop, &pause, Some(1), &mut |_| {}).unwrap();
+        assert_eq!(end, End::Stopped);
+        assert_balanced(&m);
+    }
+
+    #[test]
+    fn window_missing_during_a_focus_pause_stops_with_the_message() {
+        let mut m = Mock::new();
+        m.game = GameState::Closed;
+        m.focus_lost = Some((500, u64::MAX));
+        let mut reports = Vec::new();
+        let p = plan(one_held_key_route());
+        let err = run(&p, &mut m, &no_flag(), Some(1), &mut |r| reports.push(r)).unwrap_err();
+        assert_eq!(err, GAME_NOT_OPEN);
+        assert!(reports.iter().any(|r| matches!(r, Report::Capture(c) if c.reason == "window-missing")));
+        assert_balanced(&m);
+    }
+
+    #[test]
+    fn a_blank_screen_stops_for_safety_with_the_frame_saved() {
+        let mut m = Mock::new();
+        m.image = Some(RgbImage::from_pixel(1009, 768, image::Rgb([120, 120, 120])));
+        m.game = GameState::Found(GameFrame { x: 0, y: 0, w: 1009, h: 768 });
+        let saved = nav::snapshot_of(&image::load_from_memory(UNRELATED).unwrap().to_rgb8());
+        let p = corrected_plan(saved, PointKind::Table(2));
+        let mut reports = Vec::new();
+        let err = run(&p, &mut m, &no_flag(), Some(1), &mut |r| reports.push(r)).unwrap_err();
+        assert_eq!(err, SAFETY_MESSAGE);
+        let capture = reports.iter().find_map(|r| match r {
+            Report::Capture(c) => Some(c),
+            _ => None,
+        });
+        let capture = capture.expect("a capture is sent");
+        assert_eq!(capture.reason, "safety");
+        assert_eq!(capture.point.as_deref(), Some("T2"));
+        assert!(capture.frame.is_some(), "the frame that looked blank is kept");
+        assert_balanced(&m);
+    }
+
+    #[test]
+    fn cycle_limit_stops_after_exactly_that_many_cycles() {
+        let mut m = Mock::new();
+        let mut p = plan(Route { segments: vec![seg(PointKind::HomeReturn, vec![], 0)] });
+        p.opts.regrow_wait_ms = 1000;
+        p.opts.stop_after_cycles = 2;
+        let mut reports = Vec::new();
+        let end = run_paused(&p, &mut m, &no_flag(), &no_flag(), None, &mut |r| reports.push(r)).unwrap();
+        assert_eq!(end, End::LimitReached(Limit::Cycles(2)));
+        let cycles = reports.iter().filter(|r| matches!(r, Report::Cycle(_))).count();
+        assert_eq!(cycles, 2);
+    }
+
+    #[test]
+    fn hour_limit_stops_at_the_end_of_the_cycle_that_passes_it() {
+        let mut m = Mock::new();
+        let mut p = plan(Route { segments: vec![seg(PointKind::HomeReturn, vec![], 0)] });
+        p.opts.regrow_wait_ms = HOUR_MS;
+        p.opts.stop_after_hours = 1;
+        let mut reports = Vec::new();
+        let end = run_paused(&p, &mut m, &no_flag(), &no_flag(), None, &mut |r| reports.push(r)).unwrap();
+        assert_eq!(end, End::LimitReached(Limit::Hours(1)));
+        assert_eq!(reports.iter().filter(|r| matches!(r, Report::Cycle(_))).count(), 1);
+    }
+
+    #[test]
+    fn limits_are_off_at_zero() {
+        let mut m = Mock::new();
+        let mut p = plan(Route { segments: vec![seg(PointKind::HomeReturn, vec![], 0)] });
+        p.opts.regrow_wait_ms = 1000;
+        let end = run_paused(&p, &mut m, &no_flag(), &no_flag(), Some(3), &mut |_| {}).unwrap();
+        assert_eq!(end, End::Finished, "max_cycles still applies when no limit is set");
+    }
+
+    #[test]
+    fn walk_only_replays_to_the_point_without_harvest_deposit_or_regrow() {
+        let mut m = Mock::new();
+        let route = three_point_route();
+        let mut p = plan(walk_route(&route, Some(0)));
+        p.opts.walk_only = true;
+        let mut reports = Vec::new();
+        let end = run_paused(&p, &mut m, &no_flag(), &no_flag(), Some(1), &mut |r| reports.push(r)).unwrap();
+        assert_eq!(end, End::Finished);
+        assert!(m.taps_of(VK_E).is_empty(), "no harvest at the point");
+        assert!(reports.contains(&Report::Step("Walking to table 1".to_string())));
+        assert!(!reports.iter().any(|r| matches!(r, Report::Step(s) if s.starts_with("Waiting for regrow"))));
+        assert_eq!(m.clock, 1000, "only the one leg is walked");
+    }
+
+    #[test]
+    fn route_points_lists_home_then_each_stop_in_order() {
+        let points = route_points(&three_point_route());
+        assert_eq!(
+            points,
+            vec![
+                ("Home".to_string(), None),
+                ("T1".to_string(), Some(0)),
+                ("T2".to_string(), Some(1)),
+                ("Safe".to_string(), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn walk_route_to_home_is_only_the_home_check() {
+        let route = walk_route(&three_point_route(), None);
+        assert_eq!(route.segments.len(), 1);
+        assert_eq!(route.segments[0].to, PointKind::HomeReturn);
+    }
+
+    fn view(dx: f32, scale: f32, score: f32) -> nav::ViewOffset {
+        nav::ViewOffset { dx, dy: 0.0, scale, score }
+    }
+
+    #[test]
+    fn a_view_too_big_steps_back_and_too_small_steps_forward() {
+        assert_eq!(step_for(Some(view(0.0, 1.2, 0.9))), Step::Back);
+        assert_eq!(step_for(Some(view(0.0, 0.8, 0.9))), Step::Forward);
+    }
+
+    #[test]
+    fn a_sideways_shift_strafes_back_and_scale_comes_first() {
+        assert_eq!(step_for(Some(view(40.0, 1.0, 0.9))), Step::Right);
+        assert_eq!(step_for(Some(view(-40.0, 1.0, 0.9))), Step::Left);
+        assert_eq!(step_for(Some(view(40.0, 1.2, 0.9))), Step::Back, "scale is corrected before the shift");
+    }
+
+    #[test]
+    fn an_aligned_or_poor_view_steps_nowhere() {
+        assert_eq!(step_for(Some(view(0.0, 1.0, 0.9))), Step::Nothing);
+        assert_eq!(step_for(Some(view(40.0, 1.2, 0.2))), Step::Nothing, "a poor match is never acted on");
+        assert_eq!(step_for(None), Step::Nothing);
+    }
+
+    #[test]
+    fn a_check_against_a_window_of_another_size_says_so_and_steps_nowhere() {
+        let saved = Snapshot {
+            frame_w: 1920,
+            frame_h: 1080,
+            heading: Gray { w: 1, h: 1, px: vec![0] },
+            view: Gray { w: 1, h: 1, px: vec![0] },
+        };
+        let now = Snapshot { frame_w: 1280, frame_h: 720, ..saved.clone() };
+        let check = check_point("T1", &saved, &now);
+        assert!(check.size_note.is_some());
+        assert_eq!(check.step, Step::Nothing);
+        assert!(!check.lost(), "a size note is not a lost view");
+    }
+
+    #[test]
+    fn step_labels_match_the_words_the_test_tab_shows() {
+        let labels: Vec<&str> = [Step::Forward, Step::Back, Step::Left, Step::Right, Step::Turn, Step::Nothing]
+            .iter()
+            .map(|s| s.label())
+            .collect();
+        assert_eq!(labels, ["forward", "back", "left", "right", "turn", "none"]);
     }
 }

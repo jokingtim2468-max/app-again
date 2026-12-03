@@ -25,27 +25,16 @@ pub fn is_game_exe(path: &str) -> bool {
     name.eq_ignore_ascii_case(GAME_EXE)
 }
 
-/// Finds the game's window: a visible, non-minimised top-level window owned
-/// by a process whose executable is `GAME_EXE`. None when there is none, or
-/// on systems without Windows.
+/// Path of the executable that owns `pid`, when it can be read.
 #[cfg(windows)]
-pub fn find_game_window() -> Option<GameWindow> {
-    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT};
-    use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+fn image_path(pid: u32) -> Option<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
     };
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetClientRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-    };
-
-    struct Search {
-        found: Option<GameWindow>,
-    }
-
-    /// Path of the executable that owns `pid`, when it can be read.
-    unsafe fn image_path(pid: u32) -> Option<String> {
+    // SAFETY: the process handle is opened for querying, used only here, and
+    // closed before returning. The buffer is passed with its length.
+    unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if process == 0 {
             return None;
@@ -58,6 +47,46 @@ pub fn find_game_window() -> Option<GameWindow> {
             return None;
         }
         Some(String::from_utf16_lossy(&buf[..len as usize]))
+    }
+}
+
+/// True when ROB RUN.exe owns the foreground window. Input is only sent to the
+/// game while this is true (see `player::Output::game_focused`).
+#[cfg(windows)]
+pub fn game_focused() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    // SAFETY: GetForegroundWindow takes no arguments. GetWindowThreadProcessId
+    // only writes the process id into the local `pid`.
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd == 0 {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        pid != 0 && image_path(pid).is_some_and(|p| is_game_exe(&p))
+    }
+}
+
+/// Other systems never find the game, so input is never held back for focus.
+#[cfg(not(windows))]
+pub fn game_focused() -> bool {
+    true
+}
+
+/// Finds the game's window: a visible, non-minimised top-level window owned
+/// by a process whose executable is `GAME_EXE`. None when there is none, or
+/// on systems without Windows.
+#[cfg(windows)]
+pub fn find_game_window() -> Option<GameWindow> {
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetClientRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    };
+
+    struct Search {
+        found: Option<GameWindow>,
     }
 
     unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {

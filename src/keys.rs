@@ -17,6 +17,7 @@ pub const VK_W: u32 = 0x57;
 pub const VK_E: u32 = 0x45;
 pub const VK_F: u32 = 0x46;
 pub const VK_F6: u32 = 0x75;
+pub const VK_F7: u32 = 0x76;
 pub const VK_F8: u32 = 0x77;
 pub const VK_OEM_MINUS: u32 = 0xBD;
 

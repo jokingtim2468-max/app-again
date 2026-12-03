@@ -88,6 +88,74 @@ name briefly. The overlay ignores the mouse and is turned off in Settings, under
 **Visual checks**. Keep the game windowed or borderless for the dots to line up.
 
 
+### Test tools (Setup tab)
+
+The Test section on the Setup tab checks the game as it is now. It needs a
+config loaded and the game window found. Nothing is clicked or moved, except
+**Walk to point**.
+
+- **Test safe detection now** reads the bag panel once and opens a window with
+  the frame. The BAG title is boxed in amber, plant bag cells are outlined in
+  leaf green with their scores, and the other cells show their best score in
+  muted text. The line under it says how many plant bags were found, the lowest
+  plant score and the highest non-plant score.
+- **Test point check** picks a point (Home, T1, T2, and so on, or Safe) and
+  compares the view now with the view saved for that point. It shows the
+  heading shift in pixels, the sideways shift, the scale, the score against the
+  lost threshold, and what a real run would do next: forward, back, left,
+  right, turn or none.
+- **Walk to point** walks from Home to the chosen point, lines the view up, and
+  stops there. It does not harvest, deposit or regrow. It uses the same replay
+  and stop path as Start, so **F8** stops it.
+
+### Pausing and safety stops
+
+**Pause** (the pause key, **F7** by default, or the Pause button on the Run tab)
+releases every key and button and waits. Press the key again, or **Resume**, to
+carry on. The pause key only works while a run is going.
+
+The run also pauses by itself when ROB RUN.exe is not the active window. It
+releases every key, shows "Paused: ROB RUN isn't the active window. Click the
+game to continue.", and carries on once the game has been in front for one
+second. It continues the step it was in from its start.
+
+The run stops, and says so, in these cases:
+
+- The screen looks blank (a loading, death or disconnect screen): the frame is
+  nearly one colour.
+- Three views in a row are far from the saved view (score below 0.3). The
+  message is "The game screen doesn't look normal (loading, death or disconnect
+  screen?). Stopped to be safe."
+- The game window goes away, even while the run is paused.
+- The view no longer matches the saved one ("Lost at T2: ...").
+
+Each of these stops also saves a debug capture (see below).
+
+### Limits
+
+Settings, **Limits**, can stop a run by itself. **Stop after** sets a number of
+hours, and **or after** sets a number of cycles. 0 means no limit. The run
+finishes the current cycle at Home, then stops with "Stopped after N cycles as
+set in Settings." (or hours). Pauses count towards the hours.
+
+### Debug captures
+
+When a run stops on an error or a safety check, the app saves a folder:
+
+    <data folder>/debug/2026-12-03_14-05-09_lost/
+
+Each folder holds `info.txt` (why it stopped, the point, the scores, the
+settings it ran with, the app version and branch), `frame.png` (the game window
+at the stop, when it could be copied) and `reference.png` (the saved view for
+the point, when there is one). The folder name is the local time and a short
+reason: `lost`, `safety`, `window-missing`, `error`, or `no-bag-title` (the
+BAG title was not found at a deposit; nothing was clicked). Only the newest 20
+folders are kept.
+
+Open the folder from the error message on the Run tab, or with **Open debug
+folder** under Settings, Startup and files.
+
+
 ## Settings
 
 Settings and logs are kept in:

@@ -3,10 +3,13 @@
 use eframe::egui::{self, Color32, Frame, Margin, Painter, Pos2, Rect, RichText, Rounding, Sense, Shape, Stroke, Vec2};
 use std::sync::atomic::Ordering;
 
-use crate::config::{ClickButton, HotkeyKind};
+use crate::beta;
+use crate::config::{ClickButton, HotkeyKind, STOP_CYCLES, STOP_HOURS};
 use crate::keys;
+use crate::player::{self, PointCheck, LOST_SCORE};
 use crate::recorder::Stage;
 use crate::route::PointKind;
+use crate::vision;
 use crate::{App, GameStatus, Tab, BOOT_STAGES};
 
 // Grow-room palette: dark potting soil, leaf green for "ready",
@@ -51,6 +54,12 @@ pub enum Action {
     CheckUpdates,
     InstallUpdate,
     SetTab(Tab),
+    PauseRun,
+    ResumeRun,
+    OpenDebugFolder,
+    TestDetection,
+    TestPointCheck,
+    WalkToPoint,
 }
 
 pub fn apply_theme(ctx: &egui::Context) {
@@ -241,6 +250,7 @@ pub fn draw_main(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) 
     if app.show_configs {
         draw_configs(app, ctx, actions);
     }
+    draw_detection_window(app, ctx);
 }
 
 fn banner(ui: &mut egui::Ui, colour: u32, text: &str) {
@@ -414,7 +424,9 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .map(|l| l.config.route.segments.iter().filter(|s| matches!(s.to, PointKind::Table(_))).count())
         .unwrap_or(0);
 
-    let (headline, colour) = if run.running {
+    let (headline, colour) = if run.running && run.paused.is_some() {
+        ("Paused".to_string(), AMBER)
+    } else if run.running {
         (if run.step.is_empty() { "Starting…".to_string() } else { run.step.clone() }, EMERALD)
     } else if run.error.is_some() {
         ("Stopped: something went wrong".to_string(), RED)
@@ -424,11 +436,26 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ("No route loaded".to_string(), MUTED)
     };
 
+    if let (false, Some(err)) = (run.running, run.error.as_ref()) {
+        card(ui, |ui| {
+            ui.label(RichText::new(err.as_str()).color(hex(RED)));
+            if let Some(folder) = &run.debug_folder {
+                ui.label(muted(format!("Debug capture saved to {}", folder.display())));
+            }
+            if ui.button("Open debug folder").clicked() {
+                actions.push(Action::OpenDebugFolder);
+            }
+        });
+        ui.add_space(10.0);
+    }
+
     hero(ui, |ui| {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(RichText::new(headline).size(24.0).strong().color(hex(colour)));
-                let detail = if run.running {
+                let detail = if run.running && run.paused.is_some() {
+                    run.paused.clone().unwrap_or_default()
+                } else if run.running {
                     run.state.clone()
                 } else if let Some(e) = &run.error {
                     e.clone()
@@ -484,6 +511,13 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let can_start = !run.running && app.loaded.is_some();
         if ui.add_enabled(can_start, primary_button(format!("Start [{}]", keys::name(h.start)), EMERALD)).clicked() {
             actions.push(Action::StartRun);
+        }
+        if run.running && run.paused.is_some() {
+            if ui.add(primary_button("Resume", EMERALD)).clicked() {
+                actions.push(Action::ResumeRun);
+            }
+        } else if ui.add_enabled(run.running, egui::Button::new(format!("Pause [{}]", keys::name(h.pause)))).clicked() {
+            actions.push(Action::PauseRun);
         }
         if ui.add_enabled(run.running, primary_button(format!("Stop [{}]", keys::name(h.stop)), RED)).clicked() {
             actions.push(Action::StopRun);
@@ -668,6 +702,173 @@ fn draw_setup(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.label(RichText::new(msg.as_str()).color(hex(AMBER)));
     }
 
+    ui.add_space(8.0);
+    draw_test_tools(app, ui, actions);
+}
+
+/// The Test tools: a safe detection check, a point check and a walk to a point.
+/// They only read the game, except the walk, which is a run with walk-only set.
+fn draw_test_tools(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    let found = matches!(app.game.lock().map(|g| *g).unwrap_or(GameStatus::Checking), GameStatus::Found(..));
+    let running = app.run.lock().map(|r| r.running).unwrap_or(false);
+    let loaded = app.loaded.is_some();
+    let ready = loaded && found && !running;
+    let busy = app.test.busy;
+    let points = app.loaded.as_ref().map(|l| player::route_points(&l.config.route)).unwrap_or_default();
+    if app.test.point >= points.len() {
+        app.test.point = 0;
+    }
+
+    card(ui, |ui| {
+        section(ui, "Test tools");
+        ui.label(muted("These look at the game as it is now. The checks don't move your character."));
+        ui.add_space(6.0);
+        if !loaded {
+            ui.label(muted("Load a config to use these tests."));
+        } else if running {
+            ui.label(muted("Stop the run to use these tests."));
+        } else if !found {
+            ui.label(RichText::new(player::GAME_NOT_OPEN).color(hex(AMBER)));
+        }
+        ui.horizontal(|ui| {
+            if ui.add_enabled(ready && !busy, egui::Button::new("Test safe detection now")).clicked() {
+                actions.push(Action::TestDetection);
+            }
+            if ui.add_enabled(ready && !busy, egui::Button::new("Test point check")).clicked() {
+                actions.push(Action::TestPointCheck);
+            }
+            if ui.add_enabled(ready && !busy, egui::Button::new("Walk to point")).clicked() {
+                actions.push(Action::WalkToPoint);
+            }
+            ui.label(muted("Point"));
+            let current = points.get(app.test.point).map(|p| p.0.clone()).unwrap_or_else(|| "Home".to_string());
+            egui::ComboBox::from_id_salt("test_point").selected_text(current).show_ui(ui, |ui| {
+                for (i, (name, _)) in points.iter().enumerate() {
+                    ui.selectable_value(&mut app.test.point, i, name.as_str());
+                }
+            });
+        });
+        ui.add_space(4.0);
+        ui.label(muted("Safe detection reads the bag panel once and shows what it sees. Nothing is clicked."));
+        ui.label(muted("Point check compares the view now with the saved one and says which way a step would go."));
+        ui.label(muted("Walk to point walks from Home to the point, lines the view up, then stops. Nothing is harvested. F8 stops it."));
+        if busy {
+            ui.add_space(4.0);
+            ui.label(muted("Checking the game…"));
+        }
+        if let Some(e) = &app.test.detection_error {
+            ui.label(RichText::new(e.as_str()).color(hex(AMBER)));
+        }
+        if let Some(e) = &app.test.check_error {
+            ui.label(RichText::new(e.as_str()).color(hex(AMBER)));
+        }
+        if let Some(c) = &app.test.check {
+            ui.add_space(4.0);
+            point_check_lines(ui, c);
+        }
+    });
+}
+
+/// The result of one point check, in plain words.
+fn point_check_lines(ui: &mut egui::Ui, c: &PointCheck) {
+    ui.label(RichText::new(format!("Point check at {}", c.label)).strong());
+    if let Some(note) = &c.size_note {
+        ui.label(RichText::new(note.as_str()).color(hex(AMBER)));
+        return;
+    }
+    match c.heading {
+        Some((shift, score)) => {
+            ui.label(mono(format!("Heading shift {shift:+.1} px (score {score:.2})")));
+        }
+        None => {
+            ui.label(muted("Heading: the compass could not be read."));
+        }
+    }
+    match c.view {
+        Some(v) => {
+            ui.label(mono(format!(
+                "View dx {:+.1} px, dy {:+.1} px, scale {:.3}, score {:.3} (lost below {LOST_SCORE})",
+                v.dx, v.dy, v.scale, v.score
+            )));
+        }
+        None => {
+            ui.label(muted("View: too flat to compare."));
+        }
+    }
+    let colour = if c.lost() { AMBER } else { EMERALD };
+    ui.label(RichText::new(format!("Would step: {}", c.step.label())).color(hex(colour)));
+    if c.lost() {
+        ui.label(muted("This view is lost: a real run would stop at this point."));
+    }
+}
+
+/// The safe detection window: the frame as it was, with the title box in amber,
+/// the bag cells in leaf green (plants) or muted (the best score for the rest),
+/// and the one-line result.
+fn draw_detection_window(app: &mut App, ctx: &egui::Context) {
+    if !app.detection_open {
+        return;
+    }
+    let mut open = true;
+    egui::Window::new("Safe detection").open(&mut open).resizable(false).show(ctx, |ui| {
+        if app.test.busy {
+            ui.label(muted("Looking at the game window…"));
+            return;
+        }
+        if let Some(e) = &app.test.detection_error {
+            ui.label(RichText::new(e.as_str()).color(hex(AMBER)));
+            return;
+        }
+        let Some(d) = &app.test.detection else {
+            ui.label(muted("Press Test safe detection now to look."));
+            return;
+        };
+        detection_picture(ui, d);
+        ui.add_space(4.0);
+        ui.label(RichText::new(d.inspection.summary()).color(hex(TEXT)));
+        if d.inspection.title.is_none() {
+            ui.label(muted("Open the safe with your bag on screen, then test again."));
+        }
+    });
+    app.detection_open = open;
+}
+
+fn detection_picture(ui: &mut egui::Ui, d: &beta::Detection) {
+    let Some(tex) = &d.texture else {
+        return;
+    };
+    let k = d.scale;
+    let size = Vec2::new(d.thumb.width() as f32, d.thumb.height() as f32);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.image(
+        tex.id(),
+        rect,
+        Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+        Color32::WHITE,
+    );
+    // Frame pixels to picture pixels.
+    let at = |x: f32, y: f32| rect.min + Vec2::new(x * k, y * k);
+    if let Some(t) = &d.inspection.title {
+        let (tw, th) = vision::title_size();
+        let r = Rect::from_min_size(at(t.x, t.y), Vec2::new(tw as f32 * t.scale * k, th as f32 * t.scale * k));
+        painter.rect_stroke(r, 0.0, Stroke::new(2.0_f32, hex(AMBER)));
+    }
+    if let Some(grid) = &d.inspection.grid {
+        let side = grid.pitch * k * 0.8;
+        for cell in &d.inspection.cells {
+            let c = at(cell.centre.0 as f32, cell.centre.1 as f32);
+            let colour = if cell.plant { EMERALD } else { MUTED };
+            painter.rect_stroke(Rect::from_center_size(c, Vec2::splat(side)), 0.0, Stroke::new(1.5_f32, hex(colour)));
+            painter.text(
+                c,
+                egui::Align2::CENTER_CENTER,
+                format!("{:.2}", cell.score),
+                egui::FontId::monospace(10.0),
+                hex(colour),
+            );
+        }
+    }
 }
 
 fn hotkey_button_text(app: &App, kind: HotkeyKind) -> String {
@@ -783,6 +984,26 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ui.add_space(8.0);
 
         card(ui, |ui| {
+            section(ui, "Limits");
+            egui::Grid::new("limits").num_columns(2).spacing([20.0, 8.0]).show(ui, |ui| {
+                ui.label("Stop after");
+                let mut hours = app.settings.stop_after_hours;
+                if ui.add(egui::DragValue::new(&mut hours).range(STOP_HOURS).suffix(" hours")).changed() {
+                    app.settings.stop_after_hours = hours;
+                }
+                ui.end_row();
+                ui.label("or after");
+                let mut cycles = app.settings.stop_after_cycles;
+                if ui.add(egui::DragValue::new(&mut cycles).range(STOP_CYCLES).suffix(" cycles")).changed() {
+                    app.settings.stop_after_cycles = cycles;
+                }
+                ui.end_row();
+            });
+            ui.label(muted("0 means no limit. The run finishes the current cycle at Home, then stops."));
+        });
+        ui.add_space(8.0);
+
+        card(ui, |ui| {
             section(ui, "Startup and files");
             let mut on = app.settings.start_with_os;
             if ui.checkbox(&mut on, "Start with the computer").changed() {
@@ -797,6 +1018,9 @@ fn draw_settings(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
                 if ui.button("Open configs folder").clicked() {
                     actions.push(Action::OpenConfigs);
+                }
+                if ui.button("Open debug folder").clicked() {
+                    actions.push(Action::OpenDebugFolder);
                 }
             });
         });

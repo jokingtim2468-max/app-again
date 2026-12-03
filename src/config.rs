@@ -58,6 +58,11 @@ impl Paths {
     pub fn focus_file(&self) -> PathBuf {
         self.root.join("focus.req")
     }
+
+    /// Debug captures from failed runs (see debug.rs).
+    pub fn debug_dir(&self) -> PathBuf {
+        self.root.join("debug")
+    }
 }
 
 /// Mouse button used for the bag clicks.
@@ -106,6 +111,9 @@ pub struct Hotkeys {
     pub start: u32,
     pub stop: u32,
     pub harvest: u32,
+    /// Pauses a running run, and resumes it. Added in 0.5.0; older files
+    /// get the default.
+    pub pause: u32,
 }
 
 impl Default for Hotkeys {
@@ -116,6 +124,7 @@ impl Default for Hotkeys {
             start: keys::VK_F6,
             stop: keys::VK_F8,
             harvest: keys::VK_E,
+            pause: keys::VK_F7,
         }
     }
 }
@@ -127,11 +136,18 @@ pub enum HotkeyKind {
     Start,
     Stop,
     Harvest,
+    Pause,
 }
 
 impl HotkeyKind {
-    pub const ALL: [HotkeyKind; 5] =
-        [HotkeyKind::Record, HotkeyKind::Mark, HotkeyKind::Start, HotkeyKind::Stop, HotkeyKind::Harvest];
+    pub const ALL: [HotkeyKind; 6] = [
+        HotkeyKind::Record,
+        HotkeyKind::Mark,
+        HotkeyKind::Start,
+        HotkeyKind::Stop,
+        HotkeyKind::Harvest,
+        HotkeyKind::Pause,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -140,6 +156,7 @@ impl HotkeyKind {
             HotkeyKind::Start => "Start the run",
             HotkeyKind::Stop => "Stop the run",
             HotkeyKind::Harvest => "Harvest key used in the game",
+            HotkeyKind::Pause => "Pause or resume the run",
         }
     }
 
@@ -150,6 +167,7 @@ impl HotkeyKind {
             HotkeyKind::Start => h.start,
             HotkeyKind::Stop => h.stop,
             HotkeyKind::Harvest => h.harvest,
+            HotkeyKind::Pause => h.pause,
         }
     }
 
@@ -160,6 +178,7 @@ impl HotkeyKind {
             HotkeyKind::Start => h.start = code,
             HotkeyKind::Stop => h.stop = code,
             HotkeyKind::Harvest => h.harvest = code,
+            HotkeyKind::Pause => h.pause = code,
         }
     }
 }
@@ -211,6 +230,12 @@ pub struct Settings {
     /// into `anti_afk_every_mins` on load and never written back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anti_afk_every_secs: Option<u64>,
+    /// Stop after this many hours of run time, finishing the current cycle at
+    /// Home. 0 means no limit. (Added in 0.5.0.)
+    pub stop_after_hours: u64,
+    /// Stop after this many cycles, finishing the current one at Home. 0 means
+    /// no limit. (Added in 0.5.0.)
+    pub stop_after_cycles: u64,
 }
 
 impl Default for Settings {
@@ -229,12 +254,17 @@ impl Default for Settings {
             show_point_markers: true,
             close_key: keys::VK_ESCAPE,
             anti_afk_every_secs: None,
+            stop_after_hours: 0,
+            stop_after_cycles: 0,
         }
     }
 }
 
 /// Bounds for `anti_afk_every_mins`.
 pub const ANTI_AFK_MINS: std::ops::RangeInclusive<u64> = 1..=30;
+/// Bounds for the run limits in Settings (0 means off).
+pub const STOP_HOURS: std::ops::RangeInclusive<u64> = 0..=72;
+pub const STOP_CYCLES: std::ops::RangeInclusive<u64> = 0..=500;
 
 impl Settings {
     /// Brings a loaded file up to date: an old seconds setting becomes minutes,
@@ -244,6 +274,8 @@ impl Settings {
             self.anti_afk_every_mins = secs / 60;
         }
         self.anti_afk_every_mins = self.anti_afk_every_mins.clamp(*ANTI_AFK_MINS.start(), *ANTI_AFK_MINS.end());
+        self.stop_after_hours = self.stop_after_hours.clamp(*STOP_HOURS.start(), *STOP_HOURS.end());
+        self.stop_after_cycles = self.stop_after_cycles.clamp(*STOP_CYCLES.start(), *STOP_CYCLES.end());
     }
 }
 
@@ -478,6 +510,29 @@ mod tests {
         assert!(check_hotkey(&h, HotkeyKind::Mark, 0x51).is_ok(), "Q is free");
         assert!(check_hotkey(&h, HotkeyKind::Stop, keys::VK_F8).is_ok(), "rebinding to own key is fine");
         assert!(check_hotkey(&h, HotkeyKind::Mark, 0x78).is_ok(), "F9 is free now that teach is gone");
+    }
+
+    #[test]
+    fn pause_hotkey_defaults_to_f7_and_older_files_get_it() {
+        let paths = Paths::new(test_dir("settings-pause"));
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::write(paths.settings_file(), r#"{ "hotkeys": { "stop": 119 } }"#).unwrap();
+        let (s, _) = load_settings(&paths);
+        assert_eq!(s.hotkeys.pause, keys::VK_F7);
+        assert!(check_hotkey(&s.hotkeys, HotkeyKind::Mark, keys::VK_F7).is_err(), "F7 belongs to Pause");
+        assert!(check_hotkey(&s.hotkeys, HotkeyKind::Pause, keys::VK_F7).is_ok());
+        assert_eq!(keys::name(keys::VK_F7), "F7");
+    }
+
+    #[test]
+    fn limits_default_to_off_and_are_kept_in_range() {
+        let paths = Paths::new(test_dir("settings-limits"));
+        fs::create_dir_all(&paths.root).unwrap();
+        assert_eq!((Settings::default().stop_after_hours, Settings::default().stop_after_cycles), (0, 0));
+        fs::write(paths.settings_file(), r#"{ "stop_after_hours": 900, "stop_after_cycles": 7 }"#).unwrap();
+        let (s, _) = load_settings(&paths);
+        assert_eq!(s.stop_after_hours, 72);
+        assert_eq!(s.stop_after_cycles, 7);
     }
 
     #[test]

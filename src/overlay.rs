@@ -106,6 +106,9 @@ impl Overlay {
             .with_transparent(true)
             .with_always_on_top()
             .with_mouse_passthrough(true)
+            // Never takes focus: a focus change here would look like ROB RUN
+            // losing focus and pause the run.
+            .with_active(false)
             .with_resizable(false);
         let aim = aim.cloned();
         ctx.show_viewport_immediate(ViewportId::from_hash_of("remouse-point-markers"), builder, |ctx, _class| {
