@@ -148,6 +148,9 @@ pub enum Report {
     Step(String),
     Cycle(u32),
     Deposited(u32),
+    /// One plant bag was clicked into the safe. `rarity` is None when the kit
+    /// cannot name the bag (it counts as unknown, worth nothing).
+    Bag { rarity: Option<crate::kit::Rarity> },
     Note(String),
     /// How the view stands against the saved one for the point being
     /// checked. `None` clears it.
@@ -1026,8 +1029,8 @@ impl<O: Output> Runner<'_, O> {
                     ..new_capture("safety", SAFETY_MESSAGE)
                 }));
             }
-            let cells = match vision::find_plant_bags(&self.opts.kit, &img) {
-                Ok(cells) => cells,
+            let bags = match vision::find_bags(&self.opts.kit, &img) {
+                Ok(bags) => bags,
                 Err(msg) => {
                     self.note_capture(Capture {
                         point: Some("Safe".to_string()),
@@ -1038,19 +1041,22 @@ impl<O: Output> Runner<'_, O> {
                     break;
                 }
             };
-            if cells.is_empty() {
+            if bags.is_empty() {
                 if pass == 1 {
                     (self.report)(Report::Note("No plant bags found in the bag".to_string()));
                 }
                 break;
             }
-            (self.report)(Report::Note(format!("Pass {pass}: {} plant bag(s) found", cells.len())));
-            for (cx, cy) in cells.into_iter().rev() {
+            (self.report)(Report::Note(format!("Pass {pass}: {} plant bag(s) found", bags.len())));
+            for bag in bags.into_iter().rev() {
+                let (cx, cy) = bag.centre;
                 self.move_abs(frame.x + cx, frame.y + cy)?;
                 self.wait_for(BAG_SETTLE_MS)?;
                 self.click(button)?;
                 self.deposited += 1;
                 (self.report)(Report::Deposited(self.deposited));
+                let rarity = bag.rarity.and_then(|i| self.opts.kit.rarities.get(i).cloned());
+                (self.report)(Report::Bag { rarity });
                 self.wait_for(BAG_CLICK_WAIT_MS)?;
             }
         }
@@ -1676,6 +1682,32 @@ mod tests {
         let last_click = m.calls.iter().filter(|(_, c)| matches!(c, Call::Button(..))).map(|(t, _)| *t).max().unwrap();
         assert!(esc[0] >= last_click, "Esc comes after the last click");
         assert_eq!(m.clock, esc[0] + CLOSE_WAIT_MS, "waits 300 ms after closing");
+    }
+
+    #[test]
+    fn each_deposited_bag_reports_its_rarity_last_cell_first() {
+        let (pic, bags) = fixtures::fixture_with_rarity_bags();
+        let mut m = Mock::with_picture(&pic);
+        m.consume = true;
+        let mut rarities = Vec::new();
+        run(&deposit_plan(1), &mut m, &no_flag(), Some(1), &mut |r| {
+            if let Report::Bag { rarity } = r {
+                rarities.push(rarity.map(|r| (r.name, r.value)));
+            }
+        })
+        .unwrap();
+        // Cells are clicked last to first: Normal, Epic, then Legendary.
+        let kit = crate::kit::Kit::bundled();
+        let want: Vec<Option<(String, u64)>> = bags
+            .iter()
+            .rev()
+            .map(|&(_, rarity)| Some((kit.rarities[rarity].name.clone(), kit.rarities[rarity].value)))
+            .collect();
+        assert_eq!(rarities, want);
+        assert_eq!(
+            rarities,
+            vec![Some(("Normal".to_string(), 4000)), Some(("Epic".to_string(), 6000)), Some(("Legendary".to_string(), 8000))]
+        );
     }
 
     #[test]

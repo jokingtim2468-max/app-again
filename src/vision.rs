@@ -200,11 +200,112 @@ pub fn correlation(patch: &Template, template: &Template) -> Option<f32> {
     Some(sum / a.len() as f32)
 }
 
-/// Best template score of one cell (0 when its patch cannot be read).
+/// Best template score of one cell (0 when its patch cannot be read), and the
+/// index of the template that scores it (0 when none does).
+fn cell_best(img: &RgbImage, grid: &Grid, col: u8, row: u8, templates: &[Template]) -> (f32, usize) {
+    let Some(patch) = cell_patch(img, grid, col, row) else {
+        return (0.0, 0);
+    };
+    let mut best = (0.0_f32, 0_usize);
+    for (i, t) in templates.iter().enumerate() {
+        if let Some(s) = correlation(&patch, t) {
+            if s > best.0 {
+                best = (s, i);
+            }
+        }
+    }
+    best
+}
+
+/// Best template score of one cell (0 when its patch cannot be read). Tests only.
+#[cfg(test)]
 fn cell_score(img: &RgbImage, grid: &Grid, col: u8, row: u8, templates: &[Template]) -> f32 {
-    cell_patch(img, grid, col, row)
-        .map(|patch| templates.iter().filter_map(|t| correlation(&patch, t)).fold(0.0_f32, f32::max))
-        .unwrap_or(0.0)
+    cell_best(img, grid, col, row, templates).0
+}
+
+/// Strip of a cell's background that the rarity is read from: the four columns
+/// left of the bag (the bag art starts about 8 px into the cell) and the rows
+/// from `BG_UP` above the cell centre to `BG_DOWN` below it. In the bag panel
+/// that is the coloured background, below the price text.
+const BG_LEFT: i32 = 36;
+const BG_UP: i32 = 29;
+const BG_DOWN: i32 = 31;
+/// A background hue this close (degrees) to a rarity's reference hue is that rarity.
+pub const RARITY_HUE_TOLERANCE: f32 = 30.0;
+/// Backgrounds with less colour than this ((max - min) / max) have no hue, so the
+/// template decides the rarity instead.
+const MIN_CHROMA: f32 = 0.2;
+
+/// One plant bag in the bag panel: the centre of its cell and its rarity, an
+/// index into `Kit::rarities` (None when the kit cannot name it).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bag {
+    pub centre: (i32, i32),
+    pub rarity: Option<usize>,
+}
+
+/// Mean colour of a cell's background strip, or None when the strip is not in the image.
+fn background_of(img: &RgbImage, grid: &Grid, col: u8, row: u8) -> Option<[f32; 3]> {
+    let (cx, cy) = grid.centre(col, row);
+    let (x0, x1) = (cx - BG_LEFT, cx - BG_LEFT + 3);
+    let (y0, y1) = (cy - BG_UP, cy + BG_DOWN);
+    if x0 < 0 || y0 < 0 || x1 >= img.width() as i32 || y1 >= img.height() as i32 {
+        return None;
+    }
+    let mut sum = [0.0_f64; 3];
+    let mut n = 0.0_f64;
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let p = img.get_pixel(x as u32, y as u32).0;
+            for (s, v) in sum.iter_mut().zip(p) {
+                *s += f64::from(v);
+            }
+            n += 1.0;
+        }
+    }
+    Some([(sum[0] / n) as f32, (sum[1] / n) as f32, (sum[2] / n) as f32])
+}
+
+/// Hue in degrees (0..360) of an RGB colour, or None when it is nearly grey.
+pub fn hue_of(c: [f32; 3]) -> Option<f32> {
+    let [r, g, b] = c;
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    if max <= 0.0 || (max - min) / max < MIN_CHROMA {
+        return None;
+    }
+    Some((3.0_f32.sqrt() * (g - b)).atan2(2.0 * r - g - b).to_degrees().rem_euclid(360.0))
+}
+
+/// The distance between two hues on the colour circle, in degrees (0..=180).
+fn hue_gap(a: f32, b: f32) -> f32 {
+    let d = (a - b).abs() % 360.0;
+    d.min(360.0 - d)
+}
+
+/// The rarity of a plant bag: the rarity whose background hue is nearest the
+/// cell's background, if within `RARITY_HUE_TOLERANCE`. Otherwise (no clear
+/// background, or no rarity with one) the rarity whose template matched best.
+///
+/// The template alone cannot name the rarity. The bag art is the same in every
+/// rarity, and the background is a small part of the patch: on the fixture the
+/// green template scores 1.000 on the Normal cell and 0.999 on the Epic one.
+fn rarity_of(kit: &Kit, img: &RgbImage, grid: &Grid, col: u8, row: u8, template: usize) -> Option<usize> {
+    let by_template = kit.rarities.iter().position(|r| r.template == template);
+    let hue = background_of(img, grid, col, row).and_then(hue_of);
+    let by_hue = hue.and_then(|h| {
+        kit.rarities
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| {
+                let reference = hue_of(r.background?.map(f32::from))?;
+                let gap = hue_gap(h, reference);
+                (gap <= RARITY_HUE_TOLERANCE).then_some((i, gap))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    });
+    by_hue.or(by_template)
 }
 
 /// How many rows to scan: the grid's rows, plus any further row whose centre
@@ -221,23 +322,26 @@ fn rows_to_scan(grid: &Grid, height: u32) -> u8 {
     rows
 }
 
-/// Centres of the cells that hold a plant bag, row-major, in image coordinates.
-pub fn bag_cells(img: &RgbImage, grid: &Grid, templates: &[Template], threshold: f32) -> Vec<(i32, i32)> {
+/// The plant bags in a grid, row-major, each with its rarity. Rows are scanned
+/// as `rows_to_scan` says.
+pub fn bags_in_grid(kit: &Kit, img: &RgbImage, grid: &Grid) -> Vec<Bag> {
     let mut out = Vec::new();
     for row in 0..rows_to_scan(grid, img.height()) {
         for col in 0..grid.cols {
-            if cell_score(img, grid, col, row, templates) >= threshold {
-                out.push(grid.centre(col, row));
+            let (score, template) = cell_best(img, grid, col, row, &kit.plant_templates);
+            if score >= CELL_THRESHOLD {
+                let rarity = rarity_of(kit, img, grid, col, row, template);
+                out.push(Bag { centre: grid.centre(col, row), rarity });
             }
         }
     }
     out
 }
 
-/// Finds the plant bags in the bag panel of a game frame. Returns cell
-/// centres in image coordinates, row-major. Err when the bag title is not
-/// on screen, so the caller knows nothing can be clicked.
-pub fn find_plant_bags(kit: &Kit, img: &RgbImage) -> Result<Vec<(i32, i32)>, String> {
+/// Finds the plant bags in the bag panel of a game frame, with their rarity.
+/// Err when the bag title is not on screen, so the caller knows nothing can be
+/// clicked.
+pub fn find_bags(kit: &Kit, img: &RgbImage) -> Result<Vec<Bag>, String> {
     let title = find_bag_title(kit, &to_gray(img)).ok_or_else(|| NO_BAG_MESSAGE.to_string())?;
     let grid = title.grid(&kit.grid);
     // A title with no bag panel under it (a crop of the title alone) cannot be
@@ -245,7 +349,16 @@ pub fn find_plant_bags(kit: &Kit, img: &RgbImage) -> Result<Vec<(i32, i32)>, Str
     if cell_patch(img, &grid, 0, 0).is_none() {
         return Err(NO_BAG_MESSAGE.to_string());
     }
-    Ok(bag_cells(img, &grid, &kit.plant_templates, CELL_THRESHOLD))
+    Ok(bags_in_grid(kit, img, &grid))
+}
+
+/// Finds the plant bags in the bag panel of a game frame. Returns cell
+/// centres in image coordinates, row-major. Err when the bag title is not
+/// on screen, so the caller knows nothing can be clicked. The app uses
+/// `find_bags`, which also gives each bag's rarity.
+#[cfg(test)]
+pub fn find_plant_bags(kit: &Kit, img: &RgbImage) -> Result<Vec<(i32, i32)>, String> {
+    Ok(find_bags(kit, img)?.iter().map(|b| b.centre).collect())
 }
 
 /// Standard deviation of the grey levels below which a frame counts as a
@@ -284,6 +397,8 @@ pub struct CellReport {
     pub score: f32,
     /// True when the score reaches CELL_THRESHOLD.
     pub plant: bool,
+    /// The rarity of a plant bag, an index into `Kit::rarities` (None for other cells).
+    pub rarity: Option<usize>,
 }
 
 /// Every number the detector produces for one frame, for the Setup tab's test.
@@ -360,8 +475,10 @@ pub fn inspect_frame(kit: &Kit, img: &RgbImage) -> Inspection {
     let mut cells = Vec::new();
     for row in 0..rows_to_scan(&grid, img.height()) {
         for col in 0..grid.cols {
-            let score = cell_score(img, &grid, col, row, templates);
-            cells.push(CellReport { col, row, centre: grid.centre(col, row), score, plant: score >= CELL_THRESHOLD });
+            let (score, template) = cell_best(img, &grid, col, row, templates);
+            let plant = score >= CELL_THRESHOLD;
+            let rarity = if plant { rarity_of(kit, img, &grid, col, row, template) } else { None };
+            cells.push(CellReport { col, row, centre: grid.centre(col, row), score, plant, rarity });
         }
     }
     Inspection { title: Some(title), title_best, grid: Some(grid), cells, error: None }
@@ -783,6 +900,49 @@ pub mod fixtures {
         (img, centres)
     }
 
+    /// The three bag cells of tests/fixtures/bags_by_rarity.png, left to right:
+    /// Legendary (gold), Epic (purple) and Normal (green). Cells are 76 px apart,
+    /// as at the game's native 1080p scale, so no resampling is needed.
+    pub fn rarity_picture() -> RgbImage {
+        load_png_file(include_bytes!("../tests/fixtures/bags_by_rarity.png"))
+    }
+
+    /// The grid of `rarity_picture`: the art centre of cell 0 is (37, 43), so
+    /// the centre patch lies below the price text (rows 11 to 19).
+    pub fn rarity_grid() -> Grid {
+        Grid { left: 37, top: 43, pitch: 76.0, cols: 3, rows: 1 }
+    }
+
+    /// The rarity index of each `rarity_picture` cell in `Kit::bundled()`.
+    pub const RARITY_LEGENDARY: usize = 0;
+    pub const RARITY_EPIC: usize = 1;
+    pub const RARITY_NORMAL: usize = 2;
+
+    /// A bag's cell centre and its rarity index.
+    pub type RarityBag = ((i32, i32), usize);
+
+    /// The safe fixture with the three rarity cells pasted over the first three
+    /// empty bag cells (row 2). Returns the picture and each bag's centre and
+    /// rarity, in fixture coordinates.
+    pub fn fixture_with_rarity_bags() -> (RgbImage, Vec<RarityBag>) {
+        let mut img = fixture();
+        let grid = fixture_bag_grid();
+        let src = rarity_picture();
+        let mut bags = Vec::new();
+        for (col, rarity) in [RARITY_LEGENDARY, RARITY_EPIC, RARITY_NORMAL].into_iter().enumerate() {
+            let (bcx, bcy) = grid.centre(col as u8, 2);
+            // The source cell box is 74 px wide at x 76 * col, and 78 px tall.
+            for y in 0..78 {
+                for x in 0..74 {
+                    let p = *src.get_pixel(76 * col as u32 + x, y);
+                    img.put_pixel((bcx - 37 + x as i32) as u32, (bcy - 43 + y as i32) as u32, p);
+                }
+            }
+            bags.push(((bcx, bcy), rarity));
+        }
+        (img, bags)
+    }
+
     /// A 1920 x 1080 noisy purple and brown canvas with `pic` at (ox, oy).
     pub fn canvas_with(pic: &RgbImage, (ox, oy): (u32, u32)) -> RgbImage {
         let mut seed: u32 = 0x1234_5678;
@@ -822,7 +982,7 @@ mod tests {
         to_gray(&fixture())
     }
 
-    /// Row-major: the order bag_cells reports them in.
+    /// Row-major: the order bags_in_grid reports them in.
     fn sorted(mut v: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
         v.sort_by_key(|&(x, y)| (y, x));
         v
@@ -1091,5 +1251,88 @@ mod tests {
         assert!(ins.title.is_some(), "the title itself is in the crop (best {:.3})", ins.title_best);
         assert!(ins.grid.is_none());
         assert_eq!(ins.error.as_deref(), Some(NO_BAG_MESSAGE));
+    }
+
+    #[test]
+    fn green_template_is_the_normal_cell_of_the_rarity_picture() {
+        // Cut the same way as the purple and gold ones: the centre patch of the cell.
+        let green = cell_patch(&rarity_picture(), &rarity_grid(), 2, 0).expect("patch fits");
+        assert_eq!(kit().plant_templates[2], green);
+        assert_eq!(kit().rarities[RARITY_NORMAL].template, 2);
+    }
+
+    #[test]
+    fn the_three_rarity_cells_are_bags_of_their_own_rarity() {
+        let k = kit();
+        let bags = bags_in_grid(&k, &rarity_picture(), &rarity_grid());
+        let got: Vec<((i32, i32), Option<usize>)> = bags.iter().map(|b| (b.centre, b.rarity)).collect();
+        assert_eq!(
+            got,
+            vec![((37, 43), Some(RARITY_LEGENDARY)), ((113, 43), Some(RARITY_EPIC)), ((189, 43), Some(RARITY_NORMAL))]
+        );
+        let worth: Vec<(&str, u64)> = bags
+            .iter()
+            .map(|b| {
+                let r = &k.rarities[b.rarity.unwrap()];
+                (r.name.as_str(), r.value)
+            })
+            .collect();
+        assert_eq!(worth, vec![("Legendary", 8000), ("Epic", 6000), ("Normal", 4000)]);
+    }
+
+    #[test]
+    fn the_background_names_the_rarity_even_when_the_template_is_wrong() {
+        // Every cell is given the purple template as its best match. The
+        // background still says which rarity each cell is.
+        let k = kit();
+        let img = rarity_picture();
+        let grid = rarity_grid();
+        let names: Vec<Option<usize>> = (0..3).map(|c| rarity_of(&k, &img, &grid, c, 0, 0)).collect();
+        assert_eq!(names, vec![Some(RARITY_LEGENDARY), Some(RARITY_EPIC), Some(RARITY_NORMAL)]);
+    }
+
+    #[test]
+    fn the_rarity_backgrounds_are_far_apart_in_hue() {
+        let k = kit();
+        let hues: Vec<f32> = k.rarities.iter().map(|r| hue_of(r.background.unwrap().map(f32::from)).unwrap()).collect();
+        for i in 0..hues.len() {
+            for j in i + 1..hues.len() {
+                let gap = hue_gap(hues[i], hues[j]);
+                assert!(gap > 2.0 * RARITY_HUE_TOLERANCE, "hues {} and {} are {gap} degrees apart", hues[i], hues[j]);
+            }
+        }
+        assert_eq!(hue_of([0.0, 0.0, 0.0]), None, "black has no hue");
+        assert_eq!(hue_of([120.0, 120.0, 120.0]), None, "grey has no hue");
+    }
+
+    #[test]
+    fn the_rarity_cells_pasted_into_the_bag_panel_are_found_with_their_rarity() {
+        let (img, expected) = fixture_with_rarity_bags();
+        let found = find_bags(&kit(), &img).expect("title found");
+        let got: Vec<((i32, i32), Option<usize>)> = found.iter().map(|b| (b.centre, b.rarity)).collect();
+        let want: Vec<((i32, i32), Option<usize>)> = expected.iter().map(|&(c, r)| (c, Some(r))).collect();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn inspection_names_the_rarity_of_each_plant_cell() {
+        let (img, _) = fixture_with_rarity_bags();
+        let ins = inspect_frame(&kit(), &img);
+        assert_eq!(ins.plant_count(), 3);
+        let plant: Vec<Option<usize>> = ins.cells.iter().filter(|c| c.plant).map(|c| c.rarity).collect();
+        assert_eq!(plant, vec![Some(RARITY_LEGENDARY), Some(RARITY_EPIC), Some(RARITY_NORMAL)]);
+        assert!(ins.cells.iter().filter(|c| !c.plant).all(|c| c.rarity.is_none()));
+    }
+
+    #[test]
+    fn empty_bag_cells_match_no_template_of_any_rarity() {
+        let img = fixture();
+        let grid = fixture_bag_grid();
+        for (c, r) in empty_bag_cells() {
+            let (score, _) = cell_best(&img, &grid, c, r, &kit().plant_templates);
+            assert!(score < CELL_THRESHOLD, "empty cell {c},{r} scored {score}");
+        }
+        let flat = RgbImage::from_pixel(227, 78, image::Rgb([60, 60, 60]));
+        assert!(bags_in_grid(&kit(), &flat, &rarity_grid()).is_empty(), "a flat cell is never a bag");
     }
 }

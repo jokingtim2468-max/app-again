@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::keys;
 use crate::route::Route;
+use crate::stats::Tally;
 
 /// Where everything lives. `root` is the data folder; tests use a temp folder.
 #[derive(Clone, Debug, PartialEq)]
@@ -316,6 +317,9 @@ pub struct Settings {
     /// The email of the last account that signed in on this PC. The only
     /// account detail kept: never the password, never a token. (Added in 0.6.0.)
     pub account_email: Option<String>,
+    /// Bags clicked into the safe and their value, over the whole life of this
+    /// install. Missing in files from before 0.8.0, which load as zero.
+    pub lifetime: Tally,
 }
 
 impl Default for Settings {
@@ -337,6 +341,7 @@ impl Default for Settings {
             stop_after_hours: 0,
             stop_after_cycles: 0,
             account_email: None,
+            lifetime: Tally::default(),
         }
     }
 }
@@ -665,6 +670,23 @@ mod tests {
         assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 1);
         fs::write(paths.settings_file(), r#"{ "anti_afk_every_secs": 30 }"#).unwrap();
         assert_eq!(load_settings(&paths).0.anti_afk_every_mins, 1, "under a minute rounds up to the minimum");
+    }
+
+    #[test]
+    fn settings_from_before_the_stats_load_with_zero_lifetime_totals() {
+        let paths = Paths::new(test_dir("settings-lifetime"));
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::write(paths.settings_file(), r#"{ "table_wait_ms": 4000, "anti_afk": true }"#).unwrap();
+        let (loaded, warning) = load_settings(&paths);
+        assert!(warning.is_none(), "an old file is not damaged: {warning:?}");
+        assert_eq!(loaded.table_wait_ms, 4000);
+        assert_eq!(loaded.lifetime, Tally::default());
+
+        // A save writes the totals, and a load gets them back.
+        let mut settings = loaded;
+        settings.lifetime.record("Epic", 6000);
+        save_settings(&paths, &settings).unwrap();
+        assert_eq!(load_settings(&paths).0.lifetime.money, 6000);
     }
 
     #[test]

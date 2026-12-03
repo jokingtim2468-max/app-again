@@ -32,6 +32,8 @@ pub struct Detection {
     pub frame_size: (u32, u32),
     /// Size of the kit's BAG title picture, for the title box on the picture.
     pub title_size: (u32, u32),
+    /// The kit's rarity names, indexed as `CellReport::rarity` is.
+    pub rarity_names: Vec<String>,
     pub inspection: Inspection,
     /// The thumbnail as an egui texture. Made on the UI thread by `ensure_texture`.
     pub texture: Option<egui::TextureHandle>,
@@ -158,6 +160,7 @@ pub fn detection_of(kit: &Kit, frame: &RgbImage) -> Detection {
         scale,
         frame_size: frame.dimensions(),
         title_size: kit.title.dimensions(),
+        rarity_names: kit.rarities.iter().map(|r| r.name.clone()).collect(),
         inspection: vision::inspect_frame(kit, frame),
         texture: None,
     }

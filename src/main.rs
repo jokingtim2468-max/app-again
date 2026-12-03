@@ -23,6 +23,7 @@ mod server;
 mod player;
 mod recorder;
 mod route;
+mod stats;
 mod ui;
 mod ui_account;
 mod updater;
@@ -162,6 +163,12 @@ pub struct App {
     pub test: beta::TestState,
     /// True while the safe detection window is open.
     pub detection_open: bool,
+    /// Bags clicked this session, by rarity, and the same kept for life (saved in settings).
+    pub bags_session: Arc<Mutex<stats::Tally>>,
+    pub bags_lifetime: Arc<Mutex<stats::Tally>>,
+    /// Run time before the run going now, in seconds, and when that run began.
+    pub run_secs: f64,
+    pub run_since: Option<Instant>,
     /// The account: sign-in, the licence and the detection kit (see account.rs).
     pub account: account::Account,
     /// What the sign-in screens have typed.
@@ -192,6 +199,7 @@ impl App {
         let wake_hub = hub.clone();
         let account = account::spawn(paths.clone(), Arc::new(move || wake_hub.repaint()));
         let gate = ui_account::Form::new(settings.account_email.clone());
+        let bags_lifetime = Arc::new(Mutex::new(settings.lifetime.clone()));
         let now = Instant::now();
         Self {
             paths,
@@ -229,6 +237,10 @@ impl App {
             ran_once: false,
             test: beta::TestState::default(),
             detection_open: false,
+            bags_session: Arc::new(Mutex::new(stats::Tally::default())),
+            bags_lifetime,
+            run_secs: 0.0,
+            run_since: None,
             account,
             gate,
             confirm_delete: None,
@@ -541,6 +553,8 @@ impl App {
         let settings_json = serde_json::to_string_pretty(&self.settings).unwrap_or_default();
         self.hub.playing.store(true, Ordering::SeqCst);
         self.ran_once = true;
+        self.close_run_clock();
+        self.run_since = Some(Instant::now());
         {
             let mut r = self.run.lock().unwrap_or_else(|p| p.into_inner());
             *r = RunStatus {
@@ -560,6 +574,8 @@ impl App {
 
         let hub = self.hub.clone();
         let run = self.run.clone();
+        let session = self.bags_session.clone();
+        let lifetime = self.bags_lifetime.clone();
         let spawned = std::thread::Builder::new().name("replay".into()).spawn(move || {
             let result = match player::EnigoOutput::new() {
                 Ok(mut out) => {
@@ -567,7 +583,7 @@ impl App {
                         if let Report::Capture(c) = &r {
                             save_capture(&run, &debug_dir, &settings_json, c);
                         }
-                        apply_report(&run, &r);
+                        apply_report(&run, &session, &lifetime, &r);
                         hub.repaint();
                     };
                     player::run_paused(&plan, &mut out, &hub.stop, &hub.pause, max_cycles, &mut report)
@@ -852,6 +868,31 @@ impl App {
         }
     }
 
+    /// Copies the lifetime totals into settings (they are saved with them), and
+    /// closes the run clock once a run has ended.
+    fn fold_stats(&mut self) {
+        let life = self.bags_lifetime.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        if life != self.settings.lifetime {
+            self.settings.lifetime = life;
+        }
+        let running = self.run.lock().unwrap_or_else(|p| p.into_inner()).running;
+        if !running {
+            self.close_run_clock();
+        }
+    }
+
+    /// Adds the time of the run that began last to the session's run time.
+    fn close_run_clock(&mut self) {
+        if let Some(since) = self.run_since.take() {
+            self.run_secs += since.elapsed().as_secs_f64();
+        }
+    }
+
+    /// Run time this session in seconds, including the run going now.
+    pub fn session_secs(&self) -> f64 {
+        self.run_secs + self.run_since.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)
+    }
+
     /// Writes settings when they changed and pushes hotkeys to the listener.
     fn sync_settings(&mut self) {
         if self.settings != self.saved {
@@ -864,7 +905,20 @@ impl App {
     }
 }
 
-fn apply_report(run: &Arc<Mutex<RunStatus>>, report: &Report) {
+fn apply_report(
+    run: &Arc<Mutex<RunStatus>>,
+    session: &Arc<Mutex<stats::Tally>>,
+    lifetime: &Arc<Mutex<stats::Tally>>,
+    report: &Report,
+) {
+    if let Report::Bag { rarity } = report {
+        let (name, value) = match rarity {
+            Some(r) => (r.name.as_str(), r.value),
+            None => (stats::UNKNOWN, 0),
+        };
+        session.lock().unwrap_or_else(|p| p.into_inner()).record(name, value);
+        lifetime.lock().unwrap_or_else(|p| p.into_inner()).record(name, value);
+    }
     let mut r = run.lock().unwrap_or_else(|p| p.into_inner());
     match report {
         Report::Step(s) => {
@@ -880,6 +934,7 @@ fn apply_report(run: &Arc<Mutex<RunStatus>>, report: &Report) {
         Report::Deposited(n) => {
             r.deposited = *n;
         }
+        Report::Bag { .. } => {}
         Report::Note(s) => {
             log::info!("Run note: {s}");
             r.note = Some(s.clone());
@@ -1023,6 +1078,7 @@ impl eframe::App for App {
             return;
         }
 
+        self.fold_stats();
         self.sync_settings();
         self.hub.typing.store(ctx.wants_keyboard_input(), Ordering::SeqCst);
         if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {

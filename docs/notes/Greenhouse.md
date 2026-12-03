@@ -232,7 +232,7 @@ Grid from the title (`TitleMatch::grid`): cell (0,0) centre = title top-left +
 or when cell (0,0)'s patch does not fit in the frame (the title alone, or a crop
 without the bag panel).
 
-### Cell classification (`bag_cells`, `cell_score`)
+### Cell classification (`bags_in_grid`, `cell_best`)
 
 Per cell: a grayscale patch, centred on the cell, half-size
 `round(pitch * PATCH_HALF_FRACTION)` = `round(pitch * 0.21)` (32 x 32 px at pitch
@@ -303,6 +303,100 @@ Not verified:
 - DPI scaling and multi-monitor placement (capture uses screen coordinates).
 - Occluding windows: `BitBlt` copies whatever is on top of the game.
 - Whether items shift after a click (the three-pass limit covers it).
+
+## Rarity, values and session stats (after 0.7.0, not released)
+
+### Kit v1 and v2
+
+- `tests/fixtures/kit_v1.json`: purple and gold pictures, no `rarities` key. Still
+  loads: the rarities are the built-in ones for the pictures the kit has
+  (Legendary = gold, Epic = purple), so no green bag is detected.
+- `tests/fixtures/kit_v2.json`: adds `plant_bag_green` (base64 of
+  `assets/plant_bag_green.png`) and `rarities: [{name, template, value}]`, where
+  `template` is a picture key. Values 8000, 6000 and 4000 come from the kit.
+  `kit_v2.json` matches the bundled pictures byte for byte (test).
+- `Kit::from_json` (`src/kit.rs`): `plant_bag_green` is optional. A rarity that
+  names a picture the kit lacks is refused. The kit version is not gated.
+- The server must send version 2 for green bags to be detected. Until then the
+  app behaves as before (no green bag, values from the built-in table). The
+  server side is not in this repo's app code.
+
+### The green template
+
+`assets/plant_bag_green.png` (32 x 32, RGB) is the centre patch of the Normal
+cell of `tests/fixtures/bags_by_rarity.png`, cut the way the purple and gold
+templates were (`PATCH_HALF_FRACTION`, half = round(76 x 0.21) = 16). The
+fixture's cells are 76 px apart, the pitch of the safe grid at 1080p, so no resampling.
+The grid of the fixture is left 37, top 43, pitch 76 (`vision::fixtures::rarity_grid`).
+
+The centre is y 43, the art centre, not the middle of the cell box (y 39). At y 39
+the purple and gold templates score 0.47 to 0.55 on these cells, below the 0.6
+threshold. At y 43 they score 0.96 to 1.00. So the bag art sits at the grid
+centre in this panel too, as it does in the safe window. That is inferred from
+these cells. It is not checked against the live game's title-derived grid.
+
+### Rarity from the background, not the template
+
+The bag art is the same in all three rarities, and the background is a small
+part of the patch. The template alone cannot name the rarity: at y 43 the green
+template scores 1.000 on the Normal cell and 0.999 for the purple template on
+the same cell, and the purple template scores 1.000 on the Epic cell.
+
+So: a cell is a plant bag when its best template reaches `CELL_THRESHOLD` (0.6),
+as before. Its rarity is the rarity whose background hue is nearest, if within
+`RARITY_HUE_TOLERANCE` (30 degrees). The background is the mean colour of the four
+columns left of the bag (cell x 1 to 4) over rows cy - 29 to cy + 31. The
+reference hues are measured from the fixture: gold 48, purple 288, green 113
+degrees. Backgrounds with less colour than 0.2 (max - min over max) have no hue,
+and then the best-matching template decides. Hues of the three rarities are at
+least 65 degrees apart (test).
+
+Background samples: Legendary (114, 96, 34), Epic (73, 48, 81), Normal (41, 59, 39).
+The strip is a vertical gradient, dark at the top, so the hue shifts by a few
+degrees across it. The gradient is inside the tolerance.
+
+### Stats
+
+- `src/stats.rs`: `Tally` (bags by rarity name, money), `per_hour`, `money`
+  (`$8,000`). Bags with no known rarity count as "Unknown" and are worth nothing.
+- Each deposit click sends `Report::Bag { rarity }` (`src/player.rs`, after the
+  click). `main.rs` `apply_report` adds it to the session tally and the lifetime
+  tally.
+- Session: since the app started (`App::bags_session`). Money per hour is the
+  session money over the run time: Start to the end of each run, pauses
+  included (as the hour limit counts them). Nothing is counted between runs.
+- Lifetime: `Settings::lifetime` in settings.json, `#[serde(default)]`. An older
+  file loads as zero. The lifetime tally is copied into settings each frame
+  (`App::fold_stats`), so the file is written when a bag is counted.
+- Run tab: the **This session** card (rarity counts in kit order, money earned,
+  money per hour, and a lifetime line).
+- Test tools: each plant cell shows the first letter of its rarity (L, E, N) above its score.
+
+### Verified (2026-12-03, by the agent that wrote this)
+
+- `cargo test`: 242 pass, 0 fail (baseline 224). New: kit v1 and v2 parsing and
+  bytes, rarity refusals and values; the green template is the fixture cell;
+  the three fixture cells are bags of Legendary, Epic and Normal in
+  `bags_in_grid` and `find_bags` (pasted into the safe fixture's bag panel);
+  rarity from background with a wrong template; hue separation; the inspection
+  names each plant cell; empty and flat cells match nothing; the deposit reports
+  each bag's rarity last cell first; stats maths and money format; settings
+  without `lifetime` load.
+- `cargo build --release` on Linux with `GH_APP_KEY` of 64 zeros: OK, no warnings.
+- `cargo check --target x86_64-pc-windows-gnu`: clean, no warnings.
+- Scores in this section were measured in Python with the same formulas, then
+  the Rust tests check the same results.
+
+### Not verified
+
+- The Run tab card and the Test tools labels were not seen on screen: the app
+  needs a server sign-in and the game window. They compile.
+- Real game: the hue tolerance and the background strip under the game's real
+  lighting, the purple and gold templates on the live panel at this grid, and
+  the money per hour in real runs.
+- Server: kit version 2 served with `plant_bag_green` and `rarities`. The
+  `rarities` keys match the fixture, but the live server has not been asked.
+- Other UI scales (the fixture is at 1080p scale only).
 
 ## Navigation (v0.4.0)
 

@@ -43,9 +43,10 @@ works once, on that account.
   its next check (every 15 minutes), and the macro stops.
 - **Signed in on this PC.** Only your email is remembered. Your password is asked
   every time the app opens, and tokens are kept in memory, not on disk.
-- **Detection kit.** The bag pictures and the bag-scan settings come from the
-  server at sign-in and are kept in memory only. Without them the macro cannot
-  start.
+- **Detection kit.** The bag pictures, the bag values and the bag-scan settings
+  come from the server at sign-in and are kept in memory only. Without them the
+  macro cannot start. Kit version 2 adds the green (Normal) bag and the bag
+  values; version 1 kits still load, with the built-in values and no green bag.
 - **Licence.** Settings shows your tier and when it ends. Sign out there.
 
 ## Online configs (0.6.0)
@@ -93,6 +94,24 @@ Settings, Safe).
 If the BAG title cannot be seen, nothing is clicked, the safe is closed, and the
 Run tab says why. Keep the bag panel on screen at the deposit.
 
+### Bag rarity and value
+
+Each plant bag is one of three rarities, and each rarity has a value per bag:
+
+| Rarity    | Shown by                  | Value  |
+|-----------|---------------------------|--------|
+| Legendary | gold background           | $8,000 |
+| Epic      | purple background         | $6,000 |
+| Normal    | green background          | $4,000 |
+
+The rarity comes from the background colour behind the bag, not from the bag
+picture: the bag art is the same for all three. The values come from the kit.
+
+The **This session** card on the Run tab counts the bags clicked into the safe
+since the app started, by rarity, with the money they were worth and the money
+per hour of run time. The line under it gives the lifetime totals, which are
+saved in settings and carry on from one start of the app to the next.
+
 The game window has to be open and not minimised. The app checks for it before
 a run starts and before each deposit. If it is missing, the run stops with
 "ROB RUN.exe isn't open (or is minimised). Start the game, then press Start."
@@ -137,8 +156,8 @@ config loaded and the game window found. Nothing is clicked or moved, except
 
 - **Test safe detection now** reads the bag panel once and opens a window with
   the frame. The BAG title is boxed in amber, plant bag cells are outlined in
-  leaf green with their scores, and the other cells show their best score in
-  muted text. The line under it says how many plant bags were found, the lowest
+  leaf green with the first letter of their rarity and their score, and the other cells show their best
+  score in muted text. The line under it says how many plant bags were found, the lowest
   plant score and the highest non-plant score.
 - **Test point check** picks a point (Home, T1, T2, and so on, or Safe) and
   compares the view now with the view saved for that point. It shows the

@@ -9,6 +9,7 @@ use crate::keys;
 use crate::player::{self, PointCheck, LOST_SCORE};
 use crate::recorder::Stage;
 use crate::route::PointKind;
+use crate::stats;
 use crate::{App, GameStatus, Tab, BOOT_STAGES};
 
 // Grow-room palette: dark potting soil, leaf green for "ready",
@@ -520,6 +521,8 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         }
     });
     ui.add_space(8.0);
+    bags_card(app, ui);
+    ui.add_space(8.0);
 
     game_line(app, ui);
     ui.add_space(4.0);
@@ -571,6 +574,42 @@ fn draw_run(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 }
 
 /// Game window status, refreshed every 2 s by the background poll in main.rs.
+/// One number on a stats row: a muted label over a mono value.
+fn stat_block(ui: &mut egui::Ui, label: &str, value: String) {
+    ui.vertical(|ui| {
+        ui.label(muted(label).size(12.0));
+        ui.label(mono(value).size(18.0).color(hex(TEXT)));
+    });
+    ui.add_space(28.0);
+}
+
+/// The bags clicked this session by rarity, the money they earned and the money
+/// per hour of run time, with the lifetime totals underneath.
+fn bags_card(app: &App, ui: &mut egui::Ui) {
+    let order: Vec<String> = match &app.account.kit {
+        Some(kit) => kit.rarities.iter().map(|r| r.name.clone()).collect(),
+        None => Vec::new(),
+    };
+    let session = app.bags_session.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let life = app.bags_lifetime.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let secs = app.session_secs();
+    card(ui, |ui| {
+        section(ui, "This session");
+        ui.horizontal(|ui| {
+            for (name, count) in session.rows(&order) {
+                stat_block(ui, &name, count.to_string());
+            }
+            stat_block(ui, "Money earned", stats::money(session.money));
+            stat_block(ui, "Money per hour", stats::money(stats::per_hour(session.money, secs)));
+        });
+        ui.label(muted(format!(
+            "Lifetime: {} bags, {} earned",
+            life.total_bags(),
+            stats::money(life.money)
+        )));
+    });
+}
+
 fn game_line(app: &App, ui: &mut egui::Ui) {
     let status = app.game.lock().map(|g| *g).unwrap_or(GameStatus::Checking);
     let (text, colour) = match status {
@@ -891,8 +930,24 @@ fn detection_picture(ui: &mut egui::Ui, d: &beta::Detection) {
             let c = at(cell.centre.0 as f32, cell.centre.1 as f32);
             let colour = if cell.plant { EMERALD } else { MUTED };
             painter.rect_stroke(Rect::from_center_size(c, Vec2::splat(side)), 0.0, Stroke::new(1.5_f32, hex(colour)));
+            // A plant bag shows the first letter of its rarity above its score
+            // (the cells are small at this scale, so the full name would overlap).
+            let initial = cell.rarity.and_then(|i| d.rarity_names.get(i)).and_then(|n| n.chars().next());
+            let score_at = match initial {
+                Some(letter) => {
+                    painter.text(
+                        c + Vec2::new(0.0, -7.0),
+                        egui::Align2::CENTER_CENTER,
+                        letter,
+                        egui::FontId::monospace(10.0),
+                        hex(colour),
+                    );
+                    c + Vec2::new(0.0, 7.0)
+                }
+                None => c,
+            };
             painter.text(
-                c,
+                score_at,
                 egui::Align2::CENTER_CENTER,
                 format!("{:.2}", cell.score),
                 egui::FontId::monospace(10.0),
