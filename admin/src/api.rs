@@ -161,16 +161,21 @@ fn auth_url(path: &str) -> String {
     format!("{BASE_URL}/auth/v1/{path}")
 }
 
-fn agent_get(url: &str, token: Option<&str>) -> ureq::Request {
-    let mut r = ureq::get(url).timeout(TIMEOUT).set("apikey", PUBLISHABLE_KEY);
-    if let Some(t) = token {
-        r = r.set("Authorization", &format!("Bearer {t}"));
+fn with_auth(r: ureq::Request, token: Option<&str>) -> ureq::Request {
+    let r = r.timeout(TIMEOUT).set("apikey", PUBLISHABLE_KEY);
+    match token {
+        Some(t) => r.set("Authorization", &format!("Bearer {t}")),
+        None => r,
     }
-    r
 }
 
+fn agent_get(url: &str, token: Option<&str>) -> ureq::Request {
+    with_auth(ureq::get(url), token)
+}
+
+/// A POST (not a GET with a body: the server refuses those with "Use POST.").
 fn agent_post(url: &str, token: Option<&str>) -> ureq::Request {
-    agent_get(url, token).set("Content-Type", "application/json")
+    with_auth(ureq::post(url), token).set("Content-Type", "application/json")
 }
 
 pub fn password_grant(email: &str, password: &str) -> Result<TokenSet, ApiError> {
@@ -249,6 +254,12 @@ pub fn admin_call(access: &str, action: &str, args: Value) -> Result<Value, ApiE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn post_requests_use_post() {
+        assert_eq!(agent_post("https://example.com/x", None).method(), "POST");
+        assert_eq!(agent_get("https://example.com/x", None).method(), "GET");
+    }
 
     #[test]
     fn token_set_needs_both_tokens() {
