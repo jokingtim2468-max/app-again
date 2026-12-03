@@ -49,6 +49,13 @@ The app must check: signature valid, `exp` in the future, `nonce` matches the on
 - Signed-in users: `redeem_key`, `my_license` (intended; the advisor warns about them by design).
 - Making a key: `select public.new_license_key('month', 'note');` in the SQL editor.
 
+## Admin backend (for the Greenhouse Admin desktop app)
+- Edge function `admin` (verify_jwt on). Every call needs a signed-in session that passed the authenticator-app step (`aal2` claim). Key actions also need the account in `admin_users`.
+- Actions: `whoami`, `claim {code}`, `list`, `events {limit}`, `create {tier,count<=100,note}`, `revoke`, `restore`, `delete`, `extend {days}`, `note`, `reset_device`, `end_session` (all take `{key}`).
+- Becoming admin: `select public.admin_new_setup_code();` in the SQL editor gives a one-time code (24 h, stored only as a SHA-256 hash). Sign in to Greenhouse Admin, set up the authenticator app, enter the code. Five wrong codes per hour lock the claim.
+- Every admin action and every refused attempt (`admin_denied`) is written to `security_events`.
+- Refused in testing (2026-12-03): the admin function with no signed-in user (`signed_out`), and `rpc/admin_action` and `rpc/new_license_key` called directly with the public key (`permission denied`).
+
 ## Still to set up by the owner
 - Edge Functions → Secrets: `RESEND_API_KEY`, optional `EMAIL_FROM`.
 - Auth → SMTP: Resend SMTP so sign-up emails are not rate-limited.
