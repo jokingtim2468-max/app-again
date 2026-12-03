@@ -38,10 +38,33 @@ _spec.loader.exec_module(BP)
 
 S = 0.001  # mm -> m
 
-# Feed tower: blueprint length 40 mm left a 5 mm gap to the drum top, so it is
-# run to 46 mm to reach into the drum (see report).
-TOWER_LEN = 46.0
+# Feed tower axis = the grip's rake (BP.RAKE_D). The drum is moved along x so its
+# top-centre (y = -146 mm) lies exactly on that axis, so the tower runs straight
+# down into it. The tower is built long and clipped flat at the grip bottom and
+# inside the drum, so both ends are horizontal and hidden in the joints.
+DRUM_TOP_Y = BP.DRUM_C[1] + BP.DRUM_R
+_l_top = (DRUM_TOP_Y - BP.TOWER_TOP[1]) / BP.RAKE_D[1]
+DRUM_CX = BP.TOWER_TOP[0] + _l_top * BP.RAKE_D[0]
+BP.DRUM_C = (DRUM_CX, BP.DRUM_C[1])
+BP.KEY_HEX = BP.regular(6, BP.KEY_R, BP.DRUM_C[0], BP.DRUM_C[1], 0.0)  # recentre key
+TOWER_LEN = 65.0   # long enough to run past the drum top; clipped below
+CLIP_BOTTOM_Y = -152.0  # inside the drum (drum surface >= -152.2 across the collar)
+CLIP_TOP_Y = BP.TOWER_TOP[1]  # flat top flush with the grip bottom
+
 GRIP_FRONT_B = [(-16, 2), (16, 2), (16, -102), (14, -104), (-14, -104), (-16, -102)]
+FRAME_SIDE_B = [(54, 0), (180, 0), (180, -11), (175, -16)]   # starts at grip front strap
+TG_OUTER_B = [(54, -16), (128, -16), (123.59, -41), (121, -44), (74, -44), (54, -38)]  # rear on grip strap
+TG_INNER_B = [(60, -21), (121, -21), (118.4, -38), (60, -38)]  # ~6 mm wall all round
+BEAVERTAIL_B = [(-10, 0), (13, 0), (13, -6), (-10, -7)]  # 7 mm thick at the tip
+
+
+def frame_side_b():
+    pts = list(FRAME_SIDE_B)
+    for x0 in reversed(BP.RAIL_NOTCH_X):
+        x1 = x0 + BP.RAIL_NOTCH_W
+        pts += [(x1, -16), (x1, -16 + BP.RAIL_NOTCH_D), (x0, -16 + BP.RAIL_NOTCH_D), (x0, -16)]
+    pts.append((54, -16))
+    return pts
 
 
 def P(x, y, z):
@@ -84,13 +107,15 @@ def set_input(node, name, value):
         print("  !! Principled input missing:", name, [i.name for i in node.inputs])
 
 
-def make_mat(name, base, metal, rough, alpha=1.0, transmission=0.0):
+def make_mat(name, base, metal, rough, alpha=1.0, transmission=0.0, spec=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes["Principled BSDF"]
     set_input(bsdf, "Base Color", hexcol(base))
     set_input(bsdf, "Metallic", metal)
     set_input(bsdf, "Roughness", rough)
+    if spec is not None:  # matte polymer: low specular so rough sheen does not wash out
+        set_input(bsdf, "Specular IOR Level", spec)
     if alpha < 1.0:
         set_input(bsdf, "Alpha", alpha)
     if transmission > 0:
@@ -101,12 +126,12 @@ def make_mat(name, base, metal, rough, alpha=1.0, transmission=0.0):
 def build_materials():
     return {
         "nitride": make_mat("Nitride_Slide", "#24272B", 0.85, 0.38),
-        "polymer": make_mat("Polymer_Black", "#1C1C1E", 0.0, 0.62),
-        "drum": make_mat("Polymer_Matte", "#161618", 0.0, 0.70),
+        "polymer": make_mat("Polymer_Black", "#1C1C1E", 0.0, 0.62, spec=0.3),
+        "drum": make_mat("Polymer_Matte", "#161618", 0.0, 0.70, spec=0.3),
         "key": make_mat("Winding_Key", "#2E3136", 0.6, 0.45),
         "glass": make_mat("Drum_Window_Smoke", "#3A3F45", 0.0, 0.15, alpha=0.8, transmission=0.6),
         "bore": make_mat("Bore_Dark", "#0B0B0C", 0.0, 0.7),
-        "floor": make_mat("Floor", "#1A1C1F", 0.0, 0.9),
+        "floor": make_mat("Floor", "#1A1C1F", 0.0, 0.8),
     }
 
 
@@ -186,8 +211,19 @@ def finalize(ob, mat, w=0.0):
         p.use_smooth = False
 
 
+def fix_normals(obj):
+    """Raw extrusions can have inward faces; an inverted cutter cuts nothing."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 def bool_op(ob, cutter, op):
     """Apply a boolean (EXACT) to ob using cutter, keep ob's name and material slot."""
+    fix_normals(ob)
+    fix_normals(cutter)
     mat = ob.data.materials[0] if ob.data.materials else None
     m = ob.modifiers.new("bool", 'BOOLEAN')
     m.object = cutter
@@ -258,15 +294,15 @@ def build_parts(M):
     parts["Barrel_Face"] = face
 
     # Frame / dust cover: side profile (with rail notches) trimmed by front profile.
-    fr = solid("Frame", [(BP.frame_side(), f_side, -14.5, 14.5)])
-    fr_t = solid("c_frame_trim", [(BP.FRAME_FRONT, f_front, 90.0, 185.0)])
+    fr = solid("Frame", [(frame_side_b(), f_side, -14.5, 14.5)])
+    fr_t = solid("c_frame_trim", [(BP.FRAME_FRONT, f_front, 50.0, 185.0)])
     bool_op(fr, fr_t, 'INTERSECT')
     finalize(fr, M["polymer"], 1.2)
     parts["Frame"] = fr
 
     # Trigger guard: real through-hole (outer minus inner opening).
-    tg = solid("TriggerGuard", [(BP.TG_OUTER, f_side, -BP.TG_HALF_W, BP.TG_HALF_W)])
-    tg_h = solid("c_tg_hole", [(BP.TG_INNER, f_side, -5.0, 5.0)])
+    tg = solid("TriggerGuard", [(TG_OUTER_B, f_side, -BP.TG_HALF_W, BP.TG_HALF_W)])
+    tg_h = solid("c_tg_hole", [(TG_INNER_B, f_side, -5.0, 5.0)])
     bool_op(tg, tg_h, 'DIFFERENCE')
     finalize(tg, M["polymer"], 0.8)
     parts["TriggerGuard"] = tg
@@ -282,7 +318,7 @@ def build_parts(M):
     finalize(gr, M["polymer"], 2.0)
     parts["Grip"] = gr
 
-    bt = solid("Beavertail", [(BP.BEAVERTAIL, f_side, -13.0, 13.0)])
+    bt = solid("Beavertail", [(BEAVERTAIL_B, f_side, -BP.GRIP_HALF_W, BP.GRIP_HALF_W)])
     finalize(bt, M["polymer"], 0.6)
     parts["Beavertail"] = bt
 
@@ -298,11 +334,16 @@ def build_parts(M):
     finalize(stop, M["nitride"], 0.3)
     parts["SlideStop"] = stop
 
+    clip_box = [(-60, CLIP_BOTTOM_Y), (60, CLIP_BOTTOM_Y), (60, CLIP_TOP_Y), (-60, CLIP_TOP_Y)]
     tower = solid("FeedTower", [(TOWER_SIDE, f_side, -BP.TOWER_HALF_W, BP.TOWER_HALF_W)])
+    tower_clip = solid("c_tower_clip", [(clip_box, f_side, -30.0, 30.0)])
+    bool_op(tower, tower_clip, 'INTERSECT')
     finalize(tower, M["drum"], 1.0)
     parts["FeedTower"] = tower
 
     collar = solid("Collar", [(COLLAR_SIDE, f_side, -14.0, 14.0)])
+    collar_clip = solid("c_collar_clip", [(clip_box, f_side, -30.0, 30.0)])
+    bool_op(collar, collar_clip, 'INTERSECT')
     finalize(collar, M["drum"], 1.0)
     parts["Collar"] = collar
 
@@ -382,15 +423,22 @@ def place_camera(cam, corners, ctr, view_dir, persp):
         R = max((c - ctr).length for c in corners)
         dist = R / math.sin(math.radians(17.5)) * 0.95  # 35 mm lens, vertical half-fov
     loc = ctr - v * dist
+    if not persp:
+        # Fit the world bbox to the frame with an 8% margin each side (content
+        # takes 84% of the width), then pan the camera so the box is centred.
+        inv = (Matrix.Translation(loc) @ rot.to_matrix().to_4x4()).inverted()
+        cam_pts = [inv @ c for c in corners]
+        xs = [p.x for p in cam_pts]
+        ys = [p.y for p in cam_pts]
+        w = max(xs) - min(xs)
+        h = max(ys) - min(ys)
+        cam.data.ortho_scale = max(w / 0.84, h * 16.0 / (9.0 * 0.84))
+        cx = (max(xs) + min(xs)) / 2.0
+        cy = (max(ys) + min(ys)) / 2.0
+        loc = loc + rot.to_matrix() @ Vector((cx, cy, 0.0))
     cam.location = loc
     cam.rotation_mode = 'QUATERNION'
     cam.rotation_quaternion = rot
-    if not persp:
-        inv = (Matrix.Translation(loc) @ rot.to_matrix().to_4x4()).inverted()
-        cam_pts = [inv @ c for c in corners]
-        w = max(p.x for p in cam_pts) - min(p.x for p in cam_pts)
-        h = max(p.y for p in cam_pts) - min(p.y for p in cam_pts)
-        cam.data.ortho_scale = max(w, h * 16.0 / 9.0) * 1.12
 
 
 def main():
@@ -407,10 +455,16 @@ def main():
     root.empty_display_size = 0.02
     root.location = P(BP.TOWER_TOP[0], BP.TOWER_TOP[1], 0.0)
     COLL.objects.link(root)
+    bpy.context.view_layer.update()  # root matrix must be live before the parent inverse
     for ob in parts.values():
         ob.parent = root
         ob.matrix_parent_inverse = root.matrix_world.inverted()
         ob.data.name = ob.name  # boolean results leave ".00N" mesh names behind
+
+    print("--- object -> material (verify)")
+    for ob in parts.values():
+        mats = [m.name if m else "NONE" for m in ob.data.materials]
+        print(f"  {ob.name:14s} -> {', '.join(mats)}")
 
     print("--- per-part checks (tri, non-manifold edges, loose verts)")
     total_tri = 0
@@ -443,6 +497,7 @@ def main():
 def render_views(parts, M):
     scene = bpy.context.scene
     objs = list(parts.values())
+    bpy.context.view_layer.update()  # parented children need fresh matrix_world
     corners = world_corners(objs)
     mn = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
     mx = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
@@ -460,6 +515,7 @@ def render_views(parts, M):
     floor = bpy.data.objects.new("Floor", fme)
     COLL.objects.link(floor)
     floor.data.materials.append(M["floor"])
+    floor.hide_render = False
 
     # Neutral grey world.
     world = bpy.data.worlds.new("StudioWorld")
@@ -467,23 +523,36 @@ def render_views(parts, M):
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     set_input(bg, "Color", hexcol("#2A2D31"))
-    set_input(bg, "Strength", 0.6)
+    set_input(bg, "Strength", 0.35)
 
-    # Three-point area light rig (key, fill, rim).
-    LIGHT_SCALE = 0.15  # spec wattages (600/200/400) blew out the 0.3 m prop; see report
+    # Softbox product rig. Near-black polymer (albedo ~0.01) shows its shape
+    # through broad specular reflections, so the sources are large and placed
+    # at different angles: each flat facet catches a different brightness,
+    # which is what makes the faceted style read. Watts are absolute.
     def area(name, energy, size, offset, color):
         ld = bpy.data.lights.new(name, 'AREA')
-        ld.energy = energy * LIGHT_SCALE
+        ld.energy = energy
+        ld.shape = 'RECTANGLE'
         ld.size = size
+        ld.size_y = size * 0.6
         ld.color = color
         lo = bpy.data.objects.new(name, ld)
         COLL.objects.link(lo)
         lo.location = ctr + Vector(offset)
         lo.rotation_mode = 'QUATERNION'
         lo.rotation_quaternion = (ctr - lo.location).to_track_quat('-Z', 'Y')
-    area("Key", 600.0, 0.35, (-0.55, -0.45, 0.55), (1.0, 0.95, 0.90))
-    area("Fill", 200.0, 0.5, (0.6, -0.25, 0.2), (1.0, 1.0, 1.0))
-    area("Rim", 400.0, 0.3, (0.2, -0.7, 0.55), (1.0, 1.0, 1.0))
+    area("Key",     20.0, 0.70, ( 0.55, -0.45,  0.50), (1.0, 0.96, 0.92))
+    area("Key_L",   12.0, 0.70, (-0.55, -0.40,  0.45), (1.0, 0.97, 0.94))
+    area("Fill",     5.0, 0.90, ( 0.00, -0.80, -0.10), (0.92, 0.96, 1.0))
+    area("Top",     12.0, 1.00, ( 0.00,  0.00,  0.80), (1.0, 1.0, 1.0))
+    area("Rim",     30.0, 0.40, ( 0.10,  0.75,  0.35), (0.85, 0.93, 1.0))
+    area("Rim_Low",  8.0, 0.50, ( 0.60,  0.40, -0.45), (0.85, 0.93, 1.0))
+    try:
+        scene.view_settings.view_transform = 'AgX'
+        scene.view_settings.look = 'AgX - Medium High Contrast'
+        scene.view_settings.exposure = 0.0
+    except TypeError as exc:
+        print("colour management setup failed, continuing:", exc)
 
     cyc = scene.cycles
     scene.render.engine = 'CYCLES'
@@ -512,10 +581,13 @@ def render_views(parts, M):
     }
     cam = make_camera("Cam", False)
     scene.camera = cam
+    only = [v for v in os.environ.get("GLOCK_VIEWS", "").split(",") if v]
     for name, (vdir, persp) in views.items():
+        if only and name not in only:
+            continue
         cam.data.type = 'PERSP' if persp else 'ORTHO'
         place_camera(cam, corners, ctr, vdir, persp)
-        floor.hide_render = (name == "bottom")
+        floor.hide_render = (not persp) or (name == "bottom")  # no floor in ortho shots
         scene.render.filepath = os.path.join(REND_DIR, name + ".png")
         t = time.time()
         bpy.ops.render.render(write_still=True)
