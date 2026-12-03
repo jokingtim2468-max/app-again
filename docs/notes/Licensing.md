@@ -65,6 +65,22 @@ The app must check: signature valid, `exp` in the future, `nonce` matches the on
 - Tested 2026-12-03 in rolled-back transactions on the live database: the 9th and 10th misses and a real key while banned all got the normal "does not exist" answer, the real key stayed unused, and login returned `banned`. A normal buyer with one typo redeemed fine and was not banned.
 - Edge case: people sharing one IP (same house or café) share the wrong-key count.
 
+## Anti-bypass hardening (2026-12-03)
+- **IP cannot be faked.** Only `cf-connecting-ip` is trusted (Cloudflare sets it and rejects a client-sent one with error 1000). `X-Forwarded-For` is ignored in the edge functions. Tested: a faked XFF was ignored by both PostgREST (`request_ip`) and `access` (`GET` shows `your_ip`).
+- **Confirm-PC link is scanner-safe.** `approve_device(token, ip)` only counts a click from the **same IP** as the PC that asked. Mail scanners (Outlook/Gmail prefetch) and anyone else clicking elsewhere change nothing and do not use the link up (5 such clicks kill it; each is logged as `approval_wrong_network`). Supabase serves function responses as `text/plain`, so the result page is plain text. Tested: scanner IP refused, same IP approved, reuse refused.
+- **Detection kit on the server.** `app_kit` (version 1) holds the three bag pictures (base64 PNG) and the grid settings. `access` sends it only with a successful login (`kit`, and `kit_v` inside the signed ticket). The app keeps it in memory only, so a copy that skips the login cannot find bags. New kit = insert version 2.
+- **Recovery.** Password reset and email change go through Supabase Auth email. Even with a new password, a new PC still needs the confirm link on the same network. Owner should turn on in Auth settings: Secure email change, Secure password change, minimum password length 10.
+- **Honest limit:** no app on a user's PC is uncrackable. What cannot be bypassed is everything on the server: keys, bans, sessions, device links, the kit and configs.
+
+## Online configs (synced across PCs)
+- Table `user_configs (user_id, name, data jsonb, updated_at)`; at most 30 per account and 4 MB each.
+- Through `access` only, with a live session on the linked PC (`session_ok`: session id, HWID and IP match, seen in the last 20 min):
+  - `configs_get {session, hwid}` returns `{configs:[{name,data,updated_at}]}`.
+  - `config_put {session, hwid, name, data, base}`: `base` is the `updated_at` the app loaded. If the server copy is newer, the reply is `{ok:false, conflict:true}` and nothing is overwritten.
+  - `config_delete {session, hwid, name}`.
+- Login also returns `configs`. The app writes them to its local configs folder as files, so they work offline and can be backed up.
+- Tested in rolled-back transactions: the wrong PC was refused, put/get/delete worked, and a stale save from another PC was stopped as a conflict.
+
 ## Still to set up by the owner
 - Edge Functions → Secrets: `RESEND_API_KEY`, optional `EMAIL_FROM`.
 - Auth → SMTP: Resend SMTP so sign-up emails are not rate-limited.
