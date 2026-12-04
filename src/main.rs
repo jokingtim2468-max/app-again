@@ -1034,6 +1034,13 @@ fn centre(ctx: &egui::Context, size: [f32; 2]) {
 }
 
 impl eframe::App for App {
+    /// Fully transparent, so the point-marker overlay (a see-through window that
+    /// shares this setting) shows only its dots instead of darkening the screen.
+    /// The main window paints its own background with its panels.
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0, 0.0, 0.0, 0.0]
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // Messages from the input listener.
         while let Ok(msg) = self.rx.try_recv() {
@@ -1063,6 +1070,31 @@ impl eframe::App for App {
                 return;
             }
             ctx.request_repaint();
+        }
+
+        // Changing a hotkey: take the key from our own window too, so it works
+        // even if the system-wide keyboard hook delivers nothing. Whichever path
+        // sees the key first clears hub.rebind; the other then does nothing.
+        if self.rebind_ui.is_some() {
+            let pressed = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Key { key, pressed: true, repeat: false, .. } => Some(*key),
+                    _ => None,
+                })
+            });
+            if let Some(key) = pressed {
+                let waiting = self.hub.lock().rebind.take();
+                if let Some(kind) = waiting {
+                    match keys::from_egui(key) {
+                        Some(keys::VK_ESCAPE) => self.handle_msg(input::Msg::RebindCancelled),
+                        Some(code) => self.handle_msg(input::Msg::Rebound(kind, code)),
+                        None => {
+                            self.hub.lock().rebind = Some(kind);
+                            self.rebind_error = Some(format!("{key:?} can't be used as a hotkey. Pick another key."));
+                        }
+                    }
+                }
+            }
         }
 
         // Our own title bar replaces the Windows one.
@@ -1211,6 +1243,10 @@ fn main() {
         .with_title(APP_NAME)
         .with_inner_size(BOOT_SIZE)
         .with_decorations(false)
+        // Needed for the point-marker overlay: it shares this window's graphics
+        // setup, and only a transparent-capable setup lets it be see-through.
+        // The main window still paints a solid background with its panels.
+        .with_transparent(true)
         .with_resizable(false);
     if let Some(icon) = window_icon() {
         viewport = viewport.with_icon(Arc::new(icon));

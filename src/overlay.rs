@@ -77,11 +77,17 @@ impl Overlay {
     /// screen, so the caller keeps repainting only then. `aim` is the view
     /// check in progress, if any.
     pub fn show(&mut self, ctx: &egui::Context, aim: Option<&Aim>) -> bool {
-        if !cfg!(windows) {
+        // GREENHOUSE_TEST_OVERLAY=1: draw over a stand-in 1280x720 "game" at the
+        // top-left even without the game (and on Linux), to test the overlay.
+        let test = std::env::var("GREENHOUSE_TEST_OVERLAY").map(|v| v == "1").unwrap_or(false);
+        if !cfg!(windows) && !test {
             return false;
         }
         if self.polled.is_none_or(|t| t.elapsed() >= POLL) {
             self.window = capture::find_game_window();
+            if self.window.is_none() && test {
+                self.window = Some(capture::GameWindow::test_stand_in());
+            }
             self.polled = Some(Instant::now());
         }
         let flash = self.flash.as_ref().map(|(l, t)| (l.clone(), t.elapsed().as_millis() as u64)).filter(|(_, ms)| *ms < FLASH_MS);

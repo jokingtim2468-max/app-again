@@ -16,6 +16,13 @@ pub struct GameWindow {
     pub size: (u32, u32),
 }
 
+impl GameWindow {
+    /// A pretend 1280x720 game at the top-left, for GREENHOUSE_TEST_OVERLAY.
+    pub fn test_stand_in() -> GameWindow {
+        GameWindow { origin: (0, 0), size: (1280, 720) }
+    }
+}
+
 /// True when `path` (a full path or a bare file name) names the game's
 /// executable. Only the file name is compared, so `ROB RUN.exe.bak` and
 /// `ROBRUN.exe` do not match.

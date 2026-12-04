@@ -660,7 +660,11 @@ impl App {
                     ui.add_space(4.0);
                     ui.label(ui::muted(format!("Adds time to {}.", crate::keys::mask_key(key))));
                     ui.add_space(10.0);
-                    ui::text_input(ui, text, "Days (1 to 3650)", false, true, 340.0);
+                    let field = ui::text_input(ui, text, "Days (1 to 3650)", false, true, 340.0);
+                    // Ready to type as soon as the box opens.
+                    if ui.memory(|m| m.focused().is_none()) {
+                        field.request_focus();
+                    }
                     ui.add_space(12.0);
                     let days = text.trim().parse::<i64>().ok().filter(|d| (1..=3650).contains(d));
                     ui.horizontal(|ui| {
@@ -682,7 +686,11 @@ impl App {
                     ui.add_space(4.0);
                     ui.label(ui::muted(format!("Note for {}. Only you see it.", crate::keys::mask_key(key))));
                     ui.add_space(10.0);
-                    ui::text_input(ui, text, "Note", false, false, 340.0);
+                    let field = ui::text_input(ui, text, "Note", false, false, 340.0);
+                    // Ready to type as soon as the box opens.
+                    if ui.memory(|m| m.focused().is_none()) {
+                        field.request_focus();
+                    }
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         if ui::button(ui, "Save note", Kind::Primary, true).clicked() {

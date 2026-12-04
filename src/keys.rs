@@ -149,6 +149,57 @@ pub fn from_rdev(key: rdev::Key) -> Option<u32> {
     TABLE.iter().find(|k| k.rdev == key).map(|k| k.code)
 }
 
+/// Key code for a key pressed while the Greenhouse window has focus. Used for
+/// changing hotkeys, so it works even if the system-wide hook gets no keys.
+pub fn from_egui(key: eframe::egui::Key) -> Option<u32> {
+    use eframe::egui::Key as K;
+    let letters = [
+        K::A, K::B, K::C, K::D, K::E, K::F, K::G, K::H, K::I, K::J, K::K, K::L, K::M, K::N, K::O, K::P, K::Q, K::R,
+        K::S, K::T, K::U, K::V, K::W, K::X, K::Y, K::Z,
+    ];
+    if let Some(i) = letters.iter().position(|&l| l == key) {
+        return Some(0x41 + i as u32);
+    }
+    let digits = [K::Num0, K::Num1, K::Num2, K::Num3, K::Num4, K::Num5, K::Num6, K::Num7, K::Num8, K::Num9];
+    if let Some(i) = digits.iter().position(|&d| d == key) {
+        return Some(0x30 + i as u32);
+    }
+    let fkeys = [K::F1, K::F2, K::F3, K::F4, K::F5, K::F6, K::F7, K::F8, K::F9, K::F10, K::F11, K::F12];
+    if let Some(i) = fkeys.iter().position(|&f| f == key) {
+        return Some(0x70 + i as u32);
+    }
+    let code = match key {
+        K::Escape => VK_ESCAPE,
+        K::Tab => VK_TAB,
+        K::Space => VK_SPACE,
+        K::Enter => VK_RETURN,
+        K::Backspace => VK_BACK,
+        K::Insert => 0x2D,
+        K::Delete => 0x2E,
+        K::Home => 0x24,
+        K::End => 0x23,
+        K::PageUp => 0x21,
+        K::PageDown => 0x22,
+        K::ArrowLeft => 0x25,
+        K::ArrowUp => 0x26,
+        K::ArrowRight => 0x27,
+        K::ArrowDown => 0x28,
+        K::Minus => VK_OEM_MINUS,
+        K::Equals => 0xBB,
+        K::Comma => 0xBC,
+        K::Period => 0xBE,
+        K::Slash => 0xBF,
+        K::Semicolon => 0xBA,
+        K::Backtick => 0xC0,
+        K::OpenBracket => 0xDB,
+        K::Backslash => 0xDC,
+        K::CloseBracket => 0xDD,
+        K::Quote => 0xDE,
+        _ => return None,
+    };
+    Some(code)
+}
+
 /// rdev key for a key code (inverse of `from_rdev`).
 #[cfg(test)]
 pub fn to_rdev(code: u32) -> Option<rdev::Key> {
@@ -202,6 +253,22 @@ pub fn to_enigo(code: u32) -> Option<enigo::Key> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn egui_keys_map_to_the_same_codes_as_rdev() {
+        use eframe::egui::Key as K;
+        assert_eq!(from_egui(K::E), Some(VK_E));
+        assert_eq!(from_egui(K::F), Some(VK_F));
+        assert_eq!(from_egui(K::F6), Some(VK_F6));
+        assert_eq!(from_egui(K::F8), Some(VK_F8));
+        assert_eq!(from_egui(K::Minus), Some(VK_OEM_MINUS));
+        assert_eq!(from_egui(K::Num5), Some(0x35));
+        assert_eq!(from_egui(K::Escape), Some(VK_ESCAPE));
+        // Every code it gives is one the rest of the app knows by name.
+        for k in [K::A, K::Z, K::Num0, K::F12, K::Space, K::Quote, K::ArrowUp, K::PageDown] {
+            assert_ne!(name(from_egui(k).unwrap()), "Unknown key", "{k:?}");
+        }
+    }
 
     #[test]
     fn rdev_round_trip_for_every_table_entry() {

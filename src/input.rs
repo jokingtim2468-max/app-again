@@ -177,8 +177,10 @@ impl Hub {
     }
 
     fn handle_event(&self, event: rdev::EventType) {
+        static FIRST_KEY: std::sync::Once = std::sync::Once::new();
         match event {
             rdev::EventType::KeyPress(key) => {
+                FIRST_KEY.call_once(|| log::info!("System-wide keyboard listener is receiving keys"));
                 if let Some(code) = keys::from_rdev(key) {
                     self.handle_key_down(code);
                 }

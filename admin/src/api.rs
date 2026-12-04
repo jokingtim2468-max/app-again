@@ -118,7 +118,12 @@ pub fn parse_bans(v: &Value) -> Vec<Ban> {
             a.iter()
                 .filter_map(|b| {
                     Some(Ban {
-                        id: text(b, "id")?,
+                        // The server sends the id as a number.
+                        id: match b.get("id")? {
+                            Value::Number(n) => n.to_string(),
+                            Value::String(t) => t.clone(),
+                            _ => return None,
+                        },
                         email: text(b, "email"),
                         hwid_set: b.get("hwid_set").and_then(|x| x.as_bool()).unwrap_or(false),
                         ip: text(b, "ip"),
@@ -226,6 +231,10 @@ pub const OWNER_MODE: bool = true;
 
 /// One call to the admin edge function. Returns the whole answer on ok:true.
 pub fn admin_call(access: &str, action: &str, args: Value) -> Result<Value, ApiError> {
+    if crate::mock::enabled() {
+        let v = crate::mock::call(action, &args);
+        return if v.get("ok").and_then(|x| x.as_bool()) == Some(true) { Ok(v) } else { Err(error_from(200, &v)) };
+    }
     let url = format!("{BASE_URL}/functions/v1/admin");
     // Serialise once, sign exactly these bytes, and send exactly these bytes.
     let body = serde_json::to_vec(&json!({"action": action, "args": args}))
@@ -254,6 +263,14 @@ pub fn admin_call(access: &str, action: &str, args: Value) -> Result<Value, ApiE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bans_with_numeric_ids_are_listed() {
+        let v = json!({"ok": true, "bans": [{"id": 7, "email": "a@b.c", "hwid_set": true, "ip": "1.2.3.4", "reason": "key guessing", "created_at": "2026-12-04T00:00:00Z"}]});
+        let bans = parse_bans(&v);
+        assert_eq!(bans.len(), 1);
+        assert_eq!(bans[0].id, "7");
+    }
 
     #[test]
     fn post_requests_use_post() {

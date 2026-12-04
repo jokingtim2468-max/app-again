@@ -316,6 +316,9 @@ fn apply(app: &mut App, ctx: &egui::Context, act: Act) {
 
 /// The licence and sign-out, for the Settings tab.
 pub fn account_card(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    if !crate::account::LOGIN_REQUIRED {
+        return; // sign-in is off in this build: nothing to show or sign out of
+    }
     card(ui, |ui| {
         section(ui, "Account and licence");
         if let Some(email) = &app.settings.account_email {

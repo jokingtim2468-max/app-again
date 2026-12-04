@@ -7,6 +7,7 @@ mod app;
 mod instance;
 mod keys;
 mod logging;
+mod mock;
 mod platform;
 mod qr;
 mod screens;
