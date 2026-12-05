@@ -18,7 +18,14 @@ Stage fields:
 | `rinse`, `strength` | erase stages: `rinse:true` adds water streaks running down and falling droplets (for washing soap away); `strength` 0–1 sets how much each pass removes (lower = more realistic, takes a few passes) |
 | `carryTo` | paint stage only: index of the next stage that should wipe off what was painted (foam → wash) |
 
-Effect layers such as foam also come from real photos (the starter's `img/foam.png` is a suds photo turned into a see-through layer: greyscale, then brightness mapped to alpha). Never draw fake bubbles.
+Effect layers (foam, mud, paint, frosting) also come from real photos. Never draw fake bubbles or blobs.
+
+**Match the scale.** Take the effect from a photo of the *real service in progress, shot from about the same distance as the game photo* (for a detailer: a whole car covered in snow foam), never from a macro close-up. Close-up suds look like giant bubbles when stretched over a whole car. How the starter's `img/foam.png` was made:
+1. Find a free photo of a car mid-detail, fully foamed (Unsplash search "car snow foam").
+2. Sample patches only where the foam is thick and flat (roof, windscreen, hood). Avoid wipers, panel edges and thin runs on the doors, which turn grey and streaky.
+3. Scatter many soft-edged patches at random over the game canvas, with random flips. Don't mirror-tile: that makes an obvious kaleidoscope pattern.
+4. Map brightness to alpha (dark paint gaps become see-through, so the car shows through like real foam), and reduce saturation to about 35%.
+5. Composite it over the subject photo inside the mask, look at it, and redo it if it looks fake. Show the user before moving on.
 
 `ServiceGame` options: `root, label, W, H, drawBase, drawMask, stages, doneText, onDone, reduce`. Use `drawBase: photoBase(img)` and `drawMask: imageMask(maskImg)`; load both images with `decode()` before starting the game. `onDone` should reveal the booking CTA.
 

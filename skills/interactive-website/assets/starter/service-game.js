@@ -111,7 +111,7 @@ function ServiceGame(opts) {
         fx.fillRect(-1.5, -10 * k, 3, 20 * k); fx.fillRect(-10 * k, -1.5, 20 * k, 3); fx.restore(); });
       if (t < 1.8) fxRaf = requestAnimationFrame(anim); else { fx.clearRect(0, 0, W, H); onDone && onDone(); } })();
   }
-  function restart() { cancelAnimationFrame(fxRaf); fx.clearRect(0, 0, W, H); skipBtn.hidden = false; start.fill(null); stages.forEach((s, i) => { if (s.mode !== 'erase') start[i] = 0; }); done = false; doBtn.textContent = 'Do this step for me'; ctxs.forEach(c => c.clearRect(0, 0, W, H));
+  function restart() { stages.forEach(st => st.paint && st.paint.reset && st.paint.reset()); cancelAnimationFrame(fxRaf); fx.clearRect(0, 0, W, H); skipBtn.hidden = false; start.fill(null); stages.forEach((s, i) => { if (s.mode !== 'erase') start[i] = 0; }); done = false; doBtn.textContent = 'Do this step for me'; ctxs.forEach(c => c.clearRect(0, 0, W, H));
     stages.forEach((s, i) => { if (s.mode === 'erase') s.fill(ctxs[i], W, H, m); }); setStage(0); }
   const onResize = () => { if (cur >= stages.length) return; const s = stages[cur]; tool.style.width = tool.style.height = s.radius * 2 * (stageEl.clientWidth / W) + 'px'; update(lastP); };
   addEventListener('resize', onResize);
@@ -132,21 +132,25 @@ function blotches(c, W, H, mask, colors, count, rMin, rMax) {
 }
 // Foam uses a real suds photo (img/foam.png, see CREDITS.md), stamped through a soft round brush.
 function foamPainter(foamImg) {
-  const t = document.createElement('canvas'), tc = t.getContext('2d');
-  return (c, x, y, r, all, m) => {
+  // Spraying reveals the real foam photo; overlapping strokes never make it thicker than real foam.
+  const rv = document.createElement('canvas'), rc = rv.getContext('2d');
+  const paint = (c, x, y, r, all, m) => {
     const W = c.canvas.width, H = c.canvas.height;
-    if (all) { c.drawImage(foamImg, 0, 0, W, H); c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-over'; return; }
-    const R = r * 1.4; t.width = t.height = R * 2; tc.clearRect(0, 0, R * 2, R * 2);
-    tc.drawImage(foamImg, x - R, y - R, R * 2, R * 2, 0, 0, R * 2, R * 2); // same spot of the texture, so dabs join seamlessly
-    const g = tc.createRadialGradient(R, R, 0, R, R, R); g.addColorStop(0, '#000'); g.addColorStop(.65, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    tc.globalCompositeOperation = 'destination-in'; tc.fillStyle = g; tc.fillRect(0, 0, R * 2, R * 2); tc.globalCompositeOperation = 'source-over';
-    c.drawImage(t, x - R, y - R);
+    if (rv.width !== W) { rv.width = W; rv.height = H; }
+    if (all) { rc.fillStyle = '#000'; rc.fillRect(0, 0, W, H); }
+    else { const R = r * 1.4, g = rc.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
+    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.drawImage(foamImg, 0, 0, W, H);
+    c.globalCompositeOperation = 'destination-in'; c.drawImage(rv, 0, 0); c.drawImage(m, 0, 0); c.restore();
   };
+  paint.reset = () => rc.clearRect(0, 0, rv.width, rv.height);
+  return paint;
 }
 function detailerStages(foamImg) { return [
   { name: 'Pre-rinse', icon: '💦', hint: 'Pre-rinse the road grime: drag across the car.', mode: 'erase', radius: 38, goal: .9,
     fill: (c, W, H, m) => blotches(c, W, H, m, ['#5a3f1e', '#6b4f2a', '#4a3318'], 90, 25, 70) },
-  { name: 'Snow foam', carryTo: 2, icon: '🧴', hint: 'Cover the car in snow foam.', mode: 'paint', radius: 36, goal: .85, paint: foamPainter(foamImg) },
+  { name: 'Snow foam', carryTo: 2, icon: '🧴', hint: 'Cover the car in snow foam.', mode: 'paint', radius: 36, goal: .8, paint: foamPainter(foamImg) },
   { name: 'Rinse off', icon: '🚿', hint: 'Wash the soap away with the hose.', mode: 'erase', radius: 34, goal: .9, rinse: true, strength: .55,
     fill: () => {} /* holds the foam you sprayed on */ },
   { name: 'Polish', icon: '✨', hint: 'Buff away the swirl marks for the shine.', mode: 'erase', radius: 32, goal: .9,
