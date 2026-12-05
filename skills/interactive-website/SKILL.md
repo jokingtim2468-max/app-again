@@ -14,7 +14,7 @@ Before writing code, get these, offering pick-from options so the user doesn't h
 - **What is it?** business / product launch / portfolio / event / store / personal
 - **Main action** a visitor should take (buy, book, sign up, contact)
 - **Vibe**: bold & loud · clean & premium · playful · dark & techy · editorial
-- **Which interactive piece(s)** — suggest 1–2 that fit the goal (see §4)
+- **The service moment to turn into the game**: propose 2–3 ideas based on what the business actually does (see §4)
 - **Stack**: default to a single `index.html` + `styles.css` + `main.js` with GSAP + Lenis from a CDN (no build step, opens anywhere). Use Vite/React/Next only if the user asks or already has that project.
 
 If the user already gave enough, skip the questions and state your assumptions.
@@ -28,7 +28,7 @@ A proven scroll story (adapt, don't copy blindly):
 3. **Pinned showcase** — section pins while 3–4 features swap or a product rotates (scrubbed to scroll).
 4. **Horizontal scroll gallery** — cards slide sideways while user scrolls down.
 5. **Numbers** — counters that count up when visible.
-6. **Interactive moment** — the game/toy (§4), ideally rewarding the visitor (code, freebie, personalised result).
+6. **The business game** — a playable version of the service (§4) ending in the before/after payoff and the booking CTA.
 7. **Social proof** — marquee of logos/testimonials.
 8. **Final CTA + footer** — with a scroll-to-top and a progress indicator throughout.
 
@@ -55,24 +55,22 @@ Rules that keep it feeling premium instead of janky:
 - Content must be readable with JS off — set hidden start states via a `.js` class on `<html>`, not inline in HTML.
 - Call `ScrollTrigger.refresh()` after images/fonts load.
 
-## 4. Interactive "games" for visitors
+## 4. The business game (the centerpiece)
 
-Read `references/mini-games.md` for full working implementations. Pick by goal:
+The game is a playful **mini-simulation of the business's own service**, so the visitor *feels* what the business does. A car detailer's site lets you scrub a dirty car until it shines; a lawn care site lets you mow stripes; a barber lets you trim a cut. Generic games (spin wheels, memory match) are secondary extras at most. Ask "what does this business physically do, and what's the satisfying moment?" and turn that moment into the game.
 
-| Goal | Game |
-|---|---|
-| Collect emails / give discounts | **Spin-to-win wheel**, **scratch card** |
-| Help choose a product | **Quiz / product finder** with a result card |
-| Show a before/after | **Drag compare slider** |
-| Brand fun, time-on-page | **Memory match**, **tap/catch mini arcade** (canvas), **cursor-follow toy** |
-| Make the hero feel alive | **Physics/particle playground** reacting to mouse |
+Read `references/business-games.md`: it has a full, tested **wipe-to-clean engine** (car detailing) that adapts to most service businesses, plus a table of game ideas by industry.
 
-Every game must:
-- Work with mouse, touch, AND keyboard (buttons, not just canvas clicks; visible focus).
-- Be finishable in under ~60 seconds and end with a clear payoff + the site's CTA.
-- Store results in `localStorage` (e.g. "already spun today") — and say in the UI that prizes are demo/placeholder unless the user wires a real backend. Never fake real coupon validity; flag what needs a backend.
-- Be fair and honest: no rigged "you almost won" dark patterns, no fake countdown timers.
-- Lazy-init (start only when scrolled into view) so it doesn't cost page load.
+Design rules:
+- **Same steps as the real service.** Detailer: rinse → foam → scrub → polish → shine. Use the business's real steps and words, so the game also explains the service.
+- **Before → after payoff.** Finishing reveals the "after" state with a sparkle/shine moment, then the CTA tied to it ("Want your car to look like this? Book a detail").
+- **Short:** 20–60 s. Show progress (% clean, step 2 of 4).
+- **Real photos only, never drawn or generated art.** Use the business's own photos first (before/after shots are ideal). If they have none, use free-license stock photos that are *generic*: no other business's name, logo, signage, watermark or readable plates (for a detailer, a nice car like a BMW is fine). Credit them in `img/CREDITS.md` and mark them as placeholders. Full rules are in `references/business-games.md`.
+- Works with mouse, touch (`touch-action:none` on the play area) and keyboard (arrow keys or a "do this step" button for every action), and has a visible Skip/"show me the result" button.
+- Lazy-start when scrolled into view; never autoplay sound.
+- Rewards (discount codes) are labelled demo until the user wires a real backend; no rigged or fake-urgency mechanics.
+
+Optional generic extras live in `references/mini-games.md` (spin wheel, scratch card, quiz/service finder, before/after slider, memory match, arcade). Reskin them with the business's theme if used.
 
 ## 5. Polish layer
 
@@ -80,6 +78,7 @@ Every game must:
 - Magnetic buttons, tilt cards on hover (desktop only).
 - Page-load intro: short (≤1.5 s) logo/progress loader, skippable.
 - Fluid type with `clamp()`, a real type pairing (display + clean body), a deliberate 4–6 colour palette in CSS variables. Avoid generic purple-gradient "AI" look unless asked.
+- All site imagery follows the same photo rule as the game: the business's own first, generic free-license stock second, never illustrations you draw yourself.
 - Semantic HTML, alt text, meta/OG tags, favicon.
 
 ## 6. Performance budget
@@ -96,7 +95,7 @@ Every game must:
 3. Look at the screenshots yourself and fix anything broken or ugly.
 4. Report honestly what was tested vs. not.
 
-A ready starter you can copy and fill in is in `assets/starter/` (index.html, styles.css, main.js) — it already wires Lenis + GSAP, reduced motion, reveal, parallax, pin, horizontal scroll, counters, and a spin wheel.
+A ready starter you can copy and fill in is in `assets/starter/` (index.html, styles.css, main.js) — it already wires Lenis + GSAP, reduced motion, reveal, parallax, pin, horizontal scroll, counters, and a playable "clean the car" game (swap the art and steps for any other business).
 
 ## 8. Deliver
 

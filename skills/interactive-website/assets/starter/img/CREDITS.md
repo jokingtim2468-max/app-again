@@ -1,0 +1,1 @@
+- car.jpg: photo by Roberto Nickson on Unsplash (https://unsplash.com/photos/zu95jkyrGtw), Unsplash License (free for commercial use). Cropped. Placeholder: replace with the business's own photos before launch.

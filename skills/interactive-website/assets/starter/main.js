@@ -56,35 +56,17 @@ if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.
   b.addEventListener('mouseleave', () => gsap.to(b, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1,.4)' }));
 });
 
-// Spin wheel (demo prizes, honest weighted random)
-(function wheel() {
-  const prizes = [{ label: '10% off', w: 3 }, { label: 'Free shipping', w: 3 }, { label: '15% off', w: 2 },
-    { label: 'Try again', w: 3 }, { label: '25% off', w: 1 }, { label: 'Free gift', w: 1 }];
-  const colors = ['#ff5a36', '#ffd23f', '#3bceac', '#0ead69', '#540d6e', '#ee4266'];
-  const cv = document.getElementById('wheel'); if (!cv) return;
-  const cx = cv.getContext('2d'), seg = 2 * Math.PI / prizes.length, out = document.getElementById('wheel-result');
-  let rot = 0;
-  function draw() {
-    cx.clearRect(0, 0, 400, 400); cx.save(); cx.translate(200, 200); cx.rotate(rot);
-    prizes.forEach((p, i) => {
-      cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, 185, i * seg, (i + 1) * seg); cx.fillStyle = colors[i]; cx.fill();
-      cx.save(); cx.rotate(i * seg + seg / 2); cx.fillStyle = '#fff'; cx.font = 'bold 18px system-ui'; cx.textAlign = 'right';
-      cx.fillText(p.label, 168, 6); cx.restore();
-    });
-    cx.restore(); cx.beginPath(); cx.moveTo(360, 200); cx.lineTo(395, 186); cx.lineTo(395, 214); cx.fillStyle = '#f4f1ea'; cx.fill();
-  }
-  const pick = () => { let r = Math.random() * prizes.reduce((s, p) => s + p.w, 0); return prizes.findIndex(p => (r -= p.w) < 0); };
-  document.getElementById('spin').addEventListener('click', e => {
-    const last = +localStorage.getItem('wheelSpunAt');
-    if (Date.now() - last < 864e5) { out.textContent = 'You already spun today — come back tomorrow!'; return; }
-    e.currentTarget.disabled = true; const i = pick();
-    const tau = Math.PI * 2, finalAngle = -(i * seg + seg / 2);
-    const end = rot - (rot % tau) + 8 * tau + ((finalAngle % tau) + tau) % tau;
-    const o = { r: rot };
-    gsap.to(o, { r: end, duration: reduce ? .01 : 4.5, ease: 'power4.out', onUpdate: () => { rot = o.r; draw(); },
-      onComplete: () => { localStorage.setItem('wheelSpunAt', Date.now()); out.textContent = `You won: ${prizes[i].label}!`; } });
-  });
-  draw();
+// Business game (car detailer example). Swap the photo, carOutline and detailerStages for another business.
+(function () {
+  const el = document.getElementById('service-game'); if (!el) return;
+  new IntersectionObserver((es, o) => { if (!es[0].isIntersecting) return; o.disconnect();
+    const img = new Image(); img.src = 'img/car.jpg';
+    img.decode().then(() => ServiceGame({ root: el, stages: detailerStages, reduce, W: 800, H: 600,
+      drawBase: photoBase(img), drawMask: polygonMask(carOutline),
+      doneText: 'Showroom shine! That is what every detail looks like.',
+      onDone: () => { const cta = document.querySelector('.sg-cta'); cta.hidden = false;
+        gsap.from(cta, { scale: .6, opacity: 0, duration: .6, ease: 'back.out(2)' }); } })).then(() => ScrollTrigger.refresh());
+  }, { rootMargin: '200px' }).observe(el);
 })();
 
 addEventListener('load', () => ScrollTrigger.refresh());

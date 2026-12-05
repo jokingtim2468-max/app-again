@@ -15,7 +15,7 @@
     <div class="blob" data-speed="2" aria-hidden="true"></div>
     <h1 data-split aria-label="Make something people remember">Make something people remember</h1>
     <p data-reveal>Short supporting line that says what you do and for whom.</p>
-    <a href="#play" class="btn magnetic" data-reveal>Play &amp; win</a>
+    <a href="#play" class="btn magnetic" data-reveal>Try a detail</a>
   </section>
   <section class="intro"><h2 data-reveal>The problem, in one bold sentence.</h2><p data-reveal>Two lines of context.</p></section>
   <section class="pin"><div class="pin-inner">
@@ -33,11 +33,10 @@
     <div data-reveal><strong data-count="24">0</strong><span>countries</span></div>
   </section>
   <section class="game" id="play">
-    <h2 data-reveal>Spin for a reward</h2>
-    <canvas id="wheel" width="400" height="400" aria-hidden="true"></canvas>
-    <button id="spin" class="btn">Spin the wheel</button>
-    <p id="wheel-result" role="status" aria-live="polite"></p>
-    <small>Demo prizes — connect a real coupon system before launch.</small>
+    <h2 data-reveal>Detail it yourself</h2>
+    <p data-reveal>Rinse, foam, wash and polish, just like we do.</p>
+    <div id="service-game"></div>
+    <a href="#cta" class="btn sg-cta" hidden>Want yours to shine like this? Book a detail</a>
   </section>
   <section class="marquee" aria-label="Customer quotes"><div class="marquee__inner">
     <span>“Loved it” — A.</span><span>“Changed our workflow” — B.</span><span>“So fun” — C.</span>
@@ -49,6 +48,7 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="service-game.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
