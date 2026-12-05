@@ -33,7 +33,7 @@ function ServiceGame(opts) {
 
   if (!samples.length) throw new Error('ServiceGame: mask is empty. The mask PNG needs the subject opaque in its alpha channel.');
   if (samples.length > 0.95 * (W / 6) * (H / 6)) console.warn('ServiceGame: mask covers almost the whole canvas. Is it an RGBA cutout?');
-  drawBase(base);
+  drawBase(base); m.shade = makeShade(base.canvas); // foam and dirt take the photo's own light
   stages.forEach((s, i) => { if (s.mode === 'erase') s.fill(ctxs[i], W, H, m); });
 
   let cur = 0, down = false, last = null, done = false, lastP = 0, fxRaf = 0, activeId = null;
@@ -135,6 +135,38 @@ function blotches(c, W, H, mask, colors, count, rMin, rMax) {
     c.arc(Math.random() * W, Math.random() * H, rMin + Math.random() * (rMax - rMin), 0, Math.PI * 2); c.fill(); }
   c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0); c.globalCompositeOperation = 'source-over';
 }
+const pick = v => Array.isArray(v) ? v[Math.random() * v.length | 0] : v; // several real source photos: a different one each play
+// Light map from the car photo: anything laid on the car is darkened in its shadows and kept bright in its reflections.
+function makeShade(src) { const W = src.width, H = src.height, o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+  g.filter = 'grayscale(1) blur(2px)'; g.drawImage(src, 0, 0); g.filter = 'none'; const im = g.getImageData(0, 0, W, H), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const v = 255 * (.66 + .34 * Math.pow(d[i] / 255, .6)); d[i] = d[i + 1] = d[i + 2] = v; } g.putImageData(im, 0, 0); return o; }
+// Lay a texture sheet on the car so it looks photographed there: lit by the car's light, with a soft contact shadow under it.
+function settle(sheet, m, shadow) { const W = sheet.width, H = sheet.height, t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d');
+  if (shadow) { g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 5; g.shadowOffsetY = 3; g.drawImage(sheet, 0, 0); g.restore(); } else g.drawImage(sheet, 0, 0);
+  if (m.shade) { g.globalCompositeOperation = 'multiply'; g.drawImage(m.shade, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(sheet, 0, 0);
+    if (shadow) { g.globalCompositeOperation = 'destination-over'; g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 5; g.shadowOffsetY = 3; g.drawImage(sheet, 0, 0); } }
+  return t; }
+// Every play looks different: a real texture sheet is redrawn with a random flip, offset, scale and tilt.
+function randomSheet(img, W, H, box) { // box = [x, y, w, h] the sheet should roughly cover (e.g. the mask bbox)
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+  const [bx, by, bw, bh] = box || [0, 0, W, H], s = 1 + Math.random() * .18, flip = Math.random() < .5 ? -1 : 1;
+  g.translate(bx + bw / 2 + (Math.random() - .5) * bw * .12, by + bh / 2 + (Math.random() - .5) * bh * .1);
+  g.rotate((Math.random() - .5) * .08); g.scale(flip * s, s);
+  const f = .72 + Math.random() * .28, sw = img.width * f, sh = img.height * f, sx = Math.random() * (img.width - sw), sy = Math.random() * (img.height - sh); // a random window of the real photo
+  g.drawImage(img, sx, sy, sw, sh, -bw / 2, -bh / 2, bw, bh); return o; }
+function maskBox(m) { const W = m.width, H = m.height, d = m.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0, y0, x1 - x0, y1 - y0]; }
+// Road film from a real photo of a dusty car (img/grime.webp), laid as one sheet over the car, randomised each play,
+// plus heavier real-mud spray low down (img/mud.webp) like wheels throw it.
+function grimeFill(grimeImg, mudImg) { return (c, W, H, m) => { const box = maskBox(m);
+  c.globalAlpha = .9; c.drawImage(settle(randomSheet(pick(grimeImg), W, H, box), m), 0, 0); c.globalAlpha = 1;
+  if (mudImg) { const lower = [box[0], box[1] + box[3] * .55, box[2], box[3] * .45]; const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+    for (let i = 0; i < 26; i++) { const x = lower[0] + Math.random() * lower[2], y = lower[1] + Math.pow(Math.random(), .5) * lower[3], r = 14 + Math.random() * 30;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.save(); g.translate(x, y); g.scale(1.8, .7); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = g.createPattern(mudImg, 'repeat'); g.fillRect(0, 0, W, H); c.drawImage(o, 0, 0); }
+  c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-over'; }; }
 // Grime from a real mud photo (img/mud.webp): soft splatter shapes filled with the photo's texture.
 function mudFill(mudImg) { return (c, W, H, m) => {
   const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
@@ -148,7 +180,7 @@ function mudFill(mudImg) { return (c, W, H, m) => {
 // Foam uses a real suds photo (img/foam.webp, see CREDITS.md), stamped through a soft round brush.
 function foamPainter(foamImg) {
   // Spraying reveals the real foam photo; overlapping strokes never make it thicker than real foam.
-  const rv = document.createElement('canvas'), rc = rv.getContext('2d');
+  const rv = document.createElement('canvas'), rc = rv.getContext('2d'); let sheet = null;
   const paint = (c, x, y, r, all, m) => {
     const W = c.canvas.width, H = c.canvas.height;
     if (rv.width !== W) { rv.width = W; rv.height = H; }
@@ -157,21 +189,25 @@ function foamPainter(foamImg) {
       g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       rc.globalCompositeOperation = 'lighter'; rc.globalAlpha = .7; rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
     rc.globalAlpha = 1; rc.globalCompositeOperation = 'source-over';
-    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.drawImage(foamImg, 0, 0, W, H); // real foam photo, already fitted to the car (see CREDITS)
+    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); if (!sheet) sheet = settle(randomSheet(pick(foamImg), W, H, maskBox(m)), m, true); c.drawImage(sheet, 0, 0); // real foam photo, random flip/offset each play, already fitted to the car (see CREDITS)
     c.globalCompositeOperation = 'destination-in'; c.drawImage(rv, 0, 0); c.drawImage(m, 0, 0); c.restore();
   };
-  paint.reset = () => rc.clearRect(0, 0, rv.width, rv.height);
+  paint.reset = () => { rc.clearRect(0, 0, rv.width, rv.height); sheet = null; };
   return paint;
 }
-function detailerStages(foamImg, mudImg) { return [
+function detailerStages(foamImg, mudImg, grimeImg) { return [
   { name: 'Pre-rinse', icon: '💦', hint: 'Pre-rinse the road grime: drag across the car.', mode: 'erase', radius: 38, goal: .9,
-    fill: mudImg ? mudFill(mudImg) : (c, W, H, m) => blotches(c, W, H, m, ['#5a3f1e', '#6b4f2a', '#4a3318'], 90, 25, 70) },
+    fill: grimeImg ? grimeFill(grimeImg, mudImg) : mudImg ? mudFill(mudImg) : (c, W, H, m) => blotches(c, W, H, m, ['#5a3f1e', '#6b4f2a', '#4a3318'], 90, 25, 70) },
   { name: 'Snow foam', carryTo: 2, icon: '🧴', hint: 'Cover the car in snow foam.', mode: 'paint', radius: 40, goal: .6, paint: foamPainter(foamImg) },
   { name: 'Rinse off', icon: '🚿', hint: 'Wash the soap away with the hose.', mode: 'erase', radius: 34, goal: .9, rinse: true, strength: .55,
     fill: () => {} /* holds the foam you sprayed on */ },
   { name: 'Polish', icon: '✨', hint: 'Buff away the swirl marks for the shine.', mode: 'erase', radius: 32, goal: .9,
-    fill: (c, W, H, m) => { c.fillStyle = 'rgba(220,220,220,.12)'; c.fillRect(0, 0, W, H); // light haze + fine circular swirl marks
-      c.lineCap = 'round'; for (let i = 0; i < 260; i++) { const x = Math.random() * W, y = Math.random() * H, r = 15 + Math.random() * 45, a0 = Math.random() * 6.3;
-        c.strokeStyle = `rgba(235,235,235,${.18 + Math.random() * .14})`; c.lineWidth = .6 + Math.random() * .8; c.beginPath(); c.arc(x, y, r, a0, a0 + .4 + Math.random() * .8); c.stroke(); }
+    fill: (c, W, H, m) => { c.fillStyle = 'rgba(220,220,220,.1)'; c.fillRect(0, 0, W, H); // dull haze
+      // Real swirl marks show as fine circular scratches ringing each light reflection; centres differ every play.
+      const box = maskBox(m); c.lineCap = 'round';
+      for (let k = 0; k < 4 + (Math.random() * 3 | 0); k++) { const cx = box[0] + Math.random() * box[2], cy = box[1] + Math.random() * box[3] * .7;
+        for (let i = 0; i < 70; i++) { const r = 6 + Math.random() * 90, a0 = Math.random() * 6.3;
+          c.strokeStyle = `rgba(240,240,240,${(.32 - r / 400) * (.6 + Math.random() * .4)})`; c.lineWidth = .5 + Math.random() * .6;
+          c.beginPath(); c.arc(cx, cy, r, a0, a0 + .3 + Math.random() * .9); c.stroke(); } }
       c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-over'; } },
 ]; }

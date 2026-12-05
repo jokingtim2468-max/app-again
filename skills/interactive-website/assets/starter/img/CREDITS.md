@@ -1,5 +1,6 @@
-- car.jpg: photo by Roberto Nickson on Unsplash (https://unsplash.com/photos/zu95jkyrGtw), Unsplash License (free for commercial use). Cropped. Placeholder: replace with the business's own photos before launch.
-- car-mask.png: cutout of car.jpg made with rembg (isnet-general-use) and hand-patched.
-- foam.webp: the foamed front of a BMW E46 from Unsplash OiCTC_uX1PY by Sem Ramon (Unsplash License), warped onto car.jpg's outline; whiteness mapped to opacity.
-
-- `mud.webp`: a crop of the muddy road (not the car) in Unsplash photo g-SoF6l8XI0 by Zoshua Colah, colour-warmed and mirrored once to tile. Unsplash License. Used as the grime texture for the Pre-rinse step.
+# Photo credits (Unsplash License; placeholders, swap for the business's own)
+- car.jpg / car-mask.png: Roberto Nickson, Unsplash zu95jkyrGtw (cutout made with rembg)
+- foam-1.webp: foamed BMW E46 front, Sem Ramon, Unsplash OiCTC_uX1PY, fitted to the car outline (whiteness = opacity)
+- grime-1.webp: dust film on a car hood, Maxim Tolchinskiy, Unsplash lWQQXixO78M (brightness = opacity, tinted road-dust tan)
+- mud.webp: muddy road crop, Zoshua Colah, Unsplash g-SoF6l8XI0
+Each play shows a random window, flip, offset and tilt of these, lit by car.jpg's own light.

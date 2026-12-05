@@ -71,10 +71,15 @@ Design rules:
 - **Before → after payoff.** Finishing reveals the "after" state with a sparkle/shine moment, then the CTA tied to it ("Want your car to look like this? Book a detail").
 - **Short:** 20–60 s. Show progress (% clean, step 2 of 4).
 - **Real photos only, never drawn or generated art.** Use the business's own photos first (before/after shots are ideal). If they have none, use free-license stock photos that are *generic*: no other business's name, logo, signage, watermark or readable plates (for a detailer, a nice car like a BMW is fine). Credit them in `img/CREDITS.md` and mark them as placeholders. Full rules are in `references/business-games.md`.
+- **Never a fixed pattern.** Every mess (dirt, foam, haze, weeds, stains) is randomised each play: a random window of the real source photo, random flip, offset, scale and tilt (`randomSheet`), random spray positions, and a random pick when you have several real sources (`pick`). Two plays must never look the same.
+- **It must look photographed on the subject, not pasted.** Only take textures from real photos of the *same kind of subject shot from about the same angle and distance* (a foamed car from the front for a front-view car). Light them with the subject photo's own light (`settle` multiplies by a light map from the photo, `makeShade`), add a soft contact shadow under thick layers (foam), and turn the texture's own brightness into opacity so the subject shows through where it really would (foam drips, thin dust). If a source shows another object's shapes (wheels, logos, headlights) through the texture, reject it.
 - **The play area fits the subject exactly.** Mess and progress follow the subject's real outline via a cutout mask (made with `rembg`, checked by eye, patched by hand). Never use a rough box or polygon. Steps are in `references/business-games.md` → "Fitting the mask".
 - Works with mouse, touch (`touch-action:none` on the play area) and keyboard (arrow keys or a "do this step" button for every action), and has a visible "Skip to the result" button (the starter engine has all of these).
 - Lazy-start when scrolled into view; never autoplay sound.
 - Rewards (discount codes) are labelled demo until the user wires a real backend; no rigged or fake-urgency mechanics.
+
+### Niche playbooks
+`references/niches/` holds a playbook per business type (game steps, photos to source, what to randomise, and a brief on the rest of the site), grouped by file: home-exterior, home-interior, outdoor-pool, trades, vehicle-marine, beauty-wellness, food-events, tourism-leisure, professional-retail. Read `references/niches/README.md` first: it has the index and the steps for a niche that isn't listed yet. When you build for a new niche, **add its playbook to the right file (or a new file) and to the README index before finishing**, in the same template, so the skill grows with every site.
 
 Optional generic extras live in `references/mini-games.md` (spin wheel, scratch card, quiz/service finder, before/after slider, memory match, arcade). Reskin them with the business's theme if used.
 

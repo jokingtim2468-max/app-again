@@ -1,8 +1,7 @@
-# Photo credits (placeholders, Unsplash License)
-
+# Photo credits (Unsplash License; placeholders, swap for the business's own)
 - car.jpg / car-mask.png: Roberto Nickson, Unsplash zu95jkyrGtw (cutout made with rembg)
-- foam.webp: the foamed front of a BMW E46 from Unsplash OiCTC_uX1PY by Sem Ramon, warped onto car.jpg's outline; foam whiteness becomes opacity, so the paint shows only through real drips and runs
-- mud.webp: road crop from Zoshua Colah, Unsplash g-SoF6l8XI0
-- hero.jpg, foam-car.jpg, paint.jpg: Unsplash stock placeholders; confirm the source before launch
-
-Swap all of these for the business's own photos.
+- foam-1.webp: foamed BMW E46 front, Sem Ramon, Unsplash OiCTC_uX1PY, fitted to the car outline (whiteness = opacity)
+- grime-1.webp: dust film on a car hood, Maxim Tolchinskiy, Unsplash lWQQXixO78M (brightness = opacity, tinted road-dust tan)
+- mud.webp: muddy road crop, Zoshua Colah, Unsplash g-SoF6l8XI0
+Each play shows a random window, flip, offset and tilt of these, lit by car.jpg's own light.
+- hero.jpg, foam-car.jpg, paint.jpg: Unsplash stock placeholders; confirm source before launch

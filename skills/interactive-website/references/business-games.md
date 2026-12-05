@@ -86,3 +86,5 @@ Scattered foam patches and translucent foam read as fake: round red holes everyw
 3. Alpha = whiteness: `clip((max-150)/65) * clip((0.28-saturation)/0.14)`, blur 0.7 px. White foam is opaque, the dark car underneath becomes transparent, and the background is dropped by saturation and by your mask.
 4. Measure how much of the car the full foam covers (≈70%) and set the foam stage `goal` below it (0.6).
 5. Draw it at full alpha in `foamPainter`. Spraying reveals it; never lower its opacity.
+6. **Randomise and blend.** Pass the sheets as arrays (`detailerStages([foam1, foam2], mud, [grime1])`). Each play `pick`s one, takes a random 72–100% window of it, flips it at random, and shifts and tilts it slightly (`randomSheet`). `settle` then lights it with the car photo's own light map (`makeShade`) and gives foam a soft contact shadow, so it looks photographed on this car rather than pasted.
+7. **Reject sources that ghost.** If a texture shows another object's shapes through it (the SUV's wheels or headlights, a side-view car silhouette on a front-view car), drop it. Use only same-angle sources. One good source plus random windows beats three mismatched ones.
