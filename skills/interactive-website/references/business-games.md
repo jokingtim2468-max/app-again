@@ -88,3 +88,10 @@ Scattered foam patches and translucent foam read as fake: round red holes everyw
 5. Draw it at full alpha in `foamPainter`. Spraying reveals it; never lower its opacity.
 6. **Randomise and blend.** Pass the sheets as arrays (`detailerStages([foam1, foam2], mud, [grime1])`). Each play `pick`s one, takes a random 72–100% window of it, flips it at random, and shifts and tilts it slightly (`randomSheet`). `settle` then lights it with the car photo's own light map (`makeShade`) and gives foam a soft contact shadow, so it looks photographed on this car rather than pasted.
 7. **Reject sources that ghost.** If a texture shows another object's shapes through it (the SUV's wheels or headlights, a side-view car silhouette on a front-view car), drop it. Use only same-angle sources. One good source plus random windows beats three mismatched ones.
+8. **Build the layer on YOUR subject, not someone else's.** Laying a whole foamed car from another photo over yours ghosts that car's grille, vents and wipers, because the model and proportions differ. `foamSheet` builds the foam from your own car instead:
+   - It covers your car's mask almost opaque.
+   - It thins where your own photo has dark openings (`makeHoles`: grille, intakes, glass).
+   - It cuts pores as holes, from random windows of a plain-foam patch of a real photo (`foam-detail.webp`, holding only the bubble gaps), so the paint shows through the gaps as in real foam.
+   - It adds lit lumps for volume, a few thinner sliding patches, and fresh soft drip runs.
+
+   The same idea works for any layer: real-photo detail, but the shape comes from the subject itself.

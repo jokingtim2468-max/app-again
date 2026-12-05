@@ -230,7 +230,7 @@ const el = document.getElementById('service-game');
 const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
 new IntersectionObserver((es, o) => {
  if (!es[0].isIntersecting) return; o.disconnect();
- Promise.all([load('img/car.jpg'), load('img/car-mask.png'), load('img/foam-1.webp'), load('img/mud.webp'), load('img/grime-1.webp')]).then(([img, mask, f1, mud, g1]) => {
+ Promise.all([load('img/car.jpg'), load('img/car-mask.png'), load('img/foam-detail.webp'), load('img/mud.webp'), load('img/grime-1.webp')]).then(([img, mask, f1, mud, g1]) => {
   ServiceGame({ root: el, label: 'A dirty car you can wash by dragging across it', stages: detailerStages([f1], mud, [g1]), reduce, W: 800, H: 600,
    drawBase: photoBase(img), drawMask: imageMask(mask), doneText: 'Showroom finish. That is a Saltline detail.',
    onDone: () => { const c = document.querySelector('.sg-cta'); c.hidden = false; if (window.gsap && !reduce) gsap.from(c, { scale: .7, opacity: 0, duration: .6, ease: 'back.out(2)' }); } });

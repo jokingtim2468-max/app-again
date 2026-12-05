@@ -61,7 +61,7 @@ if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.
   const el = document.getElementById('service-game'); if (!el) return;
   new IntersectionObserver((es, o) => { if (!es[0].isIntersecting) return; o.disconnect();
     const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
-    Promise.all([load('img/car.jpg'), load('img/car-mask.png'), load('img/foam-1.webp'), load('img/mud.webp'), load('img/grime-1.webp')]).then(([img, mask, f1, mud, g1]) => ServiceGame({ root: el, label: 'Car you can clean by dragging across it', stages: detailerStages([f1], mud, [g1]), reduce, W: 800, H: 600,
+    Promise.all([load('img/car.jpg'), load('img/car-mask.png'), load('img/foam-detail.webp'), load('img/mud.webp'), load('img/grime-1.webp')]).then(([img, mask, f1, mud, g1]) => ServiceGame({ root: el, label: 'Car you can clean by dragging across it', stages: detailerStages([f1], mud, [g1]), reduce, W: 800, H: 600,
       drawBase: photoBase(img), drawMask: imageMask(mask),
       doneText: 'Showroom shine! That is what every detail looks like.',
       onDone: () => { const cta = document.querySelector('.sg-cta'); cta.hidden = false;

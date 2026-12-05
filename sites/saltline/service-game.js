@@ -33,7 +33,7 @@ function ServiceGame(opts) {
 
   if (!samples.length) throw new Error('ServiceGame: mask is empty. The mask PNG needs the subject opaque in its alpha channel.');
   if (samples.length > 0.95 * (W / 6) * (H / 6)) console.warn('ServiceGame: mask covers almost the whole canvas. Is it an RGBA cutout?');
-  drawBase(base); m.shade = makeShade(base.canvas); // foam and dirt take the photo's own light
+  drawBase(base); m.shade = makeShade(base.canvas); m.holes = makeHoles(base.canvas); // foam and dirt take the photo's own light
   stages.forEach((s, i) => { if (s.mode === 'erase') s.fill(ctxs[i], W, H, m); });
 
   let cur = 0, down = false, last = null, done = false, lastP = 0, fxRaf = 0, activeId = null;
@@ -140,19 +140,43 @@ const pick = v => Array.isArray(v) ? v[Math.random() * v.length | 0] : v; // sev
 function makeShade(src) { const W = src.width, H = src.height, o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
   g.filter = 'grayscale(1) blur(2px)'; g.drawImage(src, 0, 0); g.filter = 'none'; const im = g.getImageData(0, 0, W, H), d = im.data;
   for (let i = 0; i < d.length; i += 4) { const v = 255 * (.66 + .34 * Math.pow(d[i] / 255, .6)); d[i] = d[i + 1] = d[i + 2] = v; } g.putImageData(im, 0, 0); return o; }
+// Openings in the subject itself (grille, intakes, dark glass): foam and dirt cling less there, as in real life.
+function makeHoles(src) { const W = src.width, H = src.height, o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+  g.filter = 'grayscale(1) blur(1.5px)'; g.drawImage(src, 0, 0); g.filter = 'none'; const im = g.getImageData(0, 0, W, H), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const a = Math.max(0, Math.min(1, (60 - d[i]) / 40)); d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = a * 255; } g.putImageData(im, 0, 0); return o; }
+// Snow foam built on THIS car: thick on the panels, thinner in its real openings, real foam-photo detail from a random window, fresh drips each play.
+function foamSheet(foamImg, W, H, m) { const b = maskBox(m);
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+  g.fillStyle = '#f6f6f3'; g.fillRect(0, 0, W, H); // foam surface detail from plain real foam (no car parts in it), random offset/flip each play
+  for (let i = 0; i < 90; i++) { const x = b[0] + Math.random() * b[2], y = b[1] + Math.random() * b[3], r = 10 + Math.random() * 28, k = Math.random() < .5; // lumpy volume: lit tops, soft undersides
+    const gr = g.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); gr.addColorStop(0, k ? 'rgba(255,255,255,.9)' : 'rgba(205,205,200,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  const a = document.createElement('canvas'); a.width = W; a.height = H; const ag = a.getContext('2d');
+  ag.globalAlpha = .98; ag.drawImage(m, 0, 0); ag.globalAlpha = 1; ag.globalCompositeOperation = 'destination-out';
+  if (m.holes) { ag.globalAlpha = .45; ag.drawImage(m.holes, 0, 0); ag.globalAlpha = 1; }
+  ag.globalAlpha = .5; // pores: gaps between real bubbles (random windows of the real foam photo), cut through so the paint shows
+  for (let i = 0; i < 170; i++) { const sw = 40 + Math.random() * 60, sh = Math.min(foamImg.height, sw * .5), sx = Math.random() * (foamImg.width - sw), sy = Math.random() * (foamImg.height - sh);
+    ag.save(); ag.translate(b[0] + Math.random() * b[2], b[1] + Math.random() * b[3]); ag.rotate((Math.random() - .5) * .6); ag.scale(Math.random() < .5 ? -1 : 1, 1);
+    ag.drawImage(foamImg, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh); ag.restore(); }
+  ag.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) { const x = b[0] + Math.random() * b[2], y = b[1] + Math.random() * b[3], r = 30 + Math.random() * 60; // thinner patches where it has started to slide
+    const gr = ag.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ag.fillStyle = gr; ag.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 12 + Math.random() * 8; i++) { const x = b[0] + Math.random() * b[2], y = b[1] + b[3] * (.35 + Math.random() * .5), len = 25 + Math.random() * 60, w = 3 + Math.random() * 5;
+    const gr = ag.createLinearGradient(0, y, 0, y + len); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.35, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,.1)');
+    ag.fillStyle = gr; ag.filter = 'blur(1.5px)'; ag.beginPath(); ag.ellipse(x, y + len / 2, w, len / 2, 0, 0, Math.PI * 2); ag.fill(); }
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(a, 0, 0); return o; }
 // Lay a texture sheet on the car so it looks photographed there: lit by the car's light, with a soft contact shadow under it.
 function settle(sheet, m, shadow) { const W = sheet.width, H = sheet.height, t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d');
   if (shadow) { g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 5; g.shadowOffsetY = 3; g.drawImage(sheet, 0, 0); g.restore(); } else g.drawImage(sheet, 0, 0);
-  if (m.shade) { g.globalCompositeOperation = 'multiply'; g.drawImage(m.shade, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(sheet, 0, 0);
+  if (m.shade) { g.globalCompositeOperation = 'multiply'; if (shadow) g.globalAlpha = .4; g.drawImage(m.shade, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(sheet, 0, 0);
     if (shadow) { g.globalCompositeOperation = 'destination-over'; g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 5; g.shadowOffsetY = 3; g.drawImage(sheet, 0, 0); } }
   return t; }
 // Every play looks different: a real texture sheet is redrawn with a random flip, offset, scale and tilt.
-function randomSheet(img, W, H, box) { // box = [x, y, w, h] the sheet should roughly cover (e.g. the mask bbox)
+function randomSheet(img, W, H, box, aligned) { // aligned: the texture is shaped like the subject, so keep it lined up // box = [x, y, w, h] the sheet should roughly cover (e.g. the mask bbox)
   const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
-  const [bx, by, bw, bh] = box || [0, 0, W, H], s = 1 + Math.random() * .18, flip = Math.random() < .5 ? -1 : 1;
-  g.translate(bx + bw / 2 + (Math.random() - .5) * bw * .12, by + bh / 2 + (Math.random() - .5) * bh * .1);
-  g.rotate((Math.random() - .5) * .08); g.scale(flip * s, s);
-  const f = .72 + Math.random() * .28, sw = img.width * f, sh = img.height * f, sx = Math.random() * (img.width - sw), sy = Math.random() * (img.height - sh); // a random window of the real photo
+  const [bx, by, bw, bh] = box || [0, 0, W, H], s = aligned ? 1.02 + Math.random() * .04 : 1 + Math.random() * .18, j = aligned ? .02 : .12, flip = Math.random() < .5 ? -1 : 1;
+  g.translate(bx + bw / 2 + (Math.random() - .5) * bw * j, by + bh / 2 + (Math.random() - .5) * bh * j);
+  g.rotate((Math.random() - .5) * (aligned ? .015 : .08)); g.scale(flip * s, s);
+  const f = aligned ? 1 : .72 + Math.random() * .28, sw = img.width * f, sh = img.height * f, sx = Math.random() * (img.width - sw), sy = Math.random() * (img.height - sh); // a random window of the real photo
   g.drawImage(img, sx, sy, sw, sh, -bw / 2, -bh / 2, bw, bh); return o; }
 function maskBox(m) { const W = m.width, H = m.height, d = m.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -189,7 +213,7 @@ function foamPainter(foamImg) {
       g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       rc.globalCompositeOperation = 'lighter'; rc.globalAlpha = .7; rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
     rc.globalAlpha = 1; rc.globalCompositeOperation = 'source-over';
-    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); if (!sheet) sheet = settle(randomSheet(pick(foamImg), W, H, maskBox(m)), m, true); c.drawImage(sheet, 0, 0); // real foam photo, random flip/offset each play, already fitted to the car (see CREDITS)
+    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); if (!sheet) sheet = settle(foamSheet(pick(foamImg), W, H, m), m, true); c.drawImage(sheet, 0, 0); // real foam photo, random flip/offset each play, already fitted to the car (see CREDITS)
     c.globalCompositeOperation = 'destination-in'; c.drawImage(rv, 0, 0); c.drawImage(m, 0, 0); c.restore();
   };
   paint.reset = () => { rc.clearRect(0, 0, rv.width, rv.height); sheet = null; };
