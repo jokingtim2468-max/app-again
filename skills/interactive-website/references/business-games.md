@@ -13,7 +13,7 @@ Stage fields:
 | `mode` | `'erase'` = wipe a layer off (dirt, grime, weeds); `'paint'` = brush a layer on (foam, paint, frosting) |
 | `radius` | brush size in canvas px (30–40 feels good at 800 wide) |
 | `goal` | fraction of the outline that must be done (0.85–0.9; 1.0 frustrates people) |
-| `fill(ctx,W,H,mask)` | erase stages: draws the layer to remove. Use `blotches()` for organic mess |
+| `fill(ctx,W,H,mask)` | erase stages: draws the layer to remove. For dirt use `mudFill(mudImg)`: soft splatters filled with a real mud photo crop (fine wet mud, no stones or plants, tiled with a pattern). `blotches()` is a flat-colour fallback only |
 | `paint(ctx,x,y,r,all,mask)` | paint stages: draws one dab; `all=true` fills everything (used by "Do this step for me") |
 | `rinse`, `strength` | erase stages: `rinse:true` adds water streaks running down and falling droplets (for washing soap away); `strength` 0–1 sets how much each pass removes (lower = more realistic, takes a few passes) |
 | `carryTo` | paint stage only: index of the next stage that should wipe off what was painted (foam → wash) |

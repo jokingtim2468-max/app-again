@@ -61,14 +61,18 @@ function ServiceGame(opts) {
   let drops = [], dropRaf = 0;
   function rinseFx(c, x, y, r) { // water streaks run down the panel and pull suds with them
     for (let k = 0; k < 2; k++) { const sx = x + (Math.random() - .5) * r * 1.6, len = 40 + Math.random() * 120, w = 3 + Math.random() * 6;
-      const g = c.createLinearGradient(sx, y, sx, y + len); g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g; c.beginPath(); c.moveTo(sx - w, y); c.lineTo(sx + w, y); c.lineTo(sx + w * .4, y + len); c.lineTo(sx - w * .4, y + len); c.fill(); }
+      const g = c.createLinearGradient(sx, y, sx, y + len); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.shadowColor = '#000'; c.shadowBlur = 3; c.fillStyle = g; c.beginPath(); c.moveTo(sx - w, y); c.lineTo(sx + w, y); c.lineTo(sx + w * .4, y + len); c.lineTo(sx - w * .4, y + len); c.fill(); }
     if (reduce) return;
-    for (let k = 0; k < 3; k++) drops.push({ x: x + (Math.random() - .5) * r * 2, y: y + (Math.random() - .5) * r, vy: 60 + Math.random() * 120, r: 1 + Math.random() * 2.5, life: 1 });
+    for (let k = 0; k < 3; k++) drops.push({ x: x + (Math.random() - .5) * r * 1.6, y: y + (Math.random() - .5) * r * .8, vy: 5 + Math.random() * 20, r: 1.2 + Math.random() * 2, life: 1 });
     if (!dropRaf) dropRaf = requestAnimationFrame(drawDrops);
   }
-  function drawDrops() { fx.clearRect(0, 0, W, H); drops.forEach(d => { d.vy += 14; d.y += d.vy / 60; d.life -= .025;
-      fx.fillStyle = `rgba(220,240,255,${Math.max(0, d.life) * .8})`; fx.beginPath(); fx.ellipse(d.x, d.y, d.r * .7, d.r * 1.6, 0, 0, Math.PI * 2); fx.fill(); });
+  function drawDrops() { fx.clearRect(0, 0, W, H); drops.forEach(d => { d.vy = Math.min(d.vy + 1.5, 60); d.y += d.vy / 60; d.life -= .012; const a = Math.max(0, d.life);
+      // a bead of water: faint dark rim, clear body, bright specular point (reads as water on paint, not a dot)
+      fx.fillStyle = `rgba(0,0,0,${a * .18})`; fx.beginPath(); fx.ellipse(d.x, d.y + .6, d.r * .75, d.r * 1.5, 0, 0, Math.PI * 2); fx.fill();
+      fx.fillStyle = `rgba(255,255,255,${a * .22})`; fx.beginPath(); fx.ellipse(d.x, d.y, d.r * .6, d.r * 1.35, 0, 0, Math.PI * 2); fx.fill();
+      fx.fillStyle = `rgba(255,255,255,${a * .9})`; fx.beginPath(); fx.arc(d.x - d.r * .25, d.y - d.r * .6, Math.max(.6, d.r * .28), 0, Math.PI * 2); fx.fill(); });
+    fx.globalCompositeOperation = 'destination-in'; fx.drawImage(m, 0, 0); fx.globalCompositeOperation = 'source-over'; // drops never leave the car
     drops = drops.filter(d => d.life > 0 && d.y < H); dropRaf = drops.length ? requestAnimationFrame(drawDrops) : (fx.clearRect(0, 0, W, H), 0); }
   function brush(x, y) {
     const s = stages[cur], c = ctxs[cur];
@@ -104,11 +108,12 @@ function ServiceGame(opts) {
   function finish() { if (done) return; cancelAnimationFrame(dropRaf); dropRaf = 0; drops = []; done = true; skipBtn.hidden = true; hint.textContent = opts.doneText; doBtn.textContent = 'Play again';
     bar.firstElementChild.style.width = '100%';
     if (reduce) return onDone && onDone();
-    let t = 0; const sparks = Array.from({ length: 28 }, () => { const p = samples[Math.random() * samples.length | 0]; return { x: p % W, y: p / W | 0, d: Math.random() * .6 }; });
-    (function anim() { t += 1 / 60; fx.clearRect(0, 0, W, H);
-      sparks.forEach(s => { const k = Math.sin(Math.max(0, t - s.d) * 5) * Math.max(0, 1 - (t - s.d)); if (k <= 0) return;
-        fx.save(); fx.translate(s.x, s.y); fx.rotate(Math.PI / 4); fx.fillStyle = `rgba(255,255,255,${k})`;
-        fx.fillRect(-1.5, -10 * k, 3, 20 * k); fx.fillRect(-10 * k, -1.5, 20 * k, 3); fx.restore(); });
+    let t = 0; const sparks = Array.from({ length: 9 }, () => { const p = samples[Math.random() * samples.length | 0]; return { x: p % W, y: p / W | 0, d: Math.random() * .8 }; });
+    (function anim() { t += 1 / 60; fx.clearRect(0, 0, W, H); fx.globalCompositeOperation = 'screen';
+      sparks.forEach(s => { const k = Math.sin(Math.min(1, Math.max(0, (t - s.d) / .8)) * Math.PI); if (k <= 0) return; const r = 8 + 4 * k;
+        const g = fx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r); g.addColorStop(0, `rgba(255,255,255,${.75 * k})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        fx.fillStyle = g; fx.fillRect(s.x - r, s.y - r, r * 2, r * 2); });
+      fx.globalCompositeOperation = 'destination-in'; fx.drawImage(m, 0, 0); fx.globalCompositeOperation = 'source-over';
       if (t < 1.8) fxRaf = requestAnimationFrame(anim); else { fx.clearRect(0, 0, W, H); onDone && onDone(); } })();
   }
   function restart() { stages.forEach(st => st.paint && st.paint.reset && st.paint.reset()); cancelAnimationFrame(fxRaf); fx.clearRect(0, 0, W, H); skipBtn.hidden = false; start.fill(null); stages.forEach((s, i) => { if (s.mode !== 'erase') start[i] = 0; }); done = false; doBtn.textContent = 'Do this step for me'; ctxs.forEach(c => c.clearRect(0, 0, W, H));
@@ -130,7 +135,17 @@ function blotches(c, W, H, mask, colors, count, rMin, rMax) {
     c.arc(Math.random() * W, Math.random() * H, rMin + Math.random() * (rMax - rMin), 0, Math.PI * 2); c.fill(); }
   c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0); c.globalCompositeOperation = 'source-over';
 }
-// Foam uses a real suds photo (img/foam.png, see CREDITS.md), stamped through a soft round brush.
+// Grime from a real mud photo (img/mud.webp): soft splatter shapes filled with the photo's texture.
+function mudFill(mudImg) { return (c, W, H, m) => {
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
+  for (let i = 0; i < 160; i++) { const x = Math.random() * W, y = H * (.25 + Math.pow(Math.random(), .6) * .75), r = 10 + Math.random() * 38; // heavier low down, like road spray
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(.6, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = g.createPattern(mudImg, 'repeat'); g.fillRect(0, 0, W, H);
+  c.drawImage(o, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-over';
+}; }
+// Foam uses a real suds photo (img/foam.webp, see CREDITS.md), stamped through a soft round brush.
 function foamPainter(foamImg) {
   // Spraying reveals the real foam photo; overlapping strokes never make it thicker than real foam.
   const rv = document.createElement('canvas'), rc = rv.getContext('2d');
@@ -140,19 +155,23 @@ function foamPainter(foamImg) {
     if (all) { rc.fillStyle = '#000'; rc.fillRect(0, 0, W, H); }
     else { const R = r * 1.4, g = rc.createRadialGradient(x, y, 0, x, y, R);
       g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
-    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.drawImage(foamImg, 0, 0, W, H);
+      rc.globalCompositeOperation = 'lighter'; rc.globalAlpha = .35; rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
+    rc.globalAlpha = 1; rc.globalCompositeOperation = 'source-over';
+    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.globalAlpha = .7; c.drawImage(foamImg, 0, 0, W, H); c.globalAlpha = 1;
     c.globalCompositeOperation = 'destination-in'; c.drawImage(rv, 0, 0); c.drawImage(m, 0, 0); c.restore();
   };
   paint.reset = () => rc.clearRect(0, 0, rv.width, rv.height);
   return paint;
 }
-function detailerStages(foamImg) { return [
+function detailerStages(foamImg, mudImg) { return [
   { name: 'Pre-rinse', icon: '💦', hint: 'Pre-rinse the road grime: drag across the car.', mode: 'erase', radius: 38, goal: .9,
-    fill: (c, W, H, m) => blotches(c, W, H, m, ['#5a3f1e', '#6b4f2a', '#4a3318'], 90, 25, 70) },
+    fill: mudImg ? mudFill(mudImg) : (c, W, H, m) => blotches(c, W, H, m, ['#5a3f1e', '#6b4f2a', '#4a3318'], 90, 25, 70) },
   { name: 'Snow foam', carryTo: 2, icon: '🧴', hint: 'Cover the car in snow foam.', mode: 'paint', radius: 36, goal: .8, paint: foamPainter(foamImg) },
   { name: 'Rinse off', icon: '🚿', hint: 'Wash the soap away with the hose.', mode: 'erase', radius: 34, goal: .9, rinse: true, strength: .55,
     fill: () => {} /* holds the foam you sprayed on */ },
   { name: 'Polish', icon: '✨', hint: 'Buff away the swirl marks for the shine.', mode: 'erase', radius: 32, goal: .9,
-    fill: (c, W, H, m) => { c.fillStyle = 'rgba(190,190,190,.55)'; c.fillRect(0, 0, W, H); blotches(c, W, H, m, ['rgba(150,150,150,.4)'], 40, 20, 50); } },
+    fill: (c, W, H, m) => { c.fillStyle = 'rgba(220,220,220,.12)'; c.fillRect(0, 0, W, H); // light haze + fine circular swirl marks
+      c.lineCap = 'round'; for (let i = 0; i < 260; i++) { const x = Math.random() * W, y = Math.random() * H, r = 15 + Math.random() * 45, a0 = Math.random() * 6.3;
+        c.strokeStyle = `rgba(235,235,235,${.18 + Math.random() * .14})`; c.lineWidth = .6 + Math.random() * .8; c.beginPath(); c.arc(x, y, r, a0, a0 + .4 + Math.random() * .8); c.stroke(); }
+      c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-over'; } },
 ]; }

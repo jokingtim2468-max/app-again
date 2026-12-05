@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saltline Mobile Detail</title>
+<meta name="description" content="Mobile car detailing across Tampa Bay. Lovebug removal, salt-air decontamination, ceramic coating, done in your driveway.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sun-bleached, confident, local: a Gulf-coast detailer who knows what Florida does to paint.
+   IDEA: the page behaves like a wash bay: water, foam, then a clean reflective finish.
+   PICTURE: the real red car under the palms, then a car you can wash yourself.
+   COLOUR and TYPE: Gulf teal dominant, bright white ground, the car's own red-orange as the one accent. Archivo Expanded 800 + Figtree.
+   LAYOUT: full-bleed photo hero, a pinned "Florida vs. your paint" sequence, the game, a sideways package scroller, booking. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfdfd,#071a1e);--ink:light-dark(#0c2328,#e7f3f4);--mute:light-dark(#4b6469,#9dbbc0);
+ --sea:light-dark(#0b5d6b,#0e7f90);--sea2:light-dark(#e3f1f2,#0d2a30);--hot:#e4572e;--line:light-dark(#cfe2e4,#1d3c42);
+ --disp:"Archivo",system-ui,sans-serif;--body:"Figtree",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--body);overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,6vw,64px)}h2{font-size:clamp(30px,4vw,48px)}h3{font-size:22px}
+p{margin:0}a{color:inherit}
+.band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:auto}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;background:var(--hot);color:#fff;font:600 16px var(--body);border:0;cursor:pointer;text-decoration:none;transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(228,87,46,.35)}.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.btn:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.sg-stage:focus-visible{outline:3px solid #f6b48f;outline-offset:3px}
+/* glass nav: floats over the photo, solid fallback */
+nav{position:fixed;top:12px;left:50%;translate:-50% 0;width:min(1240px,calc(100% - 24px));z-index:20;display:flex;gap:16px;align-items:center;justify-content:space-between;padding:8px 8px 8px 20px;border-radius:999px;
+ background:rgba(7,40,46,.72);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 32px rgba(0,0,0,.18)}
+@supports (backdrop-filter:blur(1px)){nav{background:rgba(7,40,46,.38);backdrop-filter:blur(16px) saturate(1.4)}}
+nav .brand{font:800 18px var(--disp);font-stretch:112%;text-decoration:none;white-space:nowrap}
+nav .links{display:flex;gap:20px}nav .links a{text-decoration:none;opacity:.9}nav .links a:hover{opacity:1;text-decoration:underline}
+@media(max-width:760px){nav .links{display:none}}
+/* hero */
+.hero{position:relative;min-height:min(100svh,920px);display:grid;align-items:end;color:#fff;padding:120px max(5vw,16px) clamp(40px,6vw,80px);overflow:hidden;background:#0b2a30}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,20,24,.1) 30%,rgba(5,20,24,.78))}
+.hero .copy{position:relative;z-index:1;max-width:1240px;width:100%;margin:auto;display:grid;gap:20px}
+.hero h1{max-width:13ch}.hero p{max-width:52ch;font-size:19px;opacity:.94}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.06em}.w>span{display:inline-block}
+/* Florida vs paint (pinned) */
+.threats{background:var(--sea);color:#fff}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.tlist{display:grid;gap:28px}
+.threat{padding-left:18px;border-left:3px solid rgba(255,255,255,.25);transition:border-color .3s,opacity .3s}
+.threat.on{border-left-color:var(--hot)}.threat p{opacity:.88;margin-top:6px;max-width:46ch}
+.threat .fix{display:block;margin-top:8px;font-weight:600;color:#ffd2c0}
+.tpic{border-radius:28px;overflow:hidden;aspect-ratio:4/3;box-shadow:0 30px 60px rgba(0,0,0,.3)}.tpic img{width:100%;height:100%;object-fit:cover}
+@media(max-width:800px){.tgrid{grid-template-columns:minmax(0,1fr)}.tpic{order:-1}}
+/* game */
+.game{text-align:center}.game .wrap{display:grid;gap:14px;justify-items:center}
+.game .lead{color:var(--mute);max-width:56ch}
+#service-game{width:100%;max-width:860px;margin-top:10px}
+.sg-stage{cursor:none;border-radius:28px;overflow:hidden;background:#20343a;box-shadow:0 2px 0 var(--line),0 30px 60px rgba(4,30,36,.25)}
+.sg-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.sg-tool{position:absolute;left:0;top:0;border-radius:50%;border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(0,0,0,.25);display:grid;place-items:center;font-size:1.5rem;pointer-events:none;opacity:0}
+.sg-ui{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:18px}
+.sg-steps{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;list-style:none;padding:0;margin:0;color:var(--mute);font-weight:600}
+.sg-steps .now{color:var(--ink)}.sg-steps .done{color:var(--sea)}.sg-steps .done::before{content:"✓ "}
+.sg-bar{width:min(90%,420px);height:8px;border-radius:99px;background:var(--line);overflow:hidden}.sg-bar span{display:block;height:100%;width:0;background:var(--hot);transition:width .2s}
+.sg-hint{min-height:1.6em;font-weight:600}
+.sg-skip{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;min-height:44px}
+.sg-cta[hidden]{display:none}
+@media(hover:none){.sg-stage{cursor:auto}.sg-tool{display:none}}
+/* packages: native scroller */
+.pk-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.pk-nav{display:flex;gap:8px}.pk-nav button{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;cursor:pointer}
+.pk{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 18px;scrollbar-width:thin}
+.card{flex:0 0 min(84vw,340px);scroll-snap-align:start;border-radius:24px;background:var(--sea2);padding:26px;display:flex;flex-direction:column;gap:12px}
+.card.feature{background:var(--ink);color:var(--bg)}
+.card .price{font:800 40px var(--disp);font-stretch:112%;white-space:nowrap}.card .price small{font:600 15px var(--body)}
+.card ul{margin:0;padding-left:20px;display:grid;gap:4px}.card .btn{margin-top:auto;align-self:start}
+.note{color:var(--mute);font-size:14px;margin-top:6px}
+/* how + area */
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin-top:28px}
+.how div{border-top:2px solid var(--line);padding-top:16px}.how p{color:var(--mute);margin-top:6px}
+.area{background:var(--sea2)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.chips span{padding:10px 16px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:600}
+/* booking */
+.book .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px)}
+.book img{width:100%;border-radius:24px;aspect-ratio:16/10;object-fit:cover}
+form{display:grid;gap:14px}label{display:grid;gap:6px;font-weight:600}
+input,select{font:16px var(--body);min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ok{padding:16px;border-radius:14px;background:var(--sea2);font-weight:600}
+@media(max-width:800px){.book .wrap{grid-template-columns:minmax(0,1fr)}}
+footer{background:#071a1e;color:#cfe3e6;padding:40px max(5vw,16px);font-size:14px}footer .wrap{display:grid;gap:8px}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:30;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<nav aria-label="Main"><a class="brand" href="#top">Saltline</a>
+ <div class="links"><a href="#florida">Florida vs. paint</a><a href="#try">Try a wash</a><a href="#packages">Packages</a><a href="#area">Area</a></div>
+ <a class="btn" href="#book">Book a detail</a></nav>
+
+<header class="hero" id="top">
+ <img src="img/hero.jpg" alt="A freshly detailed red coupe parked on a palm-lined street" width="1600" height="1371">
+ <div class="copy">
+  <h1 data-split>Florida is hard on paint. We fix it in your driveway.</h1>
+  <p>Saltline is a mobile detailer for Tampa Bay. We bring water, power and a fully kitted van to your home or office, and leave your car cleaner than the day you bought it.</p>
+  <div class="row"><a class="btn" href="#try">Wash a car yourself</a><a class="btn ghost" href="#packages">See packages</a></div>
+ </div>
+</header>
+
+<section class="band threats" id="florida">
+ <div class="wrap tgrid">
+  <div>
+   <h2>What a Florida year does to your car</h2>
+   <div class="tlist" style="margin-top:28px">
+    <div class="threat"><h3>Lovebug season</h3><p>Twice a year the bodies bake onto the front end. Left a week in the sun, their acids etch the clear coat.</p><span class="fix">We soak, lift and seal the front end so the next swarm wipes off.</span></div>
+    <div class="threat"><h3>Salt air</h3><p>Near the Gulf, salt settles on every panel and sits in the seams, wheels and underside.</p><span class="fix">Iron and salt decontamination, wheels off the ground up.</span></div>
+    <div class="threat"><h3>UV and heat</h3><p>Paint fades, trim greys and dashboards crack faster here than almost anywhere in the country.</p><span class="fix">Ceramic coating and UV-blocking interior dressing.</span></div>
+    <div class="threat"><h3>Afternoon storms</h3><p>Rain dries in the sun and leaves mineral spots that won't wash off.</p><span class="fix">Water-spot removal and a hydrophobic finish that sheds the next storm.</span></div>
+   </div>
+  </div>
+  <div class="tpic"><img src="img/foam-car.jpg" alt="A car covered in thick snow foam during a detail" width="900" height="563" loading="lazy"></div>
+ </div>
+</section>
+
+<section class="band game" id="try">
+ <div class="wrap">
+  <h2>Detail it yourself</h2>
+  <p class="lead">This is how every Saltline wash goes: pre-rinse, snow foam, rinse the soap away, then polish. Drag across the car, or use the arrow keys.</p>
+  <div id="service-game"><p class="note">Loading the wash bay…</p></div>
+  <a href="#book" class="btn sg-cta" hidden>Want yours to look like this? Book a detail</a>
+ </div>
+</section>
+
+<section class="band" id="packages">
+ <div class="wrap">
+  <div class="pk-head"><h2>Packages</h2><div class="pk-nav"><button type="button" data-d="-1" aria-label="Previous package">‹</button><button type="button" data-d="1" aria-label="Next package">›</button></div></div>
+  <div class="pk" id="pk" tabindex="0" aria-label="Detailing packages"></div>
+  <p class="note">Sample prices for this concept site. Final prices depend on vehicle size and condition.</p>
+  <div class="how">
+   <div><h3>Pick a time</h3><p>Book online in under a minute. Same-week slots most weeks.</p></div>
+   <div><h3>We show up</h3><p>Our van carries its own water and power. You just need a parking spot.</p></div>
+   <div><h3>You check it</h3><p>We walk the car with you before we leave. Not right? We fix it on the spot.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band area" id="area">
+ <div class="wrap"><h2>Where we drive</h2><p style="margin-top:12px;color:var(--mute);max-width:56ch">Anywhere inside this ring is a standard visit. Further out, ask us and we'll quote the drive.</p>
+  <div class="chips" id="chips"></div></div>
+</section>
+
+<section class="band book" id="book">
+ <div class="wrap">
+  <div><h2>Book a detail</h2><p style="margin:12px 0 24px;color:var(--mute)">Tell us the car and the day. We'll text you to confirm a time window.</p>
+   <img src="img/paint.jpg" alt="Close-up of a glossy red hood reflecting palm trees" width="800" height="600" loading="lazy"></div>
+  <form id="f" novalidate>
+   <label>Your name<input id="n" name="name" autocomplete="name" required></label>
+   <label>Mobile number<input id="ph" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></label>
+   <label>Package<select id="pkg" name="pkg"></select></label>
+   <label>Preferred day<input id="day" name="day" type="date" required></label>
+   <label>City<select id="city" name="city"></select></label>
+   <button class="btn" type="submit">Request my slot</button>
+   <div id="msg" role="status" aria-live="polite"></div>
+  </form>
+ </div>
+</section>
+
+<footer><div class="wrap">
+ <strong>Saltline Mobile Detail</strong>
+ <span>Concept website for a fictional business, built as a design demo. Booking requests are not sent anywhere.</span>
+ <span>Photos from Unsplash: Roberto Nickson (red coupe) Sem Ramon (snow foam) and Zoshua Colah (mud texture), plus others noted in img/CREDITS.md, Unsplash License.</span>
+</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous"></script>
+<script src="service-game.js"></script>
+<script>
+{
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const packs = [
+ { n: 'Maintenance wash', p: 79, u: 'per visit', d: ['Snow foam and two-bucket hand wash', 'Wheels, tyres and door jambs', 'Spray sealant top-up', 'Glass inside and out'] },
+ { n: 'Full detail', p: 189, u: 'sedan', f: true, d: ['Everything in the wash', 'Clay bar and iron decontamination', 'Full interior: vacuum, steam, leather', '3-month paint sealant'] },
+ { n: 'Lovebug rescue', p: 99, u: 'front end', d: ['Soak and lift bug remains', 'Bumper, hood, mirrors and grille', 'Etch check and spot polish', 'Slick sealant so they wipe off'] },
+ { n: 'Paint correction', p: 449, u: 'from', d: ['Machine polish, one or two stages', 'Removes swirls and water spots', 'Paint depth readings before and after'] },
+ { n: 'Ceramic coating', p: 899, u: 'from', d: ['Correction included', '5-year ceramic layer', 'Wheels and glass coated', 'Yearly check-up wash'] },
+];
+const cities = ['Tampa', 'St. Petersburg', 'Clearwater', 'Brandon', 'Wesley Chapel', 'Lutz', 'Largo', 'Riverview', 'Palm Harbor', 'Apollo Beach'];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pk = document.getElementById('pk');
+pk.innerHTML = packs.map(x => `<article class="card${x.f ? ' feature' : ''}"><h3>${esc(x.n)}</h3><div class="price">$${x.p} <small>${esc(x.u)}</small></div><ul>${x.d.map(i => `<li>${esc(i)}</li>`).join('')}</ul><a class="btn" href="#book" data-pkg="${esc(x.n)}">Choose</a></article>`).join('');
+document.getElementById('chips').innerHTML = cities.map(c => `<span>${esc(c)}</span>`).join('');
+document.getElementById('pkg').innerHTML = packs.map(x => `<option>${esc(x.n)}</option>`).join('');
+document.getElementById('city').innerHTML = cities.map(c => `<option>${esc(c)}</option>`).join('') + '<option>Somewhere else</option>';
+pk.addEventListener('click', e => { const a = e.target.closest('[data-pkg]'); if (a) document.getElementById('pkg').value = a.dataset.pkg; });
+const step = d => { const c = pk.querySelector('.card'); pk.scrollBy({ left: d * (c.offsetWidth + 20), behavior: reduce ? 'auto' : 'smooth' }); };
+document.querySelectorAll('.pk-nav button').forEach(b => b.addEventListener('click', () => step(+b.dataset.d)));
+pk.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } });
+
+// booking (demo: nothing is sent)
+const d = new Date(); d.setDate(d.getDate() + 1);
+const local = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+const day = document.getElementById('day'); day.min = local(d);
+document.getElementById('f').addEventListener('submit', e => {
+ e.preventDefault(); const msg = document.getElementById('msg');
+ const name = document.getElementById('n').value.trim(), ph = document.getElementById('ph').value.replace(/\D/g, '');
+ if (!name) { msg.textContent = 'Please add your name so we know who to ask for.'; return document.getElementById('n').focus(); }
+ if (ph.length < 10) { msg.textContent = 'Please enter a 10-digit mobile number so we can text you a time.'; return document.getElementById('ph').focus(); }
+ if (!day.value || day.value < day.min) { msg.textContent = 'Pick a day from tomorrow onward.'; return day.focus(); }
+ msg.innerHTML = `<div class="ok">Thanks, ${esc(name)}. On the real site we'd text you a time for your ${esc(document.getElementById('pkg').value.toLowerCase())}. This is a demo, so no request was sent.</div>`;
+});
+
+// one motion moment: headline words rise in, then the Florida list tracks the scroll
+const h = document.querySelector('[data-split]');
+const txt = h.textContent.trim(); h.setAttribute('aria-label', txt);
+h.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${esc(w)}</span></span>`).join(' ');
+const threats = [...document.querySelectorAll('.threat')];
+if (window.gsap && !reduce) {
+ gsap.registerPlugin(ScrollTrigger);
+ gsap.from(h.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .05, delay: .15 });
+ gsap.from('.hero p, .hero .row', { opacity: 0, y: 20, duration: .8, delay: .7, stagger: .1 });
+ threats.forEach(t => ScrollTrigger.create({ trigger: t, start: 'top 65%', end: 'bottom 35%', toggleClass: 'on' }));
+ gsap.fromTo('.tpic img', { scale: 1.15 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.threats', scrub: true } });
+} else threats.forEach(t => t.classList.add('on'));
+
+// the wash game, started when it scrolls near
+const el = document.getElementById('service-game');
+const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
+new IntersectionObserver((es, o) => {
+ if (!es[0].isIntersecting) return; o.disconnect();
+ Promise.all([load('img/car.jpg'), load('img/car-mask.png'), load('img/foam.webp'), load('img/mud.webp')]).then(([img, mask, foam, mud]) => {
+  ServiceGame({ root: el, label: 'A dirty car you can wash by dragging across it', stages: detailerStages(foam, mud), reduce, W: 800, H: 600,
+   drawBase: photoBase(img), drawMask: imageMask(mask), doneText: 'Showroom finish. That is a Saltline detail.',
+   onDone: () => { const c = document.querySelector('.sg-cta'); c.hidden = false; if (window.gsap && !reduce) gsap.from(c, { scale: .7, opacity: 0, duration: .6, ease: 'back.out(2)' }); } });
+  window.ScrollTrigger && ScrollTrigger.refresh();
+ }).catch(err => { console.error(err); el.innerHTML = '<p class="note">The wash bay could not load. Refresh the page to try again.</p>'; });
+}, { rootMargin: '300px' }).observe(el);
+}
+</script>
+</body>
+</html>
