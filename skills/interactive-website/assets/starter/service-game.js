@@ -155,9 +155,9 @@ function foamPainter(foamImg) {
     if (all) { rc.fillStyle = '#000'; rc.fillRect(0, 0, W, H); }
     else { const R = r * 1.4, g = rc.createRadialGradient(x, y, 0, x, y, R);
       g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      rc.globalCompositeOperation = 'lighter'; rc.globalAlpha = .35; rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
+      rc.globalCompositeOperation = 'lighter'; rc.globalAlpha = .7; rc.fillStyle = g; rc.fillRect(x - R, y - R, R * 2, R * 2); }
     rc.globalAlpha = 1; rc.globalCompositeOperation = 'source-over';
-    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.globalAlpha = .7; c.drawImage(foamImg, 0, 0, W, H); c.globalAlpha = 1;
+    c.save(); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.drawImage(foamImg, 0, 0, W, H); // real foam photo, already fitted to the car (see CREDITS)
     c.globalCompositeOperation = 'destination-in'; c.drawImage(rv, 0, 0); c.drawImage(m, 0, 0); c.restore();
   };
   paint.reset = () => rc.clearRect(0, 0, rv.width, rv.height);
@@ -166,7 +166,7 @@ function foamPainter(foamImg) {
 function detailerStages(foamImg, mudImg) { return [
   { name: 'Pre-rinse', icon: '💦', hint: 'Pre-rinse the road grime: drag across the car.', mode: 'erase', radius: 38, goal: .9,
     fill: mudImg ? mudFill(mudImg) : (c, W, H, m) => blotches(c, W, H, m, ['#5a3f1e', '#6b4f2a', '#4a3318'], 90, 25, 70) },
-  { name: 'Snow foam', carryTo: 2, icon: '🧴', hint: 'Cover the car in snow foam.', mode: 'paint', radius: 36, goal: .8, paint: foamPainter(foamImg) },
+  { name: 'Snow foam', carryTo: 2, icon: '🧴', hint: 'Cover the car in snow foam.', mode: 'paint', radius: 40, goal: .6, paint: foamPainter(foamImg) },
   { name: 'Rinse off', icon: '🚿', hint: 'Wash the soap away with the hose.', mode: 'erase', radius: 34, goal: .9, rinse: true, strength: .55,
     fill: () => {} /* holds the foam you sprayed on */ },
   { name: 'Polish', icon: '✨', hint: 'Buff away the swirl marks for the shine.', mode: 'erase', radius: 32, goal: .9,

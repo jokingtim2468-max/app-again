@@ -20,7 +20,7 @@ Stage fields:
 
 Effect layers (foam, mud, paint, frosting) also come from real photos. Never draw fake bubbles or blobs.
 
-**Match the scale.** Take the effect from a photo of the *real service in progress, shot from about the same distance as the game photo* (for a detailer: a whole car covered in snow foam), never from a macro close-up. Close-up suds look like giant bubbles when stretched over a whole car. How the starter's `img/foam.png` was made:
+**Match the scale.** Take the effect from a photo of the *real service in progress, shot from about the same distance as the game photo* (for a detailer: a whole car covered in snow foam), never from a macro close-up. Close-up suds look like giant bubbles when stretched over a whole car. Old patch method below is superseded; use "Foam that looks real" at the end of this file. Old method:
 1. Find a free photo of a car mid-detail, fully foamed (Unsplash search "car snow foam").
 2. Sample patches only where the foam is thick and flat (roof, windscreen, hood). Avoid wipers, panel edges and thin runs on the doors, which turn grey and streaky.
 3. Scatter many soft-edged patches at random over the game canvas, with random flips. Don't mirror-tile: that makes an obvious kaleidoscope pattern.
@@ -78,3 +78,11 @@ Effect layers (foam, mud, paint, frosting) also come from real photos. Never dra
 | Pet groomer | Wash and fluff a muddy dog | rinse → shampoo → dry | erase, paint+carry, erase |
 
 If a business doesn't fit "wipe/paint" (a restaurant, gym, tutor), use a **quiz or builder** themed on its service instead (build your burger, plan your workout, find your class), using `references/mini-games.md` as a base. Every visual must still be the business's own or a generic stock photo.
+
+## Foam that looks real (learned the hard way)
+Scattered foam patches and translucent foam read as fake: round red holes everywhere. Real snow foam is thick, near-opaque white; paint shows only through **vertical drips and runs**. Do this instead:
+1. Find a real photo of a foamed car **from the same angle** as your car photo (e.g. Unsplash "snow foam car").
+2. Crop it to the foamed car and stretch it to your mask's bounding box.
+3. Alpha = whiteness: `clip((max-150)/65) * clip((0.28-saturation)/0.14)`, blur 0.7 px. White foam is opaque, the dark car underneath becomes transparent, and the background is dropped by saturation and by your mask.
+4. Measure how much of the car the full foam covers (≈70%) and set the foam stage `goal` below it (0.6).
+5. Draw it at full alpha in `foamPainter`. Spraying reveals it; never lower its opacity.
