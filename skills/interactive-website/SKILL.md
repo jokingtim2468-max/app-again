@@ -1,0 +1,104 @@
+---
+name: interactive-website
+description: Build complete, modern, award-style websites with scroll-driven animations (reveal-on-scroll, parallax, pinned/sticky sections, horizontal scroll, text splitting, progress bars, counters) and small interactive "games" or toys for visitors and customers (spin-to-win, scratch cards, quizzes/product finders, memory match, drag-to-compare sliders, mini arcade games that unlock discount codes). Use this skill whenever the user asks for a website, landing page, portfolio, product page, store front, or "site like the cool new ones", mentions scroll animations, parallax, GSAP, Lenis, smooth scrolling, micro-interactions, gamification, "interactive", "engaging", or wants something to keep visitors on the page — even if they don't name any of those techniques.
+---
+
+# Interactive Website
+
+Build a finished, shippable site that feels like the ones people screenshot: motion tied to scrolling, tactile hover states, and at least one small thing a visitor can *play* with. The goal is engagement that serves the business (signups, sales, time on page), not motion for its own sake.
+
+## 1. Pin down the brief (ask once, offer options)
+
+Before writing code, get these, offering pick-from options so the user doesn't have to invent answers:
+
+- **What is it?** business / product launch / portfolio / event / store / personal
+- **Main action** a visitor should take (buy, book, sign up, contact)
+- **Vibe**: bold & loud · clean & premium · playful · dark & techy · editorial
+- **Which interactive piece(s)** — suggest 1–2 that fit the goal (see §4)
+- **Stack**: default to a single `index.html` + `styles.css` + `main.js` with GSAP + Lenis from a CDN (no build step, opens anywhere). Use Vite/React/Next only if the user asks or already has that project.
+
+If the user already gave enough, skip the questions and state your assumptions.
+
+## 2. Page structure that works
+
+A proven scroll story (adapt, don't copy blindly):
+
+1. **Hero** — big headline split into words/letters that animate in; one CTA; subtle background motion (gradient drift, particles, or 3D object).
+2. **Problem / hook** — text that reveals line-by-line as you scroll.
+3. **Pinned showcase** — section pins while 3–4 features swap or a product rotates (scrubbed to scroll).
+4. **Horizontal scroll gallery** — cards slide sideways while user scrolls down.
+5. **Numbers** — counters that count up when visible.
+6. **Interactive moment** — the game/toy (§4), ideally rewarding the visitor (code, freebie, personalised result).
+7. **Social proof** — marquee of logos/testimonials.
+8. **Final CTA + footer** — with a scroll-to-top and a progress indicator throughout.
+
+## 3. Scroll animation toolkit
+
+Read `references/scroll-animations.md` for copy-ready code for every pattern below. Summary:
+
+| Effect | Tool |
+|---|---|
+| Smooth scroll | Lenis, synced to GSAP ticker |
+| Fade/slide up on enter | GSAP ScrollTrigger `batch`, or IntersectionObserver + CSS for zero-dependency |
+| Parallax layers | ScrollTrigger `scrub` on `yPercent` |
+| Pin + step through content | ScrollTrigger `pin: true` with a timeline |
+| Horizontal scroll | pin wrapper, tween track `x` by `-(scrollWidth - innerWidth)` |
+| Split text | wrap words/chars in spans yourself (no paid plugins) then stagger |
+| Counters, progress bar, marquee | small helpers in reference |
+| Native option | CSS `animation-timeline: view()` / `scroll()` as progressive enhancement |
+
+Rules that keep it feeling premium instead of janky:
+- Animate only `transform` and `opacity`. Never animate `top/left/width/height`.
+- Easing: `power3.out` / `expo.out` for entrances; `none` for scrubbed motion.
+- Durations 0.6–1.2 s; stagger 0.05–0.1 s. Motion should *settle*, not bounce around.
+- Respect `prefers-reduced-motion`: disable smooth scroll, pinning, and parallax; keep simple fades. This is an accessibility requirement, not optional.
+- Content must be readable with JS off — set hidden start states via a `.js` class on `<html>`, not inline in HTML.
+- Call `ScrollTrigger.refresh()` after images/fonts load.
+
+## 4. Interactive "games" for visitors
+
+Read `references/mini-games.md` for full working implementations. Pick by goal:
+
+| Goal | Game |
+|---|---|
+| Collect emails / give discounts | **Spin-to-win wheel**, **scratch card** |
+| Help choose a product | **Quiz / product finder** with a result card |
+| Show a before/after | **Drag compare slider** |
+| Brand fun, time-on-page | **Memory match**, **tap/catch mini arcade** (canvas), **cursor-follow toy** |
+| Make the hero feel alive | **Physics/particle playground** reacting to mouse |
+
+Every game must:
+- Work with mouse, touch, AND keyboard (buttons, not just canvas clicks; visible focus).
+- Be finishable in under ~60 seconds and end with a clear payoff + the site's CTA.
+- Store results in `localStorage` (e.g. "already spun today") — and say in the UI that prizes are demo/placeholder unless the user wires a real backend. Never fake real coupon validity; flag what needs a backend.
+- Be fair and honest: no rigged "you almost won" dark patterns, no fake countdown timers.
+- Lazy-init (start only when scrolled into view) so it doesn't cost page load.
+
+## 5. Polish layer
+
+- Custom cursor (optional; disable on touch devices).
+- Magnetic buttons, tilt cards on hover (desktop only).
+- Page-load intro: short (≤1.5 s) logo/progress loader, skippable.
+- Fluid type with `clamp()`, a real type pairing (display + clean body), a deliberate 4–6 colour palette in CSS variables. Avoid generic purple-gradient "AI" look unless asked.
+- Semantic HTML, alt text, meta/OG tags, favicon.
+
+## 6. Performance budget
+
+- Lighthouse Performance ≥ 90 on desktop, ≥ 75 on mobile.
+- Images: `loading="lazy"`, `width`/`height` set, modern formats.
+- Kill heavy effects on mobile if they drop frames (`ScrollTrigger.matchMedia`).
+- No layout shift from animations.
+
+## 7. Verify before saying done
+
+1. Serve locally (`npx serve` or `python3 -m http.server`).
+2. Use Playwright (pre-installed) to: load the page, scroll in steps taking screenshots at each section, play each game (click/drag through it), check the console has no errors, and repeat at a 390×844 mobile viewport and with `reducedMotion: 'reduce'`.
+3. Look at the screenshots yourself and fix anything broken or ugly.
+4. Report honestly what was tested vs. not.
+
+A ready starter you can copy and fill in is in `assets/starter/` (index.html, styles.css, main.js) — it already wires Lenis + GSAP, reduced motion, reveal, parallax, pin, horizontal scroll, counters, and a spin wheel.
+
+## 8. Deliver
+
+- Files in a clear folder, README with how to run and how to edit content/colours/prizes.
+- Offer to deploy (Vercel / Netlify / Cloudflare Pages / GitHub Pages) if those tools are connected.

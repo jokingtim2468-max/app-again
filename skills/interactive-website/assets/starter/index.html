@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brand — Tagline</title>
+<meta name="description" content="One-line description of the site.">
+<meta property="og:title" content="Brand — Tagline">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+<header class="nav"><a href="#" class="logo">Brand</a><a href="#cta" class="btn magnetic">Get started</a></header>
+<main>
+  <section class="hero">
+    <div class="blob" data-speed="2" aria-hidden="true"></div>
+    <h1 data-split aria-label="Make something people remember">Make something people remember</h1>
+    <p data-reveal>Short supporting line that says what you do and for whom.</p>
+    <a href="#play" class="btn magnetic" data-reveal>Play &amp; win</a>
+  </section>
+  <section class="intro"><h2 data-reveal>The problem, in one bold sentence.</h2><p data-reveal>Two lines of context.</p></section>
+  <section class="pin"><div class="pin-inner">
+    <div class="step"><h3>Feature one</h3><p>Benefit.</p></div>
+    <div class="step"><h3>Feature two</h3><p>Benefit.</p></div>
+    <div class="step"><h3>Feature three</h3><p>Benefit.</p></div>
+  </div></section>
+  <section class="h-wrap"><div class="h-track">
+    <article class="card">01</article><article class="card">02</article><article class="card">03</article>
+    <article class="card">04</article><article class="card">05</article>
+  </div></section>
+  <section class="numbers">
+    <div data-reveal><strong data-count="12000">0</strong><span>happy customers</span></div>
+    <div data-reveal><strong data-count="98">0</strong><span>% would recommend</span></div>
+    <div data-reveal><strong data-count="24">0</strong><span>countries</span></div>
+  </section>
+  <section class="game" id="play">
+    <h2 data-reveal>Spin for a reward</h2>
+    <canvas id="wheel" width="400" height="400" aria-hidden="true"></canvas>
+    <button id="spin" class="btn">Spin the wheel</button>
+    <p id="wheel-result" role="status" aria-live="polite"></p>
+    <small>Demo prizes — connect a real coupon system before launch.</small>
+  </section>
+  <section class="marquee" aria-label="Customer quotes"><div class="marquee__inner">
+    <span>“Loved it” — A.</span><span>“Changed our workflow” — B.</span><span>“So fun” — C.</span>
+    <span aria-hidden="true">“Loved it” — A.</span><span aria-hidden="true">“Changed our workflow” — B.</span><span aria-hidden="true">“So fun” — C.</span>
+  </div></section>
+  <section id="cta" class="cta"><h2 data-reveal>Ready?</h2><a href="#" class="btn magnetic" data-reveal>Start now</a></section>
+</main>
+<footer><a href="#">Back to top ↑</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
