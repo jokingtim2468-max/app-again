@@ -43,3 +43,5 @@ footer{padding:4rem 6vw;color:var(--muted)}footer a{color:inherit}
 .sg-hint{min-height:1.6em;font-weight:600}
 @media (hover:none){.sg-stage{cursor:auto}.sg-tool{display:none}}
 .sg-cta[hidden]{display:none}
+.sg-skip{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit}
+.sg-stage:focus-visible{outline:3px solid var(--accent2);outline-offset:4px}

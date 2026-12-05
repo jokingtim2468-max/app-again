@@ -1,1 +1,3 @@
 - car.jpg: photo by Roberto Nickson on Unsplash (https://unsplash.com/photos/zu95jkyrGtw), Unsplash License (free for commercial use). Cropped. Placeholder: replace with the business's own photos before launch.
+- car-mask.png: cutout of car.jpg made with rembg (isnet-general-use) and hand-patched.
+- foam.png: photo by Julia Ly on Unsplash (https://unsplash.com/photos/MwPldYB0izw), Unsplash License. Greyscaled and turned into a see-through suds layer.

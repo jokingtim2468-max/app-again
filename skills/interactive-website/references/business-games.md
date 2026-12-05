@@ -1,9 +1,9 @@
 # Business games: the visitor does the business's job
 
-The engine is `assets/starter/service-game.js` (`ServiceGame`). It has been tested in Chromium on desktop and mobile, with drag and with the keyboard button. Copy it, then change three things:
+The engine is `assets/starter/service-game.js` (`ServiceGame`). The starter version was played through in headless Chromium (drag, keyboard, skip and resize). Re-test your own version every time (SKILL.md §7). It exposes `data-stage` and `data-progress` on `.sg-stage` so a Playwright script can check progress. Copy it, then change three things:
 
 1. **Photo** (`img/...`): the subject in its finished, "after" state. See the image rules below.
-2. **Outline** (`carOutline`): 8–12 points around the subject in canvas coordinates (canvas = photo size, e.g. 800×600). Dirt and progress only count inside it. Find the points by opening the photo and reading off coordinates. Take a screenshot to check that dirt sits on the subject only.
+2. **Mask** (`img/<subject>-mask.png`): a cutout that fits the subject **exactly**: opaque on the subject, transparent everywhere else. Dirt, foam and progress only count inside it, so a loose shape makes mess float over the road or sky and looks cheap. Make it with the steps in "Fitting the mask" below.
 3. **Stages**: the real steps of the service, in the business's own words.
 
 Stage fields:
@@ -15,9 +15,30 @@ Stage fields:
 | `goal` | fraction of the outline that must be done (0.85–0.9; 1.0 frustrates people) |
 | `fill(ctx,W,H,mask)` | erase stages: draws the layer to remove. Use `blotches()` for organic mess |
 | `paint(ctx,x,y,r,all,mask)` | paint stages: draws one dab; `all=true` fills everything (used by "Do this step for me") |
+| `rinse`, `strength` | erase stages: `rinse:true` adds water streaks running down and falling droplets (for washing soap away); `strength` 0–1 sets how much each pass removes (lower = more realistic, takes a few passes) |
 | `carryTo` | paint stage only: index of the next stage that should wipe off what was painted (foam → wash) |
 
-`ServiceGame` options: `root, W, H, drawBase, drawMask, stages, doneText, onDone, reduce`. `onDone` should reveal the booking CTA.
+Effect layers such as foam also come from real photos (the starter's `img/foam.png` is a suds photo turned into a see-through layer: greyscale, then brightness mapped to alpha). Never draw fake bubbles.
+
+`ServiceGame` options: `root, label, W, H, drawBase, drawMask, stages, doneText, onDone, reduce`. Use `drawBase: photoBase(img)` and `drawMask: imageMask(maskImg)`; load both images with `decode()` before starting the game. `onDone` should reveal the booking CTA.
+
+## Fitting the mask (do every step)
+
+1. **Crop and resize the photo first** to the game size (e.g. 800×600). The mask must be made from this exact file, or it won't line up.
+2. **Cut out the subject automatically:**
+   ```
+   pip install "rembg[cpu]"
+   python3 -c "from rembg import remove,new_session;from PIL import Image
+   a=remove(Image.open('img/car.jpg'),session=new_session('isnet-general-use')).split()[-1]
+   a=a.point(lambda v:255 if v>128 else 0)
+   out=Image.new('RGBA',a.size,(255,255,255,0));out.putalpha(a);out.save('img/car-mask.png')"
+   ```
+   (`isnet-general-use` is the most accurate general model. The first run downloads it, about 180 MB.)
+3. **Check it by eye:** composite a 50% green tint over the photo wherever the mask is on, save it, and look at it. Every part of the subject must be green (mirrors, spoilers, wheels, antenna) and nothing else (shadow, road, people, background).
+4. **Patch misses by hand:** fill missing parts with `ImageDraw.polygon(..., fill=255)` and erase extra areas with `fill=0`, then check again. Repeat until it is exact. (The starter's mask needed one patch: the left mirror.)
+5. **Soften the edge** with a `GaussianBlur(1–1.5)` so the dirt edge looks natural, then save again as an RGBA PNG (the cutout lives in the alpha channel; a greyscale PNG with no alpha is read as a full rectangle, and the engine warns about it).
+6. **Check in the game:** start the page, take a screenshot of step 1 (dirt layer) and confirm the dirt follows the subject's outline exactly.
+7. If `rembg` can't be installed, paint the mask by hand in an image tool, or as a last resort trace a dense polygon (30+ points) and pass `drawMask: polygonMask(points)`. It must still pass steps 3–6. A loose box or rough shape is never acceptable.
 
 ## Image rules (important)
 
@@ -26,7 +47,7 @@ Stage fields:
 - **Fallback: free-license stock** (Unsplash, Pexels, Pixabay: check that the license allows commercial use and skip "Unsplash+" / premium images). The photo must be **generic**:
   - no other business's name, logo, signage, shop front or watermark
   - no readable license plates, faces of identifiable people, or phone numbers
-  - the product's own make is fine (a BMW for a detailer), but avoid shots where a badge is the focus. Pick a nice, aspirational example of the subject.
+  - the product itself may be a recognisable make (a nice car like a BMW for a detailer is fine: a car's own badge is not another *business*). Never show another service business, dealer, shop or rival brand, and don't make a badge the focus of the shot.
 - Look at every downloaded image yourself before using it. Crop to the subject and resize to the game size (around 800 px wide, JPG quality ~80).
 - Record each stock image in `img/CREDITS.md` (photographer, URL, license) and mark it as a placeholder to replace with the business's own photos.
 - Unsplash's download links block scripts. Get the `images.unsplash.com/photo-...` URL from the photo page's `og:image` (a scraper works), then add `?w=1400&fm=jpg&q=80`.
@@ -35,7 +56,7 @@ Stage fields:
 
 | Business | Game | Steps (stages) | Mode mix |
 |---|---|---|---|
-| Car detailer | Wash the car | rinse mud → snow foam → wash → polish swirls | erase, paint+carry, erase, erase |
+| Car detailer | Wash the car | pre-rinse grime → snow foam (real suds photo) → rinse the soap away → polish swirls | erase, paint+carry, erase+rinse, erase |
 | Window cleaner | Squeegee a dirty window | spray → squeegee streaks | paint+carry, erase |
 | Pressure washing | Blast a grimy driveway | spray → watch clean stripes appear | erase |
 | Landscaper / lawn | Mow the lawn stripes, pull weeds | weed → mow → edge | erase ×3 |

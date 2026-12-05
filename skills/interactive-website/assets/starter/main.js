@@ -1,7 +1,6 @@
 document.documentElement.classList.add('js');
 gsap.registerPlugin(ScrollTrigger);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const desktop = matchMedia('(min-width: 800px)').matches;
 
 if (!reduce) {
   const lenis = new Lenis({ lerp: 0.1 });
@@ -12,6 +11,7 @@ if (!reduce) {
 
 // Split + animate hero heading
 document.querySelectorAll('[data-split]').forEach(el => {
+  el.setAttribute('aria-label', el.textContent.trim());
   el.innerHTML = el.textContent.trim().split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
   if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .06, delay: .2 });
 });
@@ -33,12 +33,12 @@ if (!reduce) {
   const tl = gsap.timeline({ scrollTrigger: { trigger: '.pin', start: 'top top', end: '+=' + steps.length * 100 + '%', scrub: 1, pin: true } });
   steps.slice(1).forEach((s, i) => tl.to(steps[i], { opacity: 0, y: -60 }).to(s, { opacity: 1, y: 0 }, '<'));
 
-  if (desktop) {
+  ScrollTrigger.matchMedia({ '(min-width: 800px)': () => {
     const track = document.querySelector('.h-track');
     gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
       scrollTrigger: { trigger: '.h-wrap', pin: true, scrub: 1, invalidateOnRefresh: true,
         end: () => '+=' + (track.scrollWidth - innerWidth) } });
-  }
+  } });
 }
 
 // Counters
@@ -56,16 +56,17 @@ if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.
   b.addEventListener('mouseleave', () => gsap.to(b, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1,.4)' }));
 });
 
-// Business game (car detailer example). Swap the photo, carOutline and detailerStages for another business.
+// Business game (car detailer example). Swap the photo, its mask PNG and detailerStages for another business.
 (function () {
   const el = document.getElementById('service-game'); if (!el) return;
   new IntersectionObserver((es, o) => { if (!es[0].isIntersecting) return; o.disconnect();
-    const img = new Image(); img.src = 'img/car.jpg';
-    img.decode().then(() => ServiceGame({ root: el, stages: detailerStages, reduce, W: 800, H: 600,
-      drawBase: photoBase(img), drawMask: polygonMask(carOutline),
+    const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
+    Promise.all([load('img/car.jpg'), load('img/car-mask.png'), load('img/foam.png')]).then(([img, mask, foam]) => ServiceGame({ root: el, label: 'Car you can clean by dragging across it', stages: detailerStages(foam), reduce, W: 800, H: 600,
+      drawBase: photoBase(img), drawMask: imageMask(mask),
       doneText: 'Showroom shine! That is what every detail looks like.',
       onDone: () => { const cta = document.querySelector('.sg-cta'); cta.hidden = false;
-        gsap.from(cta, { scale: .6, opacity: 0, duration: .6, ease: 'back.out(2)' }); } })).then(() => ScrollTrigger.refresh());
+        gsap.from(cta, { scale: .6, opacity: 0, duration: .6, ease: 'back.out(2)' }); } })).then(() => ScrollTrigger.refresh())
+      .catch(err => { console.error(err); el.innerHTML = '<p>The game could not load. Please refresh the page.</p>'; });
   }, { rootMargin: '200px' }).observe(el);
 })();
 

@@ -19,6 +19,11 @@ Before writing code, get these, offering pick-from options so the user doesn't h
 
 If the user already gave enough, skip the questions and state your assumptions.
 
+## 1b. Skills to load
+
+- **Designing the site** (layout, type, colour, sections, the game screen): load `/figma:figma-use` and design the page in Figma first, then build from that design. If the Figma tools aren't connected, say so and design in code instead.
+- **Auditing and fixing** (any review pass, before calling the site done): load `/anthropic-skills:anti-vibe-polish` and apply its checks, so the result doesn't look like a generic AI-made site.
+
 ## 2. Page structure that works
 
 A proven scroll story (adapt, don't copy blindly):
@@ -62,11 +67,12 @@ The game is a playful **mini-simulation of the business's own service**, so the 
 Read `references/business-games.md`: it has a full, tested **wipe-to-clean engine** (car detailing) that adapts to most service businesses, plus a table of game ideas by industry.
 
 Design rules:
-- **Same steps as the real service.** Detailer: rinse → foam → scrub → polish → shine. Use the business's real steps and words, so the game also explains the service.
+- **Same steps as the real service.** Detailer: pre-rinse → snow foam → rinse the soap away → polish, then the shine reveal. Use the business's real steps and words, so the game also explains the service.
 - **Before → after payoff.** Finishing reveals the "after" state with a sparkle/shine moment, then the CTA tied to it ("Want your car to look like this? Book a detail").
 - **Short:** 20–60 s. Show progress (% clean, step 2 of 4).
 - **Real photos only, never drawn or generated art.** Use the business's own photos first (before/after shots are ideal). If they have none, use free-license stock photos that are *generic*: no other business's name, logo, signage, watermark or readable plates (for a detailer, a nice car like a BMW is fine). Credit them in `img/CREDITS.md` and mark them as placeholders. Full rules are in `references/business-games.md`.
-- Works with mouse, touch (`touch-action:none` on the play area) and keyboard (arrow keys or a "do this step" button for every action), and has a visible Skip/"show me the result" button.
+- **The play area fits the subject exactly.** Mess and progress follow the subject's real outline via a cutout mask (made with `rembg`, checked by eye, patched by hand). Never use a rough box or polygon. Steps are in `references/business-games.md` → "Fitting the mask".
+- Works with mouse, touch (`touch-action:none` on the play area) and keyboard (arrow keys or a "do this step" button for every action), and has a visible "Skip to the result" button (the starter engine has all of these).
 - Lazy-start when scrolled into view; never autoplay sound.
 - Rewards (discount codes) are labelled demo until the user wires a real backend; no rigged or fake-urgency mechanics.
 
@@ -90,12 +96,15 @@ Optional generic extras live in `references/mini-games.md` (spin wheel, scratch 
 
 ## 7. Verify before saying done
 
+Run the audit with `/anthropic-skills:anti-vibe-polish` loaded, fix what it finds, then do the browser checks below.
+
+
 1. Serve locally (`npx serve` or `python3 -m http.server`).
-2. Use Playwright (pre-installed) to: load the page, scroll in steps taking screenshots at each section, play each game (click/drag through it), check the console has no errors, and repeat at a 390×844 mobile viewport and with `reducedMotion: 'reduce'`.
+2. Use Playwright (pre-installed) to: load the page, check that every image loads (no console errors) and the mask fits (screenshot of step 1), scroll in steps taking screenshots at each section, play each game by dragging through every stage and by the keyboard (arrow keys and "Do this step for me"), reading `data-stage`/`data-progress` to confirm each stage completes and the CTA appears only at the end, check the console has no errors, and repeat at a 390×844 mobile viewport and with `reducedMotion: 'reduce'`.
 3. Look at the screenshots yourself and fix anything broken or ugly.
 4. Report honestly what was tested vs. not.
 
-A ready starter you can copy and fill in is in `assets/starter/` (index.html, styles.css, main.js) — it already wires Lenis + GSAP, reduced motion, reveal, parallax, pin, horizontal scroll, counters, and a playable "clean the car" game (swap the art and steps for any other business).
+A ready starter you can copy and fill in is in `assets/starter/` (index.html, styles.css, main.js, service-game.js, img/) — it already wires Lenis + GSAP, reduced motion, reveal, parallax, pin, horizontal scroll, counters, and a playable "clean the car" game (swap the photos, mask and steps for any other business).
 
 ## 8. Deliver
 
