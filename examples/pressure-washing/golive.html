@@ -1,17 +1,41 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Make it live | {biz}</title></head>
 <body data-page="golive">
-<header class="phead navy"><div class="wrap">
-  <h1>Putting this site to work</h1>
-  <p class="lede">This is an example site for a fictional business. This list is what a real pressure washing business would do before the site goes public.</p>
-</div></header>
-<section class="band"><div class="wrap">
-  <div class="tile" style="max-width:820px"><h3>1. Replace the photos</h3><p>Swap every stock photo in <code>img/</code> for the business's own driveway, wall and patio shots. Keep the same sizes. Use before-and-after pairs from the same angle for the game.</p></div>
-  <div class="tile" style="max-width:820px;margin-top:16px"><h3>2. Fill in the placeholders</h3><p>Every item in [square brackets] needs a real value: quote turnaround, price per square foot, service cities and any licence or insurance numbers. Do not publish invented numbers.</p></div>
-  <div class="tile" style="max-width:820px;margin-top:16px"><h3>3. Connect the form</h3><p>The quote form only checks fields in the browser. Point its submit at the office's real inbox or CRM, and send a confirmation text.</p></div>
-  <div class="tile" style="max-width:820px;margin-top:16px"><h3>4. Check the game on phones</h3><p>Run the driveway game on a phone and a laptop. Make sure the wand strokes look right on the business's own photo before you publish.</p></div>
-</div></section>
+
+<main id="main">
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Make it live.</h1>
+    <p class="lede">What the owner confirms before this site goes on your own domain. Nothing here is claimed until it is checked.</p>
+  </div>
+</header>
+
+<section class="golive">
+  <div class="wrap golive-grid">
+    <ul class="checks">
+      <li>Confirm the phone number, hours and service area.</li>
+      <li>Send six photos of your own finished jobs. Replace the stock photos.</li>
+      <li>Add licence, insurance and review details only if you have them and can show them.</li>
+      <li>Set the starting prices for each surface. Keep [price] until then.</li>
+      <li>Point the request form at the phone or CRM you already use.</li>
+      <li>Check the page on a phone before the first customer sees it.</li>
+    </ul>
+
+    <aside class="price-set" aria-label="Setup price">
+      <p><span>One-time setup</span><b>[price]</b></p>
+      <p><span>Then, per month</span><b>[price]</b></p>
+      <a class="btn" href="book.html">Talk about it</a>
+    </aside>
+  </div>
+</section>
+
+</main>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 </body></html>

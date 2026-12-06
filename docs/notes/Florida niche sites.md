@@ -8,7 +8,7 @@ One example site per niche, built with the interactive-website skill. Brief: doc
 | Niche | Folder | Game | Audit + game test |
 |---|---|---|---|
 | HVAC and AC repair | templates/hvac-site/ | Fix the AC | passed |
-| Pressure washing | examples/pressure-washing/ | Blast the driveway | passed (0 fail, 1 warn; game passed on all 3 viewports) |
+| Pressure washing | examples/pressure-washing/ | Wash the slab (seam hero: drag dirty to clean) | rebuilt as a split-screen poster (own layout, Anton / Inter Tight, concrete / wet black / safety orange). Auditor 0 fail 0 warn; structure PASS; game plus seam tested by mouse, keyboard, touch, Skip and button on desktop 1280, phone 390 and reduced motion, 0 console errors. Price table is [price] placeholders. Not committed. |
 | Pool cleaning and service | examples/pool-service/ | Clear the pool | passed (0 fail, 1 warn; game passed on desktop, phone, reduced motion) |
 | Screen enclosure and pool cage repair, rescreening | examples/pool-cage-rescreening/ | Re-screen the cage | passed (0 fail, 1 warn: hidden radio inputs on book.html at phone size; game passed on desktop, phone and reduced motion, plus keyboard and button path) |
 | House cleaning and maid service | (none) | Reset the kitchen | blocked: 2 builders could not source real mess photos; parked for a later pass |
