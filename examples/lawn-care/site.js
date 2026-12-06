@@ -5,68 +5,69 @@ const BIZ = {
   area: "Lakeland, Winter Haven and Plant City",
   phone: "(555) 555-0148",
   hours: "Mon to Sat, 7 am to 6 pm. Storm line [placeholder].",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels."
+  demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels, credited in img/CREDITS.md."
 };
 
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html","Home","home"],["work.html","How we work","work"],["services.html","Plans","services"],["book.html","Book a visit","book"],["golive.html","Make it live","golive"]];
+  const pages = [["index.html", "Home", "home"], ["services.html", "Plans", "services"], ["work.html", "How a visit goes", "work"], ["book.html", "Book", "book"]];
+  const linkHtml = pages.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("");
 
-  /* nav + footer are shared, so every page stays in sync */
+  /* one solid top bar on every page (never see-through); phone gets a menu sheet and a bottom bar */
   document.body.insertAdjacentHTML("afterbegin", `
-  <nav class="nav" aria-label="Main"><div class="wrap">
-    <a class="logo" href="index.html"><i></i><span data-biz="name"></span></a>
-    <div class="links">${pages.map(([h,t,k]) => `<a href="${h}"${k===page?' aria-current="page"':""}>${t}</a>`).join("")}</div>
-    <span class="tel" data-biz="phone"></span>
-    <a class="btn" href="book.html">Book a visit</a>
-    <button class="menu" type="button" aria-expanded="false">Menu</button>
-  </div><i class="bar" aria-hidden="true"></i></nav>`);
+  <header class="topbar" id="top"><div class="wrap">
+    <a class="brand" href="index.html"><i class="brand-mark" aria-hidden="true"></i><span data-biz="name"></span></a>
+    <nav class="links" aria-label="Main">${linkHtml}</nav>
+    <a class="tel" data-tel data-call></a>
+    <a class="btn top-book" href="book.html">Book a visit</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet">Menu</button>
+    <div class="sheet" id="sheet">${linkHtml}<a href="tel:${tel}">Call ${BIZ.phone}</a></div>
+    <i class="meter" aria-hidden="true"></i>
+  </div></header>`);
   document.body.insertAdjacentHTML("beforeend", `
   <footer><div class="wrap">
     <div><b data-biz="name"></b><p>Lawn care for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <span class="tel" data-biz="phone"></span></p><p data-biz="hours"></p></div>
+    <div><p>Call <a data-tel data-call></a></p><p data-biz="hours"></p></div>
+    <div><p><a href="services.html">Plans and add-ons</a></p><p><a href="work.html">How a visit goes</a></p><p><a href="golive.html">Owner checklist before going live</a></p></div>
   </div></footer>
-  <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
+  <nav class="bottombar" aria-label="Quick actions">
+    <a href="tel:${tel}">Call</a><a href="services.html">Plans</a><a class="hot" href="book.html">Book</a>
+  </nav>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
   document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);
-  document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
+  document.querySelectorAll("[data-call]").forEach(e => e.textContent = BIZ.phone);
   document.title = document.title.replace("{biz}", BIZ.name);
 
-  const nav = document.querySelector(".nav"), menu = nav.querySelector(".menu");
-  /* solid bar: hides while scrolling down, comes back on scroll up; its bottom edge shows reading progress */
-  { const bar = nav.querySelector(".bar"); let lastY = scrollY, tick = false;
-    const onScroll = () => { tick = false; const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-      if (!nav.classList.contains("open") && !nav.contains(document.activeElement)) nav.classList.toggle("away", y > lastY + 4 && y > 200);
-      if (y < lastY - 4 || y < 200) nav.classList.remove("away"); lastY = y; };
-    addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
-    nav.addEventListener("focusin", () => nav.classList.remove("away")); onScroll(); }
-  menu.addEventListener("click", () => { const o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
+  /* photos are never dragged */
+  document.querySelectorAll("img").forEach(i => i.setAttribute("draggable", "false"));
+  addEventListener("dragstart", e => { if (e.target.tagName === "IMG") e.preventDefault(); });
 
-  /* gentle reveal for blocks below the fold */
-  const ioR = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); ioR.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-  document.querySelectorAll(".rv").forEach(el => ioR.observe(el));
+  /* top bar: reading progress along its bottom edge, menu sheet on phone */
+  const top = document.getElementById("top"), menu = top.querySelector(".menu-btn"), meter = top.querySelector(".meter");
+  let tick = false;
+  const onScroll = () => { tick = false; const max = document.documentElement.scrollHeight - innerHeight;
+    meter.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`; };
+  addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  menu.addEventListener("click", () => { const o = top.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
+  top.querySelectorAll(".sheet a").forEach(a => a.addEventListener("click", () => { top.classList.remove("open"); menu.setAttribute("aria-expanded", false); }));
 
-  /* ===== mowing visit story: pinned photo + readings follow the step in view ===== */
-  const story = document.querySelector(".story");
-  if (story) {
-    const steps = [...story.querySelectorAll(".step")], imgs = [...story.querySelectorAll(".pin img")];
-    const tk = story.querySelector(".ticket");
-    const show = i => {
-      steps.forEach((s, k) => s.classList.toggle("on", k === i));
-      imgs.forEach((m, k) => m.classList.toggle("on", k === i));
-      const d = steps[i].dataset;
-      tk.innerHTML = [["Time", d.time], ["Reading", d.read], ["Status", d.stat]].map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join("");
-      [d.time, d.read, d.stat].forEach((v, k) => tk.querySelectorAll("b")[k].textContent = v);
-    };
-    const ioS = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(steps.indexOf(e.target)); }), { rootMargin: "-45% 0px -45% 0px" });
-    steps.forEach(s => ioS.observe(s));
-    show(0);
+  /* gentle reveal for blocks below the fold (CSS hides .rise only when JS runs) */
+  if (!("IntersectionObserver" in window)) document.querySelectorAll(".rise").forEach(el => el.classList.add("in"));
+  else { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll(".rise").forEach(el => io.observe(el)); }
+
+  /* visit note: each line ticks as the visit reaches it (demo, nothing is saved) */
+  const note = document.querySelector(".note");
+  if (note && "IntersectionObserver" in window) {
+    const lis = [...note.querySelectorAll("li")];
+    const ioN = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const k = +e.target.dataset.at; lis.forEach((li, j) => li.classList.toggle("tick", j <= k)); } }), { rootMargin: "-40% 0px -40% 0px" });
+    document.querySelectorAll(".visit li[data-at]").forEach(s => ioN.observe(s));
   }
 
-  /* ===== booking form: demo only, nothing is sent ===== */
+  /* booking form: demo only, nothing is sent */
   const form = document.getElementById("bookform");
   if (form) {
     const ok = document.querySelector(".ok"), err = form.querySelector(".err");
@@ -74,7 +75,9 @@ const BIZ = {
       e.preventDefault(); const f = new FormData(form), name = (f.get("name") || "").trim(), phone = (f.get("phone") || "").replace(/\D/g, "");
       if (!name || phone.length < 10) { err.textContent = "Add your name and a 10-digit phone number so we can call you back."; return; }
       err.textContent = ""; ok.querySelector('[data-o="name"]').textContent = name.split(" ")[0];
-      ok.querySelector('[data-o="when"]').textContent = f.get("when"); ok.querySelector('[data-o="what"]').textContent = f.get("issue").toLowerCase();
+      ok.querySelector('[data-o="when"]').textContent = f.get("when");
+      ok.querySelector('[data-o="what"]').textContent = (f.get("issue") || "a visit").toLowerCase();
+      ok.querySelector('[data-o="grass"]').textContent = f.get("grass") === "Not sure" ? "we will check at the walk-around" : f.get("grass");
       ok.classList.add("on"); form.hidden = true; });
   }
 }

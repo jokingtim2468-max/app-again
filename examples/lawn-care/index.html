@@ -1,82 +1,113 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Weekly mowing, edging and weed control for Lakeland, Winter Haven and Plant City. A written note after every visit.">
-<meta property="og:title" content="{biz} | Lawn care">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta name="description" content="Mowing, edging and weed control for Lakeland, Winter Haven and Plant City, timed to what your lawn needs each month. Example site.">
+<meta property="og:title" content="{biz} | Lawn care by the month">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
-<title>{biz} | Lawn care</title></head>
+<title>{biz} | Lawn care by the month</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/hero-florida-house.jpg" alt="Two-storey Florida home with palms and a clipped lawn at dusk" data-speed="1">
-  <div class="wrap">
-    <h1 data-split>A lawn that looks like the good house on the block.</h1>
-    <p data-reveal>Weekly mowing, edging and weed control across <span data-biz="area"></span>. Mowed at your grass's height, edged on every visit, and a written note on what we did.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="book.html">Start my lawn plan</a>
-      <a class="btn ghost" href="#play">Mow the lawn yourself</a>
-    </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">First visit <b>soil and weed check</b></span>
-      <span class="chip">Plans from <b>[$XX] a visit</b></span>
+<main>
+
+<section class="now" aria-labelledby="t-now"><div class="wrap now-grid">
+  <div class="now-copy">
+    <p class="today" id="today">Turn the dial to see what your lawn needs this month.</p>
+    <h1 id="t-now" data-split>Your lawn, one month at a time.</h1>
+    <p class="lede rise">Mowing, edging and weed control for <span data-biz="area"></span>, timed to what the grass needs that month. Spin the dial, or tap any month to see what is due.</p>
+    <div class="row rise">
+      <a class="btn" href="book.html">Book a visit</a>
+      <a class="btn line" href="#play">Mow a lawn yourself</a>
     </div>
   </div>
-</header>
-
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>The rainy season hits and the St. Augustine runs wild. <span>Weeds push up through the sand and chinch bugs hide in the thatch.</span> <span>Edges go soft and clippings sit on the walk.</span> <span>We mow, edge and clear it up, every visit.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a lawn visit goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/house-big-lawn.jpg" alt="Green front lawn in front of a two-storey house with a porch">
-    <img src="img/lawn-stripes.jpg" alt="Freshly mowed lawn with even stripes">
-    <img src="img/weeds.jpg" alt="Dandelions standing up in a meadow of grass">
-    <img src="img/clippings.jpg" alt="Grass clippings lying on a lawn">
-  </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Mow</small><h3>Mowed at the right height</h3><p>We set the deck for your grass type and the season, and alternate the direction so the stripes show.</p></div>
-    <div class="pstep"><small>Step 2 · Edge</small><h3>Walks and beds edged clean</h3><p>Hard edges along the walk, drive and beds, so the lawn looks finished from the street.</p></div>
-    <div class="pstep"><small>Step 3 · Weeds</small><h3>Weeds pulled, not just sprayed</h3><p>Dandelions and clover out by the root where we can reach them, and a spot treatment where we can't.</p></div>
-    <div class="pstep"><small>Step 4 · Clean up</small><h3>Clippings off, written note left</h3><p>Blown off the walk and drive, with a note on what we mowed, edged and treated.</p></div>
+  <div class="now-dial">
+    <div class="dial" id="dial"></div>
+    <p class="dial-note">Drag the dial or use the arrow keys on a month.</p>
+    <div class="due" id="due" aria-live="polite"></div>
+    <div class="due-nav"><button type="button" id="due-prev">Earlier month</button><button type="button" id="due-next">Later month</button></div>
   </div>
 </div></section>
 
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/house-grey.jpg" alt="" loading="lazy"><div><h3>Weekly mowing</h3><p>Mowing, edging and blow-off on the same day each week.</p></div></article>
-  <article class="hcard"><img src="img/house-brick.jpg" alt="" loading="lazy"><div><h3>Edging and beds</h3><p>Hard edges on walks, drives and beds, kept clean between visits.</p></div></article>
-  <article class="hcard"><img src="img/weeds.jpg" alt="" loading="lazy"><div><h3>Weed control</h3><p>Pulled by hand where we can, and spot treated where we can't.</p></div></article>
-  <article class="hcard"><img src="img/tall-grass.jpg" alt="" loading="lazy"><div><h3>Overgrown lot reset</h3><p>A one-time cut-back for a lawn that got away from you, then back on a weekly plan.</p></div></article>
-  <article class="hcard"><img src="img/clippings.jpg" alt="" loading="lazy"><div><h3>Storm clean-up</h3><p>Limbs, leaves and clippings off the lawn after a storm.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="6">0</strong><span>service days a week, Monday to Saturday [confirm]</span></div>
-  <div data-reveal><strong data-count="3">0</strong><span>cities in our service area [confirm the list]</span></div>
-  <div data-reveal><strong data-count="24">0</strong><span>hours to reply to a quote request [placeholder]</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Mow the lawn yourself</h2>
-  <p class="lede" data-reveal>The same three jobs our crew does on an overgrown lawn. Takes about a minute. Each play the tall grass, weeds and clippings land in new spots.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li>Mow the tall grass</li><li>Pull the weeds</li><li>Edge and clear the clippings</li></ol>
-  <div class="fx" id="lawn-game"></div>
-  <div class="game-cta" hidden>
-    <h3>Stripes, edges and a clean walk.</h3>
-    <p>That is one visit. Want it done every week?</p>
-    <div class="row"><a class="btn magnetic" href="book.html">Book my lawn plan</a><a class="btn ghost" href="services.html">See the plans</a></div>
+<section class="field" id="play" aria-labelledby="t-play"><div class="wrap field-grid">
+  <div class="rise">
+    <h2 id="t-play">Mow the lawn yourself</h2>
+    <p class="lede">Three jobs from a crew visit to an overgrown lawn: cut the tall grass, pull the weeds, clear the clippings. The mess lands in new spots every play.</p>
+    <ol class="field-steps" aria-label="Game steps">
+      <li><i aria-hidden="true"></i>Mow the tall grass</li>
+      <li><i aria-hidden="true"></i>Pull the weeds</li>
+      <li><i aria-hidden="true"></i>Clear the clippings</li>
+    </ol>
+    <p class="fine" style="color:#c9dcc0;margin-top:18px">Drag with a mouse or finger, use the arrow keys, or press Do this step for me. Skip to the result is there too.</p>
+  </div>
+  <div class="field-game rise">
+    <div id="lawn-game"></div>
+    <div class="field-cta" id="field-cta" hidden>
+      <h3>Stripes and a clean edge. That is one visit.</h3>
+      <p>Want it done every week, with a written note after each visit?</p>
+      <div class="row"><a class="btn" href="book.html">Book my lawn plan</a><a class="btn line" href="services.html">See the plans</a></div>
+    </div>
   </div>
 </div></section>
 
-<section class="marquee" aria-label="What every visit includes"><div class="marquee__inner">
-  <span>Mowed at your grass height</span><span>Edges on every visit</span><span>Weeds pulled, not just sprayed</span><span>Written note after each visit</span><span>Fertilizer timed to local rules</span>
-  <span aria-hidden="true">Mowed at your grass height</span><span aria-hidden="true">Edges on every visit</span><span aria-hidden="true">Weeds pulled, not just sprayed</span><span aria-hidden="true">Written note after each visit</span><span aria-hidden="true">Fertilizer timed to local rules</span>
+<section class="seasons" aria-labelledby="t-seasons"><div class="wrap">
+  <div class="seasons-head rise">
+    <h2 id="t-seasons">The year, season by season</h2>
+    <p>Florida lawns run on the calendar, not the weekend. Here is what a plan covers in each season. The current season is highlighted.</p>
+  </div>
+  <div class="rise" style="overflow-x:auto">
+  <table class="plan-table">
+    <caption>Feeding dates follow county rules and differ by address. We confirm them before the first visit. [placeholder]</caption>
+    <thead><tr><th scope="col">Season</th><th scope="col">What we do</th><th scope="col">What we watch for</th><th scope="col">Visits</th></tr></thead>
+    <tbody>
+      <tr data-m="11,0,1"><th scope="row">Winter<small>Dec to Feb</small></th><td data-h="What we do"><ul><li>Mow less often and keep the blades sharp</li><li>Pre-emergent for crabgrass in February</li><li>Clear leaves and yard debris</li></ul></td><td data-h="Watch">Winter weeds and frost-dulled blades</td><td data-h="Visits" class="rhythm">Every other week [confirm]</td></tr>
+      <tr data-m="2,3,4"><th scope="row">Spring<small>Mar to May</small></th><td data-h="What we do"><ul><li>Full weekly mowing at the grass height</li><li>Edging and weed pulls</li><li>First feeding where county rules allow</li></ul></td><td data-h="Watch">Chinch bug patches from last year, sedges in wet spots</td><td data-h="Visits" class="rhythm">Weekly [confirm]</td></tr>
+      <tr data-m="5,6,7"><th scope="row">Summer<small>Jun to Aug</small></th><td data-h="What we do"><ul><li>Feeding paused in the rainy-season blackout</li><li>Mow high and keep the blades sharp</li><li>Grub and chinch bug checks</li></ul></td><td data-h="Watch">Drought stress in full sun, fungus in wet shade</td><td data-h="Visits" class="rhythm">Weekly [confirm]</td></tr>
+      <tr data-m="8,9,10"><th scope="row">Fall<small>Sep to Nov</small></th><td data-h="What we do"><ul><li>Check the blackout end date before feeding</li><li>Winter weed control on the lawn</li><li>Last high-growth mows</li></ul></td><td data-h="Watch">Storm debris and winter weeds</td><td data-h="Visits" class="rhythm">Weekly, then every other week [confirm]</td></tr>
+    </tbody>
+  </table>
+  </div>
 </div></section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Want stripes like that on your lawn?</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Start my lawn plan</a><a class="btn ghost" data-tel data-call></a></div>
+<section class="grass" aria-labelledby="t-grass"><div class="wrap">
+  <div class="grass-head rise">
+    <h2 id="t-grass">St. Augustine or Bahia? Check before you cut.</h2>
+    <p>Two common Florida lawn grasses look alike from the road. They want different mowing heights and different care, so we identify yours on the first walk.</p>
+  </div>
+  <div class="grass-cols rise">
+    <article class="grass-col">
+      <h3>St. Augustine</h3>
+      <p class="said">Broad, flat blades with a blunt tip. Thick and lush, and the one that does best in shade.</p>
+      <div class="ruler" aria-hidden="true"><i style="left:50%;width:16.6%"></i></div>
+      <dl>
+        <dt>Mow at</dt><dd>About 3.5 to 4 inches</dd>
+        <dt>Spreads by</dt><dd>Above-ground runners you can see on the soil</dd>
+        <dt>Shade</dt><dd>Copes with partial shade</dd>
+        <dt>Watch for</dt><dd>Chinch bugs and gray leaf spot</dd>
+      </dl>
+    </article>
+    <article class="grass-col">
+      <h3>Bahia</h3>
+      <p class="said">Coarse, tough blades. Handles poor, sandy soil and heat, and throws up seed stalks in summer.</p>
+      <div class="ruler" aria-hidden="true"><i style="left:33.3%;width:33.3%"></i></div>
+      <dl>
+        <dt>Mow at</dt><dd>About 3 to 4 inches</dd>
+        <dt>Spreads by</dt><dd>Seed and underground rhizomes</dd>
+        <dt>Shade</dt><dd>Needs full sun</dd>
+        <dt>Watch for</dt><dd>Seed stalks in summer, mole crickets</dd>
+      </dl>
+    </article>
+  </div>
+  <div class="grass-check rise"><p><b>How we tell:</b> runners on the soil point to St. Augustine. Tall seed stalks in summer point to Bahia. Heights are common guidance; we set yours from the grass we see.</p></div>
 </div></section>
+
+<section class="signoff" aria-labelledby="t-sign"><div class="wrap">
+  <div class="rise">
+    <h2 id="t-sign">Want stripes like that every week?</h2>
+    <p>Book a first visit. We walk the lawn, name the grass, and send a written plan with the feeding dates for your county.</p>
+  </div>
+  <div class="row rise"><a class="btn sun" href="book.html">Book a visit</a><a class="btn line" data-tel data-call></a></div>
+</div></section>
+
+</main>
 
 <script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
