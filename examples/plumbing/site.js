@@ -5,68 +5,60 @@ const BIZ = {
   area: "Orlando, Winter Park, Kissimmee and Sanford",
   phone: "(555) 555-0117",
   hours: "Mon to Sat, 7 am to 7 pm. Emergency line 24/7.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels."
+  demoNote: "Example site for a fictional business. Photos: Pexels and Unsplash (see img/CREDITS.md)."
 };
 
-{
+(() => {
   const page = document.body.dataset.page;
-  const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html","Home","home"],["work.html","How we work","work"],["services.html","Services","services"],["book.html","Book a visit","book"],["golive.html","Make it live","golive"]];
+  const tel = "+1" + BIZ.phone.replace(/\D/g, "");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const links = [["services.html", "Services", "services"], ["work.html", "How a call goes", "work"], ["golive.html", "Make it live", "golive"]];
 
-  /* nav + footer are shared, so every page stays in sync */
+  /* top bar and bottom call bar are shared so every page stays in step */
   document.body.insertAdjacentHTML("afterbegin", `
-  <nav class="nav" aria-label="Main"><div class="wrap">
-    <a class="logo" href="index.html"><i></i><span data-biz="name"></span></a>
-    <div class="links">${pages.map(([h,t,k]) => `<a href="${h}"${k===page?' aria-current="page"':""}>${t}</a>`).join("")}</div>
-    <span class="tel" data-biz="phone"></span>
-    <a class="btn" href="book.html">Book a visit</a>
-    <button class="menu" type="button" aria-expanded="false">Menu</button>
-  </div><i class="bar" aria-hidden="true"></i></nav>`);
+  <header class="top"><div class="wrap">
+    <a class="logo" href="index.html"><i aria-hidden="true"></i><span data-biz="name"></span></a>
+    <nav class="links" aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+    <a class="tel" href="${"tel:" + tel}" data-biz-tel>${BIZ.phone}</a>
+    <a class="btn book" href="book.html">Book a visit</a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
+  </div></header>`);
   document.body.insertAdjacentHTML("beforeend", `
-  <footer><div class="wrap">
+  <footer class="foot"><div class="wrap foot-grid">
     <div><b data-biz="name"></b><p>Plumbing for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <span class="tel" data-biz="phone"></span></p><p data-biz="hours"></p></div>
+    <div><b>Call the dispatcher</b><p><a href="${"tel:" + tel}" data-biz-tel>${BIZ.phone}</a></p><p data-biz="hours"></p></div>
+    <div><b>Pages</b><p><a href="services.html">Services</a><br><a href="work.html">How a call goes</a><br><a href="book.html">Book a visit</a></p></div>
   </div></footer>
-  <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
+  <div class="callbar" role="region" aria-label="Call us"><span>Water emergency?</span><a class="call" href="${"tel:" + tel}" data-tel>Call ${BIZ.phone}</a></div>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
-  document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);
-  document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
+  document.querySelectorAll("[data-biz-tel]").forEach(e => e.textContent = BIZ.phone);
+  document.querySelectorAll("[data-tel]").forEach(e => e.setAttribute("href", "tel:" + tel));
   document.title = document.title.replace("{biz}", BIZ.name);
 
-  const nav = document.querySelector(".nav"), menu = nav.querySelector(".menu");
-  /* solid bar: hides while scrolling down, comes back on scroll up; its bottom edge shows reading progress */
-  { const bar = nav.querySelector(".bar"); let lastY = scrollY, tick = false;
-    const onScroll = () => { tick = false; const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-      if (!nav.classList.contains("open") && !nav.contains(document.activeElement)) nav.classList.toggle("away", y > lastY + 4 && y > 200);
-      if (y < lastY - 4 || y < 200) nav.classList.remove("away"); lastY = y; };
-    addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
-    nav.addEventListener("focusin", () => nav.classList.remove("away")); onScroll(); }
-  menu.addEventListener("click", () => { const o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
+  /* mobile menu */
+  const top = document.querySelector(".top"), menu = top.querySelector(".menu"), navlinks = top.querySelector(".links");
+  navlinks.id = "navlinks";
+  menu.addEventListener("click", () => { const o = top.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
 
-  /* gentle reveal for blocks below the fold */
-  const ioR = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); ioR.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-  document.querySelectorAll(".rv").forEach(el => ioR.observe(el));
-
-  /* ===== job story: pinned photo + ticket readings follow the step in view ===== */
-  const story = document.querySelector(".story");
-  if (story) {
-    const steps = [...story.querySelectorAll(".step")], imgs = [...story.querySelectorAll(".pin img")];
-    const tk = story.querySelector(".ticket");
-    const show = i => {
-      steps.forEach((s, k) => s.classList.toggle("on", k === i));
-      imgs.forEach((m, k) => m.classList.toggle("on", k === i));
-      const d = steps[i].dataset;
-      tk.innerHTML = [["Time", d.time], ["Reading", d.read], ["Status", d.stat]].map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join("");
-      [d.time, d.read, d.stat].forEach((v, k) => tk.querySelectorAll("b")[k].textContent = v);
-    };
-    const ioS = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(steps.indexOf(e.target)); }), { rootMargin: "-45% 0px -45% 0px" });
-    steps.forEach(s => ioS.observe(s));
-    show(0);
+  /* ===== triage: the chosen problem opens its own do-this-now steps ===== */
+  const cases = document.querySelectorAll(".pick-btn");
+  if (cases.length) {
+    const panels = document.querySelectorAll("[data-case-panel]");
+    cases.forEach(btn => btn.addEventListener("click", () => {
+      cases.forEach(b => b.setAttribute("aria-pressed", b === btn));
+      panels.forEach(p => { p.hidden = p.dataset.casePanel !== btn.dataset.case; });
+    }));
   }
 
-  /* ===== booking form: validated in the page; demo never sends ===== */
+  /* ===== before we arrive: count the ticks ===== */
+  const ticks = document.querySelectorAll(".ticks input"), count = document.querySelector("[data-count]");
+  if (ticks.length && count) {
+    const update = () => { const n = [...ticks].filter(t => t.checked).length; count.textContent = `${n} of ${ticks.length} done`; };
+    ticks.forEach(t => t.addEventListener("change", update)); update();
+  }
+
+  /* ===== booking form: validated in the page; the demo never sends ===== */
   const form = document.querySelector("#bookform");
   if (form) {
     form.addEventListener("submit", e => {
@@ -79,8 +71,58 @@ const BIZ = {
       const ok = document.querySelector(".ok");
       ok.querySelector("[data-o=name]").textContent = f.get("name").trim().split(" ")[0];
       ok.querySelector("[data-o=when]").textContent = f.get("when").replace(/^./, c => c.toLowerCase());
-      ok.querySelector("[data-o=what]").textContent = f.get("issue").toLowerCase();
-      ok.classList.add("on"); form.hidden = true; ok.scrollIntoView({ block: "center" });
+      ok.querySelector("[data-o=what]").textContent = String(f.get("issue")).toLowerCase();
+      ok.classList.add("on"); form.hidden = true; ok.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
     });
   }
-}
+
+  /* ===== make it live: simulated checkout (no card, no money) ===== */
+  const gl = document.getElementById("v-choose");
+  if (gl) {
+    const P = { std: { name: "Setup paid in full", lines: [["Website setup", "[price]"], ["Monthly care (starts in 30 days)", "[price] / mo"]], today: "[price]" },
+                 year: { name: "50% deposit", lines: [["Deposit (50% of setup)", "[price]"], ["Due at launch", "[price]"], ["Monthly care (from launch)", "[price] / mo"]], today: "[price]" },
+                 own: { name: "3 monthly payments", lines: [["Payment 1 of 3", "[price]"], ["Payments 2 and 3", "[price] / mo"], ["Monthly care (from launch)", "[price] / mo"]], today: "[price]" } };
+    const $ = s => document.querySelector(s), plan = () => document.querySelector("[name=plan]:checked").value;
+    const lineRows = (el, p) => { el.textContent = ""; for (const [a, b] of [...p.lines, ["Due today", p.today]]) {
+        const d = document.createElement("div"); d.className = "line" + (a === "Due today" ? " tot" : "");
+        const x = document.createElement("span"), y = document.createElement("span"); x.textContent = a; y.textContent = b; d.append(x, y); el.append(d); } };
+    const draw = () => lineRows($("#lines"), P[plan()]);
+    document.querySelectorAll("[name=plan]").forEach(r => r.addEventListener("change", draw));
+    $("#agree").addEventListener("change", e => $("#pay").disabled = !e.target.checked);
+    const show = id => { document.querySelectorAll(".step-view").forEach(v => v.classList.toggle("on", v.id === id)); scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
+    $("#pay").addEventListener("click", () => {
+      show("v-handoff"); const steps = document.querySelectorAll(".track div"); steps.forEach(s => s.classList.remove("done"));
+      steps.forEach((s, i) => setTimeout(() => s.classList.add("done"), 700 + i * 650));
+      setTimeout(() => { $("#r-plan").textContent = P[plan()].name; lineRows($("#r-lines"), P[plan()]); show("v-done"); }, 700 + steps.length * 650 + 500);
+    });
+    $("#again").addEventListener("click", () => { $("#agree").checked = false; $("#pay").disabled = true; show("v-choose"); });
+    draw();
+  }
+
+  /* ===== motion (GSAP + Lenis from vendor/). Off under reduced motion; content is visible without it. ===== */
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  if (!reduce && window.Lenis) {
+    const lenis = new Lenis({ lerp: .1 });
+    lenis.on("scroll", ScrollTrigger.update);
+    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
+  }
+  document.documentElement.classList.add("motion");
+
+  /* headline words rise in once */
+  document.querySelectorAll("[data-split]").forEach(el => {
+    const txt = el.textContent.trim(); el.setAttribute("aria-label", txt);
+    el.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(" ");
+    if (!reduce) gsap.from(el.querySelectorAll(".w>span"), { yPercent: 110, duration: .9, ease: "expo.out", stagger: .05, delay: .1 });
+  });
+  if (!reduce) gsap.utils.toArray("[data-reveal]").forEach(el => {
+    gsap.fromTo(el, { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: .8, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 90%", once: true } });
+  });
+
+  /* the service sheet fills with water as you read down it */
+  const flow = document.querySelector(".flow"), sheet = document.querySelector(".lines");
+  if (flow && sheet && !reduce) {
+    gsap.fromTo(flow, { scaleY: 0 }, { scaleY: 1, ease: "none", scrollTrigger: { trigger: sheet, start: "top 75%", end: "bottom 60%", scrub: true } });
+  }
+  addEventListener("load", () => ScrollTrigger.refresh());
+})();

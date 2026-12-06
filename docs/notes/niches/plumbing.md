@@ -2,7 +2,7 @@
 title: Plumbing example site
 niche: plumbing
 tags: [websites, florida, examples, plumbing, interactive-game]
-status: partial
+status: rebuilt
 ---
 # Plumbing example site
 
@@ -49,3 +49,13 @@ Folder: `examples/plumbing/`. Index: [[Florida niche sites]]. Brief: docs/niche-
 - Real pricing, licence numbers and reviews: none.
 - golive.html is the template's simulated checkout, labelled as a demo, with no plumbing copy changes.
 - The HVAC template's unused CSS (`.cool`, `.sg-stage`) remains in the stylesheets.
+
+
+## Redesign (emergency dispatch, rebuilt from the brief)
+- Rebuilt from `docs/design-briefs.md` ("Emergency dispatch"). No shared section skeleton: index is hero (huge phone number), triage ("Water where it shouldn't be?": Leak, Clog, No hot water open their own do-this-now steps), game, "Before we arrive" checklist, service price sheet, call-out band. Sticky bottom call bar on every page.
+- Fonts self-hosted in `fonts/` (Barlow Condensed 700/800, Barlow 400/500/600, latin woff2 from @fontsource). No external requests.
+- Palette: copper #b87333 (copper ink #8a4f1c for small text), water blue #1d6fb8 (water ink #155a98), white, ink #101c27.
+- Game logic kept (random leaking part, random 3 to 5 quarter turns, mouse, touch, keyboard, Skip, Play again) and moved to `game.js`. On phones the four leak spots now stack as full-width buttons under the photo (they overlapped before, and a tap could land on the wrong part).
+- Pages rewritten: index, services, work (dispatch-log run sheet), book, golive. `home.js` and `home.css` removed. Price stays a `[price]` placeholder. Fee, range, licence and warranty remain bracketed placeholders.
+- Verification: compare-structure PASS; audit-site 0 fail, 0 warn; Playwright 56 checks pass with no console errors (triage, mouse, keyboard, touch, Skip, Play again at 1280 and 390, reduced motion). Test script lives in the scratchpad, not the repo.
+- Gaps: no real assistive technology test; erase (puddle) step and a water-heater photo still not built; the game's four spots are placed by eye on the leak photo; GSAP scroll effects only checked by screenshot, not by Lighthouse.
