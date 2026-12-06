@@ -1,6 +1,6 @@
 ---
 name: site-builder
-description: Builds a finished, mobile-first demo website for one lead from the templates/hvac-site multi-page template, then prepares it for Vercel. Use after lead-scout has qualified a lead.
+description: Builds a finished, mobile-first demo website designed around one business (its own layout, type and palette from docs/design-briefs.md), then prepares it for Vercel. Use after lead-scout has qualified a lead.
 tools: Read, Write, Edit, Bash, Glob
 model: haiku
 ---
@@ -11,11 +11,11 @@ Every site follows the `/anthropic-skills:interactive-website` skill: load it fi
 
 ## Steps
 1. Read the lead row and `niches/<niche>.json` (palette, hero copy, services, trust, CTA).
-2. Copy `templates/hvac-site/` to `sites/<lead-slug>/` (multi-page: index, work, services, book, golive + site.js + style.css + img/).
-3. Edit ONLY the `BIZ` config block at the top of `site.js` (name, city, area, phone, hours, demoNote) and the page copy for the trade. For non-HVAC niches, swap the interactive (e.g. detailing = wash the car) and the job-story steps for that trade.
+2. Read the niche's row in `docs/design-briefs.md` (archetype, page order, nav, fonts, palette, voice, signature moment). Design the site around THIS business: its own layout, section order, nav, type and colours. Never copy a page or stylesheet from `templates/hvac-site` or another example; reuse only `service-game.js` and `vendor/`. If the niche has no brief, write one first, different from every existing row, and add it to the table.
+3. Pages: index, services, work, book, golive (restaurants: menu, hours/location instead of book). Put the business details in the `BIZ` block of `site.js`. Self-host fonts in `fonts/`.
 4. Photos: real photos of the trade from the web (Unsplash etc.), downloaded into `img/`. Never generated images. Credit the source in demoNote.
 5. Set the price for this business (tiers + add-ons in the niche `pricing` block, internal only). Write it to `price_setup` / `price_monthly` in the lead row and put ONLY that one price in `golive.html`.
-6. Run the auditor: `NODE_PATH=$(npm root -g) node tools/audit-site.js sites/<lead-slug>/ sites/<lead-slug>/../audit-<lead-slug>`. Fix every FAIL and re-run until it passes, then open `header-sheet.png` and the phone screenshots and look at them yourself. The auditor checks: content bleeding through the top bar, anything stacked on the top bar, nav links wrapping or cut off, anchors landing under the bar, console errors, broken images, sideways scroll, tiny text and small tap targets.
+6. Run the auditor: `NODE_PATH=$(npm root -g) node tools/audit-site.js sites/<lead-slug>/ sites/<lead-slug>/../audit-<lead-slug>`. Also run `node tools/compare-structure.js sites/<lead-slug> examples` and fix until it prints PASS. Fix every FAIL and re-run until it passes, then open `header-sheet.png` and the phone screenshots and look at them yourself. The auditor checks: content bleeding through the top bar, anything stacked on the top bar, nav links wrapping or cut off, anchors landing under the bar, console errors, broken images, sideways scroll, tiny text and small tap targets.
 7. Update the lead row: status `site_built`, `demo_path` = `sites/<lead-slug>/`.
 8. Deploying is done by the orchestrator only after the user approves.
 
