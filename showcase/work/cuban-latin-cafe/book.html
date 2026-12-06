@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Order ahead | {biz}</title></head>
+<body data-page="book">
+<header class="phead navy"><div class="wrap">
+  <h1>Order ahead</h1>
+  <p class="lede">Choose what you want, a pickup time and your name. The window calls back to confirm. Pedir ahora: this demo sends nothing.</p>
+</div></header>
+<section class="band"><div class="wrap book">
+  <div>
+    <form id="bookform" novalidate>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What are you ordering?</legend>
+        <div class="seg">
+          <input type="radio" name="order" id="o1" value="Cafecito and pastries" checked><label for="o1">Cafecito and pastries</label>
+          <input type="radio" name="order" id="o2" value="Pastry box"><label for="o2">Pastry box</label>
+          <input type="radio" name="order" id="o3" value="Family tray"><label for="o3">Family tray</label>
+          <input type="radio" name="order" id="o4" value="Catering for an event"><label for="o4">Catering</label>
+        </div></fieldset>
+      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
+      <label>Pickup time<select name="when"><option>Today, as soon as the window opens</option><option>Later today</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option></select></label>
+      <label>Anything else we should know?<textarea name="notes" placeholder="Two cafecitos, one with less sugar. Spanish is fine."></textarea></label>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Place my order</button>
+    </form>
+    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span>: <span data-o="what"></span>. On the live site this goes to the window. In this demo nothing was sent.</p></div>
+  </div>
+  <aside class="side">
+    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h3>Where we are</h3><p data-biz="area"></p></div>
+    <div class="tile"><h3>Prices</h3><p>Prices are on the <a href="menu.html">menu</a> [placeholder until the owner sends the list]. You pay at pickup.</p></div>
+  </aside>
+</div></section>
+<script src="site.js"></script>
+</body></html>

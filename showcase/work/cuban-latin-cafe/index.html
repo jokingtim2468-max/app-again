@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Cafecito, pastelitos and Cuban sandwiches at a Tampa window. Spanish and English at the counter. Order ahead for pickup or a family tray.">
+<meta property="og:title" content="{biz} | Cafecito and pastelitos">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<script>document.documentElement.classList.add('js')</script>
+<title>{biz} | Cafecito and pastelitos</title></head>
+<body data-page="home">
+
+<header class="hero h2">
+  <img src="img/hero-pastelitos.jpg" alt="Plate of golden pastelitos dusted with powdered sugar" data-speed="1">
+  <div class="wrap">
+    <h1 data-split>Un cafecito at the window.</h1>
+    <p data-reveal>Cafecito, cortaditos, pastelitos and Cuban sandwiches across <span data-biz="area"></span>. Spanish and English at the counter.</p>
+    <div class="row" data-reveal>
+      <a class="btn magnetic" href="#play">Pour one yourself</a>
+      <a class="btn ghost" href="book.html">Order ahead</a>
+    </div>
+    <div class="row" style="margin-top:22px" data-reveal>
+      <span class="chip">Hours <b data-biz="hours"></b></span>
+      <span class="chip">Pastelitos <b>[price placeholder]</b></span>
+    </div>
+  </div>
+</header>
+
+<section class="band hook"><div class="wrap">
+  <p class="lines" data-lines>It is the first cup of the day. <span>Sugar goes in the cup before the coffee.</span> <span>The first drops are whipped into the sugar.</span> <span>Then the rest of the pot, poured to the line.</span></p>
+</div></section>
+
+<section class="pin navy" aria-label="How the window runs"><div class="pin-inner wrap">
+  <div class="pin-photos">
+    <img class="on" src="img/hero-pastelitos.jpg" alt="Pastelitos on a plate">
+    <img src="img/cafecito-cup.jpg" alt="A small white espresso cup and saucer">
+    <img src="img/hero-pastelitos.jpg" alt="Pastelitos on a plate">
+    <img src="img/cafecito-cup.jpg" alt="A small white espresso cup and saucer">
+  </div>
+  <div class="pin-steps">
+    <div class="pstep"><small>Step 1 · Opening</small><h3>The window opens</h3><p>The pot goes on before the first customer. Hours are posted at the window.</p></div>
+    <div class="pstep"><small>Step 2 · Cafecito</small><h3>Sugar first</h3><p>The sugar goes in the cup, then the first drops of espresso are whipped into it.</p></div>
+    <div class="pstep"><small>Step 3 · Pastelitos</small><h3>The case is restocked</h3><p>Flavours change through the day. Ask at the counter what came out warm.</p></div>
+    <div class="pstep"><small>Step 4 · Pickup</small><h3>Order ahead</h3><p>Order before you drive over. Your order waits at the window under your name.</p></div>
+  </div>
+</div></section>
+
+<section class="h-wrap" aria-label="Menu highlights"><div class="h-track">
+  <article class="hcard"><img src="img/cafecito-cup.jpg" alt="" loading="lazy"><div><h3>Cafecito</h3><p>Espresso sweetened in the cup. [price placeholder]</p></div></article>
+  <article class="hcard"><img src="img/pastelito-pollo.png" alt="" loading="lazy"><div><h3>Pastelito de pollo</h3><p>Flaky pastry with a chicken filling. [price placeholder]</p></div></article>
+  <article class="hcard"><img src="img/pastelito.png" alt="" loading="lazy"><div><h3>Pastelito</h3><p>Flavour changes by the day. [flavour placeholder]</p></div></article>
+  <article class="hcard"><img src="img/hero-pastelitos.jpg" alt="" loading="lazy"><div><h3>Family trays</h3><p>Pastelitos and cafecito for a party. [headcount placeholder]</p></div></article>
+</div></section>
+
+<section class="band frost game" id="play"><div class="wrap">
+  <h2 data-reveal>Pour the cafecito</h2>
+  <p class="lede" data-reveal>Two steps at the window: pour the cup to the line, then take the order. About a minute.</p>
+  <ol class="fx-steps" aria-label="Game steps"><li class="now">Pour the cafecito</li><li>Take the order</li></ol>
+  <div class="fx" id="fix" data-stage="0" data-progress="0">
+    <section class="fx-pane on" data-pane="0">
+      <div class="pour" id="pour" role="button" tabindex="0" aria-label="Hold to pour. Release when the liquid reaches the line.">
+        <img src="img/cafecito-cup.jpg" alt="Small white espresso cup on a saucer" width="800" height="600">
+        <canvas id="pour-fx" width="800" height="600" aria-hidden="true"></canvas>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn ghost" id="pour-auto">Do this step for me</button>
+      </div>
+      <p class="fx-hint" role="status" aria-live="polite">Hold the cup (or hold Space) to pour. Let go when the liquid reaches the line.</p>
+    </section>
+    <section class="fx-pane" data-pane="1">
+      <div class="order">
+        <div class="order-ticket" aria-label="Order ticket">
+          <p class="tk-head">Ticket <span id="tk-no">042</span></p>
+          <ul id="tk-lines"></ul>
+          <p class="tk-foot">Drop each pastry on the ticket.</p>
+        </div>
+        <div class="tray" id="tray" aria-label="Pastries on the tray"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn ghost" id="order-auto">Do this step for me</button>
+      </div>
+      <p class="fx-hint" role="status" aria-live="polite">Drag each pastry onto the ticket, or select it to add it.</p>
+    </section>
+    <div class="fx-done" hidden><h3>Cafecito poured. Order on the ticket.</h3>
+      <p>That is the window. Want it ready for pickup today?</p>
+      <div class="row"><a class="btn magnetic" href="book.html">Order ahead</a><span class="pedir">Pedir ahora</span><button class="btn ghost" type="button" id="again">Play again</button></div></div>
+    <button type="button" class="fx-skip">Skip to the result</button>
+  </div>
+</div></section>
+
+<section class="marquee" aria-label="What the window offers"><div class="marquee__inner">
+  <span>Cafecito at the window</span><span>Spanish and English at the counter</span><span>Pastelitos from the case</span><span>Family trays on order</span><span>Order ahead for pickup</span>
+  <span aria-hidden="true">Cafecito at the window</span><span aria-hidden="true">Spanish and English at the counter</span><span aria-hidden="true">Pastelitos from the case</span><span aria-hidden="true">Family trays on order</span><span aria-hidden="true">Order ahead for pickup</span>
+</div></section>
+
+<section class="band navy cta"><div class="wrap">
+  <h2 data-reveal>Family party this weekend? Order ahead.</h2>
+  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Order ahead</a><a class="btn ghost" data-tel data-call></a></div>
+</div></section>
+
+<script src="site.js"></script>
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="home.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Book a lift check | {biz}</title></head>
+<body data-page="book">
+<header class="phead navy"><div class="wrap">
+  <h1>Book a lift check</h1>
+  <p class="lede">Tell us what the lift is doing and when suits you. We call back within [time] during business hours.</p>
+</div></header>
+<section class="band"><div class="wrap book">
+  <div>
+    <form id="bookform" novalidate>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:700;margin-bottom:8px">What is the lift doing?</legend>
+        <div class="seg">
+          <input type="radio" name="job" id="j1" value="Not raising" checked><label for="j1">Not raising</label>
+          <input type="radio" name="job" id="j2" value="Noise or drag"><label for="j2">Noise or drag</label>
+          <input type="radio" name="job" id="j3" value="Worn cable or pulley"><label for="j3">Worn cable</label>
+          <input type="radio" name="job" id="j4" value="Bunks out of line"><label for="j4">Bunks out of line</label>
+          <input type="radio" name="job" id="j5" value="New lift quote"><label for="j5">New lift quote</label>
+        </div></fieldset>
+      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
+      <label>Dock address<input name="address" autocomplete="street-address"></label>
+      <label>Best time<select name="when"><option>As soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label>
+      <label>Anything else we should know?<textarea name="notes" placeholder="Lift is on the canal side; low tide is early morning"></textarea></label>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Request my lift check</button>
+    </form>
+    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the dispatcher. In this demo nothing was sent.</p></div>
+  </div>
+  <aside class="side">
+    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
+    <div class="tile"><h3>What the check costs</h3><p>[price] for the check. If you go ahead with the repair, the check fee is credited. You get the price before any work starts.</p></div>
+  </aside>
+</div></section>
+<script src="site.js"></script>
+</body></html>

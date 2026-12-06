@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Request a quote | {biz}</title></head>
+<body data-page="book">
+<header class="phead navy"><div class="wrap">
+  <h1>Request a quote</h1>
+  <p class="lede">Tell us what must stay on in an outage and when suits you. Demo form: nothing is sent.</p>
+</div></header>
+<section class="band"><div class="wrap book">
+  <div>
+    <form id="bookform" novalidate>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
+        <div class="seg">
+          <input type="radio" name="issue" id="i1" value="Whole-home standby" checked><label for="i1">Whole-home standby</label>
+          <input type="radio" name="issue" id="i2" value="Portable generator"><label for="i2">Portable</label>
+          <input type="radio" name="issue" id="i3" value="Transfer switch"><label for="i3">Transfer switch</label>
+          <input type="radio" name="issue" id="i4" value="Maintenance"><label for="i4">Maintenance</label>
+        </div></fieldset>
+      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
+      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label>Best time<select name="when"><option>This week</option><option>Next week</option><option>Before hurricane season</option><option>Call me first</option></select></label></div>
+      <label>What must stay on? Gas or propane? Where is the side yard?<textarea name="notes" placeholder="Fridge, well pump, two AC units, lights. Propane tank on the east side."></textarea></label>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Request my quote</button>
+    </form>
+    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes to the estimator. In this demo nothing was sent.</p></div>
+  </div>
+  <aside class="side">
+    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
+    <div class="tile"><h3>Quote terms</h3><p>Load calculation first. Written quote before any work. Permit and license details: [placeholder].</p></div>
+  </aside>
+</div></section>
+<script src="site.js"></script>
+</body></html>

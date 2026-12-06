@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Outboard and boat engine repair in the Florida Keys. Flush after every salt-water trip, plugs, filters, impellers and winterizing.">
+<meta property="og:title" content="Back Bay Outboard Service | Outboard and boat engine repair">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<script>document.documentElement.classList.add('js')</script>
+<title>Back Bay Outboard Service | Outboard and boat engine repair</title></head>
+<body data-page="home">
+
+<header class="hero h2">
+  <img src="img/outboard.jpg" alt="Outboard motor on a boat in calm water" data-speed="1">
+  <div class="wrap">
+    <h1 data-split>Salt water is hard on engines.</h1>
+    <p data-reveal>Outboard and boat engine repair across <span data-biz="area"></span>. We flush after the trip, not after the breakdown.</p>
+    <div class="row" data-reveal>
+      <a class="btn magnetic" href="book.html">Book a service</a>
+      <a class="btn ghost" href="#play">Try the service game</a>
+    </div>
+    <div class="row" style="margin-top:22px" data-reveal>
+      <span class="chip">Hours <b data-biz="hours"></b></span>
+      <span class="chip">Pickup and delivery <b>by arrangement</b></span>
+    </div>
+  </div>
+</header>
+
+<section class="band hook"><div class="wrap">
+  <p class="lines" data-lines>Every trip in salt water leaves a crust on the cowling. <span>Corrosion works on the fittings and the plug threads.</span> <span>A fouled plug or a clogged filter can look like a dead engine.</span> <span>We find the fault before we sell you a part.</span></p>
+</div></section>
+
+<section class="pin navy" aria-label="How a service visit goes"><div class="pin-inner wrap">
+  <div class="pin-photos">
+    <img class="on" src="img/outboard.jpg" alt="Outboard motor on a boat, ready for service">
+    <img src="img/gearcase.jpg" alt="Close-up of an outboard gearcase and its vents">
+  </div>
+  <div class="pin-steps">
+    <div class="pstep"><small>Step 1 · Pickup</small><h3>We collect the boat or the motor</h3><p>Pickup and delivery can be arranged, so the engine does not have to be towed in.</p></div>
+    <div class="pstep"><small>Step 2 · Diagnose</small><h3>Test before we quote</h3><p>Plug, fuel filter, water pump and cooling checked and written down for you.</p></div>
+    <div class="pstep"><small>Step 3 · Clean and fix</small><h3>Salt out, parts in</h3><p>Corrosion cleaned off the cowling and fittings. Only the worn parts are replaced.</p></div>
+    <div class="pstep"><small>Step 4 · Test run</small><h3>Run it before we hand it back</h3><p>We start it, check the tell-tale water stream and confirm it idles right.</p></div>
+  </div>
+</div></section>
+
+<section class="h-wrap" aria-label="Services"><div class="h-track">
+  <article class="hcard"><img src="img/outboard.jpg" alt="" loading="lazy"><div><h3>Flush after every trip</h3><p>Fresh-water flush for salt, after every run.</p></div></article>
+  <article class="hcard"><img src="img/gearcase.jpg" alt="" loading="lazy"><div><h3>Lower unit service</h3><p>Gearcase oil, seals and the prop shaft.</p></div></article>
+  <article class="hcard"><img src="img/outboard.jpg" alt="" loading="lazy"><div><h3>Plugs and fuel</h3><p>Plugs, fuel filters and carburetor work.</p></div></article>
+  <article class="hcard"><img src="img/gearcase.jpg" alt="" loading="lazy"><div><h3>Winterizing and storage</h3><p>Stored for the off-season, ready for spring.</p></div></article>
+</div></section>
+
+<section class="band numbers"><div class="wrap">
+  <div data-reveal><strong data-count="3">0</strong><span>checks before we say it is running</span></div>
+  <div data-reveal><strong data-count="1">0</strong><span>flush after every salt-water trip</span></div>
+  <div data-reveal><strong data-count="4">0</strong><span>steps on every visit, the same each time</span></div>
+</div></section>
+
+<section class="band frost game" id="play"><div class="wrap">
+  <h2 data-reveal>Start it yourself</h2>
+  <p class="lede" data-reveal>The three steps our techs do on a no-start call. Takes about a minute.</p>
+  <ol class="fx-steps" aria-label="Game steps"><li class="now">Find the fault</li><li>Clean the salt</li><li>Start it</li></ol>
+  <div class="fx" id="mm" data-stage="0" data-progress="0">
+    <section class="fx-pane on" data-pane="0">
+      <div class="unit"><img src="img/outboard.jpg" alt="Outboard motor, side view" width="800" height="600">
+        <button class="part" data-part="plug" style="left:46%;top:24%">Spark plug</button>
+        <button class="part" data-part="filter" style="left:58%;top:52%">Fuel filter</button>
+        <button class="part" data-part="impeller" style="left:34%;top:88%">Water pump</button>
+        <button class="part" data-part="throttle" style="left:84%;top:18%">Throttle</button>
+      </div>
+      <p class="fx-hint" role="status" aria-live="polite">It won't start. Tap the parts to test them and find the one that failed.</p>
+    </section>
+    <section class="fx-pane" data-pane="1"><div id="service-game"></div></section>
+    <section class="fx-pane" data-pane="2">
+      <div class="crankbox">
+        <img src="img/outboard.jpg" alt="Outboard motor, ready to start" id="crankimg">
+        <div class="stream" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="crank-panel">
+          <p class="fx-hint" id="crank-hint">Hold the button to crank the engine.</p>
+          <div class="crank-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Cranking"><span></span></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn crank" type="button" id="crank">Hold to crank</button>
+            <button class="btn ghost" type="button" id="start-now">Start it for me</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="fx-done" hidden><h3>Running, with a strong tell-tale stream. <span id="mm-part">Spark plug</span> replaced.</h3><p>That's the visit. Want it done for real this week?</p>
+      <div class="row"><a class="btn magnetic" href="book.html">Book a service</a><button class="btn ghost" type="button" id="again">Play again</button></div></div>
+    <button type="button" class="sg-skip fx-skip">Skip to the result</button>
+  </div>
+</div></section>
+
+<section class="marquee" aria-label="What every service includes"><div class="marquee__inner">
+  <span>Flush after salt water</span><span>Readings written down</span><span>Old parts shown to you</span><span>Pickup and delivery</span><span>Test run before we hand it back</span>
+  <span aria-hidden="true">Flush after salt water</span><span aria-hidden="true">Readings written down</span><span aria-hidden="true">Old parts shown to you</span><span aria-hidden="true">Pickup and delivery</span><span aria-hidden="true">Test run before we hand it back</span>
+</div></section>
+
+<section class="band navy cta"><div class="wrap">
+  <h2 data-reveal>Engine not running? Book a look.</h2>
+  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a service</a><a class="btn ghost" data-tel data-call></a></div>
+</div></section>
+
+<script src="site.js"></script>
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="service-game.js"></script><script src="home.js"></script>
+</body></html>

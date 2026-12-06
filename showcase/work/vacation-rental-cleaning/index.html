@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Turnover cleaning for short-term rentals in Destin and along the Emerald Coast. Sand out, linens changed, checklist and photo report before the next guest.">
+<meta property="og:title" content="{biz} | Short-term rental turnover cleaning">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<script>document.documentElement.classList.add('js')</script>
+<title>{biz} | Short-term rental turnover cleaning</title></head>
+<body data-page="home">
+
+<header class="hero h2">
+  <img src="img/kitchen.jpg" alt="Clean white kitchen with a stone counter, ready for the next guest" data-speed="1">
+  <div class="wrap">
+    <h1 data-split>Ready before the next guest checks in.</h1>
+    <p data-reveal>Turnover cleaning for short-term rentals across <span data-biz="area"></span>. Sand out, linens changed, a checklist and photos sent to the host.</p>
+    <div class="row" data-reveal>
+      <a class="btn magnetic" href="#play">Turn a unit yourself</a>
+      <a class="btn ghost" href="book.html">Book a cleaning</a>
+    </div>
+    <div class="row" style="margin-top:22px" data-reveal>
+      <span class="chip">Between-guest turnovers <b>same day</b></span>
+      <span class="chip">Photo report <b>every visit</b></span>
+    </div>
+  </div>
+</header>
+
+<section class="band hook"><div class="wrap">
+  <p class="lines" data-lines>Guests leave a little sand on the tile. <span>A coffee ring on the counter. Linens still on the bed.</span> <span>The next family arrives at four.</span> <span>We reset it in one visit, from a checklist you can read.</span></p>
+</div></section>
+
+<section class="pin navy" aria-label="How a turnover goes"><div class="pin-inner wrap">
+  <div class="pin-photos">
+    <img class="on" src="img/floor.jpg" alt="Empty tiled room, swept and ready">
+    <img src="img/kitchen.jpg" alt="Kitchen counter wiped down">
+    <img src="img/bedroom.jpg" alt="Bedroom with the bed made in fresh linen">
+    <img src="img/linen.jpg" alt="Clean linen folded for the next guest">
+  </div>
+  <div class="pin-steps">
+    <div class="pstep"><small>Step 1 · Floors</small><h3>Sand and grit out first</h3><p>Entry, tile and walkway swept before anything else, so it does not get tracked across fresh linen.</p></div>
+    <div class="pstep"><small>Step 2 · Kitchen</small><h3>Counters and appliances</h3><p>Spills wiped, the fridge and oven checked, the trash taken out.</p></div>
+    <div class="pstep"><small>Step 3 · Beds</small><h3>Fresh linen, every bed</h3><p>Stripped, washed, and made with a clean set. Towels replaced.</p></div>
+    <div class="pstep"><small>Step 4 · Checklist</small><h3>Things back in their spots</h3><p>Remotes, pillows and keys reset, and the photo report sent to the host.</p></div>
+  </div>
+</div></section>
+
+<section class="h-wrap" aria-label="Services"><div class="h-track">
+  <article class="hcard"><img src="img/floor.jpg" alt="" loading="lazy"><div><h3>Turnover clean</h3><p>Between guests, from checkout to check-in.</p></div></article>
+  <article class="hcard"><img src="img/linen.jpg" alt="" loading="lazy"><div><h3>Linen change</h3><p>Fresh sets on every bed, towels swapped.</p></div></article>
+  <article class="hcard"><img src="img/kitchen.jpg" alt="" loading="lazy"><div><h3>Kitchen reset</h3><p>Counters, fridge and trash done each visit.</p></div></article>
+  <article class="hcard"><img src="img/sand.jpg" alt="" loading="lazy"><div><h3>Sand removal</h3><p>Beach sand swept from tile, rugs and entries.</p></div></article>
+</div></section>
+
+<section class="band frost game" id="play"><div class="wrap">
+  <h2 data-reveal>Turn the unit yourself</h2>
+  <p class="lede" data-reveal>Four steps from our turnover checklist. Takes about a minute.</p>
+  <ol class="fx-steps" aria-label="Game steps"><li class="now">Sweep the sand</li><li>Wipe the counter</li><li>Make the bed</li><li>Reset the checklist</li></ol>
+  <div class="fx" id="fix" data-stage="0" data-progress="0">
+    <section class="fx-pane on" data-pane="0">
+      <div id="g-sand"></div>
+    </section>
+    <section class="fx-pane" data-pane="1">
+      <div id="g-spill"></div>
+    </section>
+    <section class="fx-pane" data-pane="2">
+      <div id="g-linen"></div>
+    </section>
+    <section class="fx-pane" data-pane="3">
+      <div class="vr-wrap">
+      <div class="vr-room" id="vr-room">
+        <img src="img/bedroom.jpg" alt="Bedroom after a guest has left">
+      </div>
+      <div class="vr-pool" id="vr-pool" aria-label="Items to put back">
+        <button type="button" class="vr-chip" data-item="Remote">Remote</button>
+        <button type="button" class="vr-chip" data-item="Pillows">Pillows</button>
+        <button type="button" class="vr-chip" data-item="Keys">Keys</button>
+      </div>
+      </div>
+      <p class="fx-hint" id="vr-hint" role="status" aria-live="polite">Put each item back in a spot. Drag it, or press it and use the arrow keys, then Enter.</p>
+      <button type="button" class="btn ghost vr-do" id="vr-do">Do this step for me</button>
+    </section>
+    <div class="fx-done" hidden><h3>Ready for check-in.</h3><p>Checklist ticked and photos ready for the host. Want this done for your rental?</p>
+      <div class="row"><a class="btn magnetic" href="book.html">Book a cleaning</a><button class="btn ghost" type="button" id="again">Play again</button></div></div>
+    <button type="button" class="sg-skip fx-skip">Skip to the result</button>
+  </div>
+  <p class="fine" style="margin-top:18px">The unit in this game is a demo. Real turnovers follow the owner's own checklist.</p>
+</div></section>
+
+<section class="marquee" aria-label="What every turnover includes"><div class="marquee__inner">
+  <span>Checklist ticked</span><span>Photo report to the host</span><span>Linens changed</span><span>Sand swept out</span><span>Trash out</span>
+  <span aria-hidden="true">Checklist ticked</span><span aria-hidden="true">Photo report to the host</span><span aria-hidden="true">Linens changed</span><span aria-hidden="true">Sand swept out</span><span aria-hidden="true">Trash out</span>
+</div></section>
+
+<section class="band navy cta"><div class="wrap">
+  <h2 data-reveal>Checkout to check-in, handled by one crew.</h2>
+  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a cleaning</a><a class="btn ghost" data-tel data-call></a></div>
+</div></section>
+
+<script src="site.js"></script>
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="service-game.js"></script><script src="home.js"></script>
+</body></html>

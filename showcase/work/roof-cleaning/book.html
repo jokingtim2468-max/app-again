@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Free roof estimate | {biz}</title></head>
+<body data-page="book">
+<header class="phead navy"><div class="wrap">
+  <h1>Get a free roof estimate</h1>
+  <p class="lede">Tell us the roof type and what you are seeing. Someone calls back the same business day to set a walk-over.</p>
+</div></header>
+<section class="band"><div class="wrap book">
+  <div>
+    <form id="bookform" novalidate>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
+        <div class="seg">
+          <input type="radio" name="issue" id="i1" value="Shingle soft wash" checked><label for="i1">Shingle wash</label>
+          <input type="radio" name="issue" id="i2" value="Tile roof wash"><label for="i2">Tile wash</label>
+          <input type="radio" name="issue" id="i3" value="Moss removal"><label for="i3">Moss</label>
+          <input type="radio" name="issue" id="i4" value="Roof inspection"><label for="i4">Inspection</label>
+        </div></fieldset>
+      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
+      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
+      <label>Anything else we should know?<textarea name="notes" placeholder="Roof type, storey height, gate code, when the streaks started"></textarea></label>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Request my estimate</button>
+    </form>
+    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the office. In this demo nothing was sent.</p></div>
+  </div>
+  <aside class="side">
+    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
+    <div class="tile"><h3>Estimate</h3><p>The walk-over and written quote are free. [Confirm the inspection fee with the owner.]</p></div>
+  </aside>
+</div></section>
+<script src="site.js"></script>
+</body></html>
