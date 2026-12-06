@@ -1,121 +1,159 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Inshore, offshore and Keys fishing charters from Punta Gorda. Captain's licence shown, weather rule and cancellation policy before you book.">
-<meta property="og:title" content="{biz} | Fishing charters">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta name="description" content="Inshore, offshore and Keys fishing trips from Punta Gorda, logged hour by hour. Captain's licence shown, weather rule and cancellation policy before you book.">
+<meta property="og:title" content="{biz} | Fishing trips, logged hour by hour">
+<link rel="preload" href="fonts/playfair-display-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
-<title>{biz} | Fishing charters</title></head>
+<title>{biz} | Fishing trips, logged hour by hour</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/hero-gulf.jpg" alt="Orange sunset over calm Gulf water with a sailboat on the horizon" data-speed="1">
-  <div class="wrap">
-    <h1 data-split>Florida fish, your day.</h1>
-    <p data-reveal>Inshore, offshore and Keys trips from <span data-biz="city"></span>. Your captain reads the tide and the wind, then picks the bait for the depth.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Land one in the game</a>
-      <a class="btn ghost" href="book.html">Book a trip</a>
+<header class="dawn">
+  <img class="dawn-photo" src="img/hero-gulf.jpg" alt="Gold light over calm Gulf water at the end of the day" width="1400" height="1050" fetchpriority="high" draggable="false">
+  <div class="dawn-copy">
+    <p class="dawn-date"><span>Log for</span> <b data-today>today</b></p>
+    <h1 data-split>Florida fish, logged hour by hour.</h1>
+    <p class="dawn-lede">I run inshore, offshore and Keys trips out of <span data-biz="city"></span>. Here is how a day goes on my boat, and why I pick the bait I pick.</p>
+    <div class="dawn-acts">
+      <a class="btn coral" href="#log">Read a day on the water</a>
+      <a class="btn line" href="book.html">Book a date</a>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Trips <b>inshore, offshore, Keys</b></span>
-      <span class="chip">Rates <b>[to confirm]</b></span>
-    </div>
+    <p class="dawn-note">Rates and boat details: [to confirm]</p>
   </div>
 </header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>The fish moved overnight. <span>Yesterday's spot is empty this morning.</span> <span>Depth, tide and wind decide the bait.</span> <span>We read all three before we leave the dock.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a day on the water goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/trip-inshore.jpg" alt="Aerial view of a mangrove shoreline on calm water">
-    <img src="img/game-tackle.jpg" alt="A silver lure on a rod at the rig point">
-    <img src="img/game-reel.jpg" alt="Gold reel and rod over blue offshore water">
-    <img src="img/catch.jpg" alt="A cod on a wooden dock beside a rod">
+<section class="sunlog" id="log" aria-labelledby="log-h">
+  <div class="sunlog-stick">
+    <div class="sunlog-head">
+      <h2 id="log-h">A day on the water, hour by hour.</h2>
+      <p>Sample day in the log. The sun moves across the sky as the hours go by.</p>
+    </div>
+    <figure class="arc" aria-hidden="true">
+      <svg viewBox="0 0 300 170" focusable="false">
+        <path class="arc-track" d="M14 150 Q150 -90 286 150"/>
+        <line class="arc-horizon" x1="0" y1="150" x2="300" y2="150"/>
+        <circle class="arc-sun" cx="14" cy="150" r="11"/>
+      </svg>
+      <figcaption><span data-clock>05:40</span> <small>sun position for this hour</small></figcaption>
+    </figure>
+    <p class="sunlog-tide">Tide, wind and the depth decide the bait. Each hour below is one thing I actually do on the water.</p>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Before the dock</small><h3>Check the tide and the weather</h3><p>We pick the water for the day, then tell you the afternoon storm window.</p></div>
-    <div class="pstep"><small>Step 2 · Rig</small><h3>Rig for the depth</h3><p>The bait that gets bitten depends on where the fish are holding.</p></div>
-    <div class="pstep"><small>Step 3 · Fight</small><h3>Fight it with the rod</h3><p>You do the reeling. The captain works the boat and keeps the line clear.</p></div>
-    <div class="pstep"><small>Step 4 · Photo</small><h3>Photo, then keep or release</h3><p>Florida's size and bag rules apply. We explain them on the boat, not after.</p></div>
+  <ol class="hours">
+    <li data-i="0"><time>05:40</time><p>Dock. I check the wind, the tide table and the ice before anyone steps aboard.</p></li>
+    <li data-i="1"><time>06:15</time><p>Run out past the markers with the sun coming up behind us over the sound.</p></li>
+    <li data-i="2"><time>07:00</time><p>First stop. The sounder shows where the fish are holding, and that sets the depth.</p></li>
+    <li data-i="3"><time>08:30</time><p>Bite window. I switch bait once, not five times, and only when the depth changes.</p></li>
+    <li data-i="4"><time>10:30</time><p>Water break. Keepers go in the cooler within the rules, and everything else goes back.</p></li>
+    <li data-i="5"><time>12:15</time><p>Tide turns. Slack water, then a move to the next spot.</p></li>
+    <li data-i="6"><time>14:00</time><p>Weather check. If a storm cell builds, we head in early. That is a rule, not a hunch.</p></li>
+    <li data-i="7"><time>16:30</time><p>Back at the dock. A photo on the deck, and the day goes into the book.</p></li>
+  </ol>
+</section>
+
+<section class="reel" id="play" aria-labelledby="reel-h">
+  <div class="reel-head">
+    <h2 id="reel-h">Land the one</h2>
+    <p>Three steps from the dock: rig, cast, fight. About a minute. The dock photo is grey until you start, and the colour comes back with each step.</p>
   </div>
-</div></section>
-
-<section class="h-wrap" aria-label="Trips"><div class="h-track">
-  <article class="hcard"><img src="img/trip-inshore.jpg" alt="" loading="lazy"><div><h3>Inshore</h3><p>Flats and mangrove edges. Trout, snook and redfish when the tide turns.</p></div></article>
-  <article class="hcard"><img src="img/trip-offshore.jpg" alt="" loading="lazy"><div><h3>Offshore</h3><p>Blue water past the reef line. Grouper and snapper on the bottom.</p></div></article>
-  <article class="hcard"><img src="img/trip-keys.jpg" alt="" loading="lazy"><div><h3>Florida Keys</h3><p>Reef edges by Islamorada and Key West, with a longer run out.</p></div></article>
-  <article class="hcard"><img src="img/catch.jpg" alt="" loading="lazy"><div><h3>Your catch, your photo</h3><p>We shoot it on the deck and send it to you the same afternoon.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="3">0</strong><span>trip types on the menu</span></div>
-  <div data-reveal><strong data-count="3">0</strong><span>steps in the game below</span></div>
-  <div data-reveal><strong data-count="0">0</strong><span>reviews invented for this example</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Land the one</h2>
-  <p class="lede" data-reveal>Three steps from the dock: rig, cast and fight. About a minute. The dock is grey until you start.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Rig the bait</li><li>Cast and wait</li><li>Fight the fish</li></ol>
-  <div class="fx" id="catch" data-stage="0" data-progress="0">
-    <section class="fx-pane on" data-pane="0">
-      <div class="scene">
-        <img class="base" src="img/game-tackle.jpg" alt="Rod with a lure on the line, dull grey light" width="800" height="600">
+  <ol class="reel-steps" aria-label="Game steps"><li class="now">Rig the bait</li><li>Cast and wait</li><li>Fight the fish</li></ol>
+  <div class="reel-game" id="game" data-stage="0" data-progress="0">
+    <section class="reel-pane rig on" data-pane="0" aria-label="Rig the bait">
+      <div class="reel-scene rig-scene">
+        <img src="img/game-tackle.jpg" alt="Rod with a lure on the line, dull grey light" width="800" height="600" draggable="false">
         <span class="hookspot" aria-hidden="true"></span>
       </div>
-      <p class="clue" id="clue" role="status" aria-live="polite"></p>
-      <div class="tray" aria-label="Baits"></div>
-      <div class="row" style="margin-top:12px"><button class="btn ghost rig-auto" type="button">Rig the right bait for me</button></div>
-      <p class="fx-hint">Pick a bait, or drag it onto the hook on the rod.</p>
-    </section>
-    <section class="fx-pane" data-pane="1">
-      <div class="scene cast-pad" tabindex="0" aria-label="Cast pad. Hold Space or press and hold, then let go in the band.">
-        <img src="img/game-cast.jpg" alt="Rod tip over a calm sunrise sea" width="800" height="600">
-        <div class="meter"><i></i><b></b></div>
-        <p class="fx-hint" role="status" aria-live="polite"></p>
+      <div class="rig-side">
+        <p class="reel-clue" id="clue" role="status" aria-live="polite"></p>
+        <div class="tray" aria-label="Baits"></div>
+        <div class="reel-row"><button class="btn line rig-auto" type="button">Rig the right bait for me</button></div>
+        <p class="reel-hint">Pick a bait, or drag it onto the hook on the rod.</p>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn ghost cast-auto" type="button">Cast for me</button></div>
     </section>
-    <section class="fx-pane" data-pane="2">
-      <div class="scene fight-pad" tabindex="0" aria-label="Fight pad. Hold Space to reel and keep the marker in the band.">
-        <img src="img/game-reel.jpg" alt="Gold reel and rod with the line running over offshore water" width="800" height="600">
+    <section class="reel-pane" data-pane="1" aria-label="Cast and wait">
+      <div class="reel-scene cast-pad" tabindex="0" aria-label="Cast pad. Hold Space or press and hold, then let go in the band.">
+        <img src="img/game-cast.jpg" alt="Rod tip over a calm sunrise sea" width="800" height="600" draggable="false">
+        <div class="meter"><i></i><b></b></div>
+        <p class="reel-hint in-scene" role="status" aria-live="polite"></p>
+      </div>
+      <div class="reel-row"><button class="btn line cast-auto" type="button">Cast for me</button></div>
+    </section>
+    <section class="reel-pane" data-pane="2" aria-label="Fight the fish">
+      <div class="reel-scene fight-pad" tabindex="0" aria-label="Fight pad. Hold Space to reel and keep the marker in the band.">
+        <img src="img/game-reel.jpg" alt="Gold reel and rod with the line running over offshore water" width="800" height="600" draggable="false">
         <div class="tension"><i></i><b></b></div>
         <div class="prog"><i></i></div>
-        <p class="fx-hint" role="status" aria-live="polite"></p>
+        <p class="reel-hint in-scene" role="status" aria-live="polite"></p>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn ghost fight-auto" type="button">Land it for me</button></div>
+      <div class="reel-row"><button class="btn line fight-auto" type="button">Land it for me</button></div>
     </section>
-    <div class="fx-done" hidden>
-      <img src="img/catch.jpg" alt="A cod on a wooden dock beside a rod" width="800" height="600">
-      <div class="log">
-        <h3 tabindex="-1">In the box. The log below is for this game only.</h3>
+    <div class="reel-done" hidden>
+      <img src="img/catch.jpg" alt="A cod on a wooden dock beside a rod" width="800" height="600" draggable="false">
+      <div class="reel-log">
+        <h3 tabindex="-1">In the box. This log is for the game only.</h3>
         <dl>
           <div><dt>Bait</dt><dd data-log="bait"></dd></div>
           <div><dt>Depth clue</dt><dd data-log="day"></dd></div>
           <div><dt>Cast</dt><dd data-log="cast"></dd></div>
           <div><dt>Fight</dt><dd data-log="fight"></dd></div>
         </dl>
-        <p>Want this done for real? Your captain picks the bait on the day.</p>
-        <div class="row"><a class="btn magnetic" href="book.html">Book a half-day</a><button class="btn ghost again" type="button">Play again</button></div>
+        <p>On a real trip the captain picks the bait on the day, from the sounder.</p>
+        <div class="reel-row"><a class="btn coral" href="book.html">Book a half-day</a><button class="btn line again" type="button">Play again</button></div>
       </div>
     </div>
-    <button type="button" class="sg-skip fx-skip">Skip to the result</button>
+    <button type="button" class="reel-skip">Skip to the result</button>
   </div>
-</div></section>
+</section>
 
-<section class="marquee" aria-label="What every trip includes"><div class="marquee__inner">
-  <span>Captain's licence shown</span><span>Weather rule on every booking</span><span>Cancellation policy before you pay</span><span>Fishing licence rules explained</span><span>No invented reviews</span>
-  <span aria-hidden="true">Captain's licence shown</span><span aria-hidden="true">Weather rule on every booking</span><span aria-hidden="true">Cancellation policy before you pay</span><span aria-hidden="true">Fishing licence rules explained</span><span aria-hidden="true">No invented reviews</span>
-</div></section>
+<section class="season" aria-labelledby="season-h">
+  <div class="season-head">
+    <h2 id="season-h">When each fish is on the feed</h2>
+    <p>A sample year for the demo. Replace it with the captain's own logbook before you publish. Closed seasons and size limits come from FWC, not from this table.</p>
+  </div>
+  <div class="cal-wrap" tabindex="0" role="region" aria-label="Species by month, scrolls sideways on a phone">
+    <table class="cal">
+      <caption class="sr">Species by month, sample pattern</caption>
+      <thead><tr><th scope="col">Species</th><th scope="col">Jan</th><th scope="col">Feb</th><th scope="col">Mar</th><th scope="col">Apr</th><th scope="col">May</th><th scope="col">Jun</th><th scope="col">Jul</th><th scope="col">Aug</th><th scope="col">Sep</th><th scope="col">Oct</th><th scope="col">Nov</th><th scope="col">Dec</th></tr></thead>
+      <tbody>
+<tr><th scope="row">Snook (inshore)</th><td><i class="lv-0"></i><span class="sr">Jan: Off</span></td><td><i class="lv-0"></i><span class="sr">Feb: Off</span></td><td><i class="lv-1"></i><span class="sr">Mar: Slow</span></td><td><i class="lv-2"></i><span class="sr">Apr: Good</span></td><td><i class="lv-3"></i><span class="sr">May: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jun: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jul: Peak</span></td><td><i class="lv-2"></i><span class="sr">Aug: Good</span></td><td><i class="lv-2"></i><span class="sr">Sep: Good</span></td><td><i class="lv-2"></i><span class="sr">Oct: Good</span></td><td><i class="lv-1"></i><span class="sr">Nov: Slow</span></td><td><i class="lv-0"></i><span class="sr">Dec: Off</span></td></tr>
+<tr><th scope="row">Redfish (inshore)</th><td><i class="lv-2"></i><span class="sr">Jan: Good</span></td><td><i class="lv-2"></i><span class="sr">Feb: Good</span></td><td><i class="lv-2"></i><span class="sr">Mar: Good</span></td><td><i class="lv-2"></i><span class="sr">Apr: Good</span></td><td><i class="lv-3"></i><span class="sr">May: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jun: Peak</span></td><td><i class="lv-2"></i><span class="sr">Jul: Good</span></td><td><i class="lv-2"></i><span class="sr">Aug: Good</span></td><td><i class="lv-3"></i><span class="sr">Sep: Peak</span></td><td><i class="lv-3"></i><span class="sr">Oct: Peak</span></td><td><i class="lv-2"></i><span class="sr">Nov: Good</span></td><td><i class="lv-2"></i><span class="sr">Dec: Good</span></td></tr>
+<tr><th scope="row">Trout (inshore)</th><td><i class="lv-2"></i><span class="sr">Jan: Good</span></td><td><i class="lv-2"></i><span class="sr">Feb: Good</span></td><td><i class="lv-3"></i><span class="sr">Mar: Peak</span></td><td><i class="lv-3"></i><span class="sr">Apr: Peak</span></td><td><i class="lv-3"></i><span class="sr">May: Peak</span></td><td><i class="lv-2"></i><span class="sr">Jun: Good</span></td><td><i class="lv-2"></i><span class="sr">Jul: Good</span></td><td><i class="lv-2"></i><span class="sr">Aug: Good</span></td><td><i class="lv-2"></i><span class="sr">Sep: Good</span></td><td><i class="lv-3"></i><span class="sr">Oct: Peak</span></td><td><i class="lv-3"></i><span class="sr">Nov: Peak</span></td><td><i class="lv-2"></i><span class="sr">Dec: Good</span></td></tr>
+<tr><th scope="row">Grouper (offshore)</th><td><i class="lv-1"></i><span class="sr">Jan: Slow</span></td><td><i class="lv-1"></i><span class="sr">Feb: Slow</span></td><td><i class="lv-2"></i><span class="sr">Mar: Good</span></td><td><i class="lv-2"></i><span class="sr">Apr: Good</span></td><td><i class="lv-3"></i><span class="sr">May: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jun: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jul: Peak</span></td><td><i class="lv-2"></i><span class="sr">Aug: Good</span></td><td><i class="lv-2"></i><span class="sr">Sep: Good</span></td><td><i class="lv-2"></i><span class="sr">Oct: Good</span></td><td><i class="lv-1"></i><span class="sr">Nov: Slow</span></td><td><i class="lv-1"></i><span class="sr">Dec: Slow</span></td></tr>
+<tr><th scope="row">Snapper (offshore)</th><td><i class="lv-1"></i><span class="sr">Jan: Slow</span></td><td><i class="lv-1"></i><span class="sr">Feb: Slow</span></td><td><i class="lv-1"></i><span class="sr">Mar: Slow</span></td><td><i class="lv-2"></i><span class="sr">Apr: Good</span></td><td><i class="lv-2"></i><span class="sr">May: Good</span></td><td><i class="lv-3"></i><span class="sr">Jun: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jul: Peak</span></td><td><i class="lv-3"></i><span class="sr">Aug: Peak</span></td><td><i class="lv-2"></i><span class="sr">Sep: Good</span></td><td><i class="lv-2"></i><span class="sr">Oct: Good</span></td><td><i class="lv-1"></i><span class="sr">Nov: Slow</span></td><td><i class="lv-1"></i><span class="sr">Dec: Slow</span></td></tr>
+<tr><th scope="row">Mahi-mahi (offshore)</th><td><i class="lv-0"></i><span class="sr">Jan: Off</span></td><td><i class="lv-0"></i><span class="sr">Feb: Off</span></td><td><i class="lv-1"></i><span class="sr">Mar: Slow</span></td><td><i class="lv-2"></i><span class="sr">Apr: Good</span></td><td><i class="lv-2"></i><span class="sr">May: Good</span></td><td><i class="lv-3"></i><span class="sr">Jun: Peak</span></td><td><i class="lv-3"></i><span class="sr">Jul: Peak</span></td><td><i class="lv-3"></i><span class="sr">Aug: Peak</span></td><td><i class="lv-2"></i><span class="sr">Sep: Good</span></td><td><i class="lv-1"></i><span class="sr">Oct: Slow</span></td><td><i class="lv-0"></i><span class="sr">Nov: Off</span></td><td><i class="lv-0"></i><span class="sr">Dec: Off</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="legend" aria-label="Key">
+    <li><i class="lv-3"></i>Peak</li><li><i class="lv-2"></i>Good</li><li><i class="lv-1"></i>Slow</li><li><i class="lv-0"></i>Off, check FWC</li>
+  </ul>
+</section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Pick the bait. Book the half-day.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a trip</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
+<section class="crew" aria-labelledby="crew-h">
+  <figure class="crew-photo"><img src="img/trip-offshore.jpg" alt="A single boat on calm water under a coloured sunrise" width="800" height="600" loading="lazy" draggable="false"><figcaption>Sample photo. Replace with the captain's own boat.</figcaption></figure>
+  <div class="crew-text">
+    <h2 id="crew-h">The boat and the captain</h2>
+    <p>I'm [captain's name]. I pick the bait from the sounder, not from a guess, and I tell you the weather call before we leave the dock.</p>
+    <dl class="facts">
+      <div><dt>Captain</dt><dd>[name to confirm]</dd></div>
+      <div><dt>Licence</dt><dd>[USCG licence number and expiry to confirm]</dd></div>
+      <div><dt>Boat</dt><dd>[name, length and make to confirm]</dd></div>
+      <div><dt>Anglers per trip</dt><dd>[to confirm]</dd></div>
+    </dl>
+  </div>
+</section>
 
-<script src="site.js"></script>
+<section class="bookdate" aria-labelledby="book-h">
+  <div class="ticket">
+    <div class="stub" aria-hidden="true"><span>Trip date</span><b>Your date</b></div>
+    <div class="ticket-body">
+      <h2 id="book-h">Pick a date. I call you back to confirm the tide and the rate.</h2>
+      <p>Trips run inshore, offshore or to the Keys. Weather is the captain's call, and the rule is on the booking page before you pay.</p>
+      <div class="reel-row"><a class="btn coral" href="book.html">Book a date</a><a class="btn line" data-tel data-call></a></div>
+    </div>
+  </div>
+</section>
+
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="home.js"></script>
+<script src="site.js"></script>
+<script src="game.js"></script>
 </body></html>

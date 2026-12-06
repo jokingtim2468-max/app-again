@@ -2,7 +2,7 @@
 title: Fishing charter (example site)
 niche: fishing-charter
 tags: [websites, florida, examples, fishing-charter]
-status: passed (audit 0 fail, 5 warn; game test passed on desktop and phone, normal and reduced motion, keyboard-only run, button and skip paths)
+status: redesign 4 passed (audit 0 fail, 0 warn; compare-structure PASS; 36 browser checks, no console errors)
 ---
 # Fishing charter: example site
 
@@ -76,3 +76,13 @@ Focus after the keyboard rig moves to the cast pad; after the fight it lands on 
 
 ## Orchestrator review
 - Counter "3 game steps" is filler despite the brief; replace with a real fact.
+
+## Redesign 4 (logbook, replaces the template skeleton)
+Brief row: `docs/design-briefs.md` fishing-charter (trip journal / logbook).
+- Home: dawn-style photo hero with the date as a handwritten-style italic line ("Log for <today>", filled by JS), then "A day on the water, hour by hour" (eight entries, a sun arc that moves with them; pinned on desktop with motion, plain reading order on phone and reduced motion), then "Land the one" on a teal stage, then a species-by-month table with the current month marked, then the boat and captain (placeholders only), then a booking ticket.
+- Top bar: solid paper tab with a coral reading-progress rule. Not transparent over the hero: the auditor's bleed check fails any bar that shows the page through it, so this is a deliberate deviation from the brief's "transparent over hero".
+- Inner pages: rates as a ledger, the trip as chaptered logbook margin, booking as a ruled entry with a rules sidebar, owner page as a pre-flight list with one `[price]` placeholder.
+- Fonts: Playfair Display (400 normal and italic) and Karla (400, 700), self-hosted in fonts/.
+- Game: same three steps and behaviour as before, moved to game.js. The rig step puts the bait tray beside the scene on wide screens so the drag fits one screen. On phones, tapping a bait is the path (drag needs both on screen).
+- Photos: unchanged set from img/ (credits in img/CREDITS.md). The hero is the 1400 px golden-hour Gulf photo, not a dawn photo; no dawn photo was added.
+- Known gaps: no real Florida species photos, no real captain or boat photo, the sample calendar is not the captain's data, real touch input was not tested (touch flag and mouse events used), Google Fonts not used.
