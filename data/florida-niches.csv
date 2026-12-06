@@ -1,0 +1,120 @@
+rank,niche_id,niche,playbook_file,score,reason,in_playbooks
+1,pool-cleaning-and-service,Pool cleaning and service,outdoor-pool.md,9,Year-round FL pool demand; thousands of owner-run route cleaners; many FB-only or no site; green-to-clear is a strong visual game,yes
+2,pressure-washing,Pressure washing,home-exterior.md,9,"Very high FL demand (mildew, pollen, lovebugs, HOA rules); huge count of one-truck owners, often FB/IG only; dirty-to-clean before/after fits perfectly",yes
+3,screen-enclosure-and-pool-cage-repair-rescreening,"Screen enclosure and pool cage repair, rescreening",home-exterior.md,9,FL-specific: lanai and pool cages hit by storms and debris; owner-run repair crews; weak sites common; torn-to-new screen is a clear visual,yes
+4,house-cleaning-and-maid-service,House cleaning and maid service,home-interior.md,9,"Huge FL population, snowbirds and short-term rentals; very many owner-run cleaners with weak or no sites; dirty-to-clean is the core game",yes
+5,fishing-charter,Fishing charter,tourism-leisure.md,9,"Major FL draw (Keys, Gulf, Atlantic); hundreds of captains, many with basic or no site and booking via FB or marketplaces; strong catch and boat visuals",yes
+6,boat-detailing,Boat detailing,vehicle-marine.md,9,Salt air and boats make detailing constant; many mobile owner-operators; weak sites; hull grime-to-shine fits a wipe/erase game,yes
+7,lawn-care,Lawn care,outdoor-pool.md,8,Year-round FL lawn demand; very large count of owner-run crews; many rely on Facebook and Google only; mow/weed before-after is simple,yes
+8,auto-detailing,Auto detailing,vehicle-marine.md,8,"Heat, sun and tourism keep demand high; huge number of mobile owner-operators with weak sites; dirty-to-clean",yes
+9,roof-cleaning,Roof cleaning,home-exterior.md,8,FL algae and black streak make roof washing a steady need; owner-run crews common; before/after strong,yes
+10,soft-washing,Soft washing,home-exterior.md,8,"Same FL demand as pressure washing for stucco, roofs and screens; many owner crews; weak sites common",yes
+11,hurricane-shutters-and-impact-windows,Hurricane shutters and impact windows,home-exterior.md,8,Storm-driven FL demand; many small installers but a fair number have dated sites; shutter up/down reveal works well,yes
+12,paver-sealing,Paver sealing,home-exterior.md,8,FL paver driveways and pool decks need sealing; owner-run crews; weak sites; faded-to-wet-look is a clear visual,yes
+13,plumbing,Plumbing,trades.md,8,"Constant FL demand (old pipes, water heaters, sewer); very many small plumbers with thin sites; leak-to-fixed game",yes
+14,generator-install,Generator install,trades.md,8,Hurricane and outage demand is strong; fewer owner firms; many have dated sites; game fits install steps,yes
+15,cuban-and-latin-cafe,Cuban and Latin cafe,food-events.md,8,FL-specific Cuban and Latin food scene; many owner-run cafes with FB-only menus; menu highlights and hours are easy to showcase,yes
+16,junk-removal,Junk removal,home-interior.md,8,"Movers, renters and estate cleanouts in FL; many owner-run truck operators with weak sites; clutter-to-empty is a strong game",yes
+17,vacation-rental-and-short-term-cleaning,Vacation rental and short-term cleaning,tourism-leisure.md,8,FL short-term rental turnover drives steady cleaning; many small owner-run cleaners; weak sites; room reset is visual,yes
+18,carpet-tile-and-grout-cleaning,"Carpet, tile and grout cleaning",home-interior.md,8,FL humidity and pets drive demand; many small operators with weak sites; grout dirty-to-clean fits the erase mechanic,yes
+19,hvac-and-ac-repair,HVAC and AC repair,trades.md,8,ALREADY BUILT (hvac-and-ac-repair playbook/niche exists). FL AC is essential year-round; many small firms; weak sites common,yes
+20,boat-lift-and-dock-lift-repair-and-installation,Boat lift and dock lift repair and installation,none,8,"NEW: waterfront FL demand for lift repair, service and install; owner-run marine crews; several have basic or no sites; rust-to-fixed or lift-up game",no
+21,ceramic-coating,Ceramic coating,vehicle-marine.md,7,UV and salt make coatings popular in FL; many small detail shops with thin sites; shine and beading demo is visual,yes
+22,window-tint,Window tint,vehicle-marine.md,7,FL sun and tint-law compliance drive demand; many small shops; weak sites common; before/after glare game,yes
+23,mobile-mechanic,Mobile mechanic,vehicle-marine.md,7,"Large owner-operated base; many FB-only; FL heat drives repairs; less visual, moderate game",yes
+24,marine-mechanic,Marine mechanic,vehicle-marine.md,7,Many FL boats need engine and outboard service; owner shops often have dated sites; game fits repair steps,yes
+25,golf-cart-sales-and-service,Golf cart sales and service,vehicle-marine.md,7,Retirement and resort communities in FL; many small dealers and repair shops with weak sites; fits a build or tune-up game,yes
+26,pet-grooming,Pet grooming,beauty-wellness.md,7,Huge FL pet ownership; many owner-run groomers with FB-only presence; matted-to-clean coat before/after,yes
+27,pool-resurfacing,Pool resurfacing,outdoor-pool.md,7,FL pools need resurfacing and tile; owner-run firms; weak sites; color-change plaster visual,yes
+28,landscaping,Landscaping,outdoor-pool.md,7,FL yards and xeriscape demand; many owner crews; weak sites; before/after design game,yes
+29,tree-trimming,Tree trimming,outdoor-pool.md,7,Storms and HOA rules keep trimming in demand; many small crews with thin sites; overgrown-to-trimmed,yes
+30,pest-control-including-termite-tenting-and-mosquito,Pest control (including termite tenting and mosquito),outdoor-pool.md,7,Year-round FL pest and termite pressure; many owner-run firms; less visual game; franchise overlap,yes
+31,dock-and-seawall-building,Dock and seawall building,outdoor-pool.md,7,Waterfront FL construction; owner-run marine crews; sites often basic; building-the-dock steps are visual,yes
+32,exterior-painting,Exterior painting,home-exterior.md,7,FL sun and humidity wear paint fast; many owner-run painters with weak sites; paint-on game is direct,yes
+33,roofing,Roofing,home-exterior.md,7,"Storm-driven and replacement demand; many roofers have sites, some weak; game fits tear-off steps",yes
+34,electrician,Electrician,trades.md,7,Steady FL demand for service and panel upgrades; many owner-run shops with dated sites; less visual,yes
+35,handyman,Handyman,trades.md,7,"Very many solo handymen, many FB-only; variety of quick fixes makes a good mini-game",yes
+36,mold-remediation,Mold remediation,home-interior.md,7,FL humidity makes mold common; owner-run remediators with weak sites; before/after wipe is visual,yes
+37,water-and-flood-damage-restoration,Water and flood damage restoration,home-interior.md,7,"Storm and flood demand is high; franchises dominate, but small restorers exist; dry-out steps fit a game",yes
+38,interior-painting,Interior painting,home-interior.md,7,Steady demand; many owner-run painters with weak sites; paint-on game,yes
+39,bakery-and-cakes,Bakery and cakes,food-events.md,7,Many home and small bakeries in FL; cake design pages often FB-only; decorating game fits,yes
+40,seafood-shack,Seafood shack,food-events.md,7,Coastal FL seafood shacks often have no menu site; menu highlights and hours are easy to show,yes
+41,event-rentals-tents-bounce-houses,"Event rentals (tents, bounce houses)",food-events.md,7,FL heat and event season drive rentals; many small owner-run companies with weak sites; setup-to-ready game,yes
+42,dive-and-snorkel-shop,Dive and snorkel shop,tourism-leisure.md,7,FL reef and spring diving draw; small shops often rely on marketplaces; gear and trip game,yes
+43,airboat-tours,Airboat tours,tourism-leisure.md,7,FL-specific draw; many small operators with thin sites; ride visual,yes
+44,kayak-and-paddleboard-rental,Kayak and paddleboard rental,tourism-leisure.md,7,FL waterways and tourism; many small rental stands with weak sites; launch-to-paddle game,yes
+45,stucco-repair-and-plastering,Stucco repair and plastering,none,7,NEW: FL stucco is common; owner-run firms with mixed sites; crack-to-smooth repair is a clear before/after,no
+46,tree-removal-and-storm-debris-cleanup,Tree removal and storm debris cleanup,none,7,NEW: storm and fallen-tree cleanup is an FL need; many small crews with thin sites; debris-to-clear is visual,no
+47,air-duct-and-dryer-vent-cleaning,Air duct and dryer vent cleaning,none,7,NEW: FL humidity and mold push cleaning; many small owner firms with few reviews and weak sites; dirty duct to clean,no
+48,cabinet-refinishing-and-countertop-resurfacing,Cabinet refinishing and countertop resurfacing,none,7,"NEW: FL condo and resale refreshes; owner refinishers, many with basic sites; before/after paint and epoxy game",no
+49,paint-protection-film-ppf,Paint protection film (PPF),vehicle-marine.md,6,Premium FL car protection; many shops with decent sites; film-applied visual,yes
+50,boat-rental,Boat rental,vehicle-marine.md,6,"Seasonal FL demand; much booking runs through marketplaces, so own-site need is moderate",yes
+51,car-wrap,Car wrap,vehicle-marine.md,6,FL shops with vinyl wraps; mid-size shops; before/after wrap is visual,yes
+52,window-cleaning,Window cleaning,home-exterior.md,6,Steady FL demand; many owner-run crews; less visual game,yes
+53,gutter-cleaning,Gutter cleaning,home-exterior.md,6,FL leaf and storm debris drives cleaning; owner crews; moderate visual,yes
+54,irrigation-and-sprinklers,Irrigation and sprinklers,outdoor-pool.md,6,FL lawns depend on irrigation; owner-run techs with thin sites; repair-to-spraying game,yes
+55,fencing,Fencing,outdoor-pool.md,6,FL privacy and pool fencing; owner crews; sites often basic; install visual,yes
+56,artificial-turf,Artificial turf,outdoor-pool.md,6,Growing FL turf demand; installers have sites; lawn-to-turf before/after,yes
+57,garage-doors,Garage doors,trades.md,6,Steady FL demand; many dealer or small shops; moderate game,yes
+58,septic,Septic,trades.md,6,FL septic is common outside utilities; few firms with weak sites; less visual,yes
+59,flooring,Flooring,home-interior.md,6,Steady demand; many installers with thin sites; floor-laying game,yes
+60,kitchen-and-bathroom-remodel,Kitchen and bathroom remodel,home-interior.md,6,Strong FL resale remodel demand; contractors often have sites; before/after is visual,yes
+61,organizing,Organizing,home-interior.md,6,"Small owner-run organizers, many weak sites; clutter-to-sorted game",yes
+62,cell-phone-repair,Cell phone repair,professional-retail.md,6,"Many small repair shops, thin sites; screen-fix game",yes
+63,daycare,Daycare,professional-retail.md,6,Many family-owned FL daycares with weak sites; classroom tour visual,yes
+64,restaurant,Restaurant,food-events.md,6,Huge FL restaurant base; many FB-only menus; menu highlights and hours fit well,yes
+65,food-truck,Food truck,food-events.md,6,FL food trucks and events; often FB/IG only; menu and schedule visual,yes
+66,catering,Catering,food-events.md,6,Many small FL caterers with thin sites; menu and event game,yes
+67,wedding-venue,Wedding venue,food-events.md,6,FL destination weddings; many venues have sites; photo tour game,yes
+68,florist,Florist,food-events.md,6,Many small florists with weak sites; arrangement build visual,yes
+69,barber,Barber,beauty-wellness.md,6,"Many owner-run shops, usually on booking apps; weak sites; lower per-owner revenue",yes
+70,nail-salon,Nail salon,beauty-wellness.md,6,Many owner-run FL salons with thin sites; bilingual market,yes
+71,lash-and-brow-studio,Lash and brow studio,beauty-wellness.md,6,"Owner-run studios, IG-focused, weak sites",yes
+72,dog-training,Dog training,beauty-wellness.md,6,"Owner-run trainers, weak sites; training progress visual",yes
+73,surf-school,Surf school,tourism-leisure.md,6,FL surf and paddle schools; some with weak sites; lesson visual,yes
+74,sunset-cruise,Sunset cruise,tourism-leisure.md,6,FL tourist draw; small operators on marketplaces; sunset visual,yes
+75,jet-ski-and-watersports-rental,Jet ski and watersports rental,none,6,"NEW: FL tourist demand; many operators on marketplaces, few own sites; launch and ride visual",no
+76,emergency-board-up-and-tarping,Emergency board-up and tarping,none,6,"NEW: storm-season demand is spiky; franchises dominate search; licensing exemptions narrow, so best as a seasonal add-on",no
+77,vinyl-sign-and-storefront-sign-shops,Vinyl sign and storefront sign shops,none,6,"NEW: FL storefront and vehicle signage; owner sign shops, some with weak sites; blank-storefront-to-sign game",no
+78,auto-body-and-collision,Auto body and collision,vehicle-marine.md,5,Established shops with some sites; less visual game,yes
+79,rv-storage,RV storage,vehicle-marine.md,5,Few owner-run FL lots; facilities often have sites,yes
+80,solar-panel-cleaning,Solar panel cleaning,home-exterior.md,5,Niche FL demand; few firms; panel-clean visual,yes
+81,hair-salon,Hair salon,beauty-wellness.md,5,Many salons already on booking tools; sites adequate,yes
+82,massage-therapy,Massage therapy,beauty-wellness.md,5,Many solo practitioners; mixed sites,yes
+83,tattoo-studio,Tattoo studio,beauty-wellness.md,5,Many shops; mixed sites; little physical transformation to show,yes
+84,spray-tan,Spray tan,beauty-wellness.md,5,"Niche, mobile options; FL tanning demand; thin sites",yes
+85,gym-and-personal-trainer,Gym and personal trainer,beauty-wellness.md,5,Many trainers; sites often exist; less visual,yes
+86,lawn-fertilization,Lawn fertilization,outdoor-pool.md,5,Overlaps lawn care; weaker standalone niche,yes
+87,sod-installation,Sod installation,outdoor-pool.md,5,Seasonal; few firms; install visual,yes
+88,appliance-repair,Appliance repair,trades.md,5,Many small techs; thin sites; less visual,yes
+89,well-and-water-treatment,Well and water treatment,trades.md,5,FL well owners; few firms; moderate visual,yes
+90,roofing-inspection,Roofing inspection,trades.md,5,Inspection-only work; little visual,yes
+91,moving,Moving,home-interior.md,5,Many small movers; thin sites; less visual,yes
+92,coffee-shop,Coffee shop,food-events.md,5,Many coffee shops have sites; visual menu game,yes
+93,bartending-service,Bartending service,food-events.md,5,Event bartenders; mostly social media; limited game,yes
+94,photographer,Photographer,food-events.md,5,Many solos on Squarespace-style sites; limited weakness,yes
+95,dj,DJ,food-events.md,5,Many solo DJs; social media heavy; limited game,yes
+96,theme-park-ticket-and-travel-agent,Theme-park ticket and travel agent,tourism-leisure.md,5,Travel agents often on networks; moderate need,yes
+97,golf-course-and-instructor,Golf course and instructor,tourism-leisure.md,5,Courses have sites; instructors thin; moderate visual,yes
+98,escape-room,Escape room,tourism-leisure.md,5,Mostly have sites; theme visual,yes
+99,property-management,Property management,professional-retail.md,5,Small FL firms; sites mixed; less visual,yes
+100,senior-home-care,Senior home care,professional-retail.md,5,FL aging population; agencies have sites; care steps are sensitive,yes
+101,boutique-retail-shop,Boutique retail shop,professional-retail.md,5,Local boutiques; mixed sites; product visual,yes
+102,thrift-and-consignment-shop,Thrift and consignment shop,professional-retail.md,5,Local shops; some FB-only; inventory visual,yes
+103,computer-repair,Computer repair,professional-retail.md,5,Many small shops; thin sites; repair visual,yes
+104,locksmith,Locksmith,trades.md,5,Many small locksmiths; thin sites; lock-to-fixed visual but low ticket,yes
+105,home-inspector-pre-listing,Home inspector (pre-listing),none,5,NEW: FL home inspectors; many have sites; little visual game,no
+106,mobile-notary-and-bilingual-services,Mobile notary and bilingual services,none,5,NEW: FL bilingual notary demand; many solo notaries on directories; limited visual game,no
+107,real-estate-agent,Real estate agent,professional-retail.md,4,Huge count but agents usually have sites; competitive,yes
+108,insurance-agent-hurricane-and-flood,Insurance agent (hurricane and flood),professional-retail.md,4,Agencies have sites; calculator game only,yes
+109,accountant-and-tax-prep,Accountant and tax prep,professional-retail.md,4,Many small firms; game is hard to make visual,yes
+110,tutoring,Tutoring,professional-retail.md,4,Many tutors on platforms; game hard,yes
+111,print-shop,Print shop,professional-retail.md,4,Many small print shops; sites mixed; product visual,yes
+112,med-spa,Med spa,beauty-wellness.md,4,Good sites; regulated; marketing heavy,yes
+113,yoga-studio,Yoga studio,beauty-wellness.md,4,Studios use booking platforms; sites adequate,yes
+114,chiropractor,Chiropractor,beauty-wellness.md,4,Established sites; limited game,yes
+115,tire-shop,Tire shop,vehicle-marine.md,4,Chains dominate; low owner-run share,yes
+116,lawyer-personal-injury-and-immigration,Lawyer (personal injury and immigration),professional-retail.md,3,Heavy legal marketing; sites exist; no physical game,yes
+117,mortgage-broker,Mortgage broker,professional-retail.md,3,Sites exist; regulated; no physical game,yes
+118,dentist,Dentist,beauty-wellness.md,3,Established good sites; no physical game,yes
+119,veterinarian,Veterinarian,beauty-wellness.md,3,Established sites; limited game,yes

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{BUSINESS}} | {{NICHE_NAME}} in {{CITY}}</title>
+<meta name="description" content="{{SUB}}">
+<style>
+:root{--p:{{PRIMARY}};--a:{{ACCENT}};--bg:{{BG}};--t:{{TEXT}}}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--t);background:var(--bg);line-height:1.55}
+a{color:inherit}
+.wrap{max-width:1080px;margin:auto;padding:0 20px}
+header{background:var(--p);color:#fff;position:sticky;top:0;z-index:5}
+header .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}
+.brand{font-weight:800;font-size:1.15rem;letter-spacing:.2px}
+.call{background:var(--a);color:#111;padding:10px 16px;border-radius:8px;font-weight:700;text-decoration:none;white-space:nowrap}
+.hero{background:linear-gradient(160deg,var(--p),#000a);color:#fff;padding:72px 0 64px}
+.hero h1{font-size:clamp(1.9rem,5vw,3.1rem);line-height:1.1;max-width:15ch}
+.hero p{font-size:1.15rem;opacity:.92;margin:16px 0 28px;max-width:46ch}
+.trust{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.trust span{background:#ffffff1f;border:1px solid #ffffff38;padding:6px 12px;border-radius:99px;font-size:.9rem}
+section{padding:56px 0}
+h2{font-size:1.7rem;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:#fff;border-radius:12px;padding:20px;border:1px solid #0001;box-shadow:0 2px 8px #0000000d}
+.card b{display:block;font-size:1.05rem;margin-bottom:4px}
+.card::before{content:"";display:block;width:32px;height:4px;background:var(--a);border-radius:2px;margin-bottom:12px}
+blockquote{background:#fff;border-left:4px solid var(--a);padding:16px 18px;border-radius:8px}
+blockquote cite{display:block;margin-top:8px;font-style:normal;opacity:.7;font-size:.9rem}
+.cta{background:var(--p);color:#fff;text-align:center;border-radius:16px;padding:44px 20px}
+.cta p{opacity:.9;margin:8px 0 22px}
+footer{padding:28px 0 90px;font-size:.88rem;opacity:.75}
+.sticky-call{position:fixed;bottom:14px;left:14px;right:14px;text-align:center;display:none}
+@media(max-width:640px){.sticky-call{display:block}header .call{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand">{{BUSINESS}}</div><a class="call" href="tel:{{PHONE_RAW}}">{{PHONE}}</a></div></header>
+<div class="hero"><div class="wrap">
+<h1>{{HERO}}</h1><p>{{SUB}}</p>
+<a class="call" href="tel:{{PHONE_RAW}}">{{CTA}} - {{PHONE}}</a>
+<div class="trust">{{TRUST_BADGES}}</div>
+</div></div>
+<section><div class="wrap"><h2>Services</h2><div class="grid">{{SERVICE_CARDS}}</div></div></section>
+<!-- REVIEWS: remove this section entirely if no real reviews were collected -->
+<section><div class="wrap"><h2>What customers say</h2><div class="grid">{{REVIEW_QUOTES}}</div></div></section>
+<section><div class="wrap"><div class="cta"><h2>{{CTA}}</h2><p>Serving {{CITY}} and nearby areas.</p><a class="call" href="tel:{{PHONE_RAW}}">{{PHONE}}</a></div></div></section>
+<footer><div class="wrap">&copy; {{BUSINESS}} &middot; {{CITY}}<br>{{DEMO_NOTE}}</div></footer>
+<a class="call sticky-call" href="tel:{{PHONE_RAW}}">{{CTA}}</a>
+</body>
+</html>

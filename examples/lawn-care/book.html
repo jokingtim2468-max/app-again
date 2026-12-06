@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Book a visit | {biz}</title></head>
+<body data-page="book">
+<header class="phead navy"><div class="wrap">
+  <h1>Book a visit</h1>
+  <p class="lede">Tell us about the lawn and when suits you. Someone calls back within [24] hours.</p>
+</div></header>
+<section class="band"><div class="wrap book">
+  <div>
+    <form id="bookform" novalidate>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
+        <div class="seg">
+          <input type="radio" name="issue" id="i1" value="Weekly mowing" checked><label for="i1">Weekly mowing</label>
+          <input type="radio" name="issue" id="i2" value="Overgrown lot reset"><label for="i2">Overgrown reset</label>
+          <input type="radio" name="issue" id="i3" value="Weed control"><label for="i3">Weed control</label>
+          <input type="radio" name="issue" id="i4" value="Storm clean-up"><label for="i4">Storm clean-up</label>
+        </div></fieldset>
+      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
+      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label>Best time<select name="when"><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option><option>Next week</option></select></label></div>
+      <label>Anything else we should know?<textarea name="notes" placeholder="Lot size, gate code, pets, grass type if you know it, HOA rules"></textarea></label>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Request my visit</button>
+    </form>
+    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the office. In this demo nothing was sent.</p></div>
+  </div>
+  <aside class="side">
+    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h3>Where we mow</h3><p data-biz="area"></p></div>
+    <div class="tile"><h3>First visit</h3><p>A soil and weed check, with a written note on the lawn before we start. [Price placeholder: $XX.]</p></div>
+  </aside>
+</div></section>
+<script src="site.js"></script>
+</body></html>

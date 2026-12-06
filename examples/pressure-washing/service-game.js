@@ -1,0 +1,162 @@
+/* Service game engine (from templates/hvac-site, plus a wand-stripe brush). "Do the real job" in steps over a canvas.
+   Each stage has a mode: 'erase' (wipe a layer off) or 'paint' (brush a layer on).
+   Progress is measured only inside the subject's mask. Mouse, touch and pen use pointer events; keyboard users get the "Do this step" button. */
+function ServiceGame(opts) {
+  const { root, W = 800, H = 420, drawBase, drawMask, stages, onDone, reduce } = opts;
+  root.innerHTML = `
+    <div class="sg-stage" role="img" aria-label="${opts.label || "Interactive game"}" style="touch-action:none;position:relative;max-width:${W}px;margin:auto;aspect-ratio:${W}/${H}">
+      <canvas class="sg-base" width="${W}" height="${H}"></canvas>
+      ${stages.map(() => `<canvas class="sg-layer" width="${W}" height="${H}"></canvas>`).join('')}
+      <canvas class="sg-fx" width="${W}" height="${H}" aria-hidden="true"></canvas>
+      <div class="sg-tool" aria-hidden="true"></div>
+    </div>
+    <div class="sg-ui">
+      <ol class="sg-steps">${stages.map(s => `<li>${s.name}</li>`).join('')}</ol>
+      <div class="sg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+      <p class="sg-hint" role="status" aria-live="polite"></p>
+      <button type="button" class="btn sg-do">Do this step for me</button>
+      <button type="button" class="sg-skip">Skip to the result</button>
+    </div>`;
+  const $ = s => root.querySelector(s);
+  const stageEl = $('.sg-stage'), layers = [...root.querySelectorAll('.sg-layer')];
+  const base = $('.sg-base').getContext('2d'), fx = $('.sg-fx').getContext('2d');
+  const ctxs = layers.map(c => c.getContext('2d', { willReadFrequently: true }));
+  const skipBtn = $('.sg-skip'), tool = $('.sg-tool'), bar = $('.sg-bar'), hint = $('.sg-hint'), doBtn = $('.sg-do');
+  const stepsLis = root.querySelectorAll('.sg-steps li');
+
+  // mask -> sample points inside the subject (used for coverage %)
+  const m = document.createElement('canvas'); m.width = W; m.height = H;
+  const mc = m.getContext('2d', { willReadFrequently: true }); drawMask(mc);
+  const md = mc.getImageData(0, 0, W, H).data, samples = [];
+  for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) if (md[(y * W + x) * 4 + 3] > 128) samples.push(y * W + x);
+
+  if (!samples.length) throw new Error('ServiceGame: mask is empty. The mask PNG needs the subject opaque in its alpha channel.');
+  if (samples.length > 0.95 * (W / 6) * (H / 6)) console.warn('ServiceGame: mask covers almost the whole canvas. Is it an RGBA cutout?');
+  drawBase(base); m.shade = makeShade(base.canvas); // foam and dirt take the photo's own light
+  stages.forEach((s, i) => { if (s.mode === 'erase') s.fill(ctxs[i], W, H, m); });
+
+  let cur = 0, down = false, last = null, done = false, lastP = 0, fxRaf = 0, activeId = null;
+  const start = stages.map((s, i) => s.mode === 'erase' ? null : 0);
+  function rawFilled(i) { const d = ctxs[i].getImageData(0, 0, W, H).data; let n = 0; for (const p of samples) if (d[p * 4 + 3] > 40) n++; return n / samples.length; }
+  function coverage(i) {
+    if (stages[i].mode === 'erase') { if (start[i] === null) start[i] = rawFilled(i) || 1; return 1 - rawFilled(i) / start[i]; }
+    return rawFilled(i);
+  }
+  function setStage(i) {
+    if (i >= stages.length) layers.forEach(l => l.style.visibility = 'visible');
+    cur = i; stepsLis.forEach((li, k) => li.className = k < i ? 'done' : k === i ? 'now' : '');
+    if (i >= stages.length) return finish();
+    const s = stages[i]; hint.textContent = s.hint; tool.textContent = s.icon || '';
+    tool.style.width = tool.style.height = s.radius * 2 * (stageEl.clientWidth / W) + 'px';
+    layers.forEach((l, k) => l.style.visibility = k <= i ? 'visible' : 'hidden'); // later steps' mess appears on its own step
+    stageEl.dataset.stage = i; update(0);
+  }
+  function update(p) { lastP = p; const pct = Math.round(Math.min(p / stages[cur].goal, 1) * 100);
+    bar.firstElementChild.style.width = pct + '%'; bar.setAttribute('aria-valuenow', pct); stageEl.dataset.progress = pct; }
+  const dab = document.createElement('canvas'), dc = dab.getContext('2d');
+  function softErase(c, x, y, r, a = 1) { const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(.6, `rgba(0,0,0,${a * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  let drops = [], dropRaf = 0;
+  function rinseFx(c, x, y, r) { // water streaks run down the panel and pull suds with them
+    for (let k = 0; k < 2; k++) { const sx = x + (Math.random() - .5) * r * 1.6, len = 40 + Math.random() * 120, w = 3 + Math.random() * 6;
+      const g = c.createLinearGradient(sx, y, sx, y + len); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.shadowColor = '#000'; c.shadowBlur = 3; c.fillStyle = g; c.beginPath(); c.moveTo(sx - w, y); c.lineTo(sx + w, y); c.lineTo(sx + w * .4, y + len); c.lineTo(sx - w * .4, y + len); c.fill(); }
+    if (reduce) return;
+    for (let k = 0; k < 3; k++) drops.push({ x: x + (Math.random() - .5) * r * 1.6, y: y + (Math.random() - .5) * r * .8, vy: 5 + Math.random() * 20, r: 1.2 + Math.random() * 2, life: 1 });
+    if (!dropRaf) dropRaf = requestAnimationFrame(drawDrops);
+  }
+  function drawDrops() { fx.clearRect(0, 0, W, H); drops.forEach(d => { d.vy = Math.min(d.vy + 1.5, 60); d.y += d.vy / 60; d.life -= .012; const a = Math.max(0, d.life);
+      // a bead of water: faint dark rim, clear body, bright specular point (reads as water on paint, not a dot)
+      fx.fillStyle = `rgba(0,0,0,${a * .18})`; fx.beginPath(); fx.ellipse(d.x, d.y + .6, d.r * .75, d.r * 1.5, 0, 0, Math.PI * 2); fx.fill();
+      fx.fillStyle = `rgba(255,255,255,${a * .22})`; fx.beginPath(); fx.ellipse(d.x, d.y, d.r * .6, d.r * 1.35, 0, 0, Math.PI * 2); fx.fill();
+      fx.fillStyle = `rgba(255,255,255,${a * .9})`; fx.beginPath(); fx.arc(d.x - d.r * .25, d.y - d.r * .6, Math.max(.6, d.r * .28), 0, Math.PI * 2); fx.fill(); });
+    fx.globalCompositeOperation = 'destination-in'; fx.drawImage(m, 0, 0); fx.globalCompositeOperation = 'source-over'; // drops never leave the car
+    drops = drops.filter(d => d.life > 0 && d.y < H); dropRaf = drops.length ? requestAnimationFrame(drawDrops) : (fx.clearRect(0, 0, W, H), 0); }
+  function brush(x, y) {
+    const s = stages[cur], c = ctxs[cur];
+    c.save(); c.globalCompositeOperation = s.mode === 'erase' ? 'destination-out' : 'source-over';
+    c.beginPath(); c.rect(0, 0, W, H); c.clip(); // paint stays inside the mask:
+    if (s.mode === 'paint') { c.globalCompositeOperation = 'source-over'; s.paint(c, x, y, s.radius, false, m); c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); }
+    else if (s.wand) { // surface-cleaner wand: one flat pass, hard-edged stripe that leaves a clean band behind
+      if (last) wandStroke(c, last.x, last.y, x, y, s.radius * 1.1, s.strength || 1); else softErase(c, x, y, s.radius * 1.2, s.strength || 1);
+      if (s.rinse) rinseFx(c, x, y, s.radius); }
+    else { const steps = last ? Math.ceil(Math.hypot(x - last.x, y - last.y) / (s.radius / 3)) : 1;
+      for (let k = 1; k <= steps; k++) { const t = k / steps, px = last ? last.x + (x - last.x) * t : x, py = last ? last.y + (y - last.y) * t : y;
+        softErase(c, px, py, s.radius * 1.25, s.strength || 1); if (s.rinse && k === steps) rinseFx(c, px, py, s.radius); } }
+    c.restore(); last = { x, y };
+  }
+  let checkQueued = false;
+  function check() { if (checkQueued) return; checkQueued = true;
+    requestAnimationFrame(() => { checkQueued = false; const p = coverage(cur); update(p); if (p >= stages[cur].goal) complete(); }); }
+  function complete() { const s = stages[cur], c = ctxs[cur];
+    if (s.mode === 'erase') c.clearRect(0, 0, W, H); else { s.paint(c, -1, -1, 0, true, m); }
+    if (s.carryTo !== undefined) ctxs[s.carryTo].drawImage(layers[cur], 0, 0), c.clearRect(0, 0, W, H);
+    down = false; last = null; setStage(cur + 1); }
+  const pos = e => { const r = stageEl.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height, cx: e.clientX - r.left, cy: e.clientY - r.top }; };
+  stageEl.addEventListener('pointerdown', e => { if (done || cur >= stages.length || activeId !== null) return; activeId = e.pointerId; down = true; last = null; stageEl.setPointerCapture(e.pointerId); const p = pos(e); brush(p.x, p.y); check(); });
+  stageEl.addEventListener('pointermove', e => { const p = pos(e); tool.style.transform = `translate(${p.cx}px,${p.cy}px) translate(-50%,-50%)`; tool.style.opacity = 1;
+    if (down && e.pointerId === activeId) { brush(p.x, p.y); check(); } });
+  const lift = e => { if (e.pointerId !== activeId) return; activeId = null; down = false; last = null; };
+  stageEl.addEventListener('pointerup', lift); stageEl.addEventListener('pointercancel', lift);
+  stageEl.addEventListener('pointerleave', () => tool.style.opacity = 0);
+  stageEl.tabIndex = 0; const kb = { x: W / 2, y: H / 2 };
+  stageEl.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || done || cur >= stages.length) return; e.preventDefault();
+    kb.x = Math.max(0, Math.min(W, kb.x + d[0] * 24)); kb.y = Math.max(0, Math.min(H, kb.y + d[1] * 24)); brush(kb.x, kb.y); check(); });
+  skipBtn.addEventListener('click', () => { while (cur < stages.length) complete(); });
+  doBtn.addEventListener('click', () => { if (cur < stages.length) complete(); else restart(); });
+
+  function finish() { if (done) return; cancelAnimationFrame(dropRaf); dropRaf = 0; drops = []; done = true; skipBtn.hidden = true; hint.textContent = opts.doneText; doBtn.textContent = 'Play again';
+    bar.firstElementChild.style.width = '100%';
+    if (reduce) return onDone && onDone();
+    let t = 0; const sparks = Array.from({ length: 9 }, () => { const p = samples[Math.random() * samples.length | 0]; return { x: p % W, y: p / W | 0, d: Math.random() * .8 }; });
+    (function anim() { t += 1 / 60; fx.clearRect(0, 0, W, H); fx.globalCompositeOperation = 'screen';
+      sparks.forEach(s => { const k = Math.sin(Math.min(1, Math.max(0, (t - s.d) / .8)) * Math.PI); if (k <= 0) return; const r = 8 + 4 * k;
+        const g = fx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r); g.addColorStop(0, `rgba(255,255,255,${.75 * k})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        fx.fillStyle = g; fx.fillRect(s.x - r, s.y - r, r * 2, r * 2); });
+      fx.globalCompositeOperation = 'destination-in'; fx.drawImage(m, 0, 0); fx.globalCompositeOperation = 'source-over';
+      if (t < 1.8) fxRaf = requestAnimationFrame(anim); else { fx.clearRect(0, 0, W, H); onDone && onDone(); } })();
+  }
+  function restart() { stages.forEach(st => st.paint && st.paint.reset && st.paint.reset()); cancelAnimationFrame(fxRaf); fx.clearRect(0, 0, W, H); skipBtn.hidden = false; start.fill(null); stages.forEach((s, i) => { if (s.mode !== 'erase') start[i] = 0; }); done = false; doBtn.textContent = 'Do this step for me'; ctxs.forEach(c => c.clearRect(0, 0, W, H));
+    stages.forEach((s, i) => { if (s.mode === 'erase') s.fill(ctxs[i], W, H, m); }); setStage(0); }
+  const onResize = () => { if (cur >= stages.length) return; const s = stages[cur]; tool.style.width = tool.style.height = s.radius * 2 * (stageEl.clientWidth / W) + 'px'; update(lastP); };
+  addEventListener('resize', onResize);
+  setStage(0);
+  return { restart, destroy: () => { removeEventListener('resize', onResize); cancelAnimationFrame(fxRaf); } };
+}
+
+
+/* Wand stripe: a flat band along the pointer path with a 1 px soft edge, so a pass looks like a real surface-cleaner stripe. */
+function wandStroke(c, x0, y0, x1, y1, r, a) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * r, ny = dx / L * r, ex = dx / L * 2, ey = dy / L * 2;
+  c.save(); c.globalAlpha = a; if ('filter' in c) c.filter = 'blur(1px)';
+  c.beginPath(); c.moveTo(x0 - ex + nx, y0 - ey + ny); c.lineTo(x1 + ex + nx, y1 + ey + ny); c.lineTo(x1 + ex - nx, y1 + ey - ny); c.lineTo(x0 - ex - nx, y0 - ey - ny); c.closePath();
+  c.fillStyle = '#000'; c.fill(); c.restore(); }
+function photoBase(img) { return c => c.drawImage(img, 0, 0, c.canvas.width, c.canvas.height); }
+function imageMask(maskImg) { return c => c.drawImage(maskImg, 0, 0, c.canvas.width, c.canvas.height); } // PNG: subject opaque, background transparent
+const pick = v => Array.isArray(v) ? v[Math.random() * v.length | 0] : v; // several real source photos: a different one each play
+function maskBox(m) { const W = m.width, H = m.height, d = m.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0, y0, x1 - x0, y1 - y0]; }
+// Light map from the base photo: anything laid on the surface is darker in its shadows and keeps the photo's light.
+function makeShade(src) { const W = src.width, H = src.height, o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d', { willReadFrequently: true });
+  g.filter = 'grayscale(1) blur(2px)'; g.drawImage(src, 0, 0); g.filter = 'none'; const im = g.getImageData(0, 0, W, H), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const v = 255 * (.66 + .34 * Math.pow(d[i] / 255, .6)); d[i] = d[i + 1] = d[i + 2] = v; } g.putImageData(im, 0, 0); return o; }
+// Grime and stains from a real photo: the photo's own darkness becomes opacity, so clean concrete shows through the pale parts.
+function stainSheet(img, W, H, box, strength) {
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d', { willReadFrequently: true });
+  const [bx, by, bw, bh] = box, flip = Math.random() < .5 ? -1 : 1, rot = (Math.random() - .5) * .12, s = 1.05 + Math.random() * .25;
+  g.translate(bx + bw / 2 + (Math.random() - .5) * bw * .06, by + bh / 2 + (Math.random() - .5) * bh * .06);
+  g.rotate(rot); g.scale(flip * s, s);
+  const f = .6 + Math.random() * .3, sw = img.width * f, sh = img.height * f, sx = Math.random() * (img.width - sw), sy = Math.random() * (img.height - sh);
+  g.drawImage(img, sx, sy, sw, sh, -bw / 2, -bh / 2, bw, bh);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const im = g.getImageData(0, 0, W, H), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const lum = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
+    const a = Math.max(0, Math.min(1, (strength[0] - lum) / strength[1])); d[i + 3] = a * 255; }
+  g.putImageData(im, 0, 0); return o; }
+// Lay the sheet on the slab: lit by the photo's own light, then keep only the slab.
+function settle(sheet, m) { const W = sheet.width, H = sheet.height, t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d');
+  g.drawImage(sheet, 0, 0); if (m.shade) { g.globalCompositeOperation = 'multiply'; g.drawImage(m.shade, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(sheet, 0, 0); }
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-over'; return t; }

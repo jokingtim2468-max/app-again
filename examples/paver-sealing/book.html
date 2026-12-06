@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Book a visit | {biz}</title></head>
+<body data-page="book">
+<header class="phead navy"><div class="wrap">
+  <h1>Get a sealing quote</h1>
+  <p class="lede">Tell us what the pavers are and where. We call back within one business day to set a walk-through.</p>
+</div></header>
+<section class="band"><div class="wrap book">
+  <div>
+    <form id="bookform" novalidate>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What needs doing?</legend>
+        <div class="seg">
+          <input type="radio" name="surface" id="s1" value="Driveway" checked><label for="s1">Driveway</label>
+          <input type="radio" name="surface" id="s2" value="Patio or walkway"><label for="s2">Patio or walkway</label>
+          <input type="radio" name="surface" id="s3" value="Pool deck"><label for="s3">Pool deck</label>
+          <input type="radio" name="surface" id="s4" value="Lanai"><label for="s4">Lanai</label>
+          <input type="radio" name="surface" id="s5" value="Repair"><label for="s5">Repair</label>
+        </div></fieldset>
+      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
+      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label>Best time<select name="when"><option>Any weekday morning</option><option>Weekday afternoon</option><option>Saturday</option><option>Flexible</option></select></label></div>
+      <label>Anything else we should know?<textarea name="notes" placeholder="Rough size, how old the pavers are, any sealer used before"></textarea></label>
+      <p class="err" role="alert"></p>
+      <button class="btn" type="submit">Request my quote</button>
+    </form>
+    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about a <span data-o="what"></span> quote. On the live site this goes to the office. In this demo nothing was sent.</p></div>
+  </div>
+  <aside class="side">
+    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
+    <div class="tile"><h3>What the quote covers</h3><p>The walk-through, the scope, each step and the sealer by name. You see the price before any work starts.</p></div>
+  </aside>
+</div></section>
+<script src="site.js"></script>
+</body></html>

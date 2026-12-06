@@ -1,0 +1,71 @@
+{
+  "name": "Restaurant",
+  "search_terms": [
+    "restaurant",
+    "cafe",
+    "diner",
+    "pizza",
+    "taqueria",
+    "bakery"
+  ],
+  "palette": {
+    "primary": "#7A1E1E",
+    "accent": "#F4A259",
+    "bg": "#FBF7F2",
+    "text": "#2B1A14"
+  },
+  "hero": "Real food, made fresh in {{CITY}}",
+  "sub": "See the menu, hours, and order or call ahead.",
+  "services": [
+    "Dine-In",
+    "Takeout",
+    "Catering",
+    "Online Menu",
+    "Daily Specials",
+    "Private Events"
+  ],
+  "cta": "Call to order",
+  "trust": [
+    "Family owned",
+    "Fresh daily",
+    "Order ahead"
+  ],
+  "qualify": [
+    "no website, or menu only as a PDF/photo",
+    "no hours or menu online",
+    "site not mobile-friendly",
+    "rating >= 4.0 with 30+ reviews"
+  ],
+  "id": "restaurants",
+  "pricing": {
+    "internal_only": true,
+    "note": "Never show tiers to clients. Quote ONE price per business in pitch + private checkout.",
+    "tiers": {
+      "starter": [
+        799,
+        69
+      ],
+      "standard": [
+        1499,
+        99
+      ],
+      "pro": [
+        2499,
+        149
+      ]
+    },
+    "addons": {
+      "booking": 400,
+      "interactive": 500,
+      "area_page_each": 150,
+      "logo": 150
+    },
+    "payment_options": [
+      "full",
+      "deposit_50",
+      "three_monthly"
+    ],
+    "link_expiry_days": 7,
+    "refund_days": 7
+  }
+}

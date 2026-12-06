@@ -1,0 +1,69 @@
+{
+  "name": "Roofing",
+  "search_terms": [
+    "roofing contractor",
+    "roof repair",
+    "roof replacement"
+  ],
+  "palette": {
+    "primary": "#5A2E1C",
+    "accent": "#D97706",
+    "bg": "#FAF7F4",
+    "text": "#2A1A12"
+  },
+  "hero": "Roofs done right in {{CITY}}",
+  "sub": "Repairs, replacements, and storm damage inspections.",
+  "services": [
+    "Roof Repair",
+    "Full Replacement",
+    "Storm Damage",
+    "Gutters",
+    "Inspections",
+    "Skylights"
+  ],
+  "cta": "Book a free inspection",
+  "trust": [
+    "Insured crews",
+    "Written estimates",
+    "Cleanup included"
+  ],
+  "id": "roofing",
+  "pricing": {
+    "internal_only": true,
+    "note": "Never show tiers to clients. Quote ONE price per business in pitch + private checkout.",
+    "tiers": {
+      "starter": [
+        799,
+        69
+      ],
+      "standard": [
+        1499,
+        99
+      ],
+      "pro": [
+        2499,
+        149
+      ]
+    },
+    "addons": {
+      "booking": 400,
+      "interactive": 500,
+      "area_page_each": 150,
+      "logo": 150
+    },
+    "payment_options": [
+      "full",
+      "deposit_50",
+      "three_monthly"
+    ],
+    "link_expiry_days": 7,
+    "refund_days": 7
+  },
+  "qualify": [
+    "no website or Facebook only",
+    "site not mobile-friendly",
+    "no HTTPS",
+    "no click-to-call button",
+    "rating >= 4.0 with 15+ reviews (they're good, just invisible online)"
+  ]
+}

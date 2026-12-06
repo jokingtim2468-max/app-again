@@ -1,0 +1,62 @@
+{
+  "name": "Local Business",
+  "search_terms": [
+    "<set per run: e.g. barber, dog groomer, tutor, gym, salon, photographer>"
+  ],
+  "palette": {
+    "primary": "#22313F",
+    "accent": "#3FA796",
+    "bg": "#F5F7F8",
+    "text": "#16202A"
+  },
+  "hero": "{{BUSINESS}} - trusted in {{CITY}}",
+  "sub": "Friendly, local, and easy to reach.",
+  "services": [
+    "<fill from the business's real offerings>"
+  ],
+  "cta": "Call us today",
+  "trust": [
+    "Locally owned",
+    "Great reviews",
+    "Easy booking"
+  ],
+  "qualify": [
+    "no website or Facebook only",
+    "site not mobile-friendly",
+    "no HTTPS",
+    "no click-to-call button",
+    "rating >= 4.0 with 15+ reviews (they're good, just invisible online)"
+  ],
+  "id": "general",
+  "pricing": {
+    "internal_only": true,
+    "note": "Never show tiers to clients. Quote ONE price per business in pitch + private checkout.",
+    "tiers": {
+      "starter": [
+        799,
+        69
+      ],
+      "standard": [
+        1499,
+        99
+      ],
+      "pro": [
+        2499,
+        149
+      ]
+    },
+    "addons": {
+      "booking": 400,
+      "interactive": 500,
+      "area_page_each": 150,
+      "logo": 150
+    },
+    "payment_options": [
+      "full",
+      "deposit_50",
+      "three_monthly"
+    ],
+    "link_expiry_days": 7,
+    "refund_days": 7
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "Electrical",
+  "search_terms": [
+    "electrician",
+    "electrical contractor",
+    "panel upgrade"
+  ],
+  "palette": {
+    "primary": "#1D2B53",
+    "accent": "#FFC300",
+    "bg": "#F6F7FB",
+    "text": "#141A2E"
+  },
+  "hero": "Safe, code-right electrical work in {{CITY}}",
+  "sub": "Panels, outlets, lighting, EV chargers.",
+  "services": [
+    "Panel Upgrades",
+    "Outlets & Switches",
+    "Lighting",
+    "EV Chargers",
+    "Ceiling Fans",
+    "Inspections"
+  ],
+  "cta": "Get a quote",
+  "trust": [
+    "Licensed electricians",
+    "Clean work",
+    "Upfront quotes"
+  ],
+  "id": "electrical",
+  "pricing": {
+    "internal_only": true,
+    "note": "Never show tiers to clients. Quote ONE price per business in pitch + private checkout.",
+    "tiers": {
+      "starter": [
+        799,
+        69
+      ],
+      "standard": [
+        1499,
+        99
+      ],
+      "pro": [
+        2499,
+        149
+      ]
+    },
+    "addons": {
+      "booking": 400,
+      "interactive": 500,
+      "area_page_each": 150,
+      "logo": 150
+    },
+    "payment_options": [
+      "full",
+      "deposit_50",
+      "three_monthly"
+    ],
+    "link_expiry_days": 7,
+    "refund_days": 7
+  },
+  "qualify": [
+    "no website or Facebook only",
+    "site not mobile-friendly",
+    "no HTTPS",
+    "no click-to-call button",
+    "rating >= 4.0 with 15+ reviews (they're good, just invisible online)"
+  ]
+}

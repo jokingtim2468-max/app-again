@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<style>
+.pay{padding:130px 0 80px;background:var(--con);min-height:100vh}
+.card{max-width:720px;margin:auto;background:#fff;border-radius:16px;box-shadow:var(--e3);overflow:hidden}
+.head{background:var(--ink);color:#EDEBE7;padding:24px clamp(20px,4vw,36px);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.head small{font:500 .85rem var(--m);color:#B4B1AB}
+.head h1{font-size:clamp(1.7rem,4vw,2.4rem);margin-top:4px}
+.exp{font:500 .9rem var(--m);color:var(--or);white-space:nowrap}
+.body{padding:clamp(20px,4vw,36px)}
+.demo{background:#FFF3EC;border:1px solid #FFC4A8;color:#7A2E0C;border-radius:10px;padding:10px 14px;font-size:.92rem;margin-bottom:20px}
+.tierline{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.tierline b{font-size:1.3rem}
+.tierline span{color:var(--mute)}
+.opts{display:grid;gap:10px;margin:20px 0}
+.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 18px;border:1px solid var(--line);border-radius:12px;cursor:pointer;transition:box-shadow .2s}
+.opts input:checked+label{box-shadow:0 0 0 2px var(--ink)}
+.opts input:focus-visible+label{outline:3px solid var(--or);outline-offset:2px}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #9A9EA3;display:grid;place-items:center}
+.opts input:checked+label .dot{border-color:var(--ink)}
+.opts input:checked+label .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.opts small{display:block;color:var(--mute);font-size:.92rem}
+.amt{font:500 1.15rem var(--m);white-space:nowrap;text-align:right}
+@media (max-width:520px){.opts label{grid-template-columns:auto minmax(0,1fr)}.amt{grid-column:2;text-align:left;font-size:1rem}}
+.lines .l{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lines .l span:last-child{font-family:var(--m);white-space:nowrap}
+.lines .l.t{border:0;font-weight:700;font-size:1.1rem}
+.agree{display:flex;gap:10px;align-items:flex-start;color:var(--mute);font-size:.95rem;margin:18px 0}
+.agree input{flex:none;width:22px;height:22px;margin-top:1px;accent-color:var(--ink)}
+.go{width:100%}
+.secure{text-align:center;color:var(--mute);font-size:.88rem;margin-top:12px}
+.log{margin-top:22px;border-top:1px dashed var(--line);padding-top:14px;font:500 .82rem/1.7 var(--m);color:var(--mute)}
+.state{display:none}.state.on{display:block}
+.done h2{margin-bottom:8px}
+</style>
+<title>Your checkout | Workbench Web</title></head>
+<body>
+<nav class="nav" aria-label="Main"><div class="wrap"><a class="logo" href="index.html"><i></i>Workbench Web</a><div class="links"><a href="index.html#pricing">Pricing</a><a href="index.html#faq">Questions</a></div></div></nav>
+<main class="pay"><div class="wrap">
+  <div class="card">
+    <div class="head"><div><small id="order"></small><h1 id="biz"></h1></div><div class="exp" id="exp"></div></div>
+    <div class="body">
+      <p class="demo">Sample checkout for a sample client. In the real flow, the button opens Stripe's secure page for this order. Nothing here takes payment.</p>
+
+      <div class="state on" id="s-choose">
+        <div class="tierline"><div><b>Your website</b> <span id="site"></span></div><span class="mono" id="quote"></span></div>
+        <div class="opts" role="radiogroup" id="opts"></div>
+        <div class="lines" id="lines"></div>
+        <label class="agree"><input type="checkbox" id="agree"><span>I agree to the service terms. If I don't want the site live, I get a full refund within 7 days of paying.</span></label>
+        <button class="btn go" id="go" type="button" disabled>Continue to secure checkout</button>
+        <p class="secure">Card details are entered on Stripe, never on this site.</p>
+      </div>
+
+      <div class="state done" id="s-done">
+        <h2>Payment confirmed</h2>
+        <p class="lede" id="donemsg"></p>
+        <p class="lede">We'll text you today to collect your logo and photos. Your site goes live within 3 business days.</p>
+        <p class="fine" style="color:var(--mute);margin-top:14px">Sample only: no payment was taken and this is not a receipt.</p>
+        <div class="row" style="margin-top:18px"><button class="btn ghost" id="restart" type="button">Restart sample</button></div>
+      </div>
+
+      <div class="state" id="s-gone"><h2>This link has expired</h2><p class="lede">Checkout links last 7 days. Reply to your demo email and we'll send a fresh one.</p></div>
+
+      <div class="log" aria-label="Order log" id="log"></div>
+    </div>
+  </div>
+</div></main>
+<script>
+{
+  /* one record per checkout link; in production this comes from the order log, keyed by the link id */
+  const ORDERS = {
+    "nsh-0142": { biz: "Northside Heating & Air", site: "northsideheating.com",
+      setup: 1499, monthly: 99, created: Date.now() - 2 * 864e5, days: 7 }
+  };
+  addEventListener("hashchange", () => location.reload());
+  const id = location.hash.slice(1) || "nsh-0142", o = ORDERS[id];
+  const $ = s => document.querySelector(s), usd = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2 });
+  const show = k => document.querySelectorAll(".state").forEach(s => s.classList.toggle("on", s.id === "s-" + k));
+  const log = [];
+  const addLog = t => { log.push(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "  " + t); const el = $("#log"); el.textContent = ""; log.forEach(l => { const d = document.createElement("div"); d.textContent = l; el.append(d); }); };
+
+  if (!o) { $("#biz").textContent = "Unknown checkout link"; show("gone"); }
+  else {
+    $("#order").textContent = "Order " + id.toUpperCase();
+    $("#biz").textContent = o.biz; $("#site").textContent = "· " + o.site; $("#quote").textContent = usd(o.setup) + " + " + usd(o.monthly) + "/mo";
+    const left = Math.max(0, Math.ceil((o.created + o.days * 864e5 - Date.now()) / 864e5));
+    $("#exp").textContent = left ? "Link expires in " + left + " days" : "Expired";
+    const opts = [
+      ["full", "Pay setup in full", "Monthly care starts in 30 days", [["Website setup", o.setup], ["Monthly care, from day 30", o.monthly + " / mo"]], o.setup],
+      ["dep", "50% deposit now", "Second half due at launch", [["Deposit (50% of setup)", o.setup / 2], ["Due at launch", o.setup / 2], ["Monthly care, from launch", o.monthly + " / mo"]], o.setup / 2],
+      ["split", "3 monthly payments", "Same total, spread out", [["Payment 1 of 3", Math.round(o.setup / 3)], ["Payments 2 and 3", Math.round(o.setup / 3) + " / mo"], ["Monthly care, from launch", o.monthly + " / mo"]], Math.round(o.setup / 3)]
+    ];
+    const wrap = $("#opts");
+    opts.forEach(([k, t, s, , today], i) => {
+      const inp = Object.assign(document.createElement("input"), { type: "radio", name: "opt", id: "o-" + k, value: k, checked: i === 0 });
+      const lab = document.createElement("label"); lab.htmlFor = inp.id;
+      const dot = document.createElement("span"); dot.className = "dot";
+      const txt = document.createElement("span"); const b = document.createElement("b"); b.textContent = t; const sm = document.createElement("small"); sm.textContent = s; txt.append(b, sm);
+      const amt = document.createElement("span"); amt.className = "amt"; amt.textContent = usd(today) + " today";
+      lab.append(dot, txt, amt); wrap.append(inp, lab);
+    });
+    const cur = () => opts.find(x => x[0] === document.querySelector("[name=opt]:checked").value);
+    const draw = () => { const [, , , lines, today] = cur(), el = $("#lines"); el.textContent = "";
+      for (const [a, v] of [...lines, ["Due today", today]]) { const d = document.createElement("div"); d.className = "l" + (a === "Due today" ? " t" : "");
+        const x = document.createElement("span"), y = document.createElement("span"); x.textContent = a; y.textContent = typeof v === "number" ? usd(v) : "$" + v; d.append(x, y); el.append(d); } };
+    wrap.addEventListener("change", draw); draw();
+    $("#agree").addEventListener("change", e => $("#go").disabled = !e.target.checked);
+    addLog("link opened  order=" + id);
+    $("#go").addEventListener("click", () => {
+      const [k, t, , , today] = cur();
+      addLog("checkout session created  option=" + k + "  amount=" + usd(today));
+      $("#go").disabled = true; $("#go").textContent = "Waiting for Stripe…";
+      setTimeout(() => addLog("webhook checkout.session.completed  signature ok"), 900);
+      setTimeout(() => { addLog("order " + id + " marked paid"); $("#donemsg").textContent = o.biz + ", " + t.toLowerCase() + ": " + usd(today) + " received."; show("done"); }, 1800);
+    });
+    $("#restart").addEventListener("click", () => { $("#agree").checked = false; $("#go").disabled = true; $("#go").textContent = "Continue to secure checkout"; show("choose"); addLog("sample restarted"); });
+  }
+}
+</script>
+</body></html>
