@@ -9,7 +9,7 @@ One example site per niche, built with the interactive-website skill. Brief: doc
 |---|---|---|---|
 | HVAC and AC repair | templates/hvac-site/ | Fix the AC | passed |
 | Pressure washing | examples/pressure-washing/ | Wash the slab (seam hero: drag dirty to clean) | rebuilt as a split-screen poster (own layout, Anton / Inter Tight, concrete / wet black / safety orange). Auditor 0 fail 0 warn; structure PASS; game plus seam tested by mouse, keyboard, touch, Skip and button on desktop 1280, phone 390 and reduced motion, 0 console errors. Price table is [price] placeholders. Not committed. |
-| Pool cleaning and service | examples/pool-service/ | Clear the pool | passed (0 fail, 1 warn; game passed on desktop, phone, reduced motion) |
+| Pool cleaning and service | examples/pool-service/ | Clear the pool (redesigned: calm water magazine, Fraunces/Work Sans, caustic light on scroll) | redesign 3: compare-structure PASS; audit 0 fail, 25 warn (all "no fixed top bar": the masthead is static by design); Playwright game passed by mouse, touch (phone), keyboard, Skip, Play again, reduced motion; no console errors |
 | Screen enclosure and pool cage repair, rescreening | examples/pool-cage-rescreening/ | Re-screen the cage | passed (0 fail, 1 warn: hidden radio inputs on book.html at phone size; game passed on desktop, phone and reduced motion, plus keyboard and button path) |
 | House cleaning and maid service | (none) | Reset the kitchen | blocked: 2 builders could not source real mess photos; parked for a later pass |
 | Fishing charter | examples/fishing-charter/ | Land the one | passed (0 fail, 5 warn: logo link and hidden radio inputs under 40 px on phone; game passed on desktop and phone, normal and reduced motion, keyboard-only, button and skip paths) |

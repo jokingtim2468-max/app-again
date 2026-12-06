@@ -1,36 +1,90 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Request a pool visit or a water test. The demo form sends nothing.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Book a visit | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a visit</h1>
-  <p class="lede">Tell us what the pool is doing and when suits you. Someone calls back the same business day.</p>
-</div></header>
-<section class="band"><div class="wrap book">
+<a class="skip-link" href="#main">Skip to the content</a>
+
+<header class="masthead">
+  <a class="mark" href="index.html"><i aria-hidden="true"></i><span data-biz="name">Gulfside Pool Co.</span></a>
+  <nav aria-label="Main"><ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="work.html">Sample visit</a></li>
+    <li><a href="services.html">Plans</a></li>
+    <li><a href="book.html" aria-current="page">Book a visit</a></li>
+  </ul></nav>
+</header>
+
+<main id="main">
+
+<section class="phead" aria-labelledby="book-h"><div class="wrap">
+  <h1 id="book-h">Book a visit.</h1>
+  <p>Tell us what the pool is doing and when suits you. This demo form sends nothing; on the live site it goes to the office.</p>
+</div></section>
+
+<section class="book-sec"><div class="wrap book-grid">
   <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Weekly service" checked><label for="i1">Weekly service</label>
-          <input type="radio" name="issue" id="i2" value="Green-water rescue"><label for="i2">Green water</label>
-          <input type="radio" name="issue" id="i3" value="Equipment repair"><label for="i3">Equipment</label>
-          <input type="radio" name="issue" id="i4" value="Storm clean-up"><label for="i4">Storm clean-up</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Gate code, pool size, pets, a storm last week"></textarea></label>
+    <form id="bookform" class="book-form" novalidate>
+      <fieldset>
+        <legend>What do you need?</legend>
+        <div class="choose">
+          <label><input type="radio" name="issue" value="Weekly service" checked> Weekly service</label>
+          <label><input type="radio" name="issue" value="Green-water rescue"> Green-water rescue</label>
+          <label><input type="radio" name="issue" value="Equipment repair"> Equipment repair</label>
+          <label><input type="radio" name="issue" value="Storm clean-up"> Storm clean-up</label>
+        </div>
+      </fieldset>
+      <div class="two">
+        <label>Your name<input name="name" autocomplete="name"></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label>
+      </div>
+      <div class="two">
+        <label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label>Best time to call<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label>
+      </div>
+      <label>Anything we should know?<textarea name="notes" placeholder="Gate code, pool size, pets, a storm last week"></textarea></label>
       <p class="err" role="alert"></p>
       <button class="btn" type="submit">Request my visit</button>
     </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the office. In this demo nothing was sent.</p></div>
+    <div class="ok" role="status" tabindex="-1">
+      <h3>Got it, <span data-o="name">there</span>.</h3>
+      <p>We have a note for <span data-o="what">a weekly service</span>, <span data-o="when">as soon as possible</span>. In this demo nothing was sent.</p>
+    </div>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>First visit</h3><p>A water test before we touch anything, with the readings written down. [Price placeholder: $XX.]</p></div>
+  <aside class="book-aside">
+    <div><h3>Rather talk to someone?</h3><p>Call <span data-biz="phone">(941) 555-0144</span>. <span data-biz="hours">Mon to Sat, 7 am to 5 pm.</span></p></div>
+    <div><h3>Where we work</h3><p data-biz="area">Sarasota, Siesta Key, Lakewood Ranch and Venice</p></div>
+    <div><h3>The first visit</h3><p>A water test before anything is touched, with the readings written down. [First visit price: placeholder.]</p></div>
   </aside>
 </div></section>
+
+</main>
+
+<footer><div class="wrap foot">
+  <div>
+    <p class="foot-name" data-biz="name">Gulfside Pool Co.</p>
+    <p>Pool cleaning and service for <span data-biz="area">Sarasota, Siesta Key, Lakewood Ranch and Venice</span>. [Pool service licence and insurance numbers go here.]</p>
+    <p class="fine" data-biz="demoNote">Example site for a fictional business. Photos: Unsplash.</p>
+  </div>
+  <div>
+    <p>Call <a data-tel data-biz="phone" href="tel:+19415550144">(941) 555-0144</a></p>
+    <p data-biz="hours">Mon to Sat, 7 am to 5 pm. [Confirm service hours with the owner.]</p>
+  </div>
+  <div>
+    <p><a href="index.html">Home</a></p>
+    <p><a href="work.html">Sample visit</a></p>
+    <p><a href="services.html">Plans and prices</a></p>
+    <p><a href="book.html">Book a visit</a></p>
+    <p><a href="golive.html">Go live checklist</a></p>
+  </div>
+</div></footer>
+<div class="callbar"><a class="btn" data-tel data-call href="tel:+19415550144">Call (941) 555-0144</a></div>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="service-game.js"></script>
+<script src="clear-pool.js"></script>
 <script src="site.js"></script>
 </body></html>
