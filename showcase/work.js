@@ -22,6 +22,7 @@ const SITES = [
   ['ceramic-coating','Ceramic coating','Gulf Glaze Coatings','Miami','Prep the panel','vehicles'],
   ['window-tint','Window tint','Sunshield Coast Tint','West Palm Beach','Pick the film','vehicles'],
   ['marine-mechanic','Marine mechanic','Back Bay Outboard Service','Key Largo','Start it yourself','water'],
+  ['golf-cart','Golf carts','Fairway Cove Carts','Ocala','Dress the cart','vehicles'],
   ['mobile-mechanic','Mobile mechanic','Roadside Palm Mobile Repair','Gainesville','Check the engine bay','vehicles'],
 ];
 const KINDS = { all: 'All', home: 'In the home', outdoor: 'Outside the house', water: 'Pools and water', vehicles: 'Cars and boats', food: 'Food' };

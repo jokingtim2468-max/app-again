@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="New and used golf carts, service, lift kits and custom builds in Ocala and The Villages area. Written quote before any work starts.">
+<meta property="og:title" content="{biz} | Golf carts, service and custom builds">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<script>document.documentElement.classList.add('js')</script>
+<title>{biz} | Golf carts, service and custom builds</title></head>
+<body data-page="home">
+
+<header class="hero h2">
+  <img src="img/cart.jpg" alt="Yellow golf cart parked on a paved drive beside a grass bank" data-speed="1">
+  <div class="wrap">
+    <h1 data-split>Build your cart before you buy it.</h1>
+    <p data-reveal>New and used golf carts, service, lift kits and custom builds across <span data-biz="area"></span>.</p>
+    <div class="row" data-reveal>
+      <a class="btn magnetic" href="#play">Build your cart</a>
+      <a class="btn ghost" href="book.html">Book a visit</a>
+    </div>
+    <div class="row" style="margin-top:22px" data-reveal>
+      <span class="chip">Written quote <b>[price]</b></span>
+      <span class="chip">Test drive <b>[placeholder]</b></span>
+    </div>
+  </div>
+</header>
+
+<section class="band hook"><div class="wrap">
+  <p class="lines" data-lines>It's a Saturday in Belleview. <span>The cart is gritty, the seats are cracked, and the lift kit is still on the wish list.</span> <span>Most carts become the ride you want in a few visits.</span> <span>We put every step in writing before we start.</span>
+  </p>
+</div></section>
+
+<section class="pin navy" aria-label="How a cart comes together"><div class="pin-inner wrap">
+  <div class="pin-photos">
+    <img class="on" src="img/sand.jpg" alt="Close-up of fine beach sand, the kind a cart picks up on a coastal street" style="object-position:50% 40%">
+    <img src="img/cart.jpg" alt="Golf cart ready for a new seat colour and add-ons">
+    <img src="img/cart.jpg" alt="Golf cart after the build, ready for a test drive" style="object-position:50% 80%">
+  </div>
+  <div class="pin-steps">
+    <div class="pstep"><small>Step 1 · Look it over</small><h3>We check it first</h3><p>Battery, tires, seats and frame, written down on one list before any price is given.</p></div>
+    <div class="pstep"><small>Step 2 · Pick the look</small><h3>Seats, lights and lift</h3><p>Each add-on shows its own price, so you choose what you need and nothing else.</p></div>
+    <div class="pstep"><small>Step 3 · Drive it</small><h3>Test drive, then the paperwork</h3><p>You drive it before you sign. We walk you through the titling and the rules for your city.</p></div>
+  </div>
+</div></section>
+
+<section class="h-wrap" aria-label="What we sell and service"><div class="h-track">
+  <article class="hcard"><div><h3>New carts</h3><p>Gas and electric, four and six seat. Price <b>[price]</b>.</p></div></article>
+  <article class="hcard"><div><h3>Used carts</h3><p>Inspected and priced with a written list of what needs work. <b>[price]</b>.</p></div></article>
+  <article class="hcard"><div><h3>Battery service</h3><p>Load test, water level, cable check and a replacement quote when the pack is weak.</p></div></article>
+  <article class="hcard"><div><h3>Lift kits and lights</h3><p>Fitted to your model with the parts listed first. <b>[price]</b>.</p></div></article>
+  <article class="hcard"><div><h3>Seats and roofs</h3><p>Re-covers, new canopies and rear seats for four and six seat carts. <b>[price]</b>.</p></div></article>
+</div></section>
+
+<section class="band frost game" id="play"><div class="wrap">
+  <h2 data-reveal>Build your cart</h2>
+  <p class="lede" data-reveal>The same three steps we run in the shop on a cart that comes in sandy. Takes about a minute.</p>
+  <ol class="fx-steps" aria-label="Game steps"><li class="now">Clean the sand</li><li>Dress the seats</li><li>Fit the add-ons</li></ol>
+  <div class="fx" id="fx" data-stage="0" data-progress="0">
+    <section class="fx-pane on" data-pane="0">
+      <div id="service-game"></div>
+    </section>
+    <section class="fx-pane" data-pane="1">
+      <div class="seat-wrap"><img src="img/cart.jpg" alt="Golf cart with tan seats" width="800" height="600"><div class="seat-hue" id="seat-hue"></div></div>
+      <p class="order-sheet">Order sheet: <b id="seat-target"></b></p>
+      <p class="fx-hint" id="hint-seat" role="status" aria-live="polite">Tap the swatch that matches the order sheet.</p>
+      <ul class="swatches" id="swatches" aria-label="Seat colours"></ul>
+      <button type="button" class="btn ghost fx-do" data-do="seat">Do this step for me</button>
+    </section>
+    <section class="fx-pane" data-pane="2">
+      <div class="fx-cart"><img src="img/cart.jpg" alt="Golf cart with three add-on spots marked on it" width="800" height="600"><div class="spots" id="spots"></div></div>
+      <p class="fx-hint" id="hint-add" role="status" aria-live="polite">Pick an add-on, then tap its spot on the cart.</p>
+      <ul class="addons" id="addons" aria-label="Add-ons"></ul>
+      <button type="button" class="btn ghost fx-do" data-do="add">Do this step for me</button>
+    </section>
+    <div class="fx-done" hidden><h3>Your cart is built.</h3><p>Seats in <span id="tdone"></span>. Add-ons: <span id="adone"></span>. Your written quote lists each price: <b>[price]</b> per item. Want it built for real?</p>
+      <div class="row"><a class="btn magnetic" href="book.html">Build your cart</a><button class="btn ghost" type="button" id="again">Play again</button></div></div>
+    <button type="button" class="sg-skip fx-skip">Skip to the result</button>
+  </div>
+</div></section>
+
+<section class="marquee" aria-label="What every sale includes"><div class="marquee__inner">
+  <span>Written quote before work</span><span>Test drive before you sign</span><span>Parts list in writing</span><span>Florida street rules explained</span><span>Service slots [placeholder]</span>
+  <span aria-hidden="true">Written quote before work</span><span aria-hidden="true">Test drive before you sign</span><span aria-hidden="true">Parts list in writing</span><span aria-hidden="true">Florida street rules explained</span><span aria-hidden="true">Service slots [placeholder]</span>
+</div></section>
+
+<section class="band navy cta"><div class="wrap">
+  <h2 data-reveal>Ready for your own build?</h2>
+  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a visit</a><a class="btn ghost" data-tel data-call></a></div>
+</div></section>
+
+<script src="site.js"></script>
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="service-game.js"></script><script src="home.js"></script>
+</body></html>
