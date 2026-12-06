@@ -86,7 +86,7 @@ function ServiceGame(opts) {
   }
   let checkQueued = false;
   function check() { if (checkQueued) return; checkQueued = true;
-    requestAnimationFrame(() => { checkQueued = false; const p = coverage(cur); update(p); if (p >= stages[cur].goal) complete(); }); }
+    requestAnimationFrame(() => { checkQueued = false; if (cur >= stages.length) return; const p = coverage(cur); update(p); if (p >= stages[cur].goal) complete(); }); }
   function complete() { const s = stages[cur], c = ctxs[cur];
     if (s.mode === 'erase') c.clearRect(0, 0, W, H); else { s.paint(c, -1, -1, 0, true, m); }
     if (s.carryTo !== undefined) ctxs[s.carryTo].drawImage(layers[cur], 0, 0), c.clearRect(0, 0, W, H);
