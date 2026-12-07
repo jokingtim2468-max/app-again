@@ -1,0 +1,16 @@
+# Golden Pups Dog Grooming: Google Maps facts (collected 2026-12-07)
+- Name: Golden Pups Dog Grooming
+- Address: 5250 17th St, Unit 110, Sarasota, FL 34235
+- Phone: (941) 487-8541 (tel:+19414878541)
+- Hours: Mon closed; Tue, Wed, Fri, Sat 7:30 AM–4 PM; Thu 7:30 AM–3:30 PM; Sun closed
+- Rating: 4.7 stars from 119 Google reviews
+- Category: Pet groomer (dogs). Current web presence: Facebook page only.
+- Services named in reviews: full grooming, bath, nail trim. Breeds mentioned: Cairn Terrier, Bernedoodle, Golden Retriever, Goldendoodle. Nervous ("skittish") dogs handled well. Team: owners plus staff ("these ladies").
+- Real review quotes (use first name only, word for word):
+  - Kathleen: "Such a friendly and living environment. My Cairn Terrier finally enjoys her grooming."
+  - Tom: "We have been using this groomer for a number of years now. We are from NY and always wait to get our Bernadoodle groomed at Golden Pups."
+  - David: "Brought my Golden pup, Murphy, in, and he had an amazing day. He looks like a million bucks, and the Owners and team treated him like a king."
+  - Jesse: "A great experience with my dog who can be a little skiddish. She was in great hands and was very happy after her bath and nails trimmed."
+  - Barbara: "Friendly staff, knowledgeable and experienced. Very pleased with the grooming and nail trim."
+  - Nicole: "Staff is very friendly and great with my golden doodle! Highly recommend!"
+- NOT known (do not invent): prices, years in business, owner names, licences/certifications, cat grooming, mobile service, boarding.
