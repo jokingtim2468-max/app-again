@@ -93,7 +93,7 @@ function openLine() {
       const ok = document.getElementById("booked");
       ok.querySelector("[data-o=name]").textContent = String(f.get("name")).trim();
       ok.querySelector("[data-o=dog]").textContent = String(f.get("dog")).trim();
-      ok.querySelector("[data-o=when]").textContent = `${f.get("day")}, ${f.get("time")}`;
+      ok.querySelector("[data-o=when]").textContent = `${f.get("day")}. Time: ${f.get("time")}`;
       form.hidden = true; ok.hidden = false; ok.scrollIntoView({ block: "center" });
     });
     form.querySelectorAll("input,select,textarea").forEach(el => el.addEventListener("change", () => { if (el.closest(".fg").classList.contains("bad")) check(); }));
