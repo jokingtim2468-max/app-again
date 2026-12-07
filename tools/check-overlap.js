@@ -22,7 +22,7 @@ const pages = fs.readdirSync(dir).filter(f => f.endsWith(".html"));
         const res = []; const vis = e => { const s = getComputedStyle(e); return s.visibility !== "hidden" && s.display !== "none" && +s.opacity > 0.05; };
         const fixed = e => { for (let a = e; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a).position; if (s === "fixed" || s === "sticky") return true; } return false; };
         for (const e of document.querySelectorAll("h1,h2,h3,h4,p,li,b,strong,span,a,button,label,td,th,figcaption")) {
-          if (!vis(e) || fixed(e) || e.closest('details:not([open]) > :not(summary)') || e.closest('[data-overlap-ok]')) continue;
+          if (!vis(e) || fixed(e) || e.closest('details:not([open]) > :not(summary)') || e.closest('[data-overlap-ok]') || [...document.querySelectorAll('*')].some(f => f.contains(e) && getComputedStyle(f).backfaceVisibility === 'hidden')) continue;
           const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(" ");
           if (t.length < 2) continue;
           const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 70 || r.top > innerHeight - 70) continue;
@@ -43,6 +43,16 @@ const pages = fs.readdirSync(dir).filter(f => f.endsWith(".html"));
           const above = document.elementFromPoint(x, r.top - 4); if (!above || e.contains(above) || fixed(above)) continue;
           const sec = e.closest("section"); if (sec.contains(above) && eff(above) === eff(sec)) continue;
           if (eff(above) !== eff(e.parentElement)) res.push({ kind: "jammed", text: (e.innerText || "").trim().slice(0, 50), by: "a differently coloured block directly above it (no gap)" });
+        }
+        // Same photo shown twice in one group of cards (a gallery, swatch row or deck reads as padding or a mix-up).
+        for (const g of document.querySelectorAll("body *")) {
+          const kids = [...g.children].filter(k => k.querySelector("img") && k.getBoundingClientRect().width > 40);
+          if (kids.length < 3 || g.closest("[data-overlap-ok]")) continue;
+          const seenSrc = {};
+          for (const k of kids) for (const src of new Set([...k.querySelectorAll("img")].map(i => i.currentSrc || i.src))) {
+            if (seenSrc[src]) { res.push({ kind: "duplicate photo", text: src.split("/").pop(), by: "the same image used twice in one group of cards" }); break; }
+            seenSrc[src] = 1;
+          }
         }
         return res;
       });

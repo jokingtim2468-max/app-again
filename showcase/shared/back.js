@@ -17,6 +17,8 @@
     "color:#F4EBDD;background:#0A3440;border:1px solid rgba(244,235,221,.25);box-shadow:0 6px 20px rgba(10,52,64,.35);" +
     "text-decoration:none;transition:transform .18s cubic-bezier(.3,1.5,.6,1)}" +
     "#gs-back::before{content:'';width:9px;height:9px;border-left:2px solid #E8673C;border-bottom:2px solid #E8673C;transform:rotate(45deg);margin-left:4px}" +
+    "#gs-back.tuck{transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none}" +
+    "#gs-back{transition:transform .25s ease,opacity .2s ease}" +
     "#gs-back:hover{transform:translateY(-2px)}#gs-back:active{transform:scale(.97)}" +
     "#gs-back:focus-visible{outline:3px solid #E8673C;outline-offset:3px}" +
     "@supports (backdrop-filter:blur(1px)){#gs-back{background:rgba(10,52,64,.82);backdrop-filter:blur(14px)}}" +
@@ -37,5 +39,11 @@
     }
     a.style.bottom = (16 + h) + "px";
   }
+  /* Tuck away while scrolling down so it never sits on top of what they are reading; back as soon as they scroll up or reach the end. */
+  var y0 = scrollY;
+  addEventListener("scroll", function () {
+    var y = scrollY, end = y + innerHeight >= document.documentElement.scrollHeight - 4;
+    a.classList.toggle("tuck", y > y0 + 4 && y > 120 && !end); if (Math.abs(y - y0) > 4) y0 = y;
+  }, { passive: true });
   lift(); addEventListener("resize", lift); addEventListener("load", lift); setTimeout(lift, 800);
 })();

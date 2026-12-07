@@ -34,6 +34,12 @@ Your job is to find every flaw a picky customer would notice, not only the check
 - uneven gaps, cards touching each other, things misaligned with their neighbours
 - odd-looking fonts or digits, wrong sizes, low contrast, widows (one word alone on a line in a heading)
 - images stretched, cropped badly, blurry or loading late
+- the same photo used twice in one gallery, swatch row or deck, even at a different crop
+- a label or caption that does not match its photo (a rain-wet photo labelled "matte"; a "before" that already looks clean)
+- a photo that is off-topic for its spot (a patio with a sofa and pool where a paver close-up belongs)
+- overlays that read as smudges: glare streaks, haze, fake shine or a gradient band across a photo
+- ragged rows: cards in one row with different tops, bottoms or heights unless the design clearly means it; labels that wrap to two lines beside one-line labels
+- a fixed button or bar that sits on top of content as you scroll
 - anything that would make an owner think "that looks broken"
 If you are unsure whether something is a problem, report it as polish. Never pass a page you have not looked at.
 
