@@ -2,11 +2,14 @@
 title: Marine mechanic (outboard and boat engine repair)
 niche: marine-mechanic
 tags: [websites, florida, examples, marine]
-status: partial
+status: rebuilt
 ---
 # Marine mechanic (outboard and boat engine repair)
 
 Example site: `examples/marine-mechanic/`. Brief: [[niche-build-brief]]. Row in [[Florida niche sites]].
+
+## Redesign (redesign-21)
+The example was rebuilt from the `marine-mechanic` row of `docs/design-briefs.md`: Big Shoulders Display and Inter (self-hosted in `fonts/`), ink #1a1a1a, salt white, marine yellow #f4c20d. Page order: service tag hero (stamp animation, with a "Stamp the tag again" button) → symptom log table → game → at the dock vs on the bench → book. Nav: solid top bar with a tag-shaped book button. Pages: index, services (service sheet), work ("Our yard" visit log), book, golive (`[price]` placeholders only). Old `home.css`/`home.js` removed; the game moved to `game.js`. The game steps and the engine (`service-game.js`) are unchanged in behaviour.
 
 ## Fictional business
 Back Bay Outboard Service, Key Largo. Phone (555) 555-0137. Hours and service area are fictional placeholders. Prices on the services and golive pages are `[price]`, never a dollar amount. No reviews, licence numbers or stats are invented: counters are counts of steps on the page.
@@ -28,7 +31,10 @@ CTA "Book a service" appears only at stage 3. "Skip to the result" is a DOM butt
 
 Limits: only two real photos were usable after searching. Several cards and pinned images reuse these two. The Unsplash candidates were not downloaded. No real salt-crust or corrosion photo was found in the searches, so the salt step uses the template's real dirt texture (it reads as rust and grime, not white salt).
 
-## Playwright game test (foreground, port 8837)
+## Playwright game test (redesign, foreground)
+Run on desktop 1280, phone 390x844 with touch (CDP touch events), and reduced motion: fault found by tap, salt cleaned by mouse or touch, crank held, result, CTA only at the end, Play again. Keyboard path: Enter on parts, "Do this step for me", Space held to crank. Skip before load. No console or page errors. Screenshots in the scratchpad, not in the repo.
+
+## Older test (template build, port 8837)
 Desktop 1280x800, phone 390x844 and reduced motion (1280x800). Each run: hotspots do not overlap, CTA hidden on load, mouse path (taps, drag clean, hold crank), keyboard path (Enter, "Do this step for me", Space hold), CTA only at the end, Play again resets, Skip before load works, no console or page errors.
 
 Result after the last fix: **39 of 39 passed** on all three viewports. The fix: the part buttons now lock once the fault is found (a stray tap had overwritten the "Found it" hint).

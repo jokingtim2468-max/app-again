@@ -1,104 +1,163 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Outboard and boat engine repair in the Florida Keys. Flush after every salt-water trip, plugs, filters, impellers and winterizing.">
+<meta name="description" content="Outboard and boat engine repair in the Upper Keys. We flush after the trip, not after the breakdown.">
 <meta property="og:title" content="Back Bay Outboard Service | Outboard and boat engine repair">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta property="og:image" content="img/outboard.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231a1a1a'/%3E%3Crect x='3' y='5' width='10' height='6' fill='%23f4c20d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>Back Bay Outboard Service | Outboard and boat engine repair</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/outboard.jpg" alt="Outboard motor on a boat in calm water" data-speed="1">
-  <div class="wrap">
-    <h1 data-split>Salt water is hard on engines.</h1>
-    <p data-reveal>Outboard and boat engine repair across <span data-biz="area"></span>. We flush after the trip, not after the breakdown.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="book.html">Book a service</a>
-      <a class="btn ghost" href="#play">Try the service game</a>
-    </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Hours <b data-biz="hours"></b></span>
-      <span class="chip">Pickup and delivery <b>by arrangement</b></span>
-    </div>
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="index.html" data-biz="name"></a>
+    <nav class="links" id="links" aria-label="Main">
+      <a href="index.html" aria-current="page">Home</a>
+      <a href="services.html">Services</a>
+      <a href="work.html">Our yard</a>
+      <a href="golive.html">Make it live</a>
+    </nav>
+    <a class="tag-btn desk" href="book.html">Book a service</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="links">Menu</button>
   </div>
+  <i class="prog" aria-hidden="true"></i>
 </header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>Every trip in salt water leaves a crust on the cowling. <span>Corrosion works on the fittings and the plug threads.</span> <span>A fouled plug or a clogged filter can look like a dead engine.</span> <span>We find the fault before we sell you a part.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a service visit goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/outboard.jpg" alt="Outboard motor on a boat, ready for service">
-    <img src="img/gearcase.jpg" alt="Close-up of an outboard gearcase and its vents">
+<main>
+<div class="cover">
+  <div class="cover-text">
+    <h1 data-split>Salt water is hard on engines.</h1>
+    <p class="lede">Outboard and boat engine repair in <span data-biz="area"></span>. We flush after the trip, not after the breakdown.</p>
+    <div class="cta-row">
+      <a class="tag-btn big" href="book.html">Book a service</a>
+      <a class="under" href="#game">Start it yourself</a>
+    </div>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Pickup</small><h3>We collect the boat or the motor</h3><p>Pickup and delivery can be arranged, so the engine does not have to be towed in.</p></div>
-    <div class="pstep"><small>Step 2 · Diagnose</small><h3>Test before we quote</h3><p>Plug, fuel filter, water pump and cooling checked and written down for you.</p></div>
-    <div class="pstep"><small>Step 3 · Clean and fix</small><h3>Salt out, parts in</h3><p>Corrosion cleaned off the cowling and fittings. Only the worn parts are replaced.</p></div>
-    <div class="pstep"><small>Step 4 · Test run</small><h3>Run it before we hand it back</h3><p>We start it, check the tell-tale water stream and confirm it idles right.</p></div>
+  <figure class="cover-photo">
+    <img src="img/outboard.jpg" alt="Outboard motor clamped to the transom of a boat in calm water" width="800" height="600" draggable="false">
+    <figcaption>Engine on a boat, the usual job</figcaption>
+  </figure>
+
+  <div class="tag" id="tag">
+    <h2>Service tag</h2>
+    <dl>
+      <div><dt>Motor</dt><dd>Outboard, salt-water use</dd></div>
+      <div><dt>Complaint</dt><dd>Will not start</dd></div>
+      <div><dt>Checked first</dt><dd>Plug, fuel filter, water pump</dd></div>
+      <div><dt>Flush</dt><dd>Fresh water, after every trip</dd></div>
+    </dl>
+    <span class="stamp" id="stamp" aria-hidden="true">Serviced</span>
+    <button class="stamp-again" type="button" id="stamp-again">Stamp the tag again</button>
   </div>
+</div>
+
+<section class="faults" aria-labelledby="faults-h"><div class="wrap">
+  <div class="faults-head">
+    <h2 id="faults-h" data-rv>What it is doing, and what usually causes it</h2>
+    <p data-rv>Most no-start calls on salt-water motors come down to a short list. Here is the list, with what we check first. We find the fault before we sell you a part.</p>
+  </div>
+  <table class="symptoms">
+    <caption class="sr">Common outboard problems by what you see</caption>
+    <thead><tr><th scope="col">What you see</th><th scope="col">Usually</th><th scope="col">What we check</th></tr></thead>
+    <tbody>
+      <tr data-rv><th scope="row" data-h="What you see">Cranks, but will not start</th><td data-h="Usually">Fuel not reaching the carburetor, or a fouled plug.</td><td data-h="What we check">Fuel filter bowl, plug tip and gap, fuel line for cracks.</td></tr>
+      <tr data-rv><th scope="row" data-h="What you see">Runs rough, stalls at idle</th><td data-h="Usually">A plug misfiring, or a dirty carburetor.</td><td data-h="What we check">Plug colour and gap, carburetor passages, fuel supply.</td></tr>
+      <tr data-rv><th scope="row" data-h="What you see">Overheats, or a weak stream from the outlet</th><td data-h="Usually">Torn impeller in the water pump, or a blocked intake.</td><td data-h="What we check">Tell-tale stream, impeller vanes, intake screen.</td></tr>
+      <tr data-rv><th scope="row" data-h="What you see">Gearcase whines or leaks oil</th><td data-h="Usually">Worn seals, or water in the lower unit.</td><td data-h="What we check">Oil colour and level, seals, prop shaft.</td></tr>
+      <tr data-rv><th scope="row" data-h="What you see">Crust on the cowl and fittings</th><td data-h="Usually">Salt left from the last trip.</td><td data-h="What we check">Fresh-water flush, then the fittings and plug threads.</td></tr>
+    </tbody>
+  </table>
 </div></section>
 
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/outboard.jpg" alt="" loading="lazy"><div><h3>Flush after every trip</h3><p>Fresh-water flush for salt, after every run.</p></div></article>
-  <article class="hcard"><img src="img/gearcase.jpg" alt="" loading="lazy"><div><h3>Lower unit service</h3><p>Gearcase oil, seals and the prop shaft.</p></div></article>
-  <article class="hcard"><img src="img/outboard.jpg" alt="" loading="lazy"><div><h3>Plugs and fuel</h3><p>Plugs, fuel filters and carburetor work.</p></div></article>
-  <article class="hcard"><img src="img/gearcase.jpg" alt="" loading="lazy"><div><h3>Winterizing and storage</h3><p>Stored for the off-season, ready for spring.</p></div></article>
-</div></section>
+<section class="bench" id="game" aria-labelledby="game-h"><div class="wrap bench-grid">
+  <div class="bench-intro">
+    <h2 id="game-h" data-rv>Start it yourself</h2>
+    <p data-rv>Three steps, the same ones our techs run on a no-start call. About a minute. The failed part changes each play, so you have to test before you fix.</p>
+    <ol class="steps" id="steps" aria-label="Game steps">
+      <li class="now">Find the fault</li>
+      <li>Clean the salt</li>
+      <li>Start it</li>
+    </ol>
+    <p class="fine">Mouse, touch and keyboard all work. You can skip to the result at any point.</p>
+  </div>
 
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="3">0</strong><span>checks before we say it is running</span></div>
-  <div data-reveal><strong data-count="1">0</strong><span>flush after every salt-water trip</span></div>
-  <div data-reveal><strong data-count="4">0</strong><span>steps on every visit, the same each time</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Start it yourself</h2>
-  <p class="lede" data-reveal>The three steps our techs do on a no-start call. Takes about a minute.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Find the fault</li><li>Clean the salt</li><li>Start it</li></ol>
-  <div class="fx" id="mm" data-stage="0" data-progress="0">
-    <section class="fx-pane on" data-pane="0">
-      <div class="unit"><img src="img/outboard.jpg" alt="Outboard motor, side view" width="800" height="600">
-        <button class="part" data-part="plug" style="left:46%;top:24%">Spark plug</button>
-        <button class="part" data-part="filter" style="left:58%;top:52%">Fuel filter</button>
-        <button class="part" data-part="impeller" style="left:34%;top:88%">Water pump</button>
-        <button class="part" data-part="throttle" style="left:84%;top:18%">Throttle</button>
+  <div class="rig" id="rig" data-stage="0" data-progress="0">
+    <div class="pane on" data-pane="0">
+      <div class="unit">
+        <img src="img/outboard.jpg" alt="Outboard motor, side view" width="800" height="600" draggable="false">
+        <button class="part" type="button" data-part="plug" style="left:46%;top:24%">Spark plug</button>
+        <button class="part" type="button" data-part="filter" style="left:60%;top:54%">Fuel filter</button>
+        <button class="part" type="button" data-part="impeller" style="left:34%;top:86%">Water pump</button>
+        <button class="part" type="button" data-part="throttle" style="left:82%;top:16%">Throttle</button>
       </div>
-      <p class="fx-hint" role="status" aria-live="polite">It won't start. Tap the parts to test them and find the one that failed.</p>
-    </section>
-    <section class="fx-pane" data-pane="1"><div id="service-game"></div></section>
-    <section class="fx-pane" data-pane="2">
-      <div class="crankbox">
-        <img src="img/outboard.jpg" alt="Outboard motor, ready to start" id="crankimg">
+      <p class="hint" id="hint-find" role="status" aria-live="polite">It will not start. Tap the parts to test them and find the one that failed.</p>
+    </div>
+    <div class="pane" data-pane="1"><div id="service-game"></div></div>
+    <div class="pane" data-pane="2">
+      <div class="crankbox" id="crankbox">
+        <img src="img/outboard.jpg" alt="Outboard motor, ready to start" draggable="false">
         <div class="stream" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="crank-panel">
-          <p class="fx-hint" id="crank-hint">Hold the button to crank the engine.</p>
-          <div class="crank-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Cranking"><span></span></div>
-          <div class="row" style="margin-top:12px">
-            <button class="btn crank" type="button" id="crank">Hold to crank</button>
-            <button class="btn ghost" type="button" id="start-now">Start it for me</button>
-          </div>
+      </div>
+      <div class="crank-panel">
+        <p class="hint" id="crank-hint" role="status" aria-live="polite">Hold the button to crank the engine.</p>
+        <div class="crank-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Cranking"><span id="crank-fill"></span></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn crank" type="button" id="crank">Hold to crank</button>
+          <button class="btn ghost" type="button" id="start-now">Start it for me</button>
         </div>
       </div>
-    </section>
-    <div class="fx-done" hidden><h3>Running, with a strong tell-tale stream. <span id="mm-part">Spark plug</span> replaced.</h3><p>That's the visit. Want it done for real this week?</p>
-      <div class="row"><a class="btn magnetic" href="book.html">Book a service</a><button class="btn ghost" type="button" id="again">Play again</button></div></div>
-    <button type="button" class="sg-skip fx-skip">Skip to the result</button>
+    </div>
+    <div class="result" id="result" aria-live="polite">
+      <span class="stamp" aria-hidden="true">Running</span>
+      <h3>It caught, and the stream is strong. <span id="result-part">Spark plug</span> replaced.</h3>
+      <p>That is the visit in short. Want it done for real this week?</p>
+      <div class="row">
+        <a class="btn" href="book.html">Book a service</a>
+        <button class="btn ghost" type="button" id="again">Play again</button>
+      </div>
+    </div>
+    <button type="button" class="skip-game" id="skip">Skip to the result</button>
   </div>
 </div></section>
 
-<section class="marquee" aria-label="What every service includes"><div class="marquee__inner">
-  <span>Flush after salt water</span><span>Readings written down</span><span>Old parts shown to you</span><span>Pickup and delivery</span><span>Test run before we hand it back</span>
-  <span aria-hidden="true">Flush after salt water</span><span aria-hidden="true">Readings written down</span><span aria-hidden="true">Old parts shown to you</span><span aria-hidden="true">Pickup and delivery</span><span aria-hidden="true">Test run before we hand it back</span>
+<section class="yard" aria-labelledby="yard-h"><div class="wrap">
+  <h2 id="yard-h" data-rv>At the dock, or on the bench?</h2>
+  <div class="yard-split">
+    <article class="spot" data-rv>
+      <h3>At the dock</h3>
+      <p>Plugs, fuel filters, impellers and the fresh-water flush can often be done with the motor still on the boat.</p>
+      <ul><li>Plugs and fuel filters</li><li>Impeller and outlet check</li><li>Fresh-water flush</li></ul>
+    </article>
+    <article class="spot bench-side" data-rv>
+      <h3>On the bench</h3>
+      <p>Lower unit work, cowl off, and anything that needs a vise. The motor comes to the shop. Pickup and delivery can be arranged.</p>
+      <figure class="haul">
+        <img src="img/gearcase.jpg" alt="Close-up of an outboard gearcase with its propeller" width="800" height="600" loading="lazy" draggable="false">
+        <figcaption>Gearcase work happens on the bench.</figcaption>
+      </figure>
+    </article>
+  </div>
 </div></section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Engine not running? Book a look.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a service</a><a class="btn ghost" data-tel data-call></a></div>
+<section class="last" aria-labelledby="last-h"><div class="wrap last-in">
+  <h2 id="last-h" data-rv>Engine not running? Book a look.</h2>
+  <div class="last-side" data-rv>
+    <a class="tag-btn big" href="book.html">Book a service</a>
+    <a class="tel" href="tel:+15555550137" data-tel data-call></a>
+  </div>
 </div></section>
+</main>
 
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Outboard and boat engine repair in <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div><p>Call <a href="tel:+15555550137" data-tel data-biz="phone"></a></p><p data-biz="hours"></p></div>
+</div></footer>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script src="service-game.js"></script>
 <script src="site.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="home.js"></script>
+<script src="game.js"></script>
 </body></html>
