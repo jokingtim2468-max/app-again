@@ -1,11 +1,11 @@
-/* Service game engine (copy from templates/hvac-site, one change: data-stage/progress are set at the end): "do the real job" in steps over a canvas.
+/* Service game engine (copy from templates/hvac-site; changes: data-stage/progress are set at the end, keyBoost option for keyboard play, role=application): "do the real job" in steps over a canvas.
    Each stage has a mode: 'erase' (wipe a layer off) or 'paint' (brush a layer on).
    Progress is measured only inside the subject's mask (e.g. the car body).
    Mouse, touch and pen use pointer events; keyboard users get the "Do this step" button. */
 function ServiceGame(opts) {
   const { root, W = 800, H = 420, drawBase, drawMask, stages, onDone, reduce } = opts;
   root.innerHTML = `
-    <div class="sg-stage" role="img" aria-label="${opts.label || "Interactive game"}" style="touch-action:none;position:relative;max-width:${W}px;margin:auto;aspect-ratio:${W}/${H}">
+    <div class="sg-stage" role="application" aria-label="${opts.label || "Interactive game"}" style="touch-action:none;position:relative;max-width:${W}px;margin:auto;aspect-ratio:${W}/${H}">
       <canvas class="sg-base" width="${W}" height="${H}"></canvas>
       ${stages.map(() => `<canvas class="sg-layer" width="${W}" height="${H}"></canvas>`).join('')}
       <canvas class="sg-fx" width="${W}" height="${H}" aria-hidden="true"></canvas>
@@ -74,14 +74,14 @@ function ServiceGame(opts) {
       fx.fillStyle = `rgba(255,255,255,${a * .9})`; fx.beginPath(); fx.arc(d.x - d.r * .25, d.y - d.r * .6, Math.max(.6, d.r * .28), 0, Math.PI * 2); fx.fill(); });
     fx.globalCompositeOperation = 'destination-in'; fx.drawImage(m, 0, 0); fx.globalCompositeOperation = 'source-over'; // drops never leave the car
     drops = drops.filter(d => d.life > 0 && d.y < H); dropRaf = drops.length ? requestAnimationFrame(drawDrops) : (fx.clearRect(0, 0, W, H), 0); }
-  function brush(x, y) {
-    const s = stages[cur], c = ctxs[cur];
+  function brush(x, y, R) {
+    const s = stages[cur], c = ctxs[cur], r = R || s.radius;
     c.save(); c.globalCompositeOperation = s.mode === 'erase' ? 'destination-out' : 'source-over';
     c.beginPath(); c.rect(0, 0, W, H); c.clip(); // paint stays inside the mask:
-    if (s.mode === 'paint') { c.globalCompositeOperation = 'source-over'; s.paint(c, x, y, s.radius, false, m); c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); }
-    else { const steps = last ? Math.ceil(Math.hypot(x - last.x, y - last.y) / (s.radius / 3)) : 1;
+    if (s.mode === 'paint') { c.globalCompositeOperation = 'source-over'; s.paint(c, x, y, r, false, m); c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); }
+    else { const steps = last ? Math.ceil(Math.hypot(x - last.x, y - last.y) / (r / 3)) : 1;
       for (let k = 1; k <= steps; k++) { const t = k / steps, px = last ? last.x + (x - last.x) * t : x, py = last ? last.y + (y - last.y) * t : y;
-        softErase(c, px, py, s.radius * 1.25, s.strength || 1); if (s.rinse && k === steps) rinseFx(c, px, py, s.radius); } }
+        softErase(c, px, py, r * 1.25, s.strength || 1); if (s.rinse && k === steps) rinseFx(c, px, py, r); } }
     c.restore(); last = { x, y };
   }
   let checkQueued = false;
@@ -98,10 +98,13 @@ function ServiceGame(opts) {
   const lift = e => { if (e.pointerId !== activeId) return; activeId = null; down = false; last = null; };
   stageEl.addEventListener('pointerup', lift); stageEl.addEventListener('pointercancel', lift);
   stageEl.addEventListener('pointerleave', () => tool.style.opacity = 0);
-  stageEl.tabIndex = 0; const kb = { x: W / 2, y: H / 2 };
+  stageEl.tabIndex = 0; const kb = { x: W / 2, y: H / 2 }; const s0 = () => stages[cur];
   stageEl.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!d || done || cur >= stages.length) return; e.preventDefault();
-    kb.x = Math.max(0, Math.min(W, kb.x + d[0] * 24)); kb.y = Math.max(0, Math.min(H, kb.y + d[1] * 24)); brush(kb.x, kb.y); check(); });
+    /* keyboard: arrows move a bigger brush (keyBoost x its radius and step); the tool ring shows where it is */
+    const k = opts.keyBoost || 1; kb.x = Math.max(0, Math.min(W, kb.x + d[0] * 24 * k)); kb.y = Math.max(0, Math.min(H, kb.y + d[1] * 24 * k));
+    tool.style.transform = `translate(${kb.x * stageEl.clientWidth / W}px,${kb.y * stageEl.clientHeight / H}px) translate(-50%,-50%)`; tool.style.opacity = 1;
+    brush(kb.x, kb.y, s0().radius * k); check(); });
   skipBtn.addEventListener('click', () => { while (cur < stages.length) complete(); });
   doBtn.addEventListener('click', () => { if (cur < stages.length) complete(); else restart(); });
 

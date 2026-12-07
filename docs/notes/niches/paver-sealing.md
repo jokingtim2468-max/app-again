@@ -8,22 +8,26 @@ status: partial
 
 Folder: `examples/paver-sealing/`. Part of [[Florida niche sites]].
 
-## Game (playbook, 2 steps)
-1. Clean the grime: ServiceGame erase, goal .9, strength .3, radius 36, dirt from `img/mud.webp`.
-2. Seal: ServiceGame paint, goal .6, radius 40, reveals a colour-graded copy of the same photo with a random sheen.
-- Engine Skip used (HVAC hide rule removed). Engine edited so `data-stage` reaches 2 and `data-progress` 100 at the end.
+## Design (redesign, swatch book)
+- Brief: Material swatch book (docs/design-briefs.md). Index order: hero swatch grid, game, matte / wet-look slider, four-step process, booking call. Solid travertine top bar with file-tab links.
+- Swatches are buttons: they seal in turn on scroll, flip on click, tap or Enter, and preview on mouse hover. "Show all as found" / "Seal all" resets them.
+- Fonts: DM Serif Display, DM Sans (latin woff2 in fonts/).
+
+## Game (2 steps, unchanged order)
+1. Clean the grime: erase, goal .9, strength .12, radius 36. Grime = dark film from img/paver-wet.jpg (random window, blurred so joint lines fade, lit by the patio photo), not painted blobs. About 3-4 mouse sweeps.
+2. Seal: paint, goal .8, radius 28 (a full set of strokes, not one sweep).
+- Engine: keyBoost option (arrow keys move a brush 2.6x larger); role=application; Skip and Do this step kept.
 
 ## Photos
-- paver-game.jpg: Sean-Paul McKee, Pexels 11373968 (800x600 crop, game base). Mask: rectangle with a 12px border (PIL), green overlay checked.
-- paver-wet.jpg (mdreza jalali, Unsplash), paver-joints.jpg (Adham Ragab, Unsplash), paver-pool.jpg (Marty O'Neill, Unsplash, stamped concrete not brick), mud.webp (Zoshua Colah, Unsplash).
+- paver-game.jpg: Sean-Paul McKee, Pexels 11373968 (800x600, game base). Mask: paver-mask.png (rectangle with a 12px border, checked by eye).
+- paver-wet.jpg (mdreza jalali, Unsplash), paver-joints.jpg (Adham Ragab, Unsplash), paver-pool.jpg (Marty O'Neill, Unsplash, stamped concrete not brick), mud.webp (Zoshua Colah, Unsplash, unused now). Full list in img/CREDITS.md.
 
-## Verification
-- Auditor: 0 fail, 5 warn (phone tap targets: nav brand, Skip, radio inputs).
-- Playwright (desktop 1280, phone 390, reduced motion): drag clean + seal reaches stage 2 / progress 100, CTA hidden at start and shown only at the end; Play again resets to stage 0 with CTA hidden; Skip and "Do this step" x2 reach the end; 0 console errors, 0 broken images.
-- Keyboard-only: 1480 key moves cleaned only about 33%, so arrow-key play is impractical; keyboard users need the "Do this step" button.
+## Verification (redesign)
+- compare-structure: PASS. audit-site: 0 fail, 0 warn.
+- Playwright (1280, 390 touch via CDP, reduced motion): swatches seal on load, toggles work; grime needs 3-4 mouse sweeps; keyboard arrows finish both steps (about 460 presses); Skip, Do this step and Play again work; 0 console errors, 0 broken images, no sideways scroll on phone.
 
-## Known gaps (why partial)
-- Dirt reads as round brown blotches (checked screenshot), not real paver grime. Needs a real stained-paver texture.
-- Each stage clears in one drag pass, faster than the 20 to 60 s target.
-- Dull and sealed looks are one photo with filters (ctx.filter; untested in Safari).
-- No efflorescence step (no photo found). No counters (no real facts). img/CREDITS.md not written yet.
+## Known gaps
+- No real before-and-after pair. The sealed side and wet-look slider are colour-graded copies of the same photos.
+- Only six real paver photos. Unsplash and Pexels search pages and Wikimedia were blocked or rate-limited, so no extra paver photos were added.
+- The grime still shows a faint edge where the photo window ends. Efflorescence step not built (no photo).
+- Price is not set here: golive shows [price].
