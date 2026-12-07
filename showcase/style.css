@@ -207,3 +207,4 @@ footer b{color:#fff}
 .deck-ctl .next::before{transform:translateX(-2px) rotate(-135deg)}
 .deck-ctl .count{font:500 .82rem var(--m);color:#A9ADB2;min-width:16ch;text-align:center}
 .deck-wrap{min-width:0}
+.deck.live a[data-pos="wait"],.deck.live a[data-pos="out"]{pointer-events:none;visibility:hidden;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s ease,visibility 0s .4s}
