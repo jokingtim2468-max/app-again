@@ -1,22 +1,55 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Make it live | {biz}</title></head>
 <body data-page="golive">
-<header class="phead navy"><div class="wrap">
+<nav class="top" aria-label="Main">
+  <div class="top-in">
+    <a class="brand" href="index.html"><svg class="glyph" viewBox="0 0 40 26" aria-hidden="true"><path d="M4 14h25l5-6.5h-5.5V4H16l-2.2 3.5H4z" fill="#1F6F43"/><path d="M8 14.5h23" stroke="#15241B" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="20" r="5" fill="#15241B"/><circle cx="31" cy="20" r="5" fill="#15241B"/><circle cx="10" cy="20" r="2" fill="#B7BFC2"/><circle cx="31" cy="20" r="2" fill="#B7BFC2"/></svg><span data-biz="name">Fairway Cove Carts</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="tabs">Menu</button>
+    <div class="tabs" id="tabs">
+      <a href="index.html">Showroom</a>
+      <a href="services.html">Carts and service</a>
+      <a href="work.html">Buying steps</a>
+      <a href="book.html">Visit</a>
+      <a href="golive.html" aria-current="page">Make it live</a>
+    </div>
+  </div>
+  <div class="menu-panel">
+    <a href="index.html">Showroom</a>
+    <a href="services.html">Carts and service</a>
+    <a href="work.html">Buying steps</a>
+    <a href="book.html">Visit</a>
+    <a href="golive.html" aria-current="page">Make it live</a>
+  </div>
+  <i class="meter" aria-hidden="true"></i>
+</nav>
+
+<main>
+<section class="intro"><div class="wrap">
   <h1>Make it live</h1>
-  <p class="lede">This page is for the shop owner. It lists what has to be true before this demo becomes a real website.</p>
-</div></header>
-<section class="band"><div class="wrap" style="max-width:72ch">
-  <ol style="display:grid;gap:18px;line-height:1.65;padding-left:22px">
-    <li><b>Confirm the business details.</b> Name, phone, address, hours and service area. Every item in brackets on the site is a placeholder.</li>
-    <li><b>Fill in prices.</b> Replace every [price] with the current price list, item by item. Nothing on this site has a price until you do.</li>
-    <li><b>Add your own photos.</b> Use photos of your own carts and your own shop, or free-licence photos with no other company's name, logo or plate in view. Log every photo in <code>img/CREDITS.md</code>.</li>
-    <li><b>Check licences and insurance.</b> Add dealer or business licence numbers and insurance details only once you have them. Until then they stay as [placeholder].</li>
-    <li><b>Check the street rules.</b> Confirm the statute notes on the Golf carts page with the county and city before you publish them. [check current law]</li>
-    <li><b>Connect the booking form.</b> On the live site, the form must send to the shop's inbox or booking tool. Test it before launch.</li>
-    <li><b>Review and approve.</b> The owner signs off on every page, the game text and the footer note.</li>
-  </ol>
+  <p>This page is for the shop owner. It lists what has to be true before this demo becomes a real website.</p>
 </div></section>
+
+<section class="wrap" style="padding:20px 20px 90px">
+  <ul class="todo">
+    <li><b>Confirm the business details.</b>Name, phone, address, hours and service area. Anything in brackets on the site is a placeholder.</li>
+    <li><b>Fill in prices.</b>Replace every [price] with the current price list, item by item. Nothing on this site has a price until you do.</li>
+    <li><b>Add your own photos.</b>Use photos of your own carts and shop, or free-licence photos with no other company's name, logo or plate in view. Log each one in img/CREDITS.md.</li>
+    <li><b>Check licences and insurance.</b>Add licence numbers and insurance details only once you have them. Until then they stay as [placeholder].</li>
+    <li><b>Check the street rules.</b>Confirm the Florida rules text on the Carts and service page with your county and city before you publish it. [check current Florida rules]</li>
+    <li><b>Connect the booking form.</b>On the live site the form must send to the shop's inbox or booking tool. Test it before launch.</li>
+    <li><b>Review and approve.</b>The owner signs off on every page and on the game text.</li>
+  </ul>
+</section>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Golf carts, service and custom builds for <span data-biz="area"></span>.</p></div>
+  <div><p>Call <a class="inline-link" data-tel href="tel:5555550139"><span data-biz="phone"></span></a></p><p data-biz="hours"></p><p class="fine" data-biz="demoNote"></p></div>
+</div></footer>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 </body></html>

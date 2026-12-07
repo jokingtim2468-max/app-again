@@ -1,37 +1,77 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<title>Book a visit | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Visit | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
+<nav class="top" aria-label="Main">
+  <div class="top-in">
+    <a class="brand" href="index.html"><svg class="glyph" viewBox="0 0 40 26" aria-hidden="true"><path d="M4 14h25l5-6.5h-5.5V4H16l-2.2 3.5H4z" fill="#1F6F43"/><path d="M8 14.5h23" stroke="#15241B" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="20" r="5" fill="#15241B"/><circle cx="31" cy="20" r="5" fill="#15241B"/><circle cx="10" cy="20" r="2" fill="#B7BFC2"/><circle cx="31" cy="20" r="2" fill="#B7BFC2"/></svg><span data-biz="name">Fairway Cove Carts</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="tabs">Menu</button>
+    <div class="tabs" id="tabs">
+      <a href="index.html">Showroom</a>
+      <a href="services.html">Carts and service</a>
+      <a href="work.html">Buying steps</a>
+      <a href="book.html" aria-current="page">Visit</a>
+      <a href="golive.html">Make it live</a>
+    </div>
+  </div>
+  <div class="menu-panel">
+    <a href="index.html">Showroom</a>
+    <a href="services.html">Carts and service</a>
+    <a href="work.html">Buying steps</a>
+    <a href="book.html" aria-current="page">Visit</a>
+    <a href="golive.html">Make it live</a>
+  </div>
+  <i class="meter" aria-hidden="true"></i>
+</nav>
+
+<main>
+<section class="intro"><div class="wrap">
   <h1>Book a visit</h1>
-  <p class="lede">Tell us what you need and when suits you. A person from the shop calls back the same business day.</p>
-</div></header>
-<section class="band"><div class="wrap book">
+  <p>Tell us what you need and when suits you. A person from the shop calls back to confirm the time.</p>
+</div></section>
+
+<section class="wrap book">
   <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="New cart" checked><label for="i1">New cart</label>
-          <input type="radio" name="issue" id="i2" value="Used cart"><label for="i2">Used cart</label>
-          <input type="radio" name="issue" id="i3" value="Service or battery"><label for="i3">Service</label>
-          <input type="radio" name="issue" id="i4" value="Custom build"><label for="i4">Custom build</label>
-          <input type="radio" name="issue" id="i5" value="Test drive"><label for="i5">Test drive</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Model year, seat count, where you plan to drive it"></textarea></label>
+    <form id="bookform" class="booking" novalidate>
+      <fieldset>
+        <legend>What do you need?</legend>
+        <div class="needs">
+          <label>New cart<input type="radio" name="issue" value="New cart" checked></label>
+          <label>Used cart<input type="radio" name="issue" value="Used cart"></label>
+          <label>Service<input type="radio" name="issue" value="Service or battery"></label>
+          <label>Custom build<input type="radio" name="issue" value="Custom build"></label>
+          <label>Test drive<input type="radio" name="issue" value="Test drive"></label>
+        </div>
+      </fieldset>
+      <div class="two">
+        <label class="field">Your name<input name="name" autocomplete="name"></label>
+        <label class="field">Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label>
+      </div>
+      <div class="two">
+        <label class="field">ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label class="field">Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label>
+      </div>
+      <label class="field">Anything else we should know?<textarea name="notes" placeholder="Model year, seat count, where you plan to drive it"></textarea></label>
       <p class="err" role="alert"></p>
       <button class="btn" type="submit">Request my visit</button>
     </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about a <span data-o="what"></span>. On the live site this goes straight to the shop. In this demo nothing was sent.</p></div>
+    <div class="ok" role="status"><h2>Got it, <span data-o="name"></span>.</h2><p>We have you down for <span data-o="when"></span> about a <span data-o="what"></span>. On the live site this goes straight to the shop. In this demo nothing was sent.</p></div>
   </div>
   <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>Test drives</h3><p>Every cart can be test driven before you sign. Price [price] to be confirmed in the written quote.</p></div>
+    <div class="tile"><h2>Rather talk to someone?</h2><p>Call <a class="inline-link" data-tel href="tel:5555550139"><span data-biz="phone"></span></a>. <span data-biz="hours"></span></p></div>
+    <div class="tile"><h2>Where we work</h2><p data-biz="area"></p></div>
+    <div class="tile"><h2>Test drives</h2><p>Every cart can be test driven before you sign. The price is confirmed in the written quote: [price].</p></div>
   </aside>
-</div></section>
+</section>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Golf carts, service and custom builds for <span data-biz="area"></span>.</p></div>
+  <div><p>Call <a class="inline-link" data-tel href="tel:5555550139"><span data-biz="phone"></span></a></p><p data-biz="hours"></p><p class="fine" data-biz="demoNote"></p></div>
+</div></footer>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 </body></html>

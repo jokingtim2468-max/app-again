@@ -1,62 +1,17 @@
-/* Home page motion (GSAP + Lenis, bundled in vendor/) and the "Build your cart" game.
-   Game steps: 1 clean the sand off (ServiceGame, real beach-sand photo), 2 dress the seats (colour swatches),
-   3 fit the add-ons (tap the spot each one goes on). Steps 2 and 3 are small custom DOM steps. */
+/* "Build your cart": the home page game, and the first thing on the page.
+   Step 1 clean the sand off (ServiceGame engine, real beach-sand photo).
+   Step 2 dress the seats in the colour on the order sheet (colour dots).
+   Step 3 fit the add-ons: pick one, then tap the spot it goes on.
+   Mouse, touch, keyboard and "Skip to the result" all work at every stage. Play again deals a new order sheet. */
 (() => {
+  const fx = document.getElementById('fx'); if (!fx || typeof ServiceGame !== 'function') return;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  gsap.registerPlugin(ScrollTrigger);
-  if (!reduce) {
-    const lenis = new Lenis({ lerp: .1 });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-  }
-
-  /* split headline into words */
-  document.querySelectorAll('[data-split]').forEach(el => {
-    const txt = el.textContent.trim(); el.setAttribute('aria-label', txt);
-    el.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
-    if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .06, delay: .15 });
-  });
-
-  ScrollTrigger.batch('[data-reveal]', { start: 'top 90%', once: true,
-    onEnter: els => gsap.to(els, { opacity: 1, y: 0, duration: reduce ? 0 : .9, ease: 'power3.out', stagger: .08 }) });
-
-  /* hook: each line lights up as it reaches the middle of the screen */
-  document.querySelectorAll('[data-lines] span').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 70%', onEnter: () => s.classList.add('lit'), onLeaveBack: () => s.classList.remove('lit') }));
-
-  /* pinned story (desktop) and step-by-step photos (mobile) */
-  const steps = gsap.utils.toArray('.pin .pstep'), photos = gsap.utils.toArray('.pin-photos img');
-  const pin = document.querySelector('.pin');
-  const showPhoto = i => photos.forEach((p, k) => p.classList.toggle('on', k === i));
-  if (pin) ScrollTrigger.matchMedia({
-    '(min-width: 861px)': () => {
-      if (reduce) return;
-      pin.classList.add('pinned');
-      const act = i => { steps.forEach((s, k) => s.classList.toggle('on', k === i)); showPhoto(i); }; act(0);
-      ScrollTrigger.create({ trigger: pin, start: 'top top', end: '+=' + steps.length * 60 + '%', pin: true,
-        onUpdate: s => act(Math.min(steps.length - 1, Math.floor(s.progress * steps.length))) });
-      gsap.to('.hero.h2>img', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      const track = document.querySelector('.h-track');
-      gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
-        scrollTrigger: { trigger: '.h-wrap', pin: true, scrub: 1, invalidateOnRefresh: true, end: () => '+=' + (track.scrollWidth - innerWidth) } });
-      return () => pin.classList.remove('pinned');
-    },
-    '(max-width: 860px)': () => { steps.forEach((s, i) => ScrollTrigger.create({ trigger: s, start: 'top 60%', onEnter: () => showPhoto(i), onEnterBack: () => showPhoto(i) })); }
-  });
-
-  if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.magnetic').forEach(b => {
-    b.addEventListener('mousemove', e => { const r = b.getBoundingClientRect();
-      gsap.to(b, { x: (e.clientX - r.left - r.width / 2) * .25, y: (e.clientY - r.top - r.height / 2) * .25, duration: .3 }); });
-    b.addEventListener('mouseleave', () => gsap.to(b, { x: 0, y: 0, duration: .5, ease: 'power3.out' }));
-  });
-
-  /* ===== Build your cart ===== */
-  const fx = document.getElementById('fx'); if (!fx) return;
-  const panes = fx.querySelectorAll('.fx-pane'), lis = document.querySelectorAll('.fx-steps li');
-  const done = fx.querySelector('.fx-done'), skip = fx.querySelector('.fx-skip'), again = document.getElementById('again');
+  const panes = fx.querySelectorAll('.fx-pane'), lis = document.querySelectorAll('.runway li');
+  const done = fx.querySelector('.fx-done'), skip = document.querySelector('.fx-skip'), again = document.getElementById('again');
   const swatchBox = document.getElementById('swatches'), addBox = document.getElementById('addons'), spotBox = document.getElementById('spots');
   const seatHue = document.getElementById('seat-hue'), seatTarget = document.getElementById('seat-target');
   const hintSeat = document.getElementById('hint-seat'), hintAdd = document.getElementById('hint-add');
-  const COLOURS = [{ name: 'forest green', hex: '#1F7A4D' }, { name: 'candy red', hex: '#C8102E' }, { name: 'black', hex: '#1d1f1e' }, { name: 'pearl white', hex: '#eceff1' }];
+  const COLOURS = [{ name: 'forest green', hex: '#1F6F43' }, { name: 'candy red', hex: '#C8102E' }, { name: 'black', hex: '#1d1f1e' }, { name: 'pearl white', hex: '#eceff1' }];
   const ADDONS = [
     { id: 'light', name: 'LED light bar', where: 'the top of the roof frame', spot: [51.2, 27] },
     { id: 'lift', name: 'lift kit', where: 'under the front bumper', spot: [42.5, 79] },
@@ -74,28 +29,28 @@
     panes.forEach((p, k) => p.classList.toggle('on', k === i));
     lis.forEach((li, k) => li.className = k < i ? 'done' : k === i ? 'now' : '');
     done.hidden = i < 3; skip.hidden = i >= 3;
-    if (i === 1) { fx.dataset.progress = seatPicked === target.name ? 100 : 0; }
-    if (i === 2) { fx.dataset.progress = Object.keys(placed).length / ADDONS.length * 100; }
+    if (i === 1) fx.dataset.progress = seatPicked === target.name ? 100 : 0;
+    if (i === 2) fx.dataset.progress = Object.keys(placed).length / ADDONS.length * 100;
     if (i === 3) {
       document.getElementById('tdone').textContent = target.name;
       document.getElementById('adone').textContent = ADDONS.map(a => a.name).join(', ');
       fx.dataset.progress = 100;
-      if (!reduce) gsap.from(done, { opacity: 0, y: 20, duration: .6, ease: 'power3.out' });
+      if (!reduce && window.gsap) gsap.from(done, { opacity: 0, y: 20, duration: .6, ease: 'power3.out' });
       done.querySelector('.btn').focus({ preventScroll: true });
     }
   }
 
-  /* step 1: the real ServiceGame engine. Starts when the game scrolls into view, never before. */
+  /* step 1: the real ServiceGame engine. Starts when the game is about to be seen, never before. */
   function startGame() {
     if (started || stage !== 0) return; started = true;
     assets.then(a => ServiceGame({ root: document.getElementById('service-game'), label: 'Golf cart: drag across it to brush off the sand', W: 800, H: 600, reduce,
       drawBase: photoBase(a.cart), drawMask: imageMask(a.mask),
-      stages: [{ name: 'Clean the sand', icon: '🧹', hint: 'Brush the beach sand off the cart: drag across it.', mode: 'erase', radius: 34, goal: .85, strength: .5,
+      stages: [{ name: 'Clean the sand', icon: '', hint: 'Brush the beach sand off the cart: drag across it.', mode: 'erase', radius: 34, goal: .85, strength: .5,
         fill: grimeFill([a.sand], null) }],
       doneText: 'Clean. Next, the seats.',
       onDone: () => setTimeout(() => stage === 0 && setStage(1), 900) }))
-      .then(() => { const st = fx.querySelector('.sg-stage'); new MutationObserver(() => fx.dataset.progress = st.dataset.progress || 0).observe(st, { attributes: true }); ScrollTrigger.refresh(); })
-      .catch(e => { console.error(e); document.getElementById('service-game').innerHTML = '<p>The cleaning step could not load. Use "Skip to the result" below.</p>'; });
+      .then(() => { const st = fx.querySelector('.sg-stage'); new MutationObserver(() => fx.dataset.progress = st.dataset.progress || 0).observe(st, { attributes: true }); })
+      .catch(e => { console.error(e); document.getElementById('service-game').innerHTML = '<p class="pending">The sand step could not load. Use Skip to the result.</p>'; });
   }
 
   /* step 2: dress the seats in the colour on the order sheet */
@@ -113,13 +68,13 @@
     shuffle(COLOURS).forEach(c => {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.className = 'swatch'; b.setAttribute('aria-pressed', 'false');
-      b.innerHTML = `<i style="background:${c.hex}"></i>${c.name[0].toUpperCase() + c.name.slice(1)}`;
+      b.innerHTML = `<i style="background:${c.hex}"></i><span>${c.name[0].toUpperCase() + c.name.slice(1)}</span>`;
       b.addEventListener('click', () => pickSeat(c, b));
       li.append(b); swatchBox.append(li);
     });
   }
 
-  /* step 3: choose an add-on, then tap its spot. Keyboard works: every chip and spot is a button. */
+  /* step 3: choose an add-on, then tap its spot. Every chip and spot is a button, so keyboard works. */
   const chipBtns = {}, spotBtns = {};
   function sync() {
     ADDONS.forEach(a => {
@@ -176,7 +131,7 @@
     target = COLOURS[Math.random() * COLOURS.length | 0];          // a different order sheet each play
     seatTarget.textContent = target.name;
     seatHue.style.background = 'transparent';
-    hintSeat.textContent = 'Tap the swatch that matches the order sheet.';
+    hintSeat.textContent = 'Pick the seat colour on the order sheet.';
     hintAdd.textContent = 'Pick an add-on, then tap its spot on the cart.';
     buildSwatches(); buildAddons(); sync();
     setStage(0);
@@ -185,5 +140,4 @@
   /* lazy start: the cleaning game loads only when it is about to be seen */
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { startGame(); io.disconnect(); } }, { rootMargin: '300px 0px' });
   io.observe(fx);
-  addEventListener('load', () => ScrollTrigger.refresh());
 })();

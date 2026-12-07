@@ -2,7 +2,7 @@
 title: Golf cart sales, service and customization (example site)
 niche: golf-cart
 tags: [websites, florida, examples, golf-cart]
-status: partial (audit 0 fail, 5 warn; game test passed on desktop, phone and reduced motion, keyboard path, Skip before load and Play again; only two photos sourced, no Florida street photo, no vinyl photo)
+status: redesigned as a configurator showroom (audit 0 fail, 0 warn; compare-structure PASS; game test passed on desktop, phone touch, reduced motion, keyboard and Skip; only stock photos, no Florida street photo)
 ---
 # Golf cart sales, service and customization: example site
 
@@ -55,3 +55,12 @@ Screenshots: /tmp/shots-golf-cart/ (checked by eye: seat tint and add-on spots i
 - Seat overlay polygon is approximate, so the tint can spill a few pixels onto the dash edge.
 - Drag for add-ons not built. Playbook calls for drag.
 - Reduced-motion check used the same flow as the mouse run, not a separate visual review.
+
+
+## Redesign (configurator showroom, 2026-12)
+- Layout: the game is the first screen ("Build your cart before you buy it"), beside a runway of the three steps and four seat-colour dots. Then financing worksheet and street-rules checklist, a service table (not cards), a dark visit band, footer. Pages: index, services (Carts and service), work (Buying steps, a dashed route), book (Visit), golive (Make it live, owner checklist).
+- Nav: solid cream bar with folder tabs (active tab filled fairway green); under 1080px a Menu button. No fixed bottom bar, so nothing covers the phone result card.
+- Type: Outfit 400/600/800 self-hosted in fonts/. Palette: fairway #1F6F43, deep #154E30, cream #F6F1E3, ink #15241B, chrome #B7BFC2, sun #F2B33D (sun button uses ink text).
+- Game: same ServiceGame steps and config as before (sand, seats, add-ons), code in game.js (replaces home.js). Seat colours are round dots.
+- Financing: [price], [placeholder] only. Street rules: Chapter 316 pointer, general guidance, check current Florida rules.
+- Test notes: synthetic CDP touch drags leave a Lenis catch-up scroll; the phone test waits 2.5 s after programmatic scroll before tapping. Not a game bug, but a real user tap during a fling is also swallowed by Chrome.

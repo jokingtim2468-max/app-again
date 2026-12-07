@@ -1,23 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<title>How it works | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Buying steps | {biz}</title></head>
 <body data-page="work">
-<header class="phead navy"><div class="wrap">
+<nav class="top" aria-label="Main">
+  <div class="top-in">
+    <a class="brand" href="index.html"><svg class="glyph" viewBox="0 0 40 26" aria-hidden="true"><path d="M4 14h25l5-6.5h-5.5V4H16l-2.2 3.5H4z" fill="#1F6F43"/><path d="M8 14.5h23" stroke="#15241B" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="20" r="5" fill="#15241B"/><circle cx="31" cy="20" r="5" fill="#15241B"/><circle cx="10" cy="20" r="2" fill="#B7BFC2"/><circle cx="31" cy="20" r="2" fill="#B7BFC2"/></svg><span data-biz="name">Fairway Cove Carts</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="tabs">Menu</button>
+    <div class="tabs" id="tabs">
+      <a href="index.html">Showroom</a>
+      <a href="services.html">Carts and service</a>
+      <a href="work.html" aria-current="page">Buying steps</a>
+      <a href="book.html">Visit</a>
+      <a href="golive.html">Make it live</a>
+    </div>
+  </div>
+  <div class="menu-panel">
+    <a href="index.html">Showroom</a>
+    <a href="services.html">Carts and service</a>
+    <a href="work.html" aria-current="page">Buying steps</a>
+    <a href="book.html">Visit</a>
+    <a href="golive.html">Make it live</a>
+  </div>
+  <i class="meter" aria-hidden="true"></i>
+</nav>
+
+<main>
+<section class="intro"><div class="wrap">
   <h1>From first look to the keys</h1>
-  <p class="lede">A sample sale and build, step by step. Times and prices are [placeholder] until the shop fills in its own.</p>
-</div></header>
-<section class="band"><div class="wrap">
-  <article class="step-plain" style="max-width:70ch;display:grid;gap:34px">
-    <div><h3>1. We look it over</h3><p>Battery pack, tires, brakes, seats and frame. You get the list in writing before anyone names a price.</p></div>
-    <div><h3>2. You choose the build</h3><p>Seat colour, LED light bar, lift kit or rear seat. Every item shows its own price, and nothing is added without your yes.</p></div>
-    <div><h3>3. We fit it and test it</h3><p>Parts are fitted to your model, the battery is load tested again, and the cart runs a test loop before it leaves.</p></div>
-    <div><h3>4. You take the keys</h3><p>Title and tag help, a copy of every receipt, and a walk through the rules for your city.</p></div>
-  </article>
+  <p>The same four stops for a seat re-cover or a full custom build. Times and prices are [placeholder] until the shop fills in its own.</p>
 </div></section>
-<section class="band navy"><div class="wrap plan">
-  <div><h2>Your build will look the same on paper.</h2><p class="lede">Same steps and the same written list, whether it is a seat re-cover or a full custom build.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a visit</a><a class="btn ghost" href="services.html">See golf carts</a></div>
+
+<section class="wrap" style="padding:20px 20px 90px">
+  <ol class="route">
+    <li><h2>We look it over</h2><p>Battery pack, tires, brakes, seats and frame. You get the list in writing before anyone names a price.</p></li>
+    <li><h2>You choose the build</h2><p>Seat colour, LED light bar, lift kit or rear seat. Every item shows its own price, and nothing is added without your yes.</p></li>
+    <li><h2>We fit it and test it</h2><p>Parts go on your model, the battery is load tested again, and the cart runs a test loop before it leaves.</p></li>
+    <li><h2>You take the keys</h2><p>Title and tag help, a copy of every receipt, and a walk through the rules for your city.</p></li>
+  </ol>
+</section>
+
+<section class="band-cta"><div class="wrap">
+  <h2>Your build looks the same on paper.</h2>
+  <p style="max-width:56ch">The same steps and the same written list, whether it is a seat re-cover or a full custom build.</p>
+  <div class="row"><a class="btn btn-sun" href="book.html">Book a visit</a><a class="btn btn-line" href="services.html">See golf carts</a></div>
 </div></section>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Golf carts, service and custom builds for <span data-biz="area"></span>.</p></div>
+  <div><p>Call <a class="inline-link" data-tel href="tel:5555550139"><span data-biz="phone"></span></a></p><p data-biz="hours"></p><p class="fine" data-biz="demoNote"></p></div>
+</div></footer>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 </body></html>
