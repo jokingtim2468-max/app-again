@@ -1,48 +1,40 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="What a soft wash visit looks like, from the soak to the check in the sun.">
+<meta name="theme-color" content="#f4efe6">
 <link rel="stylesheet" href="style.css">
-<title>How we work | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Our visit | {biz}</title></head>
 <body data-page="work">
-<header class="phead navy"><div class="wrap">
-  <h1>One house wash, start to finish</h1>
-  <p class="lede">A typical two-storey stucco house. Scroll through it. The steps are the real order of work; the readings are sample notes, not measurements from a specific job.</p>
-</div></header>
+<main>
 
-<section class="band"><div class="wrap story">
-  <div class="pin">
-    <img src="img/stucco-hero.jpg" alt="Shrubs at the base of a stucco wall to be soaked first">
-    <img src="img/mildew.jpg" alt="Green and black growth on a wall before the wash">
-    <img src="img/wall.jpg" alt="Stucco wall during the low-pressure wash">
-    <img src="img/wall.jpg" alt="Stucco wall after the rinse, checked in the sun">
-    <div class="ticket"></div>
-  </div>
-  <div class="steps">
-    <article class="step" data-time="Arrival" data-read="Plants and lawn soaked" data-stat="Ready to start">
-      <img class="shot" src="img/stucco-hero.jpg" alt=""><time>Arrival</time><h3>Protect the landscaping first</h3>
-      <p>Before any cleaner comes out of the truck, the shrubs and lawn around the house get a good soak with plain water.</p>
-      <ul><li>Plants wetted down so they take no full-strength dose</li><li>Lanai screens and doors covered where needed</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="Survey" data-read="Cracks and loose paint noted" data-stat="Plan set">
-      <img class="shot" src="img/mildew.jpg" alt=""><time>Survey</time><h3>Read the stucco first</h3>
-      <p>We walk the walls to see where the mildew sits, and we check for cracks and loose paint so the solution goes where it should.</p>
-      <ul><li>Stucco checked for cracks and loose areas</li><li>Cleaner strength chosen for the surface</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="Wash" data-read="Cleaner dwells, then low-pressure wash" data-stat="Washing">
-      <img class="shot" src="img/wall.jpg" alt=""><time>Wash</time><h3>Low pressure, with time to work</h3>
-      <p>The cleaner goes on and sits a few minutes. Then the wall is washed at a pressure that takes mildew off without etching the stucco.</p>
-      <ul><li>Wand held back from the wall, never pressed in close</li><li>Work section by section so the cleaner does not dry</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="Rinse" data-read="Rinsed top to bottom" data-stat="Done, checked in the sun">
-      <img class="shot" src="img/wall.jpg" alt=""><time>Rinse</time><h3>Rinse, check, then leave</h3>
-      <p>The whole wall is rinsed from the top down. We check it in the afternoon light for any spots we missed, and we fix them before we pack up.</p>
-      <ul><li>Plants rinsed off too, so no cleaner stays on the leaves</li><li>Before and after photos sent to you</li></ul><div class="copperline"><i></i></div>
-    </article>
-  </div>
-</div></section>
+<header class="page-head">
+  <h1 id="main">What a visit looks like, from the soak to the check.</h1>
+  <p>Five stops, the same on every house. Scroll down the route and the photo follows the step you are reading.</p>
+</header>
 
-<section class="band navy"><div class="wrap plan">
-  <div><h2>Your wash will look the same.</h2><p class="lede">Same steps and same written quote, whether it is one wall or a whole house.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a visit</a><a class="btn ghost" href="services.html">See services</a></div>
-</div></section>
+<section class="route" aria-label="The visit, step by step">
+  <figure class="scene" id="scene">
+    <img class="on" data-for="0,1" src="img/stucco-hero.jpg" alt="Shrubs at the base of an orange stucco wall, soaked before any cleaner goes on">
+    <img data-for="2" src="img/mildew.jpg" alt="Green and black growth on a wall, the kind of mildew the wash lifts off">
+    <img data-for="3,4" src="img/wall.jpg" alt="Clean yellow stucco wall after a low-pressure rinse">
+  </figure>
+
+  <div class="trail" id="trail">
+    <i class="trail-line" aria-hidden="true"></i><i class="trail-fill" aria-hidden="true"></i>
+    <ol class="stops">
+    <li class="stop on"><h2>Soak the plants</h2><p>Shrubs, lawn and any plants near the wall get a good soak with plain water before anything else.</p></li>
+    <li class="stop"><h2>Look the wall over</h2><p>We check for cracks, loose paint and soft spots, then pick exactly where the cleaner goes.</p></li>
+    <li class="stop"><h2>Let the cleaner work</h2><p>The solution goes on low and sits for a few minutes. The growth loosens on its own, so we do not scrub harder to make up for time.</p></li>
+    <li class="stop"><h2>Rinse from the top down</h2><p>Clean water runs down the wall, so the dirty run never reaches a section that is already done.</p></li>
+    <li class="stop"><h2>Check it in the sun</h2><p>Low light shows the spots we missed. We fix those, then walk you around the house before we leave.</p></li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
 <script src="site.js"></script>
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script>
+<script src="work.js"></script>
 </body></html>

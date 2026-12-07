@@ -8,65 +8,59 @@ const BIZ = {
   demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels."
 };
 
+/* Shared pieces: the top bar, the footer and the call bar. Every page gets the same ones. */
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html","Home","home"],["work.html","How we work","work"],["services.html","Services","services"],["book.html","Book a visit","book"],["golive.html","Make it live","golive"]];
+  const links = [["index.html", "Home", "home"], ["services.html", "Surfaces", "services"], ["work.html", "Our visit", "work"], ["golive.html", "Make it live", "golive"]];
 
-  /* nav + footer are shared, so every page stays in sync */
   document.body.insertAdjacentHTML("afterbegin", `
-  <nav class="nav" aria-label="Main"><div class="wrap">
-    <a class="logo" href="index.html"><i></i><span data-biz="name"></span></a>
-    <div class="links">${pages.map(([h,t,k]) => `<a href="${h}"${k===page?' aria-current="page"':""}>${t}</a>`).join("")}</div>
-    <span class="tel" data-biz="phone"></span>
-    <a class="btn" href="book.html">Book a visit</a>
-    <button class="menu" type="button" aria-expanded="false">Menu</button>
-  </div><i class="bar" aria-hidden="true"></i></nav>`);
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="top" id="top">
+    <div class="top-in">
+      <a class="brand" href="index.html"><i class="brand-mark" aria-hidden="true"></i><span data-biz="name"></span></a>
+      <nav class="top-links" aria-label="Main" id="top-links">${links.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+      <a class="top-tel" data-tel></a>
+      <a class="pill top-cta" href="book.html">Book a visit</a>
+      <button class="top-menu" type="button" aria-expanded="false" aria-controls="top-links">Menu</button>
+    </div>
+    <i class="bar" aria-hidden="true"></i>
+  </header>`);
+
   document.body.insertAdjacentHTML("beforeend", `
-  <footer><div class="wrap">
+  <footer><div class="frame">
     <div><b data-biz="name"></b><p>Soft washing for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <span class="tel" data-biz="phone"></span></p><p data-biz="hours"></p></div>
+    <div><p>Call <a data-tel></a></p><p data-biz="hours"></p></div>
   </div></footer>
-  <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
+  <div class="callbar"><a class="pill" data-tel data-call></a></div>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
-  document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);
+  document.querySelectorAll("[data-tel]").forEach(e => { e.href = "tel:+1" + tel; if (!e.textContent) e.textContent = BIZ.phone; });
   document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
   document.title = document.title.replace("{biz}", BIZ.name);
 
-  const nav = document.querySelector(".nav"), menu = nav.querySelector(".menu");
-  /* solid bar: hides while scrolling down, comes back on scroll up; its bottom edge shows reading progress */
-  { const bar = nav.querySelector(".bar"); let lastY = scrollY, tick = false;
-    const onScroll = () => { tick = false; const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-      if (!nav.classList.contains("open") && !nav.contains(document.activeElement)) nav.classList.toggle("away", y > lastY + 4 && y > 200);
-      if (y < lastY - 4 || y < 200) nav.classList.remove("away"); lastY = y; };
-    addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
-    nav.addEventListener("focusin", () => nav.classList.remove("away")); onScroll(); }
-  menu.addEventListener("click", () => { const o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
+  /* top bar: solid. It slides away on the way down and returns on the way up. Its bottom edge shows reading progress. */
+  const top = document.getElementById("top"), menu = top.querySelector(".top-menu"), bar = top.querySelector(".bar");
+  let lastY = scrollY, tick = false;
+  const onScroll = () => {
+    tick = false;
+    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
+    if (!top.classList.contains("open") && !top.contains(document.activeElement)) top.classList.toggle("away", y > lastY + 4 && y > 240);
+    if (y < lastY - 4 || y < 240) top.classList.remove("away");
+    lastY = y;
+  };
+  addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  top.addEventListener("focusin", () => top.classList.remove("away"));
+  menu.addEventListener("click", () => { const open = top.classList.toggle("open"); menu.setAttribute("aria-expanded", String(open)); top.classList.remove("away"); });
+  top.querySelectorAll(".top-links a").forEach(a => a.addEventListener("click", () => { top.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }));
+  onScroll();
 
   /* gentle reveal for blocks below the fold */
-  const ioR = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); ioR.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-  document.querySelectorAll(".rv").forEach(el => ioR.observe(el));
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+  document.querySelectorAll(".rv").forEach(el => io.observe(el));
 
-  /* ===== process story: pinned photo + readings follow the step in view (work page) ===== */
-  const story = document.querySelector(".story");
-  if (story) {
-    const steps = [...story.querySelectorAll(".step")], imgs = [...story.querySelectorAll(".pin img")];
-    const tk = story.querySelector(".ticket");
-    const show = i => {
-      steps.forEach((s, k) => s.classList.toggle("on", k === i));
-      imgs.forEach((m, k) => m.classList.toggle("on", k === i));
-      const d = steps[i].dataset;
-      tk.innerHTML = [["Step", d.time], ["What we check", d.read], ["Status", d.stat]].map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join("");
-      [d.time, d.read, d.stat].forEach((v, k) => tk.querySelectorAll("b")[k].textContent = v);
-    };
-    const ioS = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(steps.indexOf(e.target)); }), { rootMargin: "-45% 0px -45% 0px" });
-    steps.forEach(s => ioS.observe(s));
-    show(0);
-  }
-
-  /* ===== booking form: validated in the page; demo never sends ===== */
+  /* ===== booking form: validated in the page; the demo never sends ===== */
   const form = document.querySelector("#bookform");
   if (form) {
     form.addEventListener("submit", e => {
