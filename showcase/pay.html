@@ -84,7 +84,7 @@
   if (!o) { $("#biz").textContent = "Unknown checkout link"; show("gone"); }
   else {
     $("#order").textContent = "Order " + id.toUpperCase();
-    $("#biz").textContent = o.biz; $("#site").textContent = "· " + o.site; $("#quote").textContent = usd(o.setup) + " + " + usd(o.monthly) + "/mo";
+    $("#biz").textContent = o.biz; $("#site").textContent = "for " + o.site; $("#quote").textContent = usd(o.setup) + " + " + usd(o.monthly) + "/mo";
     const left = Math.max(0, Math.ceil((o.created + o.days * 864e5 - Date.now()) / 864e5));
     $("#exp").textContent = left ? "Link expires in " + left + " days" : "Expired";
     const opts = [

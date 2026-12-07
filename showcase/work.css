@@ -1,7 +1,7 @@
 /* Our work gallery; tokens from style.css */
 .nav .links a[aria-current]{color:var(--or)}
 .wk-hero{padding:clamp(120px,14vw,170px) 0 clamp(48px,6vw,80px)}
-.wk-hero .kicker{font:500 .9rem var(--m);color:var(--or);letter-spacing:.04em;text-transform:uppercase;margin-bottom:14px}
+.wk-hero .kicker{font:500 .95rem var(--m);color:var(--or);margin-bottom:14px}
 .wk-hero h1{max-width:18ch}
 .wk-hero .lede{max-width:62ch;margin-top:18px;color:#C9C6C0;font-size:1.1rem}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
@@ -10,7 +10,7 @@
 .chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chips button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:26px}
-.card a{display:flex;flex-direction:column;height:100%;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--e1);transition:transform .25s,box-shadow .25s}
+.card a{display:flex;flex-direction:column;height:100%;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:4px;overflow:hidden;transition:transform .25s,box-shadow .25s}
 .card a:hover{transform:translateY(-4px);box-shadow:var(--e3)}
 .card a:focus-visible{outline:3px solid var(--or);outline-offset:3px}
 .shot{background:var(--con);border-bottom:1px solid var(--line)}
@@ -18,13 +18,16 @@
 .shot .bar i{width:9px;height:9px;border-radius:50%;background:#C4C0B9}
 .shot img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top}
 .meta{padding:18px 20px 20px;display:flex;flex-direction:column;gap:4px;flex:1}
-.meta small{font:500 .82rem var(--m);color:var(--or-d);text-transform:uppercase;letter-spacing:.04em}
+.meta small{font:500 .85rem var(--m);color:var(--or-d)}
 .meta p{color:var(--mute)}
 .meta .game{margin-top:8px;color:var(--ink);font-weight:600}
-.meta .game span{font:500 .82rem var(--m);color:var(--mute);text-transform:uppercase;margin-right:8px}
+
 .open{margin-top:auto;padding-top:14px;font-weight:800;color:var(--ink)}
 .card a:hover .open{color:var(--or-d)}
 .wk-note{margin-top:34px;color:var(--mute);max-width:70ch}
 .cta-band{text-align:center}.cta-band p{margin:12px 0 26px;color:#C9C6C0}
 .cta-band .row{justify-content:center}
 @media (prefers-reduced-motion:reduce){.card a{transition:none}.card a:hover{transform:none}}
+.card:first-child{grid-column:span 2}.card:first-child a{box-shadow:var(--e2)}
+@media (max-width:760px){.card:first-child{grid-column:auto}}
+.wk-hero .wrap{display:block}.grid{align-items:start}

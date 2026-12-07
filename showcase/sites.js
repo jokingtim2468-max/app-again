@@ -1,0 +1,28 @@
+/* The sample sites shown on the home page board and the Our work page. */
+const SITES = [
+  ['pool-service','Pool service','Gulfside Pool Co.','Sarasota','Clear the pool','water'],
+  ['pressure-washing','Pressure washing','Gulfside Pressure Co.','Tampa','Blast the driveway','outdoor'],
+  ['pool-cage-rescreening','Pool cage rescreening','Heronwood Screen & Cage Co.','Tampa','Re-screen the cage','water'],
+  ['fishing-charter','Fishing charter','Keelhaul Light Charters','Charlotte Harbor','Land the one','water'],
+  ['boat-detailing','Boat detailing','Saltline Hull Co.','Fort Myers','Bring the hull back','vehicles'],
+  ['lawn-care','Lawn care','Palmetto Ridge Lawn Co.','Lakeland','Mow the lawn','outdoor'],
+  ['auto-detailing','Auto detailing','Sawgrass Shine Auto Detail','Tampa','Wash the car','vehicles'],
+  ['roof-cleaning','Roof cleaning','Tidewater Roof Wash Co.','Sarasota','Lift the streaks','outdoor'],
+  ['soft-washing','Soft washing','Mangrove Bay Soft Wash','Fort Myers','Wash the stucco','outdoor'],
+  ['hurricane-shutters','Hurricane shutters','Keystone Storm Shutter Co.','Naples','Shutter the house','home'],
+  ['paver-sealing','Paver sealing','Coquina Coast Paver Care','Jacksonville','Clean and seal the pavers','outdoor'],
+  ['plumbing','Plumbing','Cypress Line Plumbing','Orlando','Stop the leak yourself','home'],
+  ['generator-install','Generator installation','Lighthouse Point Generator Co.','Tallahassee','Power the house','home'],
+  ['hvac','Heating and air','Sawgrass Air & Heat','Ocala','Fix the AC','home'],
+  ['cuban-latin-cafe','Cuban cafe','La Ceiba Cafecito','Tampa','Pour the cafecito','food'],
+  ['junk-removal','Junk removal','Seagrape Haul & Clear','Pensacola','Clear the garage','home'],
+  ['vacation-rental-cleaning','Vacation rental cleaning','Sandollar Turnover Co.','Destin','Turn the unit','home'],
+  ['carpet-grout-cleaning','Carpet and grout cleaning','Pelican Grove Floor Care','Clearwater','Clean the grout','home'],
+  ['boat-lift','Boat lifts and docks','Manatee Pass Lift & Dock','Cape Coral','Check the lift','water'],
+  ['ceramic-coating','Ceramic coating','Gulf Glaze Coatings','Miami','Prep the panel','vehicles'],
+  ['window-tint','Window tint','Sunshield Coast Tint','West Palm Beach','Pick the film','vehicles'],
+  ['marine-mechanic','Marine mechanic','Back Bay Outboard Service','Key Largo','Start it yourself','water'],
+  ['golf-cart','Golf carts','Fairway Cove Carts','Ocala','Build your cart','vehicles'],
+  ['mobile-mechanic','Mobile mechanic','Roadside Palm Mobile Repair','Gainesville','Check the engine bay','vehicles'],
+];
+const KINDS = { all: 'All', home: 'In the home', outdoor: 'Outside the house', water: 'Pools and water', vehicles: 'Cars and boats', food: 'Food' };
