@@ -191,13 +191,14 @@ footer b{color:#fff}
 @media (max-width:640px){.wo:nth-child(even){transform:none}}
 
 /* deck v2: shuffle through all sites, smooth (no bounce, no animation lock on transform) */
+.deck.live{perspective:1600px}
 .deck.live a{animation:none;opacity:0;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s ease,filter .4s ease;will-change:transform;left:11%;top:6%;cursor:pointer;touch-action:pan-y;user-select:none}
-.deck.live a[data-pos="0"]{opacity:1;z-index:3;transform:translate(6%,6%) rotate(3deg)}
-.deck.live a[data-pos="1"]{opacity:1;z-index:2;transform:translate(-4%,0) rotate(-2deg);filter:brightness(.8)}
-.deck.live a[data-pos="2"]{opacity:1;z-index:1;transform:translate(-14%,5%) rotate(-7deg);filter:brightness(.62)}
-.deck.live a[data-pos="wait"]{z-index:0;transform:translate(-20%,8%) rotate(-10deg)}
-.deck.live a[data-pos="out"]{z-index:4;transform:translate(40%,14%) rotate(12deg)}
-.deck.live a[data-pos="0"]:hover{transform:translate(6%,4%) rotate(2deg)}
-.deck.still a{transition:none}
-.deck:focus-visible{outline:2px solid var(--or);outline-offset:8px;border-radius:12px}
-.deck.live a[data-pos="wait"],.deck.live a[data-pos="out"]{pointer-events:none;visibility:hidden;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s ease,visibility 0s .4s}
+.deck.live a[data-pos="0"]{opacity:1;z-index:3;transform:translate(0,4%)}
+.deck.live a[data-pos="next"]{opacity:1;z-index:2;transform:translate(15%,7%) rotateY(-14deg);transform-origin:right center;filter:brightness(.62)}
+.deck.live a[data-pos="prev"]{opacity:1;z-index:1;transform:translate(-15%,7%) rotateY(14deg);transform-origin:left center;filter:brightness(.5)}
+.deck.live a[data-pos="next"]:hover{filter:brightness(.85);transform:translate(18%,6%) rotateY(-10deg)}
+.deck.live a[data-pos="prev"]:hover{filter:brightness(.75);transform:translate(-18%,6%) rotateY(10deg)}
+.deck.live a[data-pos="wait"]{z-index:0;transform:translate(15%,7%) rotateY(-14deg)}
+.deck.live a[data-pos="gone"]{z-index:0;transform:translate(-15%,7%) rotateY(14deg)}
+.deck.live a[data-pos="wait"],.deck.live a[data-pos="gone"]{pointer-events:none;visibility:hidden;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s ease,visibility 0s .4s}
+.deck.live a[data-pos="0"] span{color:#F4EBDD}

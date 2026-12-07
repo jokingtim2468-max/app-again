@@ -1,11 +1,15 @@
-/* Showcase-only: a way back from a demo site to the studio's work board. */
+/* Showcase-only: a way back from a demo site to the page they came from. */
 (function () {
   if (document.getElementById("gs-back")) return;
   var a = document.createElement("a");
   a.id = "gs-back";
-  a.href = "../../work.html";
-  a.textContent = "Back to all our sites";
-  a.setAttribute("aria-label", "Leave this demo and go back to all our sites");
+  /* Go back to wherever they came from: the home page or the work board. Remembered across pages of the demo. */
+  var from = new URLSearchParams(location.search).get("from");
+  try { if (from) sessionStorage.setItem("gsFrom", from); else from = sessionStorage.getItem("gsFrom"); } catch (e) {}
+  var home = from === "home";
+  a.href = home ? "../../index.html" : "../../work.html";
+  a.textContent = home ? "Back to home" : "Back to all our sites";
+  a.setAttribute("aria-label", "Leave this demo and go back to " + (home ? "the Gulfside Studio home page" : "all our sites"));
   var s = document.createElement("style");
   s.textContent =
     "#gs-back{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;" +
