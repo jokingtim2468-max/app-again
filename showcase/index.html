@@ -82,6 +82,7 @@
   <div><p>Payments by Stripe. 7-day refund policy.</p></div>
 </div></footer>
 <script src="sites.js"></script>
+<script src="deck.js" defer></script>
 <script>
 document.getElementById('board').innerHTML = SITES.map(([id, niche, biz, city, game], i) =>
   `<a href="work/${id}/index.html"><span class="no">WO-${String(101 + i).padStart(4, '0')}</span><b>${biz}</b><span class="town">${niche}, ${city}</span><span class="game">Game: ${game}</span><span class="st">Sample</span></a>`).join('');

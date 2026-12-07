@@ -189,3 +189,21 @@ footer b{color:#fff}
 .logo .wm em{font-style:normal;font-family:Archivo,system-ui,sans-serif;font-weight:600;font-size:.72em;color:#E8673C;margin-left:.15em}
 .logo .mk{border-radius:5px;box-shadow:0 0 0 1px rgba(244,235,221,.28)}
 @media (max-width:640px){.wo:nth-child(even){transform:none}}
+
+/* deck v2: shuffle through all sites, smooth (no bounce, no animation lock on transform) */
+.deck.live a{animation:none;opacity:0;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s ease,filter .4s ease;will-change:transform;left:11%;top:6%;cursor:pointer;touch-action:pan-y;user-select:none}
+.deck.live a[data-pos="0"]{opacity:1;z-index:3;transform:translate(6%,6%) rotate(3deg)}
+.deck.live a[data-pos="1"]{opacity:1;z-index:2;transform:translate(-4%,0) rotate(-2deg);filter:brightness(.8)}
+.deck.live a[data-pos="2"]{opacity:1;z-index:1;transform:translate(-14%,5%) rotate(-7deg);filter:brightness(.62)}
+.deck.live a[data-pos="wait"]{z-index:0;transform:translate(-20%,8%) rotate(-10deg)}
+.deck.live a[data-pos="out"]{z-index:4;transform:translate(40%,14%) rotate(12deg)}
+.deck.live a[data-pos="0"]:hover{transform:translate(6%,4%) rotate(2deg)}
+.deck.still a{transition:none}
+.deck:focus-visible{outline:2px solid var(--or);outline-offset:8px;border-radius:12px}
+.deck-ctl{display:flex;align-items:center;gap:14px;margin-top:22px;justify-content:center}
+.deck-ctl button{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff0d;cursor:pointer;position:relative;transition:background .2s,transform .15s}
+.deck-ctl button:hover{background:#ffffff1f}.deck-ctl button:active{transform:scale(.94)}
+.deck-ctl button::before{content:"";position:absolute;inset:0;margin:auto;width:9px;height:9px;border-left:2px solid #F4EBDD;border-bottom:2px solid #F4EBDD;transform:translateX(2px) rotate(45deg)}
+.deck-ctl .next::before{transform:translateX(-2px) rotate(-135deg)}
+.deck-ctl .count{font:500 .82rem var(--m);color:#A9ADB2;min-width:16ch;text-align:center}
+.deck-wrap{min-width:0}

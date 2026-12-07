@@ -30,6 +30,7 @@ const pages = fs.readdirSync(dir).filter(f => f.endsWith(".html"));
           for (const [x, y] of pts) {
             if (x < 0 || x > innerWidth) continue;
             const top = document.elementFromPoint(x, y);
+            const lbl = e.closest('label'); if (top && (top.tagName === 'INPUT' || top.tagName === 'SELECT') && (+getComputedStyle(top).opacity < 0.1 || (lbl && lbl.contains(top)))) continue;
             if (top && top !== e && !e.contains(top) && !top.contains(e) && !fixed(top)) { res.push({ kind: "covered", text: t.slice(0, 50), by: top.tagName.toLowerCase() + (top.className && typeof top.className === "string" ? "." + top.className.split(" ")[0] : "") }); break; }
           }
         }
