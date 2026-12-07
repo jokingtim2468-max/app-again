@@ -1,81 +1,35 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css">
-<style>
-.gl{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
-.plans{display:grid;gap:12px}
-.plans input{position:absolute;opacity:0;pointer-events:none}
-.plans label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;box-shadow:var(--e1);transition:border-color .2s,box-shadow .2s}
-.plans label:hover{box-shadow:var(--e2)}
-.plans input:checked+label{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy),var(--e2)}
-.plans input:focus-visible+label{outline:3px solid var(--ice);outline-offset:2px}
-.dot{width:20px;height:20px;border-radius:50%;border:2px solid #9AA7AF;display:grid;place-items:center}
-.plans input:checked+label .dot{border-color:var(--navy)}
-.plans input:checked+label .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--navy)}
-.plans b{font:700 1.4rem/1.1 var(--disp);display:block}
-.plans small{color:var(--mute);font-size:.95rem}
-.amt{font:500 1.15rem var(--mono);text-align:right;white-space:nowrap}
-.amt span{display:block;font:400 .8rem var(--body);color:var(--mute)}
-.incl{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:10px}
-.incl li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;color:var(--mute)}
-.incl li::before{content:"";width:14px;height:8px;margin-top:7px;border-left:2.5px solid var(--copper);border-bottom:2.5px solid var(--copper);transform:rotate(-45deg)}
-.sum{position:sticky;top:96px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--e3)}
-.sum h3{margin-bottom:14px}
-.line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:1rem}
-.line span:last-child{font-family:var(--mono);white-space:nowrap}
-.line.tot{border:0;font-weight:600;font-size:1.1rem;padding-top:14px}
-.agree{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.95rem;color:var(--mute);margin:16px 0}
-.agree input{flex:none;min-height:0;padding:0;width:22px;height:22px;margin-top:1px;accent-color:var(--navy)}
-.sum .btn{width:100%}
-.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
-.secure{display:flex;gap:8px;align-items:center;justify-content:center;font-size:.88rem;color:var(--mute);margin-top:12px}
-.secure i{width:12px;height:10px;border:2px solid var(--mute);border-radius:2px;position:relative;margin-top:4px}
-.secure i::before{content:"";position:absolute;left:1px;top:-8px;width:6px;height:7px;border:2px solid var(--mute);border-bottom:0;border-radius:5px 5px 0 0}
-.demo{background:#FFF6E8;border:1px solid #F0C98F;color:#6B4210;border-radius:10px;padding:10px 14px;font-size:.92rem;margin-bottom:18px}
-/* hand-off + confirmation states */
-.step-view{display:none}.step-view.on{display:block}
-.handoff{text-align:center;padding:48px 20px;max-width:560px;margin:auto}
-.spin{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--navy);margin:0 auto 20px;animation:sp 1s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.track{display:grid;gap:0;margin:28px 0 0;text-align:left}
-.track div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:10px 0;color:var(--mute);transition:color .4s}
-.track div::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--line);margin-top:4px;transition:.4s}
-.track div.done{color:var(--ink)}
-.track div.done::before{background:var(--copper);border-color:var(--copper)}
-.track b{display:block}
-.track small{font-family:var(--mono);font-size:.85rem}
-.receipt{max-width:620px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(22px,4vw,36px);box-shadow:var(--e3)}
-.receipt h2{margin-bottom:8px}
-.next{margin:22px 0 0;padding-left:20px;color:var(--mute)}
-.next li{margin:6px 0}
-@media (max-width:900px){.gl{grid-template-columns:minmax(0,1fr)}.sum{position:static}}
-@media (prefers-reduced-motion:reduce){.spin{animation:none}}
-</style>
+<script>document.documentElement.classList.add('js')</script>
 <title>Make your site live | {biz}</title></head>
 <body data-page="golive">
-<header class="phead navy"><div class="wrap">
-  <h1>Put this site to work</h1>
-  <p class="lede">You've seen the demo. Pick a plan and it goes live on your own web address within 3 business days.</p>
-</div></header>
 
-<section class="band" style="padding-top:40px"><div class="wrap">
-  <p class="demo">Demo page. The checkout step below is simulated: no card is asked for and no money moves. On the live version, the button opens Stripe's secure checkout.</p>
+<header class="phead">
+  <div class="wrap">
+    <h1>Put this site to work</h1>
+    <p class="lede">You have seen the demo. Pick how you want to pay and the site goes live on your own web address within 3 business days.</p>
+  </div>
+</header>
+
+<section class="wrap" aria-label="Checkout">
+  <p class="demo" style="margin-top:36px">Demo page. The checkout below is simulated: no card is asked for and no money moves. On the live version, the button opens Stripe's secure checkout.</p>
 
   <div class="step-view on" id="v-choose"><div class="gl">
     <div>
-      <h2>Your price: [price] setup, then [price] a month</h2><p class="lede" style="margin-top:8px">Choose how you'd like to pay it.</p>
-      <div class="plans" style="margin-top:18px" role="radiogroup">
+      <h2>Setup [price], then [price] a month</h2>
+      <p class="lede">Choose how you would like to pay it.</p>
+      <div class="plans" role="radiogroup">
         <input type="radio" name="plan" id="p1" value="std" checked>
-        <label for="p1"><span class="dot"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">[price]<span>today</span></span></label>
+        <label for="p1"><span class="dot" aria-hidden="true"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">[price]</span></label>
         <input type="radio" name="plan" id="p2" value="year">
-        <label for="p2"><span class="dot"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">[price]<span>today</span></span></label>
+        <label for="p2"><span class="dot" aria-hidden="true"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">[price]</span></label>
         <input type="radio" name="plan" id="p3" value="own">
-        <label for="p3"><span class="dot"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">[price]<span>today</span></span></label>
+        <label for="p3"><span class="dot" aria-hidden="true"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">[price]</span></label>
       </div>
       <ul class="incl">
         <li>The site you saw, updated with your real photos, logo and service list</li>
         <li>Connected to your own domain, with HTTPS, or we help you buy one</li>
-        <li>Google Business Profile linked, so the site shows up next to your reviews</li>
         <li>Booking requests sent to your phone by text and email</li>
         <li>Cancel the monthly plan any time; the site is yours to keep</li>
       </ul>
@@ -83,59 +37,38 @@
     <aside class="sum" aria-live="polite">
       <h3>Order summary</h3>
       <div id="lines"></div>
-      <label class="agree"><input type="checkbox" id="agree"><span>I agree to the service terms and the 7-day refund policy: if you don't want the site live, you get a full refund within 7 days of paying.</span></label>
+      <label class="agree"><input type="checkbox" id="agree"><span>I agree to the service terms and the 7-day refund policy: if you do not want the site live, you get a full refund within 7 days of paying.</span></label>
       <button class="btn" id="pay" type="button" disabled>Continue to secure checkout</button>
-      <p class="secure"><i></i>Card details are entered on Stripe, never on this site</p>
+      <p class="secure">Card details are entered on Stripe, never on this site.</p>
     </aside>
   </div></div>
 
   <div class="step-view" id="v-handoff"><div class="handoff">
-    <div class="spin"></div>
     <h2>Confirming your payment</h2>
-    <p class="lede" style="margin-inline:auto">In the live version you'd be on Stripe's checkout now. This demo shows what happens after you pay.</p>
+    <p class="lede">In the live version you would be on Stripe's checkout now. This demo shows what happens after you pay.</p>
     <div class="track">
-      <div data-k="0"><span><b>Payment received by Stripe</b><small>checkout.session.completed</small></span></div>
-      <div data-k="1"><span><b>Signature checked</b><small>Webhook verified against your signing secret</small></span></div>
-      <div data-k="2"><span><b>Order marked paid</b><small>Lead status: paid</small></span></div>
-      <div data-k="3"><span><b>Build started</b><small>Your site is assigned to a builder</small></span></div>
+      <div><span><b>Payment received by Stripe</b><small>checkout.session.completed</small></span></div>
+      <div><span><b>Signature checked</b><small>Webhook verified against the signing secret</small></span></div>
+      <div><span><b>Order marked paid</b><small>Lead status: paid</small></span></div>
+      <div><span><b>Build started</b><small>Your site is assigned to a builder</small></span></div>
     </div>
   </div></div>
 
   <div class="step-view" id="v-done"><div class="receipt">
-    <h2>You're all set</h2>
+    <h2>You are all set</h2>
     <p class="lede">Payment confirmed for <b id="r-plan"></b>. A receipt from Stripe is on its way to your email.</p>
     <div id="r-lines" style="margin-top:18px"></div>
-    <h3 style="margin-top:26px">What happens next</h3>
+    <h3 style="margin-top:28px;font-size:1.6rem">What happens next</h3>
     <ol class="next">
       <li>Today: we text you to collect photos, your logo and any changes.</li>
       <li>Within 3 business days: you review the finished site.</li>
-      <li>On your OK: it goes live on your domain and we connect your Google profile.</li>
+      <li>On your OK: it goes live on your domain.</li>
     </ol>
-    <div class="row" style="margin-top:22px"><a class="btn" href="index.html">Back to the site</a><button class="btn ghost" type="button" id="again">Restart demo</button></div>
+    <div class="row" style="margin-top:24px"><a class="btn" href="index.html">Back to the site</a><button class="btn ghost" type="button" id="again">Restart demo</button></div>
     <p class="fine" style="color:var(--mute);margin-top:14px">Demo only. No payment was taken and this is not a receipt.</p>
   </div></div>
-</div></section>
+</section>
+
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
-<script>
-{
-  const P = { std:{name:"Setup paid in full",lines:[["Website setup","[price]"],["Monthly care (starts in 30 days)","[price] / mo"]],today:"[price]"},
-              year:{name:"50% deposit",lines:[["Deposit (50% of setup)","[price]"],["Due at launch","[price]"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"},
-              own:{name:"3 monthly payments",lines:[["Payment 1 of 3","[price]"],["Payments 2 and 3","[price] / mo"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"} };
-  const $ = s => document.querySelector(s), plan = () => document.querySelector("[name=plan]:checked").value;
-  const lineRows = (el, p) => { el.textContent = ""; for (const [a,b] of [...p.lines, ["Due today", p.today]]) {
-      const d = document.createElement("div"); d.className = "line" + (a === "Due today" ? " tot" : "");
-      const x = document.createElement("span"), y = document.createElement("span"); x.textContent = a; y.textContent = b; d.append(x, y); el.append(d); } };
-  const draw = () => lineRows($("#lines"), P[plan()]);
-  document.querySelectorAll("[name=plan]").forEach(r => r.addEventListener("change", draw));
-  $("#agree").addEventListener("change", e => $("#pay").disabled = !e.target.checked);
-  const show = id => { document.querySelectorAll(".step-view").forEach(v => v.classList.toggle("on", v.id === id)); scrollTo({top:0,behavior:"smooth"}); };
-  $("#pay").addEventListener("click", () => {
-    show("v-handoff"); const steps = document.querySelectorAll(".track div"); steps.forEach(s => s.classList.remove("done"));
-    steps.forEach((s, i) => setTimeout(() => s.classList.add("done"), 700 + i * 650));
-    setTimeout(() => { $("#r-plan").textContent = P[plan()].name; lineRows($("#r-lines"), P[plan()]); show("v-done"); }, 700 + steps.length * 650 + 500);
-  });
-  $("#again").addEventListener("click", () => { $("#agree").checked = false; $("#pay").disabled = true; show("v-choose"); });
-  draw();
-}
-</script>
 </body></html>

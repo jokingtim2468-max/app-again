@@ -1,104 +1,150 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Roll-down, accordion and storm panel shutters for Naples homes. Measured on site, written quote, installed before storm season.">
+<meta name="description" content="Roll-down, accordion, storm panel and impact window shutters for homes in Naples and nearby. Measured on site, quoted in writing, installed on a booked day.">
 <meta property="og:title" content="{biz} | Hurricane shutters">
-<meta property="og:image" content="img/house-hero.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23F07A1F'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta property="og:image" content="img/roll-down.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%232b2f36'/%3E%3Cpath d='M0 12 L12 0 L16 0 L16 4 L4 16 L0 16Z' fill='%23ffd21f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Hurricane shutters</title></head>
 <body data-page="home">
 
-<header class="hero">
-  <img src="img/house-hero.jpg" alt="Two-storey house in a Florida neighbourhood with its front windows in view" data-speed="1" width="1400" height="1750">
+<section class="hero" aria-labelledby="h-hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="season"><b>Hurricane season</b> June 1 to November 30</p>
+      <h1 id="h-hero" data-split>Shutters on the house before the season.</h1>
+      <p class="hero-lede">Roll-down, accordion, storm panel and impact window shutters for homes in <span data-biz="area"></span>. We measure on site, quote in writing and book the install day.</p>
+      <div class="row">
+        <a class="btn" href="book.html">Book a measure</a>
+        <a class="btn line" href="#game">Shutter a house yourself</a>
+      </div>
+    </div>
+
+    <figure class="dial">
+      <div class="scope">
+        <img src="img/roll-down.jpg" alt="Closed roll-down shutters on a building front" width="1200" height="804" draggable="false">
+        <div class="sweep" aria-hidden="true"></div>
+        <div class="count">
+          <p class="num" id="cd-num">--</p>
+          <p class="cd-label" id="cd-label">days until June 1</p>
+        </div>
+      </div>
+      <figcaption>The count uses the date on your device. The sweep is decoration and shows no weather.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec types" aria-labelledby="h-types">
   <div class="wrap">
-    <h1 data-split>Storm-ready by Friday.</h1>
-    <p data-reveal>Roll-down, accordion and storm panel shutters for homes in <span data-biz="area"></span>. We measure on site, give you a written quote and install before storm season.</p>
+    <div class="sec-head" data-reveal>
+      <h2 id="h-types">Four ways to cover a window</h2>
+      <p>Side by side. Most houses end up with more than one type, one choice per window.</p>
+    </div>
+    <table class="sbs" data-reveal>
+      <caption class="sr">Shutter types compared</caption>
+      <thead><tr><th scope="col"><span class="sr">Point</span></th><th scope="col">Roll-down</th><th scope="col">Accordion</th><th scope="col">Storm panels</th><th scope="col">Impact windows</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">How it closes</th>
+          <td data-l="Roll-down">Slats run down a track on each side. Crank or motor.</td>
+          <td data-l="Accordion">Hinged panels fold to the side of the opening.</td>
+          <td data-l="Storm panels">Removable panels, each labelled for its window.</td>
+          <td data-l="Impact windows">Laminated glass that stays in the frame.</td></tr>
+        <tr><th scope="row">Best for</th>
+          <td data-l="Roll-down">Windows you close often, with light and air when rolled up.</td>
+          <td data-l="Accordion">Wide doors and sliding glass.</td>
+          <td data-l="Storm panels">The lowest cost up front, if you can store and fit them.</td>
+          <td data-l="Impact windows">A permanent fix with no panels to store.</td></tr>
+        <tr><th scope="row">What to plan for</th>
+          <td data-l="Roll-down">Room for the roll housing above the opening.</td>
+          <td data-l="Accordion">Clear space on one side for the folded panels.</td>
+          <td data-l="Storm panels">Someone has to fit every panel before the storm.</td>
+          <td data-l="Impact windows">The product approval number goes on every quote.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="arena" id="game" aria-labelledby="h-game">
+  <div class="wrap">
+    <div class="arena-head" data-reveal>
+      <h2 id="h-game">Shutter the house</h2>
+      <p>The three steps our crew takes before a storm: cover each window, lock the latches in the order the manual shows, then ride out the wind. About a minute.</p>
+    </div>
+    <ol class="fx-steps" aria-label="Game steps"><li class="now">Cover the windows</li><li>Lock the latches</li><li>Ride out the wind</li></ol>
+
+    <div class="sg" id="storm" data-stage="0" data-progress="0">
+      <div class="sg-stage" id="sg-stage">
+        <img src="img/house-game.jpg" alt="Front of a two-storey Florida house with four windows marked for storm panels" width="800" height="600" draggable="false">
+        <!-- window targets and shutter overlays are added by storm-game.js so the positions live in one place -->
+        <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
+      </div>
+
+      <div class="sg-side">
+        <section class="sg-pane on" data-pane="0" aria-label="Step 1: cover each window with its panel">
+          <div class="tray" id="tray" role="group" aria-label="Storm panels. Press Enter on a panel, then Enter on its window, or drag it there."></div>
+          <p class="hint" role="status" aria-live="polite">Drag each panel onto its window. On a keyboard, press Enter on a panel, then Enter on its window.</p>
+          <button type="button" class="link-btn" data-auto="0">Do this step for me</button>
+        </section>
+
+        <section class="sg-pane" data-pane="1" aria-label="Step 2: lock the latches in the order the manual shows">
+          <p class="manual"><b>Manual order:</b> <span id="manual"></span></p>
+          <div class="latches" id="latches" role="group" aria-label="Latches. Arrow keys move between them, Enter locks."></div>
+          <p class="hint" role="status" aria-live="polite">Lock the latches in the order shown.</p>
+          <button type="button" class="link-btn" data-auto="1">Do this step for me</button>
+        </section>
+
+        <section class="sg-pane" data-pane="2" aria-label="Step 3: wind check">
+          <p class="hint" role="status" aria-live="polite" id="wind-hint">Checking the storm.</p>
+          <p class="storm-label">Storm strength: <b id="storm-name"></b></p>
+        </section>
+      </div>
+
+      <div class="sg-done" hidden>
+        <h3>Dry inside. Every window is covered.</h3>
+        <p>That is the job. Want it measured and installed for your house?</p>
+        <div class="row"><a class="btn" id="cta" href="book.html">Get a shutter quote</a><button class="btn line" type="button" id="again">Play again</button></div>
+      </div>
+      <button type="button" class="skip">Skip to the result</button>
+    </div>
+  </div>
+</section>
+
+<section class="sec route" aria-labelledby="h-route">
+  <div class="wrap route-grid">
+    <figure class="route-photo" data-reveal>
+      <img src="img/house-hero.jpg" alt="Front of a two-storey Florida house with its windows in view" width="1400" height="1750" loading="lazy" draggable="false">
+    </figure>
+    <div class="route-main">
+      <h2 id="h-route" data-reveal>From the first visit to the day the shutters close</h2>
+      <div class="track-wrap">
+        <div class="rail" aria-hidden="true"><i id="rail"></i></div>
+        <ol class="track">
+          <li data-reveal><h3>Measure on site</h3><p>Every opening is measured: width, height, the depth of the frame and what the wall is made of.</p><small>On the first visit</small></li>
+          <li data-reveal><h3>Written quote</h3><p>Each window is listed with its shutter type and the reason for it. The price stays the same after you sign.</p><small>[Quote turnaround, from your office]</small></li>
+          <li data-reveal><h3>Permit</h3><p>We file what the county asks for before install day, and tell you the wait up front.</p><small>[Typical permit wait for your county]</small></li>
+          <li data-reveal><h3>Install day</h3><p>The crew mounts each shutter and runs it through its full travel with you watching.</p><small>On a day you pick</small></li>
+          <li data-reveal><h3>Latch check</h3><p>Every latch is checked. Storm panels get a label for their window and a bag you can find in the dark.</p><small>Before the crew leaves</small></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ready" aria-labelledby="h-ready">
+  <div class="wrap ready-in">
+    <div data-reveal>
+      <h2 id="h-ready">Storm season opens June 1. Book the measure now.</h2>
+      <p>We call back within one business day with a visit time.</p>
+    </div>
     <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Shutter a house yourself</a>
-      <a class="btn ghost" href="book.html">Book a measure</a>
-    </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Season <b>June 1 to November 30</b></span>
-      <span class="chip">Quote <b>Free and written</b></span>
+      <a class="btn dark" href="book.html">Book a measure</a>
+      <a class="btn line" data-tel data-call></a>
     </div>
   </div>
-</header>
-
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>Most people buy shutters the week a storm is named. <span>Buy them in a calm week and the install is easy to book.</span> <span>Know which panel goes on which window before you need it.</span> <span>That is the game below. Try it.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a shutter job goes"><div class="pin-inner wrap">
-  <div class="pin-photo"><img src="img/house-hero.jpg" alt="Front of a Florida house, windows ready for shutters" loading="lazy"></div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · On site</small><h3>We measure every opening</h3><p>Width, height and the mounting surface for each window, written on the quote.</p></div>
-    <div class="pstep"><small>Step 2 · Choose</small><h3>The right system for each window</h3><p>Roll-down for daily use, accordion for wide openings, panels where you want them off the wall.</p></div>
-    <div class="pstep"><small>Step 3 · Permit and install</small><h3>Paperwork handled, then installed</h3><p>[Permit timeline] shown before work starts. Installed and checked window by window.</p></div>
-  </div>
-</div></section>
-
-<section class="h-wrap" aria-label="Shutter types"><div class="h-track">
-  <article class="hcard"><img src="img/roll-down.jpg" alt="Closed roll-down shutters on a building front" loading="lazy" width="1200" height="804"><div><h3>Roll-down</h3><p>Crank or motor. Closed in minutes, rolled up for daily light.</p></div></article>
-  <article class="hcard plain"><div><h3>Accordion</h3><p>Folds to the side of the opening. Good for wide doors and sliders.</p></div></article>
-  <article class="hcard plain"><div><h3>Storm panels</h3><p>Aluminium or polycarbonate panels, numbered for each window and stored in a labelled bag.</p></div></article>
-  <article class="hcard plain"><div><h3>Impact windows</h3><p>Glass rated for wind-borne debris, for a permanent fix instead of panels.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="183">0</strong><span>days in the Florida hurricane season, June 1 to November 30</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Shutter the house</h2>
-  <p class="lede" data-reveal>Three steps our crews take before a storm. Cover the windows, lock the latches, then check the wind. Takes about a minute.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Cover the windows</li><li>Lock the latches</li><li>Hold the storm</li></ol>
-
-  <div class="sg" id="storm" data-stage="0" data-progress="0">
-    <div class="sg-stage" id="sg-stage">
-      <img src="img/house-game.jpg" alt="Front of a two-storey Florida house with four windows marked for storm panels" width="800" height="600">
-      <!-- window targets and shutter overlays are added by storm-game.js so the positions live in one place -->
-      <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
-    </div>
-
-    <section class="sg-pane on" data-pane="0" aria-label="Step 1: cover each window with its panel">
-      <div class="tray" id="tray" role="group" aria-label="Storm panels. Press Enter on a panel, then Enter on its window, or drag it there."></div>
-      <p class="hint" role="status" aria-live="polite">Drag each panel onto its window. On a keyboard, press Enter on a panel, then Enter on its window.</p>
-      <button type="button" class="link-btn" data-auto="0">Do this step for me</button>
-    </section>
-
-    <section class="sg-pane" data-pane="1" aria-label="Step 2: lock the latches in the order the manual shows">
-      <p class="manual"><b>Manual order:</b> <span id="manual"></span></p>
-      <div class="latches" id="latches" role="group" aria-label="Latches. Arrow keys move between them, Enter locks."></div>
-      <p class="hint" role="status" aria-live="polite">Lock the latches in the order shown.</p>
-      <button type="button" class="link-btn" data-auto="1">Do this step for me</button>
-    </section>
-
-    <section class="sg-pane" data-pane="2" aria-label="Step 3: wind check">
-      <p class="hint" role="status" aria-live="polite" id="wind-hint">Checking the storm.</p>
-      <p class="storm-label">Storm strength: <b id="storm-name"></b></p>
-    </section>
-
-    <div class="sg-done" hidden>
-      <h3>Dry inside. Every window is covered.</h3>
-      <p>That is the job. Want it measured and installed for your house?</p>
-      <div class="row"><a class="btn magnetic" id="cta" href="book.html">Get a shutter quote</a><button class="btn ghost" type="button" id="again">Play again</button></div>
-    </div>
-    <button type="button" class="skip fx-skip">Skip to the result</button>
-  </div>
-</div></section>
-
-<section class="marquee" aria-label="What every job includes"><div class="marquee__inner">
-  <span>Measured on site</span><span>Written quote</span><span>Permit paperwork handled</span><span>Panels labelled by window</span><span>Crew checks each latch</span>
-  <span aria-hidden="true">Measured on site</span><span aria-hidden="true">Written quote</span><span aria-hidden="true">Permit paperwork handled</span><span aria-hidden="true">Panels labelled by window</span><span aria-hidden="true">Crew checks each latch</span>
-</div></section>
-
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Storm season starts June 1. We have measure slots.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a measure</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
+</section>
 
 <script src="site.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="storm-game.js"></script><script src="home.js"></script>
 </body></html>

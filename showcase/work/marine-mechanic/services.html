@@ -1,29 +1,49 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Outboard service list: salt-water flush, plugs, fuel filters, impellers, lower unit and winterizing.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Services | Back Bay Outboard Service</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>What we flush, fix and store</h1>
-  <p class="lede">Outboards and small inboard boat engines. Every visit starts with a test and a written quote.</p>
-</div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc rv"><div class="ph"><img src="img/outboard.jpg" alt="Outboard motor at the dock"></div><div>
-    <h2>Outboard repair</h2><p>Rough idle, will not start, overheating or a motor that stalls at the dock. Most calls come down to a plug, a fuel filter or a worn water pump impeller, and we carry all three.</p>
-    <div class="facts"><span>Plugs and fuel</span><span>Water pump</span><span>Test run</span></div><p class="price">Quote after the test: [price]</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/gearcase.jpg" alt="Outboard gearcase and vents"></div><div>
-    <h2>Lower unit and gearcase</h2><p>Gear oil, seals, the prop shaft and corroded fittings. Salt water gets into the gearcase first, so we check it on every visit.</p>
-    <div class="facts"><span>Gear oil check</span><span>Seal inspection</span><span>Prop service</span></div><p class="price">Quote after inspection: [price]</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/outboard.jpg" alt="Outboard motor on a boat"></div><div>
-    <h2>Flush and maintenance</h2><p>A fresh-water flush after every salt-water trip keeps the cooling passages clear. We also do the tune-up and check the readings.</p>
-    <div class="facts"><span>Fresh-water flush</span><span>Written report</span><span>Pickup and delivery</span></div><p class="price">Flush price: [price]</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/gearcase.jpg" alt="Outboard lower unit"></div><div>
-    <h2>Winterizing and storage</h2><p>Fogging, fuel stabilizing and a covered storage check before the off-season, then a test run when you pick it up in spring.</p>
-    <div class="facts"><span>Fuel stabilized</span><span>Stored covered</span><span>Spring test run</span></div><p class="price">Storage price: [price]</p></div></div>
-</div></section>
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Not sure what it needs?</h2><p class="lede">Tell us what the motor is doing. We book the right visit and tell you the time it takes.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a service</a></div>
-</div></section>
+
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="index.html" data-biz="name"></a>
+    <nav class="links" id="links" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="services.html" aria-current="page">Services</a>
+      <a href="work.html">Our yard</a>
+      <a href="golive.html">Make it live</a>
+    </nav>
+    <a class="tag-btn desk" href="book.html">Book a service</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+  </div>
+  <i class="prog" aria-hidden="true"></i>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <h1>The service sheet</h1>
+    <p>What we do on an outboard or a boat motor, and what each job checks. Every visit starts with a test, and you see the quote before any work starts.</p>
+  </div>
+
+  <dl class="sheet" aria-label="Services">
+    <div class="sheet-row"><dt>Fresh-water flush</dt><dd><strong>After every salt-water trip.</strong> Stops the crust working on the fittings and the plug threads. The most useful thing you can do for a motor.</dd></div>
+    <div class="sheet-row"><dt>Spark plugs</dt><dd><strong>Read, gapped, replaced if fouled.</strong> The tip tells us how the engine has been running. We write down what we see.</dd></div>
+    <div class="sheet-row"><dt>Fuel filter and carburetor</dt><dd><strong>Bowl checked for rust and water.</strong> The filter is replaced when it is clogged, and the fuel lines are looked at for cracks.</dd></div>
+    <div class="sheet-row"><dt>Water pump impeller</dt><dd><strong>Vanes checked, replaced when torn or hard.</strong> The outlet stream is checked before and after, so you see the difference.</dd></div>
+    <div class="sheet-row"><dt>Lower unit (gearcase)</dt><dd><strong>Oil checked, changed, seals looked at.</strong> Water in the oil is a sign to stop and look before the next run.</dd></div>
+    <div class="sheet-row"><dt>Winterize and storage</dt><dd><strong>Fogged, fuel treated, flushed.</strong> Stored for the off-season and ready for spring.</dd></div>
+  </dl>
+
+  <p class="note">Pickup and delivery can be arranged. Hours: <span data-biz="hours"></span></p>
+  <p style="margin:32px 0 64px"><a class="tag-btn" href="book.html">Book a service</a></p>
+</main>
+
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Outboard and boat engine repair in <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div><p>Call <a href="tel:+15555550137" data-tel data-biz="phone"></a></p><p data-biz="hours"></p></div>
+</div></footer>
+
 <script src="site.js"></script>
 </body></html>

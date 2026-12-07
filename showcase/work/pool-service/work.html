@@ -1,48 +1,83 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A sample weekly visit, logged line by line: readings, doses, skimming and the checklist left after the visit.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<title>How a visit goes | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Sample visit | {biz}</title></head>
 <body data-page="work">
-<header class="phead navy"><div class="wrap">
-  <h1>One weekly visit, start to finish</h1>
-  <p class="lede">A sample Tuesday visit to a 15,000-gallon pool after a windy week. Times and readings are sample values for illustration.</p>
-</div></header>
+<a class="skip-link" href="#main">Skip to the content</a>
 
-<section class="band"><div class="wrap story">
-  <div class="pin">
-    <img src="img/service-ladder.jpg" alt="Pool and ladder on a stamped deck">
-    <img src="img/leaves-water.jpg" alt="Leaves floating on the pool surface">
-    <img src="img/algae-bloom.jpg" alt="Green film on the water surface">
-    <img src="img/tile-shade.jpg" alt="Clear tiled pool water after cleaning">
-    <div class="ticket"></div>
-  </div>
-  <div class="steps">
-    <article class="step" data-time="8:05 am" data-read="Free chlorine 1.0 ppm" data-stat="Testing">
-      <img class="shot" src="img/service-ladder.jpg" alt=""><time>8:05 am</time><h3>Test the water first</h3>
-      <p>Before any skimming, we read chlorine, pH and alkalinity and write them on your checklist.</p>
-      <ul><li>Readings logged before anything is added</li><li>Gate code and pets noted on the route sheet</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="8:20 am" data-read="Leaves: 12 removed" data-stat="Skimming">
-      <img class="shot" src="img/leaves-water.jpg" alt=""><time>8:20 am</time><h3>Skim and empty the baskets</h3>
-      <p>Leaves come off the surface, the skimmer and pump baskets are emptied, and the steps are checked for debris.</p>
-      <ul><li>Skimmer and pump baskets emptied</li><li>Debris from the lanai screen bagged</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="8:35 am" data-read="Film on tile line" data-stat="Brushing">
-      <img class="shot" src="img/algae-bloom.jpg" alt=""><time>8:35 am</time><h3>Brush the tile line</h3>
-      <p>Film sits on the tile line first. We brush the waterline and steps by hand, then vacuum what comes loose.</p>
-      <ul><li>Waterline and steps brushed</li><li>Vacuum run to the floor and corners</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="8:55 am" data-read="pH 7.4, dosed to log" data-stat="Balanced">
-      <img class="shot" src="img/tile-shade.jpg" alt=""><time>8:55 am</time><h3>Balance and log what we added</h3>
-      <p>We dose for the readings we took, not a fixed routine. Every addition goes on your checklist.</p>
-      <ul><li>Doses written down with amounts</li><li>Filter pressure and equipment checked</li></ul><div class="copperline"><i></i></div>
-    </article>
+<header class="masthead">
+  <a class="mark" href="index.html"><i aria-hidden="true"></i><span data-biz="name">Gulfside Pool Co.</span></a>
+  <nav aria-label="Main"><ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="work.html" aria-current="page">Sample visit</a></li>
+    <li><a href="services.html">Plans</a></li>
+    <li><a href="book.html">Book a visit</a></li>
+  </ul></nav>
+</header>
+
+<main id="main">
+
+<section class="phead" aria-labelledby="work-h"><div class="wrap">
+  <h1 id="work-h">A sample visit, logged line by line.</h1>
+  <p>This is the checklist a client gets after a Tuesday visit to a 15,000-gallon pool that had a windy week. The readings, doses and times are sample values, not a real client's.</p>
+</div></section>
+
+<section class="log-sec"><div class="wrap log-grid">
+  <figure class="log-photo rv">
+    <img src="img/tile-shade.jpg" alt="Clear tiled pool water in shade" loading="lazy" draggable="false">
+    <figcaption>Sample photo, not a client's pool.</figcaption>
+  </figure>
+  <div class="sheet-log rv">
+    <h2>Tuesday, sample visit</h2>
+    <p>Gate code and pets are noted before the first step. Every dose is written down with its amount.</p>
+    <table class="log">
+      <caption class="sr">Visit log, in time order</caption>
+      <tbody>
+        <tr><td>8:00 am</td><td><b>Free chlorine read 0.4 ppm,</b> low for the sun. Raised to 2.0 ppm, amount written.</td></tr>
+        <tr><td>8:05 am</td><td><b>pH read 7.9,</b> high. Acid added, pump run, then reread at 7.5.</td></tr>
+        <tr><td>8:20 am</td><td><b>Debris off the surface.</b> Skimmer and pump baskets emptied, steps checked.</td></tr>
+        <tr><td>8:35 am</td><td><b>Film on the tile line brushed</b> by hand, then vacuumed to the drain.</td></tr>
+        <tr><td>8:55 am</td><td><b>Alkalinity read 105 ppm,</b> in range. No dose needed.</td></tr>
+        <tr><td>9:10 am</td><td><b>Pump, filter and salt cell checked.</b> Filter pressure noted as normal.</td></tr>
+        <tr><td>9:25 am</td><td><b>Checklist sent to the owner's phone.</b> Next visit confirmed.</td></tr>
+      </tbody>
+    </table>
+    <div class="log-foot"><p>Readings and doses are examples. Your own list shows your pool's real numbers.</p></div>
   </div>
 </div></section>
 
-<section class="band navy"><div class="wrap plan">
-  <div><h2>Your visit looks the same every week.</h2><p class="lede">Same steps, same checklist, whether it is a routine visit or a green-water rescue.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a visit</a><a class="btn ghost" href="services.html">See plans</a></div>
+<section class="strip" aria-labelledby="work-cta"><div class="wrap strip-grid">
+  <h2 id="work-cta">Your visit looks like this every week.</h2>
+  <div class="acts"><a class="btn" href="book.html">Book a visit</a><a class="text-link" href="services.html">See the plans</a></div>
 </div></section>
+
+</main>
+
+<footer><div class="wrap foot">
+  <div>
+    <p class="foot-name" data-biz="name">Gulfside Pool Co.</p>
+    <p>Pool cleaning and service for <span data-biz="area">Sarasota, Siesta Key, Lakewood Ranch and Venice</span>. [Pool service licence and insurance numbers go here.]</p>
+    <p class="fine" data-biz="demoNote">Example site for a fictional business. Photos: Unsplash.</p>
+  </div>
+  <div>
+    <p>Call <a data-tel data-biz="phone" href="tel:+19415550144">(941) 555-0144</a></p>
+    <p data-biz="hours">Mon to Sat, 7 am to 5 pm. [Confirm service hours with the owner.]</p>
+  </div>
+  <div>
+    <p><a href="index.html">Home</a></p>
+    <p><a href="work.html">Sample visit</a></p>
+    <p><a href="services.html">Plans and prices</a></p>
+    <p><a href="book.html">Book a visit</a></p>
+    <p><a href="golive.html">Go live checklist</a></p>
+  </div>
+</div></footer>
+<div class="callbar"><a class="btn" data-tel data-call href="tel:+19415550144">Call (941) 555-0144</a></div>
+
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
+<script src="../../shared/service-game-a2adbe7bb3.js"></script>
+<script src="clear-pool.js"></script>
 <script src="site.js"></script>
 </body></html>

@@ -1,29 +1,32 @@
-/* Home page motion (GSAP + ScrollTrigger + Lenis, bundled in vendor/). Game lives in home.js and runs without this file. */
+/* Motion layer (GSAP + ScrollTrigger + Lenis, bundled in vendor/). Everything here is optional:
+   the page, the sizer and the game all work without it. Reduced motion turns off smooth scroll and tweens. */
 (() => {
-  if (!window.gsap || !window.ScrollTrigger || !window.Lenis) return;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger);
-  if (!reduce) {
-    const lenis = new Lenis({ lerp: .1 });
+
+  if (!reduce && window.Lenis) {
+    const lenis = new Lenis({ lerp: .12 });
     lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
+    gsap.ticker.add(t => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
   }
+
+  /* headline words rise in once */
   document.querySelectorAll('[data-split]').forEach(el => {
-    const txt = el.textContent.trim(); el.setAttribute('aria-label', txt);
+    const txt = el.textContent.trim();
+    el.setAttribute('aria-label', txt);
     el.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
-    if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .06, delay: .15 });
+    if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: .9, ease: 'expo.out', stagger: .05, delay: .1 });
   });
-  ScrollTrigger.batch('[data-reveal]', { start: 'top 90%', once: true,
-    onEnter: els => gsap.to(els, { opacity: 1, y: 0, duration: reduce ? 0 : .9, ease: 'power3.out', stagger: .08 }) });
-  document.querySelectorAll('[data-lines] span').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 70%', onEnter: () => s.classList.add('lit'), onLeaveBack: () => s.classList.remove('lit') }));
-  ScrollTrigger.matchMedia({
-    '(min-width: 861px)': () => {
-      if (reduce) return;
-      const track = document.querySelector('.h-track');
-      gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
-        scrollTrigger: { trigger: '.h-wrap', pin: true, scrub: 1, invalidateOnRefresh: true, end: () => '+=' + (track.scrollWidth - innerWidth) } });
-      gsap.to('.hero.h2>img', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-    }
-  });
+
+  /* blocks fade up as they reach the reader */
+  if (!reduce) {
+    ScrollTrigger.batch('[data-reveal]', {
+      start: 'top 90%', once: true,
+      onEnter: els => gsap.fromTo(els, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out', stagger: .08 })
+    });
+  }
+
   addEventListener('load', () => ScrollTrigger.refresh());
 })();

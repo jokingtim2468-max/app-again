@@ -1,37 +1,54 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4efe6">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Book a visit | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a visit</h1>
-  <p class="lede">Tell us what you want washed and when suits you. We call back during business hours to confirm.</p>
-</div></header>
-<section class="band"><div class="wrap book">
+<main>
+
+<header class="page-head">
+  <h1 id="main">Tell us about the wall, and when suits you.</h1>
+  <p>We call back during business hours to confirm a time and give you a written quote before any work starts.</p>
+</header>
+
+<section class="book">
   <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What needs washing?</legend>
-        <div class="seg">
+    <form id="bookform" class="visit" novalidate>
+      <fieldset class="choose">
+        <legend>What needs washing?</legend>
+        <div class="choose-opts">
           <input type="radio" name="issue" id="i1" value="House wash" checked><label for="i1">House wash</label>
           <input type="radio" name="issue" id="i2" value="Lanai or pool cage screens"><label for="i2">Lanai screens</label>
           <input type="radio" name="issue" id="i3" value="Fence or garden wall"><label for="i3">Fence or wall</label>
           <input type="radio" name="issue" id="i4" value="Pre-sale or storm prep"><label for="i4">Pre-sale or storm prep</label>
           <input type="radio" name="issue" id="i5" value="Not sure yet"><label for="i5">Not sure yet</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>As soon as possible</option><option>Next week</option><option>Later this month</option><option>Before a listing or storm season</option></select></label></div>
+        </div>
+      </fieldset>
+      <div class="two">
+        <label>Your name<input name="name" autocomplete="name"></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label>
+      </div>
+      <div class="two">
+        <label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label>Best time<select name="when"><option>As soon as possible</option><option>Next week</option><option>Later this month</option><option>Before a listing or storm season</option></select></label>
+      </div>
       <label>Anything else we should know?<textarea name="notes" placeholder="Gate code, pets, plants you want covered first"></textarea></label>
       <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my quote</button>
+      <button class="pill" type="submit">Request my quote</button>
     </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the office. In this demo nothing was sent.</p></div>
+    <div class="ok" role="status">
+      <h3>Got it, <span data-o="name"></span>.</h3>
+      <p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the office. In this demo nothing was sent.</p>
+    </div>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What the quote covers</h3><p>A written quote you see before any work starts. Plants soaked, cleaner and rinse are all included in the price.</p></div>
+  <aside class="notes">
+    <div class="note"><h3>Rather talk to someone?</h3><p>Call <a class="call-link" data-tel></a>. <span data-biz="hours"></span></p></div>
+    <div class="note"><h3>Where we work</h3><p data-biz="area"></p></div>
+    <div class="note"><h3>What the quote covers</h3><p>A written quote you see before any work starts. Plants soaked, cleaner and rinse are all in the price.</p></div>
   </aside>
-</div></section>
+</section>
+
+</main>
 <script src="site.js"></script>
 </body></html>

@@ -1,29 +1,79 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="What we wash and how: driveways, pool decks, house walls and walkways in Tampa Bay.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Services | {biz}</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>What we wash, and how</h1>
-  <p class="lede">Every job starts with a walk-through and a test patch. Prices are per square foot and written down before work starts. [Price ranges to be filled in by the business.]</p>
-</div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc rv"><div class="ph"><img src="img/card-driveway.jpg" alt="Clean concrete driveway with a curb"></div><div>
-    <h2>Driveways</h2><p>Oil stains, road grime and the black mildew that sits along the curb. Flat slabs get a surface cleaner, so the wash leaves even stripes instead of tracks.</p>
-    <div class="facts"><span>Surface cleaner</span><span>Oil and rust spot treatment</span><span>Curb and edge pass</span></div><p class="price">[$ per sq ft] · written quote</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/card-house.jpg" alt="White house wall and garage doors"></div><div>
-    <h2>House washing</h2><p>Stucco, block and painted walls, soffits and the lower walls under the gutters. Low pressure on painted and stucco surfaces, so nothing gets stripped or etched.</p>
-    <div class="facts"><span>Soft-wash option</span><span>Shrubs covered and rinsed</span><span>No pressure on painted trim</span></div><p class="price">[$ per sq ft] · written quote</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/card-patio.jpg" alt="Paver patio with a stone edge"></div><div>
-    <h2>Pool decks and patios</h2><p>Pavers, pool-deck stone and screened lanai floors. We set the pressure on a test patch first, and sand and joint material are checked before we start.</p>
-    <div class="facts"><span>Test patch first</span><span>Low pressure on pavers</span><span>Joint sand check</span></div><p class="price">[$ per sq ft] · written quote</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/card-walk.jpg" alt="Flagstone walk with wildflowers between the stones"></div><div>
-    <h2>Walkways and steps</h2><p>Flagstone, brick and concrete walks, front steps and the path to the side gate. Weeds and algae at the joints are cleared as part of the job.</p>
-    <div class="facts"><span>Joints cleared</span><span>Steps done carefully</span><span>Sealing on request</span></div><p class="price">[$ per sq ft or flat rate]</p></div></div>
-</div></section>
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Not sure what needs washing?</h2><p class="lede">Send a few photos by text. We reply with a written price, or tell you a surface does not need it.</p></div>
-  <div class="row"><a class="btn" href="book.html">Get my free quote</a></div>
-</div></section>
+
+<main id="main">
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Four surfaces. Four methods.</h1>
+    <p class="lede">We pick the method from the surface, not from the sprayer. Soft surfaces get less pressure, not more time.</p>
+  </div>
+</header>
+
+<section class="surf" aria-labelledby="s-drive">
+  <div class="surf-photo"><img src="img/card-driveway.jpg" width="1400" height="933" loading="lazy" alt="Concrete driveway with a curved curb, washed clean"></div>
+  <div class="surf-body wrap">
+    <h2 id="s-drive">Driveways</h2>
+    <p>Flat concrete gets a surface cleaner. One even pass, so there are no lines left behind. Edges and the curb get a hand wand after.</p>
+    <dl class="spec">
+      <dt>Method</dt><dd>Surface cleaner on the slab, then wand the curb.</dd>
+      <dt>Watch for</dt><dd>Oil spots, curb mildew and cracks that hold weeds.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="surf" aria-labelledby="s-house">
+  <div class="surf-photo"><img src="img/card-house.jpg" width="1140" height="933" loading="lazy" alt="White modern house with large windows and a clean concrete driveway"></div>
+  <div class="surf-body wrap">
+    <h2 id="s-house">House wash</h2>
+    <p>Walls, soffits and the walkway edges. Soft wash on paint and stucco, from the bottom up so the streaks do not dry in.</p>
+    <dl class="spec">
+      <dt>Method</dt><dd>Soft wash and low pressure, bottom up.</dd>
+      <dt>Watch for</dt><dd>Light fixtures, window seals and wall plugs. We cover them first.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="surf" aria-labelledby="s-pool">
+  <div class="surf-photo"><img src="img/card-patio.jpg" width="1400" height="1050" loading="lazy" alt="Circular paver patio with a low stone wall and green bushes"></div>
+  <div class="surf-body wrap">
+    <h2 id="s-pool">Pool decks and patios</h2>
+    <p>Pavers and pool-deck stone take a lower, slower pass. The test patch runs first, so nothing gets etched or stripped of its colour.</p>
+    <dl class="spec">
+      <dt>Method</dt><dd>Test patch, then low pressure with a fan tip.</dd>
+      <dt>Watch for</dt><dd>Sand joints that wash out and soft mortar.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="surf" aria-labelledby="s-walk">
+  <div class="surf-photo"><img src="img/card-walk.jpg" width="1400" height="933" loading="lazy" alt="Paving stones with wildflowers growing between them"></div>
+  <div class="surf-body wrap">
+    <h2 id="s-walk">Walkways</h2>
+    <p>Flagstone, brick and concrete walks. Loose stones get set aside and reset after. Weeds come out at the root, not at the top.</p>
+    <dl class="spec">
+      <dt>Method</dt><dd>Low pressure and a hand wand on the joints.</dd>
+      <dt>Watch for</dt><dd>Loose stones, uneven joints and soft spots.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="refuse" aria-labelledby="s-no">
+  <div class="wrap">
+    <h2 id="s-no">What we will not do.</h2>
+    <p class="big">Not on shingles.</p>
+    <p class="big">Not full pressure on pavers or stucco.</p>
+    <p class="big">If the test patch etches, we stop and change the method.</p>
+  </div>
+</section>
+
+</main>
+
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
 </body></html>

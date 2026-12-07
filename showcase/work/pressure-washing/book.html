@@ -1,36 +1,66 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Request a written pressure washing price in Tampa Bay. Tell us the surface and your ZIP.">
 <link rel="stylesheet" href="style.css">
-<title>Get a quote | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Book a visit | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Get my free quote</h1>
-  <p class="lede">Tell us what needs washing and roughly how big it is. We reply with a written price, usually within [24] hours.</p>
-</div></header>
-<section class="band"><div class="wrap book">
-  <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What needs washing?</legend>
-        <div class="seg">
-          <input type="radio" name="job" id="j1" value="driveway" checked><label for="j1">Driveway</label>
-          <input type="radio" name="job" id="j2" value="house wash"><label for="j2">House wash</label>
-          <input type="radio" name="job" id="j3" value="pool deck or patio"><label for="j3">Pool deck or patio</label>
-          <input type="radio" name="job" id="j4" value="walkway"><label for="j4">Walkway</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>As soon as the weather allows</option><option>This week</option><option>Next week</option><option>Not sure yet</option></select></label></div>
-      <label>Anything we should know?<textarea name="notes" placeholder="Rough size, how many photos you can send, HOA rules"></textarea></label>
+
+<main id="main">
+
+<section class="book">
+  <div class="wrap book-grid">
+    <div class="book-copy">
+      <h1>Get the price in writing.</h1>
+      <p class="lede">Tell us the surface and your ZIP. We call or text back and set a walk-through time.</p>
+      <p class="book-note">Nothing gets sprayed until you have the price. The form does not send anything in this demo.</p>
+    </div>
+
+    <form class="req" id="req" novalidate>
+      <label>Your name
+        <input name="name" autocomplete="name" required>
+      </label>
+      <label>Phone
+        <input name="phone" type="tel" autocomplete="tel" inputmode="tel" required>
+      </label>
+      <label>ZIP code
+        <input name="zip" inputmode="numeric" autocomplete="postal-code" required>
+      </label>
+      <label>What needs washing
+        <select name="job">
+          <option>Driveway</option>
+          <option>Pool deck or patio</option>
+          <option>Roof (soft wash)</option>
+          <option>House wash</option>
+          <option>Walkway</option>
+          <option>Not sure yet</option>
+        </select>
+      </label>
+      <label>When
+        <select name="when">
+          <option>As soon as you can</option>
+          <option>This week</option>
+          <option>Next month</option>
+          <option>Just the price for now</option>
+        </select>
+      </label>
+      <label>Anything we should know
+        <textarea name="notes" rows="4"></textarea>
+      </label>
       <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my quote</button>
+      <button class="btn" type="submit">Send my request</button>
     </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We will text a written price for <span data-o="what"></span> within [24] hours. On the live site this goes to the office. In this demo nothing was sent.</p></div>
+
+    <div class="done" id="done" hidden role="status">
+      <h2>Got it, <span data-o="name"></span>.</h2>
+      <p>We will text or call about your <span data-o="what"></span> to set the walk-through. You get the written price before any work starts.</p>
+      <a class="btn" data-tel data-call></a>
+    </div>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What a quote includes</h3><p>A written price per square foot, the surfaces covered, and the method. Nothing is added after work starts.</p></div>
-  </aside>
-</div></section>
+</section>
+
+</main>
+
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
 </body></html>

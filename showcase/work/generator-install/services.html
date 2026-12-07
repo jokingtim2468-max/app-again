@@ -1,27 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Standby, portable and transfer switch installs, plus gas or propane feeds and maintenance plans. Example site.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Services | {biz}</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>Generators, switches and fuel</h1>
-  <p class="lede">Prices are placeholders. Every quote follows a load calculation and a site survey.</p>
-</div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc rv"><div><h2>Standby generators</h2><p>Start on their own when grid power drops. Sized from the load list, not the square footage of the house.</p>
-    <div class="facts"><span>Load calculation</span><span>Automatic start</span><span>Clearance check</span></div><p class="price">Installed cost: [quoted after load calculation]</p></div></div>
-  <div class="svc rv"><div><h2>Portable generators</h2><p>Safe placement outdoors, a transfer inlet and a cord plan for the hookups you need. Never run one indoors or in a garage with the door shut.</p>
-    <div class="facts"><span>Inlet install</span><span>Cord plan</span><span>CO safety notes</span></div><p class="price">Installed cost: [quoted on site]</p></div></div>
-  <div class="svc rv"><div><h2>Transfer switches</h2><p>Manual or automatic. The switch keeps the generator off the utility line and feeds the circuits you chose.</p>
-    <div class="facts"><span>Manual or automatic</span><span>Circuits labelled</span></div><p class="price">Typical installed cost: [price range]</p></div></div>
-  <div class="svc rv"><div><h2>Gas and propane feeds</h2><p>Line size and pressure checked at full load. Propane tank placement follows the same clearance rules as the unit.</p>
-    <div class="facts"><span>Flow test</span><span>Leak test</span></div><p class="price">Typical cost: [price range]</p></div></div>
-  <div class="svc rv"><div><h2>Maintenance plans</h2><p>Scheduled load tests, oil and filter checks and a written report before each season.</p>
-    <div class="facts"><span>Load test</span><span>Written report</span></div><p class="price">Plan terms: [placeholder]</p></div></div>
-</div></section>
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Not sure what size you need?</h2><p class="lede">Send us the load list. We will tell you what the numbers say.</p></div>
-  <div class="row"><a class="btn" href="book.html">Request a quote</a></div>
-</div></section>
+
+<main>
+<header class="phead">
+  <div class="wrap">
+    <h1>Services</h1>
+    <p class="lede">Five kinds of work. Pick by what must stay on and how the house is fed. Every price is written after the load list, so the numbers here are placeholders.</p>
+    <div class="actions"><a class="btn" href="book.html">Request a quote</a><a class="btn line" data-tel data-call></a></div>
+  </div>
+</header>
+
+<section class="sect" aria-labelledby="h-spec">
+  <div class="wrap">
+    <div class="sect-head">
+      <h2 id="h-spec">What we install</h2>
+      <p class="lede">Standby units start on their own when grid power drops. Portable units need a transfer inlet and a cord plan.</p>
+    </div>
+    <div class="spec-wrap">
+      <table class="spec">
+        <caption class="fine" style="text-align:left;padding-bottom:12px">Installed cost is a placeholder until the load calculation is done.</caption>
+        <thead><tr><th scope="col">Setup</th><th scope="col">Runs on</th><th scope="col">Best for</th><th scope="col">Installed cost</th></tr></thead>
+        <tbody>
+          <tr><td>Standby, whole home</td><td data-label="Runs on">Natural gas or propane</td><td data-label="Best for">The whole house, and it starts on its own</td><td class="cost" data-label="Installed cost">[quoted after load calculation]</td></tr>
+          <tr><td>Standby, essentials</td><td data-label="Runs on">Natural gas or propane</td><td data-label="Best for">Fridge, well pump, one AC and the lights</td><td class="cost" data-label="Installed cost">[quoted after load calculation]</td></tr>
+          <tr><td>Portable with inlet</td><td data-label="Runs on">Gasoline or propane</td><td data-label="Best for">Essentials, fed through a transfer inlet box</td><td class="cost" data-label="Installed cost">[quoted on site]</td></tr>
+          <tr><td>Transfer switch</td><td data-label="Runs on">Manual or automatic</td><td data-label="Best for">Keeps the generator off the utility line</td><td class="cost" data-label="Installed cost">[price range]</td></tr>
+          <tr><td>Gas or propane feed</td><td data-label="Runs on">Line sized and flow tested</td><td data-label="Best for">Full-load flow for the set, checked before sign-off</td><td class="cost" data-label="Installed cost">[price range]</td></tr>
+          <tr><td>Maintenance plan</td><td data-label="Runs on">Scheduled visits</td><td data-label="Best for">Load test, oil and filter checks, and a written report</td><td class="cost" data-label="Installed cost">[plan terms]</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sect" aria-labelledby="h-rules">
+  <div class="wrap">
+    <div class="sect-head">
+      <h2 id="h-rules">Four things we will not do</h2>
+      <p class="lede">These rules are about carbon monoxide and the utility crews who work on the lines.</p>
+    </div>
+    <div class="rules">
+      <div><h3>Run a portable generator indoors</h3><p>Not in a garage, a carport, a crawlspace or near a window. Exhaust is the danger, not the noise.</p></div>
+      <div><h3>Plug the set into a wall outlet</h3><p>That sends power back onto the utility lines, where a lineworker can be hurt. A transfer switch or inlet is the only way in.</p></div>
+      <div><h3>Skip the transfer switch</h3><p>Without one, the house and the grid can be fed at the same time, which is unsafe for everyone on that line.</p></div>
+      <div><h3>Size it by guess</h3><p>We start from a written load list. Motors get a starting allowance, so the set does not stall the first time the AC starts.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
 <script src="site.js"></script>
 </body></html>

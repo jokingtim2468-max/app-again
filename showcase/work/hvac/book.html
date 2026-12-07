@@ -1,37 +1,51 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Book a visit. Tell us the symptom and your ZIP code and we will call you back to confirm the time.">
+<meta property="og:title" content="Book a visit | {biz}">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Book a visit | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a visit</h1>
-  <p class="lede">Tell us what is going on and when suits you. A dispatcher calls back within 15 minutes during business hours.</p>
-</div></header>
-<section class="band"><div class="wrap book">
-  <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What is the system doing?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Not cooling" checked><label for="i1">Not cooling</label>
-          <input type="radio" name="issue" id="i2" value="Not heating"><label for="i2">Not heating</label>
-          <input type="radio" name="issue" id="i3" value="Strange noise or smell"><label for="i3">Noise or smell</label>
-          <input type="radio" name="issue" id="i4" value="Tune-up"><label for="i4">Tune-up</label>
-          <input type="radio" name="issue" id="i5" value="New system quote"><label for="i5">New system quote</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Unit is in the side yard; the dog is friendly"></textarea></label>
-      <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my visit</button>
-    </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the dispatcher. In this demo nothing was sent.</p></div>
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Book a visit</h1>
+    <p class="lead">Tell us what the system is doing. We call you back to confirm the time. This form is a demo: it does not send anything.</p>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What it costs to find out</h3><p>$89 diagnostic, free if you go ahead with the repair. You get the price before any work starts.</p></div>
+</header>
+
+<main class="wrap book">
+  <div class="book-main">
+  <form class="form" id="bookform" novalidate>
+    <div class="row2">
+      <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" required></div>
+      <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required><small>Area code first.</small></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="f-zip">ZIP code</label><input id="f-zip" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" required></div>
+      <div class="field"><label for="f-when">When would you like a visit?</label>
+        <select id="f-when" name="when"><option>Today, if there is a slot</option><option>Tomorrow</option><option>This week</option><option>Not sure yet</option></select></div>
+    </div>
+    <div class="field"><label for="f-issue">What is the system doing?</label>
+      <select id="f-issue" name="issue"><option>Not cooling</option><option>Short cycling</option><option>Ice on the line or unit</option><option>Water near the indoor unit</option><option>A new noise</option><option>Heat pump or furnace</option><option>Check-up or plan</option></select></div>
+    <div class="field"><label for="f-note">Anything else we should know?</label><input id="f-note" name="note" placeholder="Model sticker, what you tried, a gate code"></div>
+    <p class="err" role="alert"></p>
+    <button class="btn" type="submit">Request a callback</button>
+  </form>
+  <div class="booked" id="booked" hidden>
+    <h2>Thanks, <span data-o="name"></span>.</h2>
+    <p>We have your <span data-o="what"></span> request for <span data-o="when"></span>. In the live site this would call you back to confirm the time.</p>
+    <a class="btn ghost" href="index.html">Back to the home page</a>
+  </div>
+  </div>
+
+  <aside class="side" aria-labelledby="safety">
+    <h2 id="safety">Before you call, check this</h2>
+    <div class="stop"><b>Smell gas, or see flames from a furnace?</b>Leave the house, then call the gas company or 911 from outside.</div>
+    <p>Water near the electrical box, or a burning smell from the unit? Switch the system off at the thermostat, keep away from the box, and call us.</p>
+    <p>Call the emergency line any time: <a href="tel:+15555550142" data-biz-tel></a>. Office hours: <span data-biz="hours"></span></p>
   </aside>
-</div></section>
+</main>
+
 <script src="site.js"></script>
 </body></html>

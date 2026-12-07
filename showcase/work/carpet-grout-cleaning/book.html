@@ -1,37 +1,57 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Book a carpet, tile or grout clean in Clearwater, Largo, Dunedin and Safety Harbor. Example site for a fictional business.">
 <link rel="stylesheet" href="style.css">
-<title>Book a clean | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Book a visit | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a clean</h1>
-  <p class="lede">Tell us what you need cleaned and when suits you. We call back the same business day with a price.</p>
-</div></header>
-<section class="band"><div class="wrap book">
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Book a visit</h1>
+    <p>Tell us the rooms and the floor types. We reply by text with a price per room and the drying time.</p>
+  </div>
+</header>
+
+<main class="wrap book-grid">
   <div>
     <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What needs cleaning?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Carpet cleaning" checked><label for="i1">Carpet</label>
-          <input type="radio" name="issue" id="i2" value="Tile floor cleaning"><label for="i2">Tile floor</label>
-          <input type="radio" name="issue" id="i3" value="Grout cleaning and sealing"><label for="i3">Grout and seal</label>
-          <input type="radio" name="issue" id="i4" value="Upholstery cleaning"><label for="i4">Upholstery</label>
-          <input type="radio" name="issue" id="i5" value="Pet odor treatment"><label for="i5">Pet odor</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Three rooms of carpet, tile in the kitchen, the dog is friendly"></textarea></label>
+      <div class="f"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required></div>
+      <div class="f"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(555) 555-0100" required></div>
+      <div class="f"><label for="zip">ZIP code</label><input id="zip" name="zip" inputmode="numeric" autocomplete="postal-code" required></div>
+      <fieldset class="f"><legend>Floor types</legend>
+        <div class="checks">
+          <label><input type="checkbox" name="floor" value="Carpet"> Carpet</label>
+          <label><input type="checkbox" name="floor" value="Tile floor"> Tile floor</label>
+          <label><input type="checkbox" name="floor" value="Grout"> Grout</label>
+          <label><input type="checkbox" name="floor" value="Upholstery"> Upholstery</label>
+        </div>
+      </fieldset>
+      <div class="f"><label for="rooms">How many rooms</label>
+        <select id="rooms" name="rooms"><option>1 or 2</option><option>3 or 4</option><option>5 or more</option><option>Not sure</option></select></div>
+      <div class="f"><label for="when">When would you like it</label>
+        <select id="when" name="when"><option>This week</option><option>Next week</option><option>Flexible</option></select></div>
+      <div class="f"><label for="notes">Anything we should know</label><textarea id="notes" name="notes" placeholder="Pets, stains, a light-colour carpet, a deadline"></textarea></div>
       <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my visit</button>
+      <div class="acts"><button class="btn" type="submit">Request my visit</button></div>
+      <p class="demo-note">Demo only. Nothing is sent from this page.</p>
     </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> for <span data-o="what"></span>. On the live site this goes straight to the dispatcher. In this demo nothing was sent.</p></div>
+    <div class="ok" role="status" aria-live="polite">
+      <h2>Thanks, <span data-o="name"></span>.</h2>
+      <p>We have your <span data-o="what"></span> request for <span data-o="when"></span>. A reply comes by text with the price per room and the drying time.</p>
+    </div>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What a clean costs</h3><p>[price] per carpeted room and [price] per square foot of tile. The walk-through is free, and you get the price before any work starts.</p></div>
+  <aside class="side rv">
+    <h2 style="font-size:1.4rem">What happens next</h2>
+    <ol>
+      <li><b>Text reply.</b> We confirm the time and send the price per room.</li>
+      <li><b>Walk-through.</b> We check the floor type and any stains before the clean.</li>
+      <li><b>Clean and dry check.</b> You get the drying time in writing.</li>
+    </ol>
+    <p class="demo-note" style="margin-top:18px">Serving <span data-biz="area"></span>.</p>
   </aside>
-</div></section>
+</main>
+
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
 </body></html>

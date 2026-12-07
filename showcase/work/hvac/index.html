@@ -1,101 +1,150 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="AC and furnace repair, heat pumps and new systems. Same-day slots, flat price before work.">
-<meta property="og:title" content="{biz} | Heating and cooling">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta name="description" content="Air conditioning and heat pump repair across Ocala and Marion County. Tell us what the system is doing and we tell you what to check first.">
+<meta property="og:title" content="{biz} | Air conditioning and heating">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
-<title>{biz} | Heating and cooling</title></head>
+<title>{biz} | Air conditioning and heating</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/gauges.jpg" alt="Technician reading refrigerant gauges on an outdoor AC unit" data-speed="1">
+<section class="dial-hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="place">Air conditioning and heat pumps, <span data-biz="city"></span></p>
+      <h1 id="hero-title">Turn the heat down. We will find what is keeping it up.</h1>
+      <p class="lead">Tell us what the system is doing and we will tell you what to check first. Then a tech comes out with the readings written down, and the price is set before any work starts.</p>
+      <div class="hero-actions">
+        <a class="btn" href="book.html">Book a visit</a>
+        <a class="btn quiet" href="#symptoms">Start with the symptom</a>
+      </div>
+      <p class="hero-note">Hours: <span data-biz="hours"></span></p>
+    </div>
+
+    <div class="dial-wrap">
+      <div class="dial" id="dial">
+        <svg viewBox="0 0 400 400" role="slider" tabindex="0" id="setpoint"
+          aria-label="Thermostat setpoint, 60 to 85 degrees Fahrenheit. Arrow keys, Page Up and Page Down, Home and End change it."
+          aria-valuemin="60" aria-valuemax="85" aria-valuenow="72" aria-valuetext="Setpoint 72 degrees">
+          <circle class="track" cx="200" cy="200" r="168"/>
+          <path class="arc" id="arc" d=""/>
+          <g class="ticks" id="ticks"></g>
+          <circle class="knob" id="knob" cx="200" cy="32" r="15"/>
+        </svg>
+        <div class="dial-read" aria-hidden="true">
+          <small>Indoor, illustrative</small>
+          <output id="reading">94</output>
+          <p>Setpoint <b id="setv">72</b>°F</p>
+        </div>
+      </div>
+      <p class="dial-note">The indoor reading is an illustration, not a measurement from a home. It drops toward your setpoint as you scroll. Drag the dial or use the arrow keys to move the setpoint.</p>
+    </div>
+  </div>
+</section>
+
+<section class="symptoms" id="symptoms" aria-labelledby="sym-title">
   <div class="wrap">
-    <h1 data-split>We read the gauges before we quote a price.</h1>
-    <p data-reveal>AC and furnace repair, heat pumps and new systems across <span data-biz="area"></span>. Most calls fixed on the first visit.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Fix an AC yourself</a>
-      <a class="btn ghost" href="book.html">Book a visit</a>
+    <div class="sec-head rv">
+      <h2 id="sym-title">Start with what it is doing</h2>
+      <p>Pick the closest one. We show what to check first and when to switch the system off before you go near it.</p>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Same-day slots <b>7 am to 7 pm</b></span>
-      <span class="chip">Diagnostic <b>$89</b>, waived with repair</span>
+    <div class="sym-layout">
+      <ul class="sym-list rv" role="list" id="sym-list"></ul>
+      <div class="sym-panel rv" id="sym-panel" aria-live="polite"></div>
+    </div>
+    <p class="sym-note">Before you check anything, switch the system off at the thermostat. Never open the electrical box or the air handler wiring yourself.</p>
+  </div>
+</section>
+
+<section class="fixgame" id="fix" aria-labelledby="fix-title">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <h2 id="fix-title">Fix the AC yourself</h2>
+      <p>Three steps from a real no-cool call: find the part that failed, clean the coil, then set the thermostat. About a minute, no tools.</p>
+    </div>
+    <ol class="fx-track" id="fx-track" aria-label="Game steps"><li class="now">Find the part</li><li>Clean the coil</li><li>Set the thermostat</li></ol>
+    <div class="fx-panel rv" id="fx" data-stage="0" data-progress="0">
+      <section class="fx-pane on" data-pane="0" aria-label="Find the part">
+        <div class="unit">
+          <img src="img/unit.jpg" alt="Outdoor AC condenser unit on a concrete pad" width="800" height="600" loading="lazy">
+          <button class="part" type="button" data-part="motor" style="left:31%;top:60%">Fan motor</button>
+          <button class="part" type="button" data-part="coil" style="left:16%;top:76%">Condenser coil</button>
+          <button class="part" type="button" data-part="cap" style="left:63%;top:42%">Capacitor</button>
+          <button class="part" type="button" data-part="contactor" style="left:81%;top:63%">Contactor</button>
+        </div>
+        <p class="fx-hint" role="status" id="hint0">The fan is not turning. Tap the parts to test them and find the one that failed.</p>
+      </section>
+      <section class="fx-pane" data-pane="1" aria-label="Clean the coil"><div id="service-game"></div></section>
+      <section class="fx-pane" data-pane="2" aria-label="Set the thermostat">
+        <div class="thermo">
+          <img src="img/room.jpg" alt="Living room with a sofa and a wood floor" id="room" width="1400" height="933" loading="lazy">
+          <div class="dialset">
+            <p class="fx-label">Thermostat, living room</p>
+            <output id="tval" for="temp">84</output><span class="unit-f">°F</span>
+            <input type="range" id="temp" min="64" max="84" value="84" aria-label="Thermostat setting, degrees Fahrenheit">
+            <p class="fx-hint" role="status" aria-live="polite"><span id="tlead">Turn it down to</span> <b id="tgt">70</b>°F.</p>
+          </div>
+        </div>
+      </section>
+      <div class="fx-done" id="fx-done" hidden>
+        <h3>Running, and <span id="tdone">70</span>° inside.</h3>
+        <p>That is the whole visit in a minute. Want it done for real this week?</p>
+        <div class="fx-acts"><a class="btn hot" href="book.html">Book a visit</a><button class="btn ghost" type="button" id="again">Play again</button></div>
+      </div>
+      <button type="button" class="btn ghost skip-all" id="skip-all">Skip to the result</button>
     </div>
   </div>
-</header>
+</section>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>It's 94 in the living room. <span>The outdoor unit hums but nothing cold comes out.</span> <span>Nine times out of ten it's one of three parts.</span> <span>We carry all three on the truck.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a service call goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/arrive.jpg" alt="Technician arriving at a home">
-    <img src="img/gauges.jpg" alt="Refrigerant gauges connected to the unit">
-    <img src="img/repair.jpg" alt="Technician replacing a part">
-    <img src="img/install.jpg" alt="Unit running after the repair">
+<section class="plans" aria-labelledby="plans-title">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <h2 id="plans-title">Plans for a long cooling season</h2>
+      <p>Florida runs the AC most of the year. A check before the hot months catches most of what a summer would break.</p>
+    </div>
+    <div class="plan-rows">
+      <article class="plan rv">
+        <div><h3>Spring cooling check</h3><p class="for">One AC system, one house.</p></div>
+        <ul>
+          <li>Coil cleaned, filter and drain line checked</li>
+          <li>Temperature split and electrical readings written down for you</li>
+          <li>Any part that is failing shown to you before it is replaced</li>
+        </ul>
+        <p class="terms">Priced in writing before work starts.</p>
+      </article>
+      <article class="plan rv">
+        <div><h3>Two-visit plan</h3><p class="for">Homes with a heat pump or a furnace.</p></div>
+        <ul>
+          <li>Spring visit for cooling, then a late-fall visit for heating</li>
+          <li>Heat-mode check on the heat pump or furnace</li>
+          <li>Reminder text a few days before each visit</li>
+        </ul>
+        <p class="terms">Priced in writing before work starts.</p>
+      </article>
+      <article class="plan rv">
+        <div><h3>Rentals and small offices</h3><p class="for">Several units on one schedule.</p></div>
+        <ul>
+          <li>One visit schedule for every unit</li>
+          <li>Access notes and unit details kept on file</li>
+          <li>Each visit written up for the owner or manager</li>
+        </ul>
+        <p class="terms">Quoted per site after a walk-through.</p>
+      </article>
+    </div>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · 20 min out</small><h3>We text before we arrive</h3><p>The tech's name and photo, so you know who is at the door.</p></div>
-    <div class="pstep"><small>Step 2 · Readings</small><h3>Gauges before guesses</h3><p>Pressures, amps and the temperature split, written down for you.</p></div>
-    <div class="pstep"><small>Step 3 · Flat price</small><h3>The price, then the work</h3><p>One quote for the repair. It does not change once we start.</p></div>
-    <div class="pstep"><small>Step 4 · Proof</small><h3>Cold air, measured</h3><p>We check the split at the vent before we pack up.</p></div>
+</section>
+
+<section class="book-band" aria-labelledby="book-title">
+  <div class="wrap">
+    <h2 id="book-title">Hot house? Book the next open slot.</h2>
+    <p>Tell us the symptom and your ZIP code. We call you back to confirm the time, usually the same day.</p>
+    <div class="row">
+      <a class="btn hot" href="book.html">Book a visit</a>
+      <a class="btn ghost" data-tel data-biz-tel></a>
+    </div>
   </div>
-</div></section>
-
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/repair.jpg" alt="" loading="lazy"><div><h3>AC repair</h3><p>Capacitors, motors, contactors, leaks.</p></div></article>
-  <article class="hcard"><img src="img/heatpump.jpg" alt="" loading="lazy"><div><h3>Heat pumps</h3><p>Repair, tune-up and replacement.</p></div></article>
-  <article class="hcard"><img src="img/install.jpg" alt="" loading="lazy"><div><h3>New systems</h3><p>Sized for your home, not the last job.</p></div></article>
-  <article class="hcard"><img src="img/electrical.jpg" alt="" loading="lazy"><div><h3>Furnaces</h3><p>No-heat calls and fall safety checks.</p></div></article>
-  <article class="hcard"><img src="img/gauges.jpg" alt="" loading="lazy"><div><h3>Tune-ups</h3><p>Coil clean, charge check, readings logged.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="89" data-pre="$">0</strong><span>diagnostic, waived if we repair</span></div>
-  <div data-reveal><strong data-count="20">0</strong><span>minute heads-up text</span></div>
-  <div data-reveal><strong data-count="24">0</strong><span>hour emergency line</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Fix the AC yourself</h2>
-  <p class="lede" data-reveal>Same three steps our techs do on a no-cool call. Takes about a minute.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Find the fault</li><li>Clean the coil</li><li>Set the thermostat</li></ol>
-  <div class="fx" id="fix" data-stage="0" data-progress="0">
-    <section class="fx-pane on" data-pane="0">
-      <div class="unit"><img src="img/unit.jpg" alt="Outdoor AC condenser unit" width="800" height="600">
-        <button class="part" data-part="motor" style="left:31%;top:60%">Fan motor</button>
-        <button class="part" data-part="coil" style="left:16%;top:76%">Condenser coil</button>
-        <button class="part" data-part="cap" style="left:63%;top:42%">Capacitor</button>
-        <button class="part" data-part="contactor" style="left:81%;top:63%">Contactor</button>
-      </div>
-      <p class="fx-hint" role="status" aria-live="polite">The fan isn't spinning. Tap the parts to test them and find the one that failed.</p>
-    </section>
-    <section class="fx-pane" data-pane="1"><div id="service-game"></div></section>
-    <section class="fx-pane" data-pane="2">
-      <div class="thermo">
-        <img src="img/room.jpg" alt="Living room" id="room">
-        <div class="dial"><small>Set to</small><output id="tval">84</output><span>°F</span>
-          <input type="range" id="temp" min="64" max="84" value="84" aria-label="Thermostat setting">
-          <p class="fx-hint" id="thint">Turn it down to <b id="tgt">70</b>°F.</p></div>
-      </div>
-    </section>
-    <div class="fx-done" hidden><h3>Running, and <span id="tdone">70</span>° inside.</h3><p>That's the visit. Want it done for real today?</p>
-      <div class="row"><a class="btn magnetic" href="book.html">Book a same-day repair</a><button class="btn ghost" type="button" id="again">Play again</button></div></div>
-    <button type="button" class="sg-skip fx-skip">Skip to the result</button>
-  </div>
-</div></section>
-
-<section class="marquee" aria-label="What every visit includes"><div class="marquee__inner">
-  <span>Flat price before work</span><span>Readings written down</span><span>Shoe covers on</span><span>Old parts shown to you</span><span>Same-day slots</span>
-  <span aria-hidden="true">Flat price before work</span><span aria-hidden="true">Readings written down</span><span aria-hidden="true">Shoe covers on</span><span aria-hidden="true">Old parts shown to you</span><span aria-hidden="true">Same-day slots</span>
-</div></section>
-
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Hot house? We have a slot today.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a visit</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
+</section>
 
 <script src="site.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="home.js"></script>
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
+<script src="../../shared/service-game-a2f5d43379.js"></script><script src="home.js"></script><script src="game.js"></script>
 </body></html>

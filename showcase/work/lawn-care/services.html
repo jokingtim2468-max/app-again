@@ -1,32 +1,48 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Weekly mowing, every-other-week visits, weed control, overgrown resets and storm clean-up. Prices are placeholders in this example.">
 <link rel="stylesheet" href="style.css">
-<title>Plans and prices | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Plans | {biz}</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>Weekly plans, one-time resets and clean-ups</h1>
-  <p class="lede">Every plan starts with a soil and weed check on the first visit. Prices below are placeholders until the owner confirms them.</p>
+<main>
+<header class="phead"><div class="wrap">
+  <h1>Plans for the lawn you have</h1>
+  <p class="lede">A weekly plan for most lawns, a lighter plan for slower ones, and one-time resets for the ones that got away. Every plan starts with a soil and weed check.</p>
 </div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc rv"><div class="ph"><img src="img/house-grey.jpg" alt="Two-storey grey house with a porch and a mowed front lawn"></div><div>
-    <h2>Weekly mowing</h2><p>Mowing at your grass height, edging and blow-off on the same day each week. The same crew where we can.</p>
-    <div class="facts"><span>Mowing height set per grass</span><span>Edges every visit</span><span>Written note each visit</span></div><p class="price">[$XX] per visit</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/house-brick.jpg" alt="Brick ranch house with a clipped lawn and hedges"></div><div>
-    <h2>Mow and edge, every other week</h2><p>Lighter plan for a lawn that grows slower in the cooler months. Edges and clippings are still done on every visit.</p>
-    <div class="facts"><span>Bi-weekly visits</span><span>Edges every visit</span><span>Clean-up included</span></div><p class="price">[$XX] per visit</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/weeds.jpg" alt="Dandelions and tall weeds standing in grass"></div><div>
-    <h2>Weed control</h2><p>Dandelions and clover pulled by hand where we can reach them. Spot treatment on the rest, with the product named on your note.</p>
-    <div class="facts"><span>Pulled by hand</span><span>Spot treatment</span><span>Product named on the note</span></div><p class="price">Add-on: [$XX] per visit</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/tall-grass.jpg" alt="Overgrown tall grass with seed heads at sunset"></div><div>
-    <h2>Overgrown lot reset</h2><p>One cut-back for a lawn that got away from you, then back on a weekly plan. We quote it after a walk-around.</p>
-    <div class="facts"><span>Quoted after a walk-around</span><span>Cut back to height</span><span>Clippings bagged</span></div><p class="price">[$XXX] to [$XXX] one time</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/clippings.jpg" alt="Grass clippings on a lawn after cutting"></div><div>
-    <h2>Storm clean-up</h2><p>Limbs, leaves and clippings off the lawn after a storm, and the beds raked. Hauling is quoted separately.</p>
-    <div class="facts"><span>Debris off the lawn</span><span>Beds raked</span><span>Hauling quoted</span></div><p class="price">[$XX] per hour, [minimum]</p></div></div>
+
+<section class="psec"><div class="wrap">
+  <ul class="plans">
+    <li class="rise"><div><h2>Weekly mowing</h2><p>Mowing at the grass height for your type, edging and blow-off on the same visit, every week in the growing season.</p><p class="fine">The same crew where we can.</p></div>
+      <ul><li>Height set per grass</li><li>Edged every visit</li><li>Written note each visit</li></ul>
+      <p class="cost">[price]<small>per visit</small></p></li>
+    <li class="rise"><div><h2>Every other week</h2><p>A lighter plan for slower lawns and the cooler months. Edges and clean-up still happen on every visit.</p></div>
+      <ul><li>Edged every visit</li><li>Clean-up included</li></ul>
+      <p class="cost">[price]<small>per visit</small></p></li>
+    <li class="rise"><div><h2>Weed control</h2><p>Dandelions and clover pulled by hand where we can reach them. Spot treatment on the rest, with the product named on your note.</p></div>
+      <ul><li>Pulled by hand</li><li>Spot treatment</li><li>Product named on the note</li></ul>
+      <p class="cost">[price]<small>add-on, per visit</small></p></li>
+    <li class="rise"><div><h2>Feeding, timed to county rules</h2><p>Feeding dates checked against your county before each application. Nothing goes on during a blackout.</p></div>
+      <ul><li>County dates checked</li><li>Product named on the note</li></ul>
+      <p class="cost">[price]<small>per application</small></p></li>
+    <li class="rise"><div><h2>Overgrown lot reset</h2><p>One cut-back for a lawn that got away from you, then back on a weekly plan. We quote it after a walk-around.</p></div>
+      <ul><li>Quoted after a walk-around</li><li>Cut back to height</li><li>Clippings bagged</li></ul>
+      <p class="cost">[price]<small>quoted, one time</small></p></li>
+    <li class="rise"><div><h2>Storm clean-up</h2><p>Limbs, leaves and clippings off the lawn after a storm, and the beds raked. Hauling is quoted separately.</p></div>
+      <ul><li>Debris off the lawn</li><li>Beds raked</li><li>Hauling quoted</li></ul>
+      <p class="cost">[price]<small>per hour, [minimum]</small></p></li>
+  </ul>
 </div></section>
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Not sure which plan?</h2><p class="lede">Tell us the lot size and how the grass looks now. We will walk the lawn and suggest the right visit schedule.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a visit</a></div>
+
+<section class="psec" style="border-top:1px solid var(--rule)"><div class="wrap" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(26px,4vw,56px);align-items:center">
+  <figure class="photo rise" style="margin:0"><img src="img/house-grey.jpg" alt="Two-storey grey house with a porch and a mowed front lawn" loading="lazy" width="1200" height="800"><figcaption>Front lawn on a weekly plan. Photo from Unsplash, see ../../shared/CREDITS.md.</figcaption></figure>
+  <div class="rise">
+    <h2>First visit: the walk-around</h2>
+    <p class="lede" style="margin-top:14px">We walk the lawn, name the grass, check the soil and weeds, and leave a written note before we start. Then we tell you what the plan costs.</p>
+    <p class="fine">First visit: [price]. Confirm before booking.</p>
+    <div class="row" style="margin-top:22px"><a class="btn" href="book.html">Book the walk-around</a><a class="btn line" href="work.html">See how a visit goes</a></div>
+  </div>
 </div></section>
+</main>
 <script src="site.js"></script>
 </body></html>

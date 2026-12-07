@@ -1,37 +1,77 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Book an outboard or boat engine service. Tell us what the motor is doing and when suits you.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Book a service | Back Bay Outboard Service</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a service</h1>
-  <p class="lede">Tell us what the motor is doing and when suits you. We call back within the business day.</p>
-</div></header>
-<section class="band"><div class="wrap book">
-  <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What is the motor doing?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Will not start" checked><label for="i1">Will not start</label>
-          <input type="radio" name="issue" id="i2" value="Rough idle or stalling"><label for="i2">Rough or stalls</label>
-          <input type="radio" name="issue" id="i3" value="Overheating or no water stream"><label for="i3">Overheats</label>
-          <input type="radio" name="issue" id="i4" value="Flush after a trip"><label for="i4">Flush</label>
-          <input type="radio" name="issue" id="i5" value="Winterizing or storage"><label for="i5">Winterize</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Boat is at the marina slip 14; motor is a 9.9 four-stroke"></textarea></label>
-      <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my service</button>
-    </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the shop. In this demo nothing was sent.</p></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="index.html" data-biz="name"></a>
+    <nav class="links" id="links" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="services.html">Services</a>
+      <a href="work.html">Our yard</a>
+      <a href="golive.html">Make it live</a>
+    </nav>
+    <a class="tag-btn desk on-paper" href="book.html" aria-current="page">Book a service</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="links">Menu</button>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What the visit costs</h3><p>The test is priced on the quote. You see the price before any work starts.</p></div>
-  </aside>
-</div></section>
+  <i class="prog" aria-hidden="true"></i>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <h1>Book a service</h1>
+    <p>Tell us what the motor is doing and when suits you. We call back within the business day.</p>
+  </div>
+
+  <div class="book-grid">
+    <div>
+      <form id="bookform" novalidate>
+        <fieldset class="field" style="border:0;padding:0;margin:0 0 18px">
+          <legend>What is the motor doing?</legend>
+          <div class="chips">
+            <input type="radio" id="i1" name="issue" value="Will not start" checked><label for="i1">Will not start</label>
+            <input type="radio" id="i2" name="issue" value="Rough or stalls"><label for="i2">Rough or stalls</label>
+            <input type="radio" id="i3" name="issue" value="Overheats"><label for="i3">Overheats</label>
+            <input type="radio" id="i4" name="issue" value="Flush after salt"><label for="i4">Flush after salt</label>
+            <input type="radio" id="i5" name="issue" value="Winterize"><label for="i5">Winterize</label>
+          </div>
+        </fieldset>
+        <div class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required></div>
+        <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" required></div>
+        <div class="field"><label for="zip">ZIP code</label><input id="zip" name="zip" inputmode="numeric" autocomplete="postal-code" required></div>
+        <div class="field"><label for="when">Best time</label>
+          <select id="when" name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></div>
+        <div class="field"><label for="notes">Anything else we should know?</label><textarea id="notes" name="notes"></textarea></div>
+        <p class="err" role="alert"></p>
+        <button class="tag-btn on-paper" type="submit">Request my service</button>
+      </form>
+      <div class="booked" role="status" aria-live="polite">
+        <h2>Got it, <span data-o="name"></span>.</h2>
+        <p>We have you down for <span data-o="what"></span>, <span data-o="when"></span>. On the live site this goes straight to the shop. In this demo nothing was sent.</p>
+        <p>Rather talk to someone? Call <a href="tel:+15555550137" data-tel data-biz="phone"></a>.</p>
+      </div>
+    </div>
+
+    <aside class="side-card" aria-label="Where we work">
+      <h2>Where we work</h2>
+      <p data-biz="area"></p>
+      <dl>
+        <div><dt>Hours</dt><dd data-biz="hours"></dd></div>
+        <div><dt>Phone</dt><dd><a href="tel:+15555550137" data-tel data-biz="phone" style="color:var(--salt)"></a></dd></div>
+        <div><dt>What the visit costs</dt><dd>The test is priced on the quote. You see the price before any work starts.</dd></div>
+      </dl>
+    </aside>
+  </div>
+</main>
+
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Outboard and boat engine repair in <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div><p>Call <a href="tel:+15555550137" data-tel data-biz="phone"></a></p><p data-biz="hours"></p></div>
+</div></footer>
+
 <script src="site.js"></script>
 </body></html>

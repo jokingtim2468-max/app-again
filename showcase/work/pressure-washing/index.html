@@ -1,88 +1,99 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Driveway, patio, house wash and walkway pressure washing in Tampa Bay. Free written quote, low pressure on pavers.">
+<meta name="description" content="Driveway, pool deck, roof and house wash in Tampa Bay. You get the price in writing before we start.">
 <meta property="og:title" content="{biz} | Pressure washing">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta name="theme-color" content="#111111">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Pressure washing</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/card-driveway.jpg" alt="Clean concrete driveway in front of a white modern house" data-speed="1">
+<main id="main">
+
+<section class="split" aria-label="Dirty and clean driveway">
+  <div class="split-stage" id="seam-stage">
+    <img class="split-clean" src="img/hero-driveway.jpg" width="1244" height="933" alt="Driveway washed back to bare grey concrete, white modern house behind">
+    <div class="split-dirty" aria-hidden="true"><canvas id="dirty" width="1244" height="933"></canvas></div>
+    <i class="seam-line" aria-hidden="true"></i>
+    <div class="seam-knob" id="seam" role="slider" tabindex="0"
+         aria-label="Dirty to clean. Drag the seam, or use the left and right arrow keys"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50% washed">
+      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M12 2 3 10l9 8M22 2l9 8-9 8" fill="none" stroke="currentColor" stroke-width="4"/></svg>
+    </div>
+  </div>
+  <div class="split-copy">
+    <h1 id="hero-title" data-split>Grime comes off. Concrete stays.</h1>
+    <p class="lede">Driveways, pool decks, roofs and house walls across <span data-biz="area"></span>. The price is in writing before we start.</p>
+    <div class="cta-row">
+      <a class="btn" href="#play">Wash it yourself</a>
+      <a class="btn line" href="book.html">Get my written price</a>
+    </div>
+    <p class="drag-hint">Drag the seam. Left is the driveway now. Right is after.</p>
+  </div>
+</section>
+
+<section class="arena" id="play" aria-labelledby="h-play">
   <div class="wrap">
-    <h1 data-split>Driveways and walls, washed back to the concrete.</h1>
-    <p data-reveal>Driveways, pool decks, house walls and walkways across <span data-biz="area"></span>. A written price before we start.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Blast the driveway</a>
-      <a class="btn ghost" href="book.html">Get my free quote</a>
+    <div class="arena-head rv">
+      <h2 id="h-play">Wash the slab. Three passes.</h2>
+      <p>The same passes a crew makes on a grimy driveway. Every play starts with different grime. Drag, use the arrow keys, or press the button to do a pass for you.</p>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Quote <b>[24] hours</b></span>
-      <span class="chip">Price in writing <b>before we start</b></span>
+    <div id="service-game" class="arena-game"><p class="game-load">Loading the driveway photo&hellip;</p></div>
+    <div class="payoff" id="payoff" hidden>
+      <h3>Clean to the concrete.</h3>
+      <p>Drag the line to compare before and after.</p>
+      <div class="ba" role="slider" tabindex="0" aria-label="Before and after: drag or use the arrow keys" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <img class="ba-after" src="img/driveway-game.jpg" width="800" height="600" alt="Driveway after washing, clean concrete">
+        <div class="ba-before"></div>
+        <i class="ba-handle" aria-hidden="true"></i>
+      </div>
+      <div class="cta-row"><a class="btn" href="book.html">Get my written price</a><a class="btn line" data-tel data-call></a></div>
     </div>
   </div>
-</header>
+</section>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>Black mildew, oil and road grime build up slowly on concrete. <span>Most of it comes off with the right wand and a steady hand.</span> <span>Edges and curbs need a second pass.</span> <span>We test a patch first, so nothing gets etched.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a job goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/card-house.jpg" alt="House with a clean white wall and garage doors">
-    <img src="img/card-walk.jpg" alt="Flagstone walk with wildflowers between the stones">
-    <img src="img/card-patio.jpg" alt="Paver patio with a stone edge">
-    <img src="img/card-driveway.jpg" alt="Clean driveway with a curved curb">
+<section class="ledger" aria-labelledby="h-price">
+  <div class="wrap">
+    <h2 id="h-price">Price by surface.</h2>
+    <p class="lede">Every job gets a written price before we start. These are the starting points for each surface.</p>
+    <table class="ledger-table">
+      <caption class="sr">Starting price by surface</caption>
+      <thead><tr><th scope="col">Surface</th><th scope="col">What we wash</th><th scope="col">Starts at</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Driveway</th><td>Road grime, oil spots and curb mildew. Surface cleaner for even stripes.</td><td>[price]</td></tr>
+        <tr><th scope="row">Pool deck</th><td>Pavers and pool-deck stone at low pressure. Test patch first.</td><td>[price]</td></tr>
+        <tr><th scope="row">Roof</th><td>Soft wash only. No high pressure on shingles.</td><td>[price]</td></tr>
+        <tr><th scope="row">House wash</th><td>Walls, soffits and walkway edges. Soft wash on paint and stucco.</td><td>[price]</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">[price] is a placeholder until the business sets its own rates. Final price depends on the size and condition of the surface.</p>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Walk-through</small><h3>We look before we spray</h3><p>We check the surface, the age of the concrete and any cracks, loose pavers or staining we should know about.</p></div>
-    <div class="pstep"><small>Step 2 · Test patch</small><h3>A small test, then the pressure</h3><p>A patch in a hidden spot sets the pressure and the tip, so pavers and soft mortar are not etched.</p></div>
-    <div class="pstep"><small>Step 3 · Wash</small><h3>Surface cleaner on flat slabs</h3><p>Flat concrete gets a surface cleaner for even stripes. Pavers, walls and edges get a lower, slower pass.</p></div>
-    <div class="pstep"><small>Step 4 · Rinse and check</small><h3>Rinsed, then walked together</h3><p>We rinse the cleaner off, check the edges and curb line, then walk the finished surface with you.</p></div>
+</section>
+
+<section class="area" aria-labelledby="h-area">
+  <div class="wrap">
+    <h2 id="h-area">Where we work.</h2>
+    <ul class="cities">
+      <li>Tampa</li>
+      <li>Brandon</li>
+      <li>Clearwater</li>
+      <li>St. Petersburg</li>
+    </ul>
+    <p class="area-note">Outside that list? Text us the address and we will say yes or no.</p>
   </div>
-</div></section>
+</section>
 
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/card-driveway.jpg" alt="" loading="lazy"><div><h3>Driveways</h3><p>Oil, road grime and curb mildew.</p></div></article>
-  <article class="hcard"><img src="img/card-house.jpg" alt="" loading="lazy"><div><h3>House washing</h3><p>Walls, soffits and walkway edges.</p></div></article>
-  <article class="hcard"><img src="img/card-patio.jpg" alt="" loading="lazy"><div><h3>Pool decks and patios</h3><p>Low pressure on pavers and pool-deck stone.</p></div></article>
-  <article class="hcard"><img src="img/card-walk.jpg" alt="" loading="lazy"><div><h3>Walkways</h3><p>Flagstone, brick and concrete walks.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="4">0</strong><span>surfaces we wash</span></div>
-  <div data-reveal><strong data-count="4">0</strong><span>cities in the service area</span></div>
-  <div data-reveal><strong data-count="3">0</strong><span>steps in the game below</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Blast the driveway</h2>
-  <p class="lede" data-reveal>Three steps, the same ones a crew uses on a grimy driveway. Drag across the slab. Every play starts with different grime.</p>
-  <ol class="dw-steps" aria-label="Game steps"><li class="now">Spray the grime</li><li>Oil and rust</li><li>Curb mildew</li></ol>
-  <div id="service-game" class="dw-game"><p class="dw-loading">Loading the driveway photo&hellip;</p></div>
-  <div class="dw-payoff" id="payoff" hidden>
-    <h3>Clean to the concrete.</h3>
-    <p class="lede">Drag the line to see the driveway before and after.</p>
-    <div class="ba" role="slider" tabindex="0" aria-label="Before and after: drag to compare" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-      <img class="ba-after" src="img/driveway-game.jpg" alt="Clean driveway after washing">
-      <div class="ba-before"></div>
-      <i class="ba-handle" aria-hidden="true"></i>
-    </div>
-    <div class="row" style="margin-top:22px"><a class="btn magnetic" href="book.html">Get my free driveway quote</a><a class="btn ghost" data-tel data-call></a></div>
+<section class="ask" aria-labelledby="h-ask">
+  <div class="wrap">
+    <h2 id="h-ask">Want the left side gone?</h2>
+    <p>Tell us the surface and your ZIP. We come back with a written price.</p>
+    <a class="btn dark" href="book.html">Start the request</a>
   </div>
-</div></section>
+</section>
 
-<section class="marquee" aria-label="What every job includes"><div class="marquee__inner">
-  <span>Price in writing before we start</span><span>Test patch first</span><span>Edges and curbs checked</span><span>HOA wash-day friendly</span><span>Low pressure on pavers</span>
-  <span aria-hidden="true">Price in writing before we start</span><span aria-hidden="true">Test patch first</span><span aria-hidden="true">Edges and curbs checked</span><span aria-hidden="true">HOA wash-day friendly</span><span aria-hidden="true">Low pressure on pavers</span>
-</div></section>
+</main>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Want the driveway looking like that?</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Get my free quote</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
-
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
+<script src="../../shared/service-game-eb9f640896.js"></script><script src="driveway-game.js"></script>
 <script src="site.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="driveway-game.js"></script><script src="home.js"></script>
 </body></html>

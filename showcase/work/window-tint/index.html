@@ -1,60 +1,69 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Window tint for cars, homes and offices in West Palm Beach. We check the Florida light limit before we cut a single piece of film.">
+<meta name="description" content="Window film for cars, homes and offices in West Palm Beach. We check the Florida light limit for each window before we cut a piece of film.">
 <meta property="og:title" content="{biz} | Window tint, West Palm Beach">
 <meta property="og:image" content="img/win-front.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23F4B400'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23245E5A'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Window tint in West Palm Beach</title></head>
 <body data-page="home">
 
-<header class="hero">
-  <img src="img/win-front.jpg" alt="Sun coming through a car's side window and windshield at sunset" fetchpriority="high">
-  <div class="wrap">
-    <h1 data-split>Cooler glass. Same view.</h1>
-    <p data-reveal>Window film for cars, homes and offices across <span data-biz="area"></span>. We start with the legal light limit, then we fit the film.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Try picking a shade</a>
-      <a class="btn ghost" href="book.html">Book a tint</a>
+<header class="intro"><div class="wrap">
+  <p class="sheet-tag">Window film for cars, homes and offices</p>
+  <h1 class="headline"><span class="ln"><span>Cooler glass.</span></span><span class="ln"><span>Same <em>view.</em></span></span></h1>
+
+  <div class="intro-row">
+    <figure class="intro-photo">
+      <img src="img/win-front.jpg" alt="Sun coming through the side window of a car at sunset" width="800" height="600" fetchpriority="high">
+      <figcaption>Front side window at sunset. A stock photo, not a job of ours.</figcaption>
+    </figure>
+    <div class="intro-copy">
+      <p class="lede">We check the Florida light limit for each window before anything gets cut. Then we fit the shade you chose, and show you the film's own numbers.</p>
+      <p class="fine">Serving <span data-biz="area"></span>.</p>
+      <div class="btns">
+        <a class="btn" href="#play">Pick a film</a>
+        <a class="btn line" href="book.html">Book a tint</a>
+      </div>
     </div>
-    <div class="row" style="margin-top:24px" data-reveal>
-      <span class="chip">Front side windows <b>at least 28% light in</b></span>
-      <span class="chip">Rear side windows <b>at least 15% light in</b></span>
+  </div>
+
+  <table class="sched">
+    <caption>Window schedule: the least light each glass must let in</caption>
+    <thead><tr><th scope="col">Code</th><th scope="col">Glass</th><th scope="col">Light in, at least</th><th scope="col">Reference</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">FS</th><td>Front side windows</td><td class="min">28%</td><td>Fla. Stat. 316.2953</td></tr>
+      <tr><th scope="row">RS</th><td>Rear side windows</td><td class="min">15%</td><td>Fla. Stat. 316.2954</td></tr>
+      <tr><th scope="row">WS</th><td>Windshield and back glass</td><td class="min text">Check current law</td><td>Not set on this page</td></tr>
+    </tbody>
+  </table>
+  <p class="fine sched-note">Light in is the share of visible light that gets through the glass with the film on. This is general guidance, not legal advice. Check current Florida law before you buy.</p>
+</div></header>
+
+<section class="ruler" aria-labelledby="ruler-h"><div class="wrap">
+  <h2 id="ruler-h">Dark is not always legal.</h2>
+  <p class="lede">Keep scrolling and watch one sample film slide along the scale. Front side windows need at least 28% of the light in. Rear side windows need at least 15%.</p>
+
+  <div class="scale" id="scale">
+    <div class="scale-track" aria-hidden="true">
+      <span class="zone zone-0" style="left:0;width:15%"></span>
+      <span class="zone zone-1" style="left:15%;width:13%"></span>
+      <span class="zone zone-2" style="left:28%;width:72%"></span>
+      <span class="scale-cap cap-top" style="left:15%">15% rear side</span>
+      <span class="scale-cap cap-bot" style="left:28%">28% front side</span>
+      <span class="scale-cap cap-bot" style="left:100%;transform:translateX(-100%) translateY(100%)">100% light in</span>
+      <div class="marker" id="marker"><b id="mk-val">12% light in</b></div>
     </div>
   </div>
-</header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>It's 94 degrees and the sun is in your eyes. <span>Dark film is not always legal film.</span> <span>Florida sets a light limit for each window.</span> <span>We check it before we cut.</span></p>
+  <p class="ruler-read" id="ruler-read">Sample film: 12% light in. Too dark for either side window.</p>
+  <p class="fine">The scale is a picture of the rule, not a measurement of any film. Each film maker's spec sheet gives its own light-in number.</p>
 </div></section>
 
-<section class="band dark"><div class="wrap split2">
-  <div class="photo" data-reveal><img src="img/win-rear.jpg" alt="View out of a rear side window of a car, with the city and river in haze" loading="lazy" width="800" height="600"></div>
-  <div data-reveal>
-    <span class="sunrule" aria-hidden="true"></span>
-    <h2>Pick the shade before anything gets cut.</h2>
-    <p class="lede">You see how dark the glass gets on your own window, before you choose. Then we fit the film. Everything is measured from the film's own spec sheet, not from guesses.</p>
-    <ul class="plain">
-      <li>Front side windows: at least 28% of light in (Fla. Stat. 316.2953)</li>
-      <li>Rear side windows: at least 15% of light in (Fla. Stat. 316.2954)</li>
-      <li>Windshield and back-glass rules are on the services page</li>
-    </ul>
-  </div>
-</div></section>
-
-<section class="band"><div class="wrap">
-  <div class="facts" data-reveal>
-    <div><strong>28%</strong><span>minimum light in, front side windows</span></div>
-    <div><strong>15%</strong><span>minimum light in, rear side windows</span></div>
-    <div><strong>[placeholder]</strong><span>film warranty term, from the maker</span></div>
-  </div>
-</div></section>
-
-<section class="band game dark" id="play" aria-labelledby="play-h"><div class="wrap">
-  <h2 id="play-h" data-reveal>Pick the film</h2>
-  <p class="lede" data-reveal>Three steps, the same ones our installers follow: pick the shade inside the law, squeegee the film on, then see the cabin. Takes about a minute.</p>
-  <ol class="tg-steps" aria-label="Game steps"><li class="now">Pick the shade</li><li>Squeegee it on</li><li>See the cabin</li></ol>
+<section class="game" id="play" aria-labelledby="play-h"><div class="wrap">
+  <h2 id="play-h">Pick the film</h2>
+  <p class="lede">Three steps, the same ones our installers follow: choose the shade inside the law, squeegee the film on, then look at the cabin. About a minute.</p>
+  <ul class="tg-steps" aria-label="Game steps"><li class="now">Pick the shade</li><li>Squeegee it on</li><li>See the cabin</li></ul>
 
   <div id="tint-game" class="tg" data-stage="0" data-progress="0">
     <section class="tg-pane on" data-pane="0" aria-label="Step 1: pick the shade">
@@ -68,7 +77,7 @@
         <input type="range" id="tg-range" min="5" max="70" step="1" value="40" aria-describedby="tg-legal tg-scale">
         <div class="tg-scale" id="tg-scale" aria-hidden="true"><span>Darker (5%)</span><span>Lighter (70%)</span></div>
         <p class="tg-legal" id="tg-legal" role="status" aria-live="polite"></p>
-        <p class="tg-note">This shows the light let through as a simulation. Real film varies: check the film maker's spec sheet before you buy.</p>
+        <p class="tg-note">This is a simulation of the light let through. Real film varies, so check the film maker's spec sheet before you buy.</p>
       </div>
       <div class="row">
         <button class="btn" id="tg-use" type="button">Use this shade</button>
@@ -77,54 +86,64 @@
     </section>
 
     <section class="tg-pane" data-pane="1" aria-label="Step 2: squeegee the film on">
-      <p class="tg-note" style="margin:0 0 12px">Drag across the glass with the mouse, your finger, or the arrow keys. Push the bubbles out toward the edges.</p>
+      <p class="tg-note">Drag across the glass with the mouse or your finger, or use the arrow keys. Push the bubbles out toward the edges.</p>
       <div id="squeegee-game"></div>
     </section>
 
     <section class="tg-pane" data-pane="2" aria-label="Step 3: see the cabin">
       <div class="tg-split">
-        <figure style="margin:0"><div class="tg-view"><img id="before-img" src="img/win-rear.jpg" alt="The same window without film"></div><figcaption>Without film</figcaption></figure>
-        <figure style="margin:0"><div class="tg-view"><img id="after-img" src="img/win-rear.jpg" alt=""><div class="tg-shade" id="after-shade"></div></div><figcaption>With film at <span id="after-out">40</span>% light in</figcaption></figure>
+        <figure><div class="tg-view"><img id="before-img" src="img/win-rear.jpg" alt="The same window without film"></div><figcaption>Without film</figcaption></figure>
+        <figure><div class="tg-view"><img id="after-img" src="img/win-rear.jpg" alt=""><div class="tg-shade" id="after-shade"></div></div><figcaption>With film at <span id="after-out">40</span>% light in</figcaption></figure>
       </div>
       <div class="gauge">
         <svg viewBox="0 0 200 118" role="img" aria-label="Cabin heat gauge. Hot without film, cooler with film. Illustrative, not a measurement.">
-          <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#3a3e45" stroke-width="16" stroke-linecap="round"/>
-          <path d="M20 100 A80 80 0 0 1 100 20" fill="none" stroke="#E0603A" stroke-width="16" stroke-linecap="round" opacity=".85"/>
-          <path d="M100 20 A80 80 0 0 1 180 100" fill="none" stroke="#7CC8E8" stroke-width="16" stroke-linecap="round" opacity=".85"/>
+          <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#3A4248" stroke-width="16" stroke-linecap="round"/>
+          <path d="M20 100 A80 80 0 0 1 100 20" fill="none" stroke="#C8674F" stroke-width="16" stroke-linecap="round"/>
+          <path d="M100 20 A80 80 0 0 1 180 100" fill="none" stroke="#8FD3C7" stroke-width="16" stroke-linecap="round"/>
           <g class="needle" id="needle" style="transform-box:view-box;transform-origin:100px 100px">
-            <line x1="100" y1="100" x2="100" y2="34" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="100" cy="100" r="7" fill="#F4B400"/>
+            <line x1="100" y1="100" x2="100" y2="34" stroke="#F2EFE7" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="100" cy="100" r="7" fill="#F2EFE7"/>
           </g>
         </svg>
         <div class="gauge-cap"><span>Hot cabin</span><span>Cooler cabin</span></div>
         <p>Illustrative needle, not a measurement. The heat rejected by this film is [placeholder: film maker's rated figure].</p>
       </div>
-      <div class="row" style="margin-top:18px"><button class="btn" id="tg-cabin" type="button">Read the cabin</button></div>
+      <div class="row"><button class="btn" id="tg-cabin" type="button">Read the cabin</button></div>
     </section>
 
     <div class="tg-done" hidden>
-      <h3>Cooler glass, same view.</h3>
+      <h3 tabindex="-1">Cooler glass, same view.</h3>
       <p>That is the job in three steps. The real shade and heat numbers come from the film you pick, and we check the law for your window before we cut.</p>
       <div class="row">
         <a class="btn" href="book.html">Book a tint</a>
-        <button class="btn ghost" type="button" id="tg-again" style="color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)">Play again</button>
+        <button class="btn ghost" type="button" id="tg-again">Play again</button>
       </div>
     </div>
     <button type="button" class="tg-skip">Skip to the result</button>
   </div>
 </div></section>
 
-<section class="marquee" aria-label="What every job includes"><div class="marquee__inner">
-  <span>Legal check before cutting</span><span>Shade shown before you pay</span><span>Film spec sheet in hand</span><span>Edges sealed and checked</span><span>Shade check in the shop</span>
-  <span aria-hidden="true">Legal check before cutting</span><span aria-hidden="true">Shade shown before you pay</span><span aria-hidden="true">Film spec sheet in hand</span><span aria-hidden="true">Edges sealed and checked</span><span aria-hidden="true">Shade check in the shop</span>
+<section class="spec" aria-labelledby="spec-h"><div class="wrap spec-grid">
+  <div>
+    <h2 id="spec-h">Read the spec sheet, not just the shade.</h2>
+    <p class="lede">Darkness is one number. Before you choose a film, look at the sheet for the light in, the heat rejected and the UV blocked, and ask us to show you each one.</p>
+  </div>
+  <dl class="spec-list">
+    <div><dt>Light in</dt><dd>The figure the side-window rules are about. <b>Check it against the table above.</b></dd></div>
+    <div><dt>Heat rejected</dt><dd>[placeholder: from the film maker's spec sheet]</dd></div>
+    <div><dt>UV blocked</dt><dd>[placeholder: from the film maker's spec sheet]</dd></div>
+  </dl>
 </div></section>
 
-<section class="band dark cta"><div class="wrap" style="text-align:center">
-  <h2 data-reveal>Want glass like that? Let's look at your window.</h2>
-  <div class="row" data-reveal style="justify-content:center;margin-top:24px"><a class="btn magnetic" href="book.html">Book a tint</a><a class="btn ghost" data-tel data-call></a></div>
+<section class="call" aria-labelledby="call-h"><div class="wrap">
+  <h2 id="call-h">Bring the window. We check the light limit before anything is cut.</h2>
+  <div class="btns">
+    <a class="btn on-teal" href="book.html">Book a tint</a>
+    <a class="tel-link" data-tel></a>
+  </div>
 </div></section>
 
 <script src="site.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="tint-game.js"></script><script src="home.js"></script>
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
+<script src="../../shared/service-game-ea598af9fb.js"></script><script src="tint-game.js"></script><script src="motion.js"></script>
 </body></html>

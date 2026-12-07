@@ -1,43 +1,54 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Book a junk removal load in Pensacola and Gulf Breeze. Tell us what is going and when, and we text back with a price by truck load.">
+<meta property="og:title" content="{biz} | Book a load">
 <link rel="stylesheet" href="style.css">
-<title>Get a quote | {biz}</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23F2B705'/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js')</script>
+<title>{biz} | Book a load</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23c49a6c'/%3E%3C/svg%3E">
 </head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Get a quote</h1>
-  <p class="lede">Tell us what needs to go and when suits you. A dispatcher calls back during business hours.</p>
-</div></header>
-<section class="band"><div class="wrap book">
-  <div>
+
+<header class="phead">
+  <p class="kicker">Book a load</p>
+  <h1>Get the price first</h1>
+  <p>Tell us what is going and when. We text back to confirm the time and the price by truck load.</p>
+</header>
+
+<main class="book">
+  <div class="ticket">
     <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need hauled?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Garage clean-out" checked>
-          <label for="i1">Garage</label>
-          <input type="radio" name="issue" id="i2" value="Curbside or furniture">
-          <label for="i2">Curbside or furniture</label>
-          <input type="radio" name="issue" id="i3" value="Estate or whole house">
-          <label for="i3">Whole house</label>
-          <input type="radio" name="issue" id="i4" value="Storm debris or yard waste">
-          <label for="i4">Storm or yard</label>
-          <input type="radio" name="issue" id="i5" value="Not sure yet">
-          <label for="i5">Not sure</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Items are at the side gate, by the blue bin"></textarea></label>
+      <h2>The load ticket</h2>
+      <p>Four lines and a note. Nothing is sent in this demo.</p>
+      <div class="field-pair">
+        <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" required></div>
+        <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label for="f-zip">ZIP code</label><input id="f-zip" name="zip" inputmode="numeric" autocomplete="postal-code" required></div>
+        <div class="field"><label for="f-when">When</label>
+          <select id="f-when" name="when"><option>Today, if you can fit us in</option><option>Tomorrow</option><option>This week</option><option>Next week</option></select>
+        </div>
+      </div>
+      <div class="field"><label for="f-load">What is going</label>
+        <select id="f-load" name="load"><option>A garage clean-out</option><option>A curbside pile</option><option>An estate clean-out</option><option>Storm debris or yard waste</option><option>Something else</option></select>
+      </div>
+      <div class="field"><label for="f-note">Anything we should know?</label><textarea id="f-note" name="note" rows="3"></textarea></div>
       <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my visit</button>
+      <button class="btn" type="submit">Send the load ticket</button>
     </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the dispatcher. In this demo nothing was sent.</p></div>
+    <div class="ok" role="status">
+      <h3>Got it, <span data-o="name"></span>.</h3>
+      <p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the dispatcher. In this demo nothing was sent.</p>
+    </div>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What it costs to find out</h3><p>[Quote fee, if any, to confirm.] You get the price by truck load in writing before any work starts.</p></div>
+
+  <aside class="bside">
+    <div><h3>Rather talk?</h3><p>Call <a class="tel" data-tel data-call-foot></a>. <span data-biz="hours"></span></p></div>
+    <div><h3>Where we work</h3><p data-biz="area"></p></div>
+    <div><h3>Send photos</h3><p>A few photos of the pile, taken from the driveway, let us quote without a visit. Most garages are quoted that way.</p></div>
   </aside>
-</div></section>
+</main>
+
 <script src="site.js"></script>
 </body></html>

@@ -1,198 +1,305 @@
-/*
-VOICE   plain-spoken crew lead; numbers over adjectives
-IDEA    a mowing sheet: height set, edges cut, a note left at the gate
-PICTURE real Unsplash and Pexels photos of lawns, carried by a pinned visit story
-COLOUR  grass green, cream, ground brown; white paper
-TYPE    Fraunces (friendly serif headings) + Source Sans 3, IBM Plex Mono for readings
-*/
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500&family=Source+Sans+3:wght@400;600&display=swap");
-:root{
-  color-scheme:light;
-  --navy:#173A24;--navy2:#25533A;--copper:#6E9A2E;--copper-hi:#9CC45A;--frost:#F4F1E4;--ice:#CFE3B0;
-  --paper:#FFFFFF;--ink:#1E2A1F;--mute:#5B6B5C;--line:#E2DCC8;
-  --hot:#D9622B;
-  --e1:0 1px 2px #173A2414;--e2:0 6px 18px #173A241f;--e3:0 18px 48px #173A2440;
-  --disp:"Fraunces",Georgia,serif;--body:"Source Sans 3",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
-}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:84px}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body);overflow-x:clip}
-img{display:block;max-width:100%}
-a{color:inherit}
-h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.02;letter-spacing:.2px;margin:0;text-wrap:balance}
-h1{font-size:clamp(2.6rem,6.4vw,4.6rem)}
-h2{font-size:clamp(2rem,4vw,3rem)}
-h3{font-size:1.55rem}
-p{margin:0}
-.wrap{max-width:1200px;margin:auto;padding:0 max(4vw,18px)}
-.band{padding:clamp(56px,8vw,112px) 0}
-.navy{background:var(--navy);color:#F1F6EC;position:relative;isolation:isolate}
-/* grain on large flat navy fields */
-.navy::after{content:"";position:absolute;inset:0;z-index:-1;opacity:.09;pointer-events:none;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.frost{background:var(--frost)}
-.lede{font-size:1.18rem;color:var(--mute);max-width:56ch;margin-top:14px}
-.navy .lede{color:#B9CAD3}
+/* Palmetto Ridge Lawn Co. (demo). Seasonal almanac: paper, rules, a month dial, lawn-green game band. */
+@font-face{font-family:"Bricolage Lawn";src:url(../../shared/bricolage-grotesque-latin-700-normal-48e4b00b03.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Bricolage Lawn";src:url(../../shared/bricolage-grotesque-latin-800-normal-5beb2f653e.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Source Lawn";src:url(../../shared/source-sans-3-latin-400-normal-27ab01c4cb.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Source Lawn";src:url(../../shared/source-sans-3-latin-600-normal-9a35cba76e.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Source Lawn";src:url(../../shared/source-sans-3-latin-700-normal-9b13bd3653.woff2) format("woff2");font-weight:700;font-display:swap}
 
-/* ---------- glass nav (floats over photos) ---------- */
-.nav{position:fixed;top:0;left:0;right:0;z-index:50;color:#fff;background:#173A24;border-bottom:1px solid #ffffff14;box-shadow:0 6px 20px #173A2433;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
-  background:#173A24d0;border:1px solid #ffffff2b;box-shadow:var(--e3);color:#fff}
-@supports (backdrop-filter:blur(1px)){.nav{background:#173A24f0;backdrop-filter:blur(14px) saturate(1.2)}}
-.nav.away{transform:translateY(-100%)}
-.nav .bar{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--copper-hi);transform:scaleX(0);transform-origin:0 50%}
-@media (prefers-reduced-motion:reduce){.nav{transition:none}}
-.nav .wrap{display:flex;align-items:center;gap:18px;height:64px}
-.logo{font:700 1.35rem/1 var(--disp);text-decoration:none;display:flex;align-items:center;gap:10px;white-space:nowrap}
-.logo i{width:22px;height:22px;border-radius:5px;background:linear-gradient(135deg,var(--copper-hi),var(--copper) 55%,#3F5E1A);box-shadow:inset 0 0 0 2px #ffffff30}
+:root{
+  --st:#3f7d3a;      /* St. Augustine green */
+  --st-deep:#2c5e29; /* text green and the game band */
+  --soil:#5b4332;
+  --sun:#f2c14e;
+  --paper:#f6f3e8;
+  --card:#fffdf5;
+  --ink:#1f2a1c;
+  --mute:#58614f;
+  --rule:#d5cbb0;
+  --top:72px;
+  --pad:clamp(20px,4.5vw,64px);
+  --R:calc(min(88vw,440px) * .38);
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--top) + 16px);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 "Source Lawn",system-ui,sans-serif;padding-bottom:0}
+img{display:block;max-width:100%;height:auto;-webkit-user-drag:none;user-select:none}
+a{color:var(--st-deep);text-underline-offset:.2em}
+h1,h2,h3{font-family:"Bricolage Lawn",system-ui,sans-serif;font-weight:800;line-height:1.02;letter-spacing:-.02em;margin:0;color:var(--ink)}
+h1{font-size:clamp(2.6rem,6.2vw,5.4rem)}
+h2{font-size:clamp(2rem,4vw,3.3rem)}
+h3{font-size:1.35rem;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.wrap{width:min(1200px,100% - var(--pad) * 2);margin:0 auto}
+.lede{font-size:1.2rem;color:var(--mute);max-width:52ch}
+h2+.lede{margin-top:16px}
+.fine{font-size:.9rem;color:var(--mute)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+
+/* ---------- top bar: solid, never see-through ---------- */
+.topbar{position:sticky;top:0;z-index:50;height:var(--top);background:var(--paper);border-bottom:1px solid var(--rule)}
+.topbar .wrap{height:100%;display:flex;align-items:center;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;font:800 1.2rem/1 "Bricolage Lawn",sans-serif;color:var(--ink);text-decoration:none;white-space:nowrap;min-height:44px}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:repeating-linear-gradient(90deg,var(--st) 0 5px,#58964f 5px 10px);box-shadow:inset 0 -8px 0 var(--soil)}
 .links{display:flex;gap:4px;margin-left:auto}
-.links a{white-space:nowrap;text-decoration:none;padding:8px 12px;border-radius:9px;font-weight:600;font-size:.98rem;opacity:.85}
-.links a:hover{opacity:1;background:#ffffff14}
-.links a[aria-current]{opacity:1;background:#ffffff1f}
-.menu{display:none;margin-left:auto;background:none;border:1px solid #ffffff40;color:#fff;border-radius:9px;height:40px;padding:0 14px;font:600 1rem var(--body)}
+.links a{color:var(--ink);text-decoration:none;font-weight:600;padding:10px 12px;border-radius:6px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.links a:hover{background:#ebe5d0}
+.links a[aria-current="page"]{box-shadow:inset 0 -3px 0 var(--sun)}
+.tel{font-weight:600;white-space:nowrap;color:var(--ink);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.top-book{margin-left:4px}
+.menu-btn{display:none;margin-left:auto;font:700 1rem var(--body,"Source Lawn");background:none;border:2px solid var(--ink);border-radius:8px;min-height:44px;padding:0 14px;color:var(--ink);cursor:pointer}
+.meter{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--sun);transform-origin:0 50%;transform:scaleX(0)}
+.sheet{display:none}
 
 /* ---------- buttons ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:10px;white-space:nowrap;
-  font:600 1rem/1 var(--body);letter-spacing:0;text-decoration:none;border:0;cursor:pointer;
-  background:var(--copper);color:#fff;box-shadow:0 2px 0 #3F5E1A,var(--e2);transition:transform .18s cubic-bezier(.3,1.7,.5,1),box-shadow .18s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 4px 0 #3F5E1A,var(--e3)}
-.btn:active{transform:translateY(1px);box-shadow:0 1px 0 #3F5E1A}
-.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
-.btn:focus-visible,.links a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
-.nav .btn{min-height:40px;padding:0 16px;font-size:.95rem}
-.tel{font-family:var(--mono);font-size:.95rem;opacity:.8;white-space:nowrap}
-
-/* ---------- photo hero ---------- */
-.hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:center;padding-top:84px;color:#fff;isolation:isolate}
-.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#173A2400 30%,#173A24e6 92%),linear-gradient(90deg,#173A24cc,#173A2400 70%)}
-.hero .wrap{padding-block:clamp(32px,5vw,64px);width:100%}
-.hero p{font-size:1.2rem;max-width:44ch;margin:16px 0 26px;color:#DCE7EC}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border-radius:10px;background:var(--st-deep);color:#fff;font:700 1.02rem "Source Lawn",sans-serif;text-decoration:none;border:0;cursor:pointer;transition:transform .2s ease,background .2s ease}
+.btn:hover{background:#214a1f;transform:translateY(-2px)}
+.btn.sun{background:var(--sun);color:var(--ink)}
+.btn.sun:hover{background:#e9b53c}
+.btn.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn.line:hover{background:var(--ink);color:var(--paper)}
+.btn:active{transform:translateY(1px)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.chip{display:inline-block;padding:7px 12px;border-radius:99px;font-size:.95rem;
-  background:#ffffff1c;border:1px solid #ffffff33}
-@supports (backdrop-filter:blur(1px)){.chip{backdrop-filter:blur(10px)}}
-.chip b{font-weight:600;color:#fff}
 
-/* ---------- page header (inner pages) ---------- */
-.phead{padding-top:150px}
-.phead.navy{padding-bottom:70px}
+/* ---------- hero: the month dial ---------- */
+.now{padding:clamp(28px,5vw,64px) 0 clamp(40px,6vw,80px)}
+.now-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.now-copy h1{margin:12px 0 22px}
+.now-dial{overflow-x:clip;padding-top:22px}
+.now-copy h1 .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
+.now-copy h1 .w>span{display:inline-block}
+.today{font-weight:700;color:var(--st-deep);margin:0 0 6px}
+.now-copy .row{margin:26px 0 34px}
+.due{background:var(--card);border:1px solid var(--rule);border-left:8px solid var(--sun);border-radius:4px 14px 14px 4px;padding:22px 24px;max-width:560px}
+.due h3{margin:0 0 10px}
+.due ol{margin:0;padding:0 0 0 1.2em}
+.due li{margin:6px 0}
+.due .watch{margin:14px 0 0;color:var(--mute)}
+.due-nav{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.due-nav button{font:600 1rem "Source Lawn",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.due-nav button:hover{background:var(--ink);color:var(--paper)}
 
-/* ---------- cool-the-room ---------- */
-.cool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
-.stagebox{position:relative;aspect-ratio:3/2;border-radius:18px;overflow:hidden;box-shadow:var(--e3);touch-action:none;cursor:crosshair}
-.stagebox img,.stagebox canvas{position:absolute;inset:0;width:100%;height:100%}
-.stagebox img{object-fit:cover}
-.stagebox #fx{pointer-events:none}
+.dial{position:relative;width:min(88vw,440px);aspect-ratio:1;margin:0 auto;--rot:0deg}
+.dial-ring{position:absolute;inset:0;border-radius:50%;transform:rotate(var(--rot));touch-action:none;cursor:grab;overflow:hidden}
+.dial-ring:active{cursor:grabbing}
+.wedge{position:absolute;inset:0;clip-path:polygon(50% 50%,37.06% 1.7%,62.94% 1.7%);background:var(--st);transform:rotate(calc(var(--i) * 30deg));transition:background .35s ease}
+.wedge:nth-of-type(even){background:#356f32}
+.wedge.on{background:var(--sun)}
+.mo{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;transform:rotate(calc(var(--i) * 30deg)) translateY(calc(var(--R) * -1))}
+.mo span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font:800 .98rem "Bricolage Lawn",sans-serif;color:#fff;transform:rotate(calc(var(--rot) * -1 - var(--i) * 30deg))}
+.mo.on span{color:var(--ink)}
+.mo:hover span{text-decoration:underline;text-underline-offset:3px}
+.dial-rim{position:absolute;inset:0;border-radius:50%;border:12px solid var(--soil);pointer-events:none;z-index:2}
+.dial-hub{position:absolute;inset:31%;border-radius:50%;background:var(--paper);z-index:3;display:grid;place-content:center;text-align:center;padding:10px;box-shadow:0 0 0 6px var(--soil)}
+.dial-hub b{font:800 clamp(1.1rem,2.6vw,1.6rem)/1 "Bricolage Lawn",sans-serif;letter-spacing:-.01em}
+.dial-hub span{font-size:.9rem;color:var(--mute);margin-top:4px}
+.dial-pointer{position:absolute;left:50%;top:-18px;translate:-50%;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:24px solid var(--ink);z-index:4;pointer-events:none}
+.dial-note{text-align:center;color:var(--mute);font-size:.95rem;margin:18px 0 0}
 
-.readout{position:absolute;right:14px;top:14px;padding:10px 14px;border-radius:12px;color:#fff;min-width:150px;
-  background:#173A24cc;border:1px solid #ffffff30;box-shadow:var(--e2)}
-@supports (backdrop-filter:blur(1px)){.readout{background:#173A2480;backdrop-filter:blur(14px)}}
-.readout small{font-size:.8rem;opacity:.75}
-.readout .t{font:500 2.1rem/1.05 var(--mono)}
-.meter{height:5px;border-radius:3px;background:#ffffff26;margin-top:8px;overflow:hidden}
-.meter i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--hot),var(--ice));will-change:transform}
-.nudge{position:absolute;left:14px;bottom:14px;padding:8px 12px;border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:.95rem;box-shadow:var(--e2);transition:opacity .4s}
-.win{position:absolute;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none;background:#173A2400;transition:opacity .6s ease-out,background .6s ease-out}
-.win.on{opacity:1;pointer-events:auto;background:#173A2426}
-.win>div{background:#fff;border-radius:16px;padding:24px 26px;text-align:center;box-shadow:var(--e3);transform:translateY(12px);transition:transform .6s cubic-bezier(.2,.8,.2,1);max-width:86%}
-.win.on>div{transform:none}
-.win p{color:var(--mute);margin:6px 0 16px}
+/* ---------- game band ---------- */
+.field{background:var(--st-deep);color:#f4f0e0;padding:clamp(56px,7vw,96px) 0}
+.field h2{color:#fff}
+.field .lede{color:#d8e6cf}
+.field-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(26px,4vw,56px);align-items:start}
+.field-steps{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:10px;counter-reset:none}
+.field-steps li{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.08);color:#e9f1e2;font-weight:600;transition:background .3s ease}
+.field-steps li i{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #cfe2c4}
+.field-steps li.now{background:var(--sun);color:var(--ink)}
+.field-steps li.now i{border-color:var(--ink);background:var(--ink)}
+.field-steps li.done{color:#bfd6b5}
+.field-steps li.done i{background:#cfe2c4}
+.field-game{background:#1e3f1d;border-radius:16px;padding:14px;border:1px solid rgba(255,255,255,.12)}
+.field-game .sg-stage{border-radius:10px;overflow:hidden;background:#000}
+.sg-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.sg-tool{position:absolute;left:0;top:0;border:3px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.sg-steps{display:none}
+.sg-ui{margin-top:14px;display:grid;gap:10px}
+.sg-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.sg-bar span{display:block;height:100%;width:0;background:var(--sun);transition:width .25s ease}
+.sg-hint{margin:0;min-height:1.5em;color:#f4f0e0;font-weight:600}
+.sg-ui .btn{justify-self:start}
+.sg-do{background:var(--sun);color:var(--ink)}
+.sg-do:hover{background:#e9b53c}
+.sg-skip{justify-self:start;background:none;border:0;color:#d8e6cf;text-decoration:underline;text-underline-offset:4px;font:600 1rem "Source Lawn",sans-serif;min-height:44px;padding:0 4px;cursor:pointer}
+.sg-skip[hidden]{display:none}
+.field-cta{margin-top:20px;background:var(--paper);color:var(--ink);border-radius:14px;padding:22px 24px;display:grid;gap:12px}
+.field-cta[hidden]{display:none}
+.field-cta h3{font-size:1.5rem}
 
-/* ---------- the job story (one deliberate motion moment) ---------- */
-.story{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(24px,4vw,64px)}
-.story .pin{position:sticky;top:96px;height:calc(100vh - 120px);max-height:720px;border-radius:18px;overflow:hidden;box-shadow:var(--e3)}
-.story .pin img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);transition:opacity .7s,transform 1.4s}
-.story .pin img.on{opacity:1;transform:none}
-.ticket{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 16px;border-radius:12px;color:#fff;
-  background:#173A24d9;border:1px solid #ffffff2e}
-@supports (backdrop-filter:blur(1px)){.ticket{background:#173A2488;backdrop-filter:blur(14px)}}
-.ticket span{font-size:.85rem;opacity:.75}
-.ticket b{display:block;font:500 1.15rem/1.2 var(--mono)}
-.steps{padding:18vh 0 30vh}
-.step{min-height:62vh;display:flex;flex-direction:column;justify-content:center;opacity:.35;transition:opacity .4s}
-.step.on{opacity:1}
-.step time{font:500 1rem var(--mono);color:var(--copper)}
-.step h3{font-size:clamp(1.8rem,3vw,2.4rem);margin:6px 0 10px}
-.step p{color:var(--mute);max-width:44ch}
-.step ul{margin:14px 0 0;padding-left:18px;color:var(--mute)}
-.step .shot{display:none}
-.copperline{height:4px;border-radius:2px;background:var(--line);margin:18px 0 0;overflow:hidden;max-width:260px}
-.copperline i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--copper),var(--copper-hi));transition:width .6s}
-.step.on .copperline i{width:100%}
+/* ---------- season table ---------- */
+.seasons{padding:clamp(56px,7vw,96px) 0}
+.seasons-head{display:grid;grid-template-columns:1fr minmax(0,.9fr);gap:40px;align-items:end;margin-bottom:34px}
+.seasons-head p{margin:0;color:var(--mute);font-size:1.1rem}
+.plan-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.plan-table caption{text-align:left;padding:0 0 12px;color:var(--mute);font-size:.95rem;caption-side:bottom;padding-top:12px}
+.plan-table th,.plan-table td{text-align:left;vertical-align:top;padding:18px 20px;border-bottom:1px solid var(--rule)}
+.plan-table thead th{background:var(--soil);color:#f6f3e8;font:700 .95rem "Source Lawn",sans-serif;letter-spacing:.01em}
+.plan-table tbody th{font:800 1.3rem "Bricolage Lawn",sans-serif;white-space:nowrap;width:18%}
+.plan-table tbody th small{display:block;font:400 .95rem "Source Lawn",sans-serif;color:var(--mute);margin-top:2px}
+.plan-table tr:last-child>*{border-bottom:0}
+.plan-table tr.now-season th{box-shadow:inset 8px 0 0 var(--sun)}
+.plan-table tr.now-season{background:#fbf3d4}
+.plan-table td ul{margin:0;padding-left:1.1em}
+.plan-table td li{margin:3px 0}
+.plan-table .rhythm{font-weight:600;white-space:nowrap}
 
-/* ---------- services ---------- */
-.svc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;padding:clamp(28px,4vw,48px) 0;border-top:1px solid var(--line)}
-.svc:nth-child(even) .ph{order:2}
-.svc .ph{border-radius:16px;overflow:hidden;box-shadow:var(--e2);aspect-ratio:4/3}
-.svc .ph img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
-.svc:hover .ph img{transform:scale(1.03)}
-.svc p{color:var(--mute);margin:10px 0 14px}
-.facts{display:flex;flex-wrap:wrap;gap:8px}
-.facts span{font-size:.92rem;padding:5px 10px;border-radius:8px;background:var(--frost);color:var(--navy2)}
-.price{font:500 1rem var(--mono);color:var(--ink);margin-top:14px}
+/* ---------- grass guide ---------- */
+.grass{background:var(--paper);border-top:1px solid var(--rule);padding:clamp(56px,7vw,96px) 0}
+.grass-head{max-width:780px;margin-bottom:34px}
+.grass-head p{margin:14px 0 0;color:var(--mute);font-size:1.1rem}
+.grass-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:3px solid var(--ink)}
+.grass-col{padding:28px 30px 34px 0}
+.grass-col+.grass-col{padding:28px 0 34px 30px;border-left:1px solid var(--rule)}
+.grass-col h3{margin-bottom:6px}
+.grass-col .said{color:var(--mute);margin:0 0 18px}
+.ruler{position:relative;height:30px;margin:0 0 20px;border-radius:6px;border:1px solid var(--rule);background:repeating-linear-gradient(90deg,transparent 0 calc(16.66% - 1px),#d8d0b6 calc(16.66% - 1px) 16.66%),#efe9d6}
+.ruler i{position:absolute;top:-1px;bottom:-1px;background:var(--st);border-radius:6px}
+.grass-col dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:0}
+.grass-col dt{font-weight:700}
+.grass-col dd{margin:0}
+.grass-check{margin-top:26px;padding:18px 22px;border-radius:12px;background:#fbf3d4;max-width:760px}
+.grass-check p{margin:0}
 
-/* ---------- small cards (low elevation, tight radius) ---------- */
-.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:34px}
-.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px;box-shadow:var(--e1)}
-.navy .tile{background:var(--navy2);border-color:#ffffff1a;box-shadow:none}
-.tile h3{font-size:1.35rem;margin-bottom:6px}
-.tile p{color:var(--mute);font-size:1rem}
-.navy .tile p{color:#B9CAD3}
-.big{font:500 2.4rem/1 var(--mono);color:var(--copper-hi);margin-bottom:8px}
+/* ---------- book band ---------- */
+.signoff{background:var(--soil);color:#f6f3e8;padding:clamp(56px,7vw,88px) 0}
+.signoff .wrap{display:grid;grid-template-columns:1.2fr auto;gap:32px;align-items:center}
+.signoff h2{color:#fff}
+.signoff p{margin:12px 0 0;color:#eadfcf}
+.signoff .btn.line{box-shadow:inset 0 0 0 2px #f6f3e8;color:#f6f3e8}
+.signoff .btn.line:hover{background:#f6f3e8;color:var(--soil)}
 
-.plan{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:center}
-.plan ul{margin:16px 0 0;padding-left:20px;color:#C9D7DE}
-.plancard{background:#fff;color:var(--ink);border-radius:18px;padding:28px;box-shadow:var(--e3)}
-.plancard .big{color:var(--navy)}
+/* ---------- footer ---------- */
+footer{background:var(--ink);color:#d9d4c2;padding:44px 0 110px;font-size:.98rem}
+footer .wrap{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:28px}
+footer b{color:#fff;font:800 1.15rem "Bricolage Lawn",sans-serif}
+footer a{color:#f4e3a3;display:inline-flex;align-items:center;min-height:44px}
+footer p{margin:0 0 .5em}
+footer .fine{color:#aca792}
 
-/* ---------- form ---------- */
-.book{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
-form{display:grid;gap:16px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(20px,3vw,32px);box-shadow:var(--e2)}
-label{display:grid;gap:6px;font-weight:600}
-input,select,textarea{font:16px var(--body);padding:12px 14px;border:1px solid #BCC7CD;border-radius:10px;background:#fff;color:var(--ink);min-height:48px}
-textarea{min-height:110px;resize:vertical}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-.seg{display:flex;flex-wrap:wrap;gap:8px}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label{font-weight:600;padding:10px 14px;border:1px solid #BCC7CD;border-radius:10px;cursor:pointer;min-height:44px;display:flex;align-items:center}
-.seg input:checked+label{background:var(--navy);color:#fff;border-color:var(--navy)}
-.seg input:focus-visible+label{outline:3px solid var(--ice)}
-.err{color:#B3261E;font-size:.95rem;min-height:1.2em}
-.ok{display:none;background:var(--frost);border-radius:12px;padding:18px}
+/* ---------- phone bottom bar ---------- */
+.bottombar{display:none}
+
+/* ---------- inner pages ---------- */
+.phead{padding:clamp(44px,6vw,80px) 0 clamp(28px,4vw,48px);border-bottom:1px solid var(--rule)}
+.phead h1{font-size:clamp(2.3rem,5vw,4.2rem);max-width:17ch}
+.phead .lede{margin-top:18px}
+.psec{padding:clamp(40px,5vw,72px) 0}
+.psec+.psec{border-top:1px solid var(--rule)}
+
+/* plans as rows, not cards */
+.plans{list-style:none;margin:0;padding:0}
+.plans>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) auto;gap:30px;padding:30px 0;border-bottom:1px solid var(--rule);align-items:start}
+.plans>li:first-child{border-top:3px solid var(--ink)}
+.plans h2{font-size:clamp(1.6rem,3vw,2.2rem)}
+.plans p{margin:0 0 12px}
+.plans>li>ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.plans>li>ul>li{display:inline-flex;padding:6px 12px;border:1px solid var(--rule);border-radius:99px;font-size:.95rem;background:var(--card)}
+.plans .cost{font:800 1.5rem "Bricolage Lawn",sans-serif;white-space:nowrap;text-align:right}
+.plans .cost small{display:block;font:400 .95rem "Source Lawn",sans-serif;color:var(--mute)}
+
+/* visit timeline */
+.ledger{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(30px,5vw,72px);align-items:start}
+.visit{list-style:none;margin:0;padding:0;position:relative}
+.visit::before{content:"";position:absolute;left:110px;top:8px;bottom:8px;width:2px;background:var(--rule)}
+.visit li{display:grid;grid-template-columns:90px minmax(0,1fr);gap:40px;padding:0 0 34px}
+.visit time{font:800 1.15rem "Bricolage Lawn",sans-serif;color:var(--st-deep);padding-top:2px;text-align:right}
+.visit li>div{position:relative;padding-left:0}
+.visit li>div::before{content:"";position:absolute;left:-27px;top:9px;width:14px;height:14px;border-radius:50%;background:var(--paper);border:3px solid var(--st-deep)}
+.visit p{margin:6px 0 0;color:var(--mute)}
+.visit figure{margin:14px 0 0}
+.visit img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
+.visit figcaption{font-size:.9rem;color:var(--mute);margin-top:6px}
+.note{position:sticky;top:calc(var(--top) + 28px);background:#fffdf5;border:1px solid var(--rule);padding:26px 26px 22px;border-radius:4px;box-shadow:0 18px 30px -22px rgba(31,42,28,.45);transform:rotate(-.6deg)}
+.note h3{margin-bottom:6px}
+.note .pad{font-size:.85rem;color:var(--mute);margin:0 0 14px}
+.note ul{list-style:none;margin:0;padding:0}
+.note li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--rule)}
+.note li:last-child{border-bottom:0}
+.note li i{width:20px;height:20px;border:2px solid var(--ink);border-radius:4px;flex:none;margin-top:1px;position:relative;transition:background .3s ease}
+.note li.tick i{background:var(--st);border-color:var(--st)}
+.note li.tick i::after{content:"";position:absolute;left:5px;top:0;width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.note .sign{margin:16px 0 0;font-family:"Bricolage Lawn",sans-serif;font-weight:700;color:var(--st-deep)}
+
+/* booking */
+.book{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(30px,5vw,72px);align-items:start}
+.book form{display:grid;gap:18px}
+.book fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}
+.book legend{font:800 1.2rem "Bricolage Lawn",sans-serif;margin-bottom:10px;padding:0}
+.choice{display:flex;flex-wrap:wrap;gap:10px}
+.book .choice input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0}
+.choice label{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:99px;cursor:pointer;font-weight:600;background:var(--card)}
+.choice input:checked+label{background:var(--ink);color:var(--paper)}
+.choice input:focus-visible+label{outline:3px solid var(--sun);outline-offset:3px}
+.book label.f{display:grid;gap:6px;font-weight:600}
+.book input,.book select,.book textarea{font:400 1.05rem "Source Lawn",sans-serif;min-height:48px;padding:10px 14px;border:2px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
+.book textarea{min-height:110px;resize:vertical}
+.book .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.err{color:#9b2c12;font-weight:600;min-height:1.4em;margin:0}
+.ok{display:none;background:#fbf3d4;border-radius:14px;padding:24px}
 .ok.on{display:block}
-.side .tile+.tile{margin-top:14px}
+.side{display:grid;gap:14px}
+.side .tile{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:20px 22px}
+.side .tile p{margin:0;color:var(--mute)}
+.side .tile b{color:var(--ink)}
+.side a{display:inline-flex;align-items:center;min-height:44px}
+.photo{margin:0}
+.photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px}
+.photo figcaption{font-size:.9rem;color:var(--mute);margin-top:8px}
 
-footer{background:var(--navy);color:#B9CAD3;padding:48px 0 110px;font-size:.95rem;position:relative;isolation:isolate}
-footer .wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:space-between}
-footer b{color:#fff;font:700 1.3rem var(--disp)}
-.fine{font-size:.85rem;opacity:.7;margin-top:6px}
+/* owner checklist */
+.check{list-style:none;margin:0;padding:0;counter-reset:none;max-width:780px}
+.check li{display:grid;grid-template-columns:28px 1fr;gap:14px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.check li:first-child{border-top:3px solid var(--ink)}
+.check li::before{content:"";width:20px;height:20px;border:2px solid var(--ink);border-radius:4px;margin-top:4px}
+.check li b{font-weight:700}
 
-.rv{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
-.rv.in{opacity:1;transform:none}
-.callbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:40;display:none}
-.callbar .btn{width:100%}
+/* ---------- motion helpers (only when JS runs) ---------- */
+.js .rise{opacity:0;transform:translateY(18px)}
+.js .rise.in{opacity:1;transform:none;transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
 
-@media (max-width:900px){
-  .story{grid-template-columns:minmax(0,1fr)}
-  .story .pin{display:none}
-  .steps{padding:0}
-  .step{min-height:auto;opacity:1;padding:26px 0;border-top:1px solid var(--line)}
-  .step .shot{display:block;border-radius:14px;margin-bottom:16px;aspect-ratio:16/10;object-fit:cover;width:100%}
-  .cool,.plan,.book{grid-template-columns:minmax(0,1fr)}
-  .trio{grid-template-columns:minmax(0,1fr)}
+/* ---------- responsive ---------- */
+@media (max-width:1000px){
+  .links,.top-book,.tel{display:none}
+  .menu-btn{display:inline-flex;align-items:center}
+  .topbar.open .sheet{display:grid;position:absolute;left:0;right:0;top:100%;background:var(--paper);border-bottom:1px solid var(--rule);padding:8px var(--pad) 18px;gap:4px;box-shadow:0 18px 30px -20px rgba(31,42,28,.5)}
+  .sheet a{display:flex;align-items:center;min-height:48px;font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
+  .now-grid,.field-grid,.ledger,.book{grid-template-columns:1fr}
+  .seasons-head,.signoff .wrap{grid-template-columns:1fr}
+  .plans>li{grid-template-columns:1fr auto}
+  .plans>li>ul{grid-column:1/-1}
+  .note{position:static;transform:none}
 }
-@media (max-width:1240px){.nav .tel{display:none}}
-@media (max-width:1040px){
-  .links{display:none}
-  .menu{display:block}.nav .btn{margin-left:auto}.menu{margin-left:0}
-  .nav.open .links{display:flex;position:absolute;top:64px;left:0;right:0;flex-direction:column;padding:10px 4vw 16px;background:#173A24f7;box-shadow:var(--e3)}
-  .nav.open .links a{padding:14px}
+@media (max-width:600px){
+  :root{--top:64px}
+  .topbar .brand span{font-size:1.02rem}
+  .now-copy .row .btn{flex:1 1 100%}
+  .now-copy{text-align:left}
+  .dial{margin-top:6px}
+  .dial-note{display:none}
+  .plan-table thead{display:none}
+  .plan-table,.plan-table tbody,.plan-table tr,.plan-table th,.plan-table td{display:block;width:100%}
+  .plan-table tr{padding:14px 18px;border-bottom:1px solid var(--rule)}
+  .plan-table th,.plan-table td{border:0;padding:4px 0}
+  .plan-table tbody th{width:auto}
+  .plan-table td::before{content:attr(data-h) ": ";font-weight:700}
+  .plan-table .rhythm{white-space:normal}
+  .plans>li{grid-template-columns:1fr}
+  .plans .cost{text-align:left}
+  .visit::before{left:9px}
+  .visit li{grid-template-columns:1fr;gap:4px;padding-left:34px}
+  .visit time{text-align:left;font-size:1rem}
+  .visit li>div::before{left:-31px}
+  .grass-cols{grid-template-columns:1fr}
+  .grass-col,.grass-col+.grass-col{padding:24px 0;border-left:0;border-top:1px solid var(--rule)}
+  .book .two{grid-template-columns:1fr}
+  footer .wrap{grid-template-columns:1fr}
+  .bottombar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--ink);box-shadow:0 -6px 18px rgba(0,0,0,.25)}
+  .bottombar a{display:flex;align-items:center;justify-content:center;min-height:56px;color:#f6f3e8;font-weight:700;text-decoration:none;border-left:1px solid rgba(255,255,255,.12)}
+  .bottombar a:first-child{border-left:0}
+  .bottombar a.hot{background:var(--sun);color:var(--ink)}
+  body{padding-bottom:56px}
+  footer{padding-bottom:40px}
 }
-@media (max-width:760px){
-  .nav .btn{display:none}.menu{margin-left:auto}
-  .svc{grid-template-columns:minmax(0,1fr)}
-  .svc:nth-child(even) .ph{order:0}
-  .two{grid-template-columns:minmax(0,1fr)}
-  .callbar{display:block}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}
+  .js .rise{opacity:1;transform:none}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.rv{opacity:1;transform:none}}

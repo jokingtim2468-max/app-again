@@ -1,25 +1,78 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How each surface gets washed: stucco walls, lanai screens, fences and pre-sale prep. Plants first, low pressure, and a written quote before work starts.">
+<meta name="theme-color" content="#f4efe6">
 <link rel="stylesheet" href="style.css">
-<title>Services | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Surfaces | {biz}</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>What we wash, and how</h1>
-  <p class="lede">Every job is soft washed: low pressure, cleaner that dwells, and the plants soaked and rinsed. Prices are placeholders until your own rates are set.</p>
-</div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="trio">
-    <div class="tile rv"><h3>Stucco house washes</h3><p>Walls, eaves and soffits, cleaned to remove mildew and algae without etching the finish.</p><p class="price">[price per square foot of wall]</p></div>
-    <div class="tile rv"><h3>Lanai and pool cage screens</h3><p>Gentle rinse for mesh and aluminium frames, with the plants and pool deck covered first.</p><p class="price">[price per screen area]</p></div>
-    <div class="tile rv"><h3>Fences and garden walls</h3><p>Block and stucco fences cleaned at a pressure the wall and its paint can take.</p><p class="price">[price per linear foot]</p></div>
-    <div class="tile rv"><h3>Pre-sale and storm prep</h3><p>A whole-exterior wash ahead of a listing or the start of storm season, with a written quote.</p><p class="price">[whole-house price]</p></div>
-    <div class="tile rv"><h3>Plants and landscaping</h3><p>Soaking and rinsing of shrubs and lawn is part of every wash, not an extra.</p><p class="price">Included</p></div>
-    <div class="tile rv"><h3>Repeat washes</h3><p>Humid months bring mildew back. A scheduled repeat keeps the wall from building up again.</p><p class="price">[repeat schedule and price]</p></div>
+<main>
+
+<header class="page-head">
+  <h1 id="main">Pick a surface, and see how it gets washed.</h1>
+  <p>Each surface gets its own steps. The plants come first on every job, and the cleaner always goes on at the lowest pressure that does the work.</p>
+</header>
+
+<section class="finder" aria-label="Surfaces">
+  <div class="finder-tabs" role="group" aria-label="Choose a surface">
+    <button type="button" aria-pressed="true" aria-controls="finder-panel" data-k="stucco">Stucco walls</button>
+    <button type="button" aria-pressed="false" aria-controls="finder-panel" data-k="lanai">Lanai screens</button>
+    <button type="button" aria-pressed="false" aria-controls="finder-panel" data-k="fence">Fences</button>
+    <button type="button" aria-pressed="false" aria-controls="finder-panel" data-k="sale">Pre-sale prep</button>
   </div>
-</div></section>
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Not sure what your wall needs?</h2><p class="lede">Send a few photos and the walls you care about. We will tell you whether a soft wash is the right job, and quote it in writing.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a visit</a></div>
-</div></section>
+
+  <article class="finder-panel" id="finder-panel" aria-live="polite">
+    <h2 id="fp-name">Stucco walls</h2>
+    <p id="fp-lede">Walls, eaves and soffits, washed at a pressure stucco can take.</p>
+    <dl>
+      <div><dt>Plants</dt><dd data-f="plants"></dd></div>
+      <div><dt>Cleaner</dt><dd data-f="cleaner"></dd></div>
+      <div><dt>Watch for</dt><dd data-f="watch"></dd></div>
+      <div><dt>Rinse</dt><dd data-f="rinse"></dd></div>
+    </dl>
+  </article>
+
+  <div class="finder-foot">
+    <p>Every job starts with a written quote you see before any work begins.</p>
+    <a class="pill" href="book.html">Book a visit</a>
+  </div>
+</section>
+
+</main>
+
 <script src="site.js"></script>
+<script>
+  /* the four surfaces: the same steps are shown for each, only the words change */
+  const SURFACES = {
+    stucco: { name: "Stucco walls", lede: "Walls, eaves and soffits, washed at a pressure stucco can take.",
+      plants: "Soaked with plain water before the cleaner goes on, and again after the rinse.",
+      cleaner: "Applied low and left to sit a few minutes, so the growth loosens on its own.",
+      watch: "Cracks, loose paint and soft spots, marked before any water goes on.",
+      rinse: "From the top down at low pressure, then a check in the sun for missed spots." },
+    lanai: { name: "Lanai screens", lede: "Mesh and frames, rinsed gently so the screen is not torn or bent.",
+      plants: "Shrubs and plants around the cage are covered or soaked first.",
+      cleaner: "Applied by hand with a low-pressure wand, mesh first.",
+      watch: "Torn mesh, loose frames and weak seams, noted on the quote before we start.",
+      rinse: "A gentle rinse from the top of the cage down, then the plants soaked again." },
+    fence: { name: "Fences", lede: "Block and stucco fences with algae or mildew on the face.",
+      plants: "The lawn and beds along the fence get a good soak first.",
+      cleaner: "Applied to the whole run, then left to work on the block.",
+      watch: "Cracked caps, loose coping and white salt marks, flagged before we start.",
+      rinse: "From the top of the run down, so dirty water never runs over a section already done." },
+    sale: { name: "Pre-sale prep", lede: "A clean exterior before a listing, or before storm season.",
+      plants: "Soaked first, the same as on every job.",
+      cleaner: "Applied across the whole exterior, one side at a time.",
+      watch: "Anything a buyer's inspector would mention, written on the quote.",
+      rinse: "A full rinse, then a walk around the house in the sun to check it." }
+  };
+  const tabs = [...document.querySelectorAll('.finder-tabs button')];
+  const show = k => {
+    const s = SURFACES[k];
+    document.getElementById('fp-name').textContent = s.name;
+    document.getElementById('fp-lede').textContent = s.lede;
+    document.querySelectorAll('[data-f]').forEach(d => d.textContent = s[d.dataset.f]);
+    tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+  };
+  tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.k)));
+</script>
 </body></html>

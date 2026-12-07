@@ -2,107 +2,165 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Example site for a fictional Florida generator installer: standby and portable generators, transfer switches, sized for hurricane-season outages.">
 <meta property="og:title" content="{biz} | Backup power">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Backup power</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/house-side-yard.jpg" alt="Ranch house with a side yard and two AC units on the wall" data-speed="1">
+<main id="top">
+
+<section class="cover" aria-labelledby="h-hero">
   <div class="wrap">
-    <h1 data-split>Whole-home backup power for hurricane season.</h1>
-    <p data-reveal>Standby and portable generators, transfer switches and gas or propane feeds, sized from a load calculation across <span data-biz="area"></span>.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Try the power test</a>
-      <a class="btn ghost" data-tel data-call></a>
+    <div>
+      <h1 id="h-hero" data-split>Backup power that starts when the grid drops.</h1>
+      <p class="lead">Standby and portable generators, transfer switches and gas or propane feeds for homes across <span data-biz="area"></span>. We size from a load list and test the switch before we leave.</p>
+      <div class="actions">
+        <a class="btn" href="#calc">Size my generator</a>
+        <a class="btn line" href="#game">Run the power test</a>
+      </div>
+      <p class="season"><span>Hurricane season <b>June 1 to November 30</b></span></p>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Hurricane season <b>June 1 to November 30</b></span>
-      <span class="chip">License <b>[state license number]</b></span>
+
+    <figure class="panel" aria-label="House power status, demo reading">
+      <div class="panel-state">
+        <div class="state st-grid"><span>Grid</span><b>OFF</b></div>
+        <div class="state st-gen"><span>Generator</span><b>ON</b></div>
+      </div>
+      <div class="panel-photo">
+        <img src="img/house-side-yard.jpg" alt="Ranch house with a side yard and two AC units on the wall" width="1400" height="933" draggable="false">
+      </div>
+      <figcaption class="meter">
+        <svg class="dial" viewBox="0 0 200 116" aria-hidden="true" focusable="false">
+          <path class="track" d="M20 100 A80 80 0 0 1 180 100"/>
+          <path class="fill" d="M20 100 A80 80 0 0 1 180 100" style="stroke-dasharray:0 251.3"/>
+          <line class="needle" x1="100" y1="100" x2="100" y2="34" style="transform:rotate(-90deg)"/>
+          <circle class="hub" cx="100" cy="100" r="6"/>
+        </svg>
+        <div class="meter-read">
+          <b><span data-readout>20</span>%</b>
+          <span>load on the generator, rated output</span>
+          <small>Demo reading. Your real number comes from the load list.</small>
+        </div>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sizer" id="calc" aria-labelledby="h-calc">
+  <div class="wrap">
+    <h2 id="h-calc">Rough size: what has to stay on?</h2>
+    <p class="lede">Tick what must run during an outage. You get a rough kW range from typical appliance sizes. It is a guide, not a load calculation or a quote.</p>
+    <div class="sizer-body">
+      <fieldset class="loads">
+        <legend>Tick what must run</legend>
+        <label class="load"><input type="checkbox" data-lo="0.4" data-hi="0.8" data-start="1.8"><span class="box" aria-hidden="true"></span><span><b>Refrigerator and freezer</b><small>typical 0.4 to 0.8 kW running</small></span></label>
+        <label class="load"><input type="checkbox" data-lo="0.8" data-hi="1.2" data-start="3"><span class="box" aria-hidden="true"></span><span><b>Well pump, 1/2 hp</b><small>typical 0.8 to 1.2 kW running, motor start adds more</small></span></label>
+        <label class="load"><input type="checkbox" data-lo="3" data-hi="4" data-start="10"><span class="box" aria-hidden="true"></span><span><b>Central AC, 3 ton</b><small>typical 3 to 4 kW running, large motor start</small></span></label>
+        <label class="load"><input type="checkbox" data-lo="0.9" data-hi="1.4" data-start="3"><span class="box" aria-hidden="true"></span><span><b>Window AC unit</b><small>typical 0.9 to 1.4 kW running</small></span></label>
+        <label class="load"><input type="checkbox" data-lo="3" data-hi="4.5" data-start="4.5"><span class="box" aria-hidden="true"></span><span><b>Electric water heater</b><small>typical 3 to 4.5 kW while the element heats</small></span></label>
+        <label class="load"><input type="checkbox" data-lo="0.5" data-hi="1.5" data-start="0.5"><span class="box" aria-hidden="true"></span><span><b>Lights, outlets and fans</b><small>typical 0.5 to 1.5 kW, varies by house</small></span></label>
+      </fieldset>
+
+      <div class="result" aria-live="polite">
+        <p class="res-k">Rough running load</p>
+        <p class="res-v" id="res-run">Tick at least one item</p>
+        <div class="bar" aria-hidden="true"><i id="res-bar"></i></div>
+        <p class="res-k" style="margin-top:22px">Peak when the biggest motor starts</p>
+        <p class="res-v2" id="res-peak">Not yet</p>
+        <p class="fine">Rough guide from typical appliance sizes. The real size comes from a load calculation on site.</p>
+        <a class="btn" href="book.html">Get the load calculation</a>
+      </div>
     </div>
   </div>
-</header>
+</section>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>The lights go out at 9 pm. <span>The fridge stops. The well pump stops. The AC stops.</span> <span>Size the generator for what must stay on.</span> <span>Then test the switch before the storm.</span>
-  </p>
-</div></section>
-
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><div><h3>Standby generators</h3><p>Start on their own when grid power drops. Sized from your load list.</p><p class="price">Installed cost: [quoted after load calculation]</p></div></article>
-  <article class="hcard"><div><h3>Portable generators</h3><p>Safe placement, a transfer inlet and a cord plan for the hookups you need.</p><p class="price">Installed cost: [quoted on site]</p></div></article>
-  <article class="hcard"><div><h3>Transfer switches</h3><p>Manual or automatic. Keeps the generator off the utility line.</p><p class="price">Typical installed cost: [price range]</p></div></article>
-  <article class="hcard"><div><h3>Gas and propane</h3><p>Feed line checked for flow at full load before we sign off.</p><p class="price">Typical cost: [price range]</p></div></article>
-  <article class="hcard"><div><h3>Maintenance plans</h3><p>Scheduled load tests, oil and filter checks, and a written report.</p><p class="price">Plan terms: [placeholder]</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong>June 1</strong><span>hurricane season starts</span></div>
-  <div data-reveal><strong>Nov 30</strong><span>hurricane season ends</span></div>
-  <div data-reveal><strong>[permit]</strong><span>permit and HOA rules checked before install</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Power the house</h2>
-  <p class="lede" data-reveal>The three steps we do on every install. About a minute. Keyboard works: arrow keys move, Enter sets.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Place the generator</li><li>Connect the transfer switch</li><li>Test the switch</li></ol>
-  <div class="fx" id="gen-game" data-stage="0" data-progress="0">
-    <section class="fx-pane on" data-pane="0">
-      <div class="gscene" id="scene">
-        <img src="img/house-side-yard.jpg" alt="" width="1400" height="933">
-        <div class="zone" data-zone style="left:44%;top:26%;width:52%;height:28%"><span>Doors and windows: keep clear</span></div>
-        <div class="zone" data-zone style="left:56%;top:52%;width:28%;height:18%"><span>AC units: keep clear</span></div>
-        <div class="pad" id="pad"><span>Pad</span></div>
-        <button class="gen" id="gen" type="button" aria-label="Generator. Drag it, or use the arrow keys and then Enter to set it down.">Generator<small>[photo pending]</small></button>
+<section class="bench" id="game" aria-labelledby="h-game">
+  <div class="wrap">
+    <div class="bench-head">
+      <div>
+        <h2 id="h-game">Power the house</h2>
+        <p class="lede">The three steps from every install, in about a minute. Drag, or use the arrow keys and Enter.</p>
       </div>
-      <p class="fx-hint" role="status" aria-live="polite" id="h0"></p>
-      <button class="btn ghost small do" type="button" data-do="0">Do this step for me</button>
-    </section>
-    <section class="fx-pane" data-pane="1">
-      <div class="tsw">
-        <div class="chips" id="chips">
-          <button class="chip-item" type="button" data-item="gas" aria-pressed="false">Gas line</button>
-          <button class="chip-item" type="button" data-item="cable" aria-pressed="false">Generator cable</button>
-        </div>
-        <div class="tbox" id="ports">
-          <span class="tlbl">Transfer switch</span>
-          <button class="port" type="button" data-port="gas">Gas port</button>
-          <button class="port" type="button" data-port="cable">Generator port</button>
-        </div>
-      </div>
-      <p class="fx-hint" role="status" aria-live="polite" id="h1"></p>
-      <button class="btn ghost small do" type="button" data-do="1">Do this step for me</button>
-    </section>
-    <section class="fx-pane" data-pane="2">
-      <div class="tsw2">
-        <p class="tlbl">Grid power is out</p>
-        <div class="rooms" id="rooms"></div>
-        <button class="lever" id="lever" type="button" aria-pressed="false">Switch: Grid</button>
-      </div>
-      <p class="fx-hint" role="status" aria-live="polite" id="h2"></p>
-      <button class="btn ghost small do" type="button" data-do="2">Do this step for me</button>
-    </section>
-    <div class="fx-done" hidden>
-      <h3>Power is back on, and the lights are on in every room.</h3>
-      <p>That is the install. Want a quote for your house?</p>
-      <div class="row"><a class="btn magnetic" href="book.html">Book a generator install</a><button class="btn ghost" type="button" id="again">Play again</button></div>
     </div>
-    <button type="button" class="sg-skip fx-skip" id="skip">Skip to the result</button>
+    <ol class="fx-steps" aria-label="Game steps"><li class="now">Place the generator</li><li>Connect the transfer switch</li><li>Test the switch</li></ol>
+    <div class="fx" id="gen-game" data-stage="0" data-progress="0">
+      <section class="fx-pane on" data-pane="0" aria-label="Step: place the generator">
+        <div class="gscene" id="scene">
+          <img src="img/house-side-yard.jpg" alt="" width="1400" height="933" draggable="false">
+          <div class="zone" data-zone style="left:44%;top:26%;width:52%;height:28%"><span>Doors and windows: keep clear</span></div>
+          <div class="zone" data-zone style="left:56%;top:52%;width:28%;height:18%"><span>AC units: keep clear</span></div>
+          <div class="pad" id="pad"><span>Pad</span></div>
+          <button class="gen" id="gen" type="button" aria-label="Generator. Drag it, or use the arrow keys and then Enter to set it down.">Generator<small>unit</small></button>
+        </div>
+        <p class="fx-hint" role="status" aria-live="polite" id="h0"></p>
+        <button class="btn line small do" type="button" data-do="0">Do this step for me</button>
+      </section>
+      <section class="fx-pane" data-pane="1" aria-label="Step: connect the transfer switch">
+        <div class="tsw">
+          <div class="chips" id="chips">
+            <button class="chip-item" type="button" data-item="gas" aria-pressed="false">Gas line</button>
+            <button class="chip-item" type="button" data-item="cable" aria-pressed="false">Generator cable</button>
+          </div>
+          <div class="tbox" id="ports">
+            <span class="tlbl">Transfer switch</span>
+            <button class="port" type="button" data-port="gas">Gas port</button>
+            <button class="port" type="button" data-port="cable">Generator port</button>
+          </div>
+        </div>
+        <p class="fx-hint" role="status" aria-live="polite" id="h1"></p>
+        <button class="btn line small do" type="button" data-do="1">Do this step for me</button>
+      </section>
+      <section class="fx-pane" data-pane="2" aria-label="Step: test the switch">
+        <div class="tsw2">
+          <p class="tlbl">Grid power is out</p>
+          <div class="rooms" id="rooms"></div>
+          <button class="lever" id="lever" type="button" aria-pressed="false">Switch: Grid</button>
+        </div>
+        <p class="fx-hint" role="status" aria-live="polite" id="h2"></p>
+        <button class="btn line small do" type="button" data-do="2">Do this step for me</button>
+      </section>
+      <div class="fx-done" hidden>
+        <h3>Power is back on, and the lights are on in every room.</h3>
+        <p>That is the install. Want a quote for your house?</p>
+        <div class="actions"><a class="btn" href="book.html">Book a generator install</a><button class="btn line" type="button" id="again">Play again</button></div>
+      </div>
+      <button type="button" class="btn line small fx-skip" id="skip">Skip to the result</button>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="marquee" aria-label="What every install includes"><div class="marquee__inner">
-  <span>Load calculation before the quote</span><span>Placement checked against clearances</span><span>Permit paperwork handled</span><span>Test run before we leave</span><span>Written quote, no surprises</span>
-  <span aria-hidden="true">Load calculation before the quote</span><span aria-hidden="true">Placement checked against clearances</span><span aria-hidden="true">Permit paperwork handled</span><span aria-hidden="true">Test run before we leave</span><span aria-hidden="true">Written quote, no surprises</span>
-</div></section>
+<section class="log" id="install" aria-labelledby="h-install">
+  <div class="wrap">
+    <h2 id="h-install">What the install looks like</h2>
+    <p class="lede">Six stages, in the same order on every job. Each one is written up before we move to the next.</p>
+    <ol class="log-list">
+      <li><h3>Site visit</h3><p>We walk the side yard, the meter and the gas or propane feed. We write down what must stay on in an outage.</p></li>
+      <li><h3>Load list</h3><p>Every item is sized. Motors get a starting allowance, so the unit does not stall when the AC kicks on.</p></li>
+      <li><h3>Permit and HOA check</h3><p>Permit paperwork and any HOA rules are confirmed before we set a date.</p></li>
+      <li><h3>Pad and clearances</h3><p>The set goes on a level pad, clear of doors, windows and AC units, with the exhaust pointed away from the house.</p></li>
+      <li><h3>Transfer switch and feed</h3><p>The switch and inlet are wired, and gas or propane flow is checked at full load.</p></li>
+      <li><h3>Test run</h3><p>The switch is flipped under load, circuits are checked room by room, and a written report stays with you.</p></li>
+    </ol>
+  </div>
+</section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Get a backup power quote.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Request a quote</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
+<section class="book-cta" aria-labelledby="h-cta">
+  <div class="wrap">
+    <div>
+      <h2 id="h-cta">Get the real number for your house.</h2>
+      <p class="lede">A load calculation on site sets the size. The written quote comes before any work starts.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="book.html">Book a visit</a>
+      <a class="btn line" data-tel data-call></a>
+    </div>
+  </div>
+</section>
+
+</main>
 
 <script src="site.js"></script>
-<script src="home.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
+<script src="game.js"></script>
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="motion.js"></script>
 </body></html>

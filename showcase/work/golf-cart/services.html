@@ -1,35 +1,89 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<title>Golf carts | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Carts and service | {biz}</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>New and used carts, service and custom builds</h1>
-  <p class="lede">Every cart leaves with a written list of what it has, what it needs and the price of each item. Prices are [price] until the owner fills in the current list.</p>
-</div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc rv"><div class="ph"><img src="img/cart.jpg" alt="Yellow golf cart on a paved drive"></div><div>
-    <h2>New and used carts</h2><p>Gas and electric, four and six seat. Used carts get a load test on the battery, a brake check and a written list of anything that needs work before you agree a price.</p>
-    <div class="facts"><span>Gas and electric</span><span>Written inspection list</span><span>Test drive first</span></div><p class="price">New [price] · Used [price]</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/sand.jpg" alt="Close-up of fine beach sand"></div><div>
-    <h2>Service and batteries</h2><p>Coastal air and sand get into everything. We wash the undercarriage, check the battery pack under load, top up the water and check the cables and the controller for corrosion.</p>
-    <div class="facts"><span>Battery load test</span><span>Undercarriage wash</span><span>Controller check</span></div><p class="price">Service visit [price]</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/cart.jpg" alt="Golf cart ready for a custom build"></div><div>
-    <h2>Lift kits, lights and seats</h2><p>Lift kits, LED light bars, rear flip seats and new seat covers, fitted to your model. You see each part and its price before anything is ordered.</p>
-    <div class="facts"><span>Parts listed first</span><span>Fitted to your model</span><span>Seat colours</span></div><p class="price">Each add-on [price]</p></div></div>
+<nav class="top" aria-label="Main">
+  <div class="top-in">
+    <a class="brand" href="index.html"><svg class="glyph" viewBox="0 0 40 26" aria-hidden="true"><path d="M4 14h25l5-6.5h-5.5V4H16l-2.2 3.5H4z" fill="#1F6F43"/><path d="M8 14.5h23" stroke="#15241B" stroke-width="1.2" opacity=".35"/><circle cx="10" cy="20" r="5" fill="#15241B"/><circle cx="31" cy="20" r="5" fill="#15241B"/><circle cx="10" cy="20" r="2" fill="#B7BFC2"/><circle cx="31" cy="20" r="2" fill="#B7BFC2"/></svg><span data-biz="name">Fairway Cove Carts</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="tabs">Menu</button>
+    <div class="tabs" id="tabs">
+      <a href="index.html">Showroom</a>
+      <a href="services.html" aria-current="page">Carts and service</a>
+      <a href="work.html">Buying steps</a>
+      <a href="book.html">Visit</a>
+      <a href="golive.html">Make it live</a>
+    </div>
+  </div>
+  <div class="menu-panel">
+    <a href="index.html">Showroom</a>
+    <a href="services.html" aria-current="page">Carts and service</a>
+    <a href="work.html">Buying steps</a>
+    <a href="book.html">Visit</a>
+    <a href="golive.html">Make it live</a>
+  </div>
+  <i class="meter" aria-hidden="true"></i>
+</nav>
+
+<main>
+<section class="intro"><div class="wrap">
+  <h1>Carts and service</h1>
+  <p>New and used carts, battery and undercarriage service, lift kits and custom builds. Every cart leaves with a written list of what it has, what it needs and what each item costs. Prices stay [price] until the shop fills in its current list.</p>
 </div></section>
-<section class="band frost"><div class="wrap">
-  <h2>Florida street rules</h2>
-  <p class="lede">Golf carts are not allowed everywhere. Here is what the state statutes say today. Your county and city can add rules, so check them before you drive on a public road.</p>
-  <ul class="rules" style="margin-top:18px;line-height:1.7;max-width:70ch">
-    <li><b>Golf carts (s. 316.212, Florida Statutes):</b> operation on public roads is limited to roads a county has designated. [check current law]</li>
-    <li><b>Low-speed vehicles (s. 316.2122):</b> allowed on roads with a posted speed limit of 35 mph or less, when equipped as the statute requires. [check current law]</li>
-    <li><b>Your city or county:</b> many coastal and retirement communities set their own ordinances. [check your city ordinance]</li>
+
+<section class="wrap lanes">
+  <div class="lane">
+    <figure><img src="img/cart.jpg" alt="Yellow golf cart on a paved drive beside a grass bank" width="800" height="600" loading="lazy" draggable="false"></figure>
+    <div>
+      <h2>New and used carts</h2>
+      <p>Gas and electric, four and six seat. Used carts get a battery load test, a brake check and a written list of anything that needs work before you agree a price.</p>
+      <ul><li>Gas and electric</li><li>Written list first</li><li>Test drive before you sign</li></ul>
+      <p class="price">New [price] &middot; Used [price]</p>
+    </div>
+  </div>
+  <div class="lane flip">
+    <figure><img src="img/sand.jpg" alt="Close-up of fine beach sand with ripples" width="900" height="1195" loading="lazy" draggable="false" style="object-position:50% 60%"></figure>
+    <div>
+      <h2>Batteries, undercarriage and sand</h2>
+      <p>Coastal air and sand get into everything. We wash the undercarriage, load test the battery pack, top up the water and check the cables and the controller for corrosion.</p>
+      <ul><li>Battery load test</li><li>Undercarriage wash</li><li>Controller check</li></ul>
+      <p class="price">Service visit [price]</p>
+    </div>
+  </div>
+  <div class="lane">
+    <figure><img src="img/cart.jpg" alt="Golf cart ready for a custom build" width="800" height="600" loading="lazy" draggable="false" style="object-position:80% 50%"></figure>
+    <div>
+      <h2>Lift kits, lights and seats</h2>
+      <p>LED light bars, lift kits, rear flip seats and seat covers, fitted to your model. You see each part and its price before anything is ordered.</p>
+      <ul><li>Parts listed first</li><li>Fitted to your model</li><li>Seat colours</li></ul>
+      <p class="price">Each add-on [price]</p>
+    </div>
+  </div>
+</section>
+
+<section class="guide"><div class="wrap">
+  <h2>Florida rules for carts on the road</h2>
+  <p style="max-width:62ch;margin-top:14px">General guidance only, not legal advice. Check current Florida rules before you ride on a public road, and check your city or county ordinance too.</p>
+  <ul class="guide-list">
+    <li><b>Golf carts</b>Florida law (Chapter 316, Florida Statutes) sets separate rules for golf carts on public roads. Check current Florida rules.</li>
+    <li><b>Low-speed vehicles</b>These have their own equipment and road rules, and depend on the speed limit of the road. Check current Florida rules for your route.</li>
+    <li><b>Your city or county</b>Many cities, counties and communities set their own rules for carts. Check your local ordinance before you drive on a public road.</li>
   </ul>
 </div></section>
-<section class="band"><div class="wrap plan">
-  <div><h2>Not sure which one you need?</h2><p class="lede">Tell us where you plan to drive it. We will tell you which rules apply before you spend money on a build.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a visit</a></div>
+
+<section class="band-cta"><div class="wrap">
+  <h2>Not sure which one you need?</h2>
+  <p style="max-width:52ch">Tell us where you plan to drive it. We will say which rules apply before you spend money on a build.</p>
+  <div class="row"><a class="btn btn-sun" href="book.html">Book a visit</a><a class="btn btn-line" href="work.html">See the buying steps</a></div>
 </div></section>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><b data-biz="name"></b><p>Golf carts, service and custom builds for <span data-biz="area"></span>.</p></div>
+  <div><p>Call <a class="inline-link" data-tel href="tel:5555550139"><span data-biz="phone"></span></a></p><p data-biz="hours"></p><p class="fine" data-biz="demoNote"></p></div>
+</div></footer>
+
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
 </body></html>

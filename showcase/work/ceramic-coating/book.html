@@ -1,37 +1,75 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Book a ceramic coating consult in Miami. Tell us the car and the service.">
+<meta name="description" content="Book a ceramic coating consult in Miami. Tell us the car and the service, and we send a written scope.">
 <meta property="og:title" content="{biz} | Book a consult">
+<meta property="og:image" content="img/panel.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%234fd1ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Book a consult</title></head>
 <body data-page="book">
 
-<header class="band navy phead"><div class="wrap">
-  <h1>Book a consult</h1>
-  <p class="lede">Tell us the car and what you want protected. We will confirm a time and send the scope. This demo form does not send anything.</p>
-</div></header>
+<div class="top" id="top"><div class="in">
+    <a class="brand" href="index.html"><i aria-hidden="true"></i><span data-biz="name"></span></a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="services.html">Services</a>
+      <a href="work.html">How we work</a>
+      <a href="book.html" aria-current="page">Book</a>
+      <a href="golive.html">Make it live</a>
+    </nav>
+    <a class="tel" href="tel:+15555550131" data-tel data-biz-tel></a>
+    <a class="btn quote" href="book.html">Book a consult</a>
+    <button class="menu" type="button" aria-expanded="false">Menu</button>
+    <span class="prog" aria-hidden="true"></span>
+  </div></div>
 
-<section class="band"><div class="wrap">
-  <form id="bookform" class="form" novalidate>
-    <label>Your name<input name="name" autocomplete="name" required></label>
-    <label>Phone<input name="phone" type="tel" autocomplete="tel" placeholder="(555) 555-0100" required></label>
-    <label class="full">Vehicle (year, make, model, colour)<input name="car" placeholder="2021 sedan, grey" required></label>
-    <label>Service
-      <select name="service">
-        <option>Ceramic coating</option><option>Decontamination only</option><option>Paint correction</option><option>Paint protection film</option><option>Maintenance wash</option>
-      </select></label>
-    <label>Preferred day
-      <select name="when"><option>Weekday morning</option><option>Weekday afternoon</option><option>Saturday</option></select></label>
-    <label class="full">Notes (spots, chips, what the car sees)<textarea name="notes" rows="4"></textarea></label>
-    <div class="full row"><button class="btn" type="submit">Request a consult</button><span class="err" role="alert"></span></div>
-  </form>
-  <div class="ok" role="status" tabindex="-1">
-    <h2>Thanks, <span data-o="name"></span>.</h2>
-    <p style="margin-top:10px">Demo only: this site does not send bookings. A real form would confirm a time for <span data-o="what"></span> and send the scope in writing.</p>
+<header class="phead">
+  <div class="wrap">
+    <h1>Book a consult.</h1>
+    <p>Tell us the car and what it sees. We confirm a time and send the scope in writing. This demo form does not send anything.</p>
   </div>
-</div></section>
+</header>
 
-<footer><div class="wrap"><div><b data-biz="name"></b><p class="fine" data-biz="demoNote"></p></div><div><p>Call <span class="tel" data-biz="phone"></span></p></div></div></footer>
+<section class="sheet" style="padding-top:0">
+  <div class="wrap book">
+    <aside>
+      <h3>What the scope covers</h3>
+      <ul>
+        <li>The paint check under light, with notes</li>
+        <li>The decontamination steps for your car</li>
+        <li>Any correction and how deep it can go</li>
+        <li>The coating, its cure time and its aftercare</li>
+      </ul>
+      <p class="fine" style="margin-top:18px">Prices and durations are filled in from the product sheet and the scope, not guessed here.</p>
+    </aside>
+    <div>
+      <form id="bookform" class="form" novalidate>
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" placeholder="(555) 555-0100" required></label>
+        <label class="full">Car (year, make, model, colour)<input name="car" placeholder="2021 sedan, grey" required></label>
+        <label>Service
+          <select name="service">
+            <option>Ceramic coating</option><option>Decontamination only</option><option>Paint correction</option><option>Paint protection film</option><option>Maintenance wash</option>
+          </select></label>
+        <label>Preferred day
+          <select name="when"><option>Weekday morning</option><option>Weekday afternoon</option><option>Saturday</option></select></label>
+        <label class="full">Notes (spots, chips, what the car sees)<textarea name="notes" rows="4"></textarea></label>
+        <div class="full row"><button class="btn" type="submit">Request a consult</button><span class="err" role="alert"></span></div>
+      </form>
+      <div class="ok" role="status" tabindex="-1">
+        <h2>Thanks, <span data-o="name"></span>.</h2>
+        <p>Demo only: this site does not send bookings. A real form would confirm a time for <span data-o="what"></span> and send the scope in writing.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <div><b data-biz="name"></b><p>Ceramic coating and paint protection for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div class="foot-nav"><a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a consult</a></div>
+  <div><p>Call <span data-biz="phone"></span></p><p data-biz="hours"></p></div>
+</div></footer>
+
 <script src="site.js"></script>
 </body></html>

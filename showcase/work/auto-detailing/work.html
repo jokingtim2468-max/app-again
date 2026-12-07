@@ -1,35 +1,55 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How a visit runs: what we check under the light, the job card we fill in, and the before and after photos.">
 <link rel="stylesheet" href="style.css">
-<title>How we work | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+<title>Work | {biz}</title></head>
 <body data-page="work">
-<header class="phead navy"><div class="wrap">
-  <h1>One detail, start to finish</h1>
-  <p class="lede">Every car goes through the same order. Nothing touches the paint before the car has been rinsed, and you see the finish before you pay.</p>
+
+<header class="phead"><div class="wrap">
+  <h1>What you get back from a visit</h1>
+  <p>Every visit starts at the car, not the price list. We look at the paint under a light, write down what we find, and show you before and after photos of the same spots.</p>
 </div></header>
 
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc solo rv"><div>
-    <h2>1. Look first, then quote</h2>
-    <p>We walk around the car with you and note the paint, glass, wheels and interior. You get a written price before we start, and it does not change unless you ask for more.</p>
-    <div class="facts"><span>Written quote</span><span>Photos taken before we start</span></div></div></div>
-  <div class="svc solo rv"><div>
-    <h2>2. Rinse, then foam</h2>
-    <p>Loose salt and grit come off with a rinse. Snow foam goes on and sits, so it lifts the rest before any mitt goes near the paint.</p>
-    <div class="facts"><span>Two-bucket method</span><span>Foam dwell time</span></div></div></div>
-  <div class="svc solo rv"><div>
-    <h2>3. Hand wash and dry</h2>
-    <p>Wash top to bottom with clean mitts, rinse, and dry with towels we do not reuse on another car.</p>
-    <div class="facts"><span>Clean mitts for every panel</span><span>Dedicated wheel tools</span></div></div></div>
-  <div class="svc solo rv"><div>
-    <h2>4. Correct, protect, check</h2>
-    <p>If you asked for polish or a coating, it goes on after the wash. We check the finish under a light and show you the before and after photos.</p>
-    <div class="facts"><span>Finish checked under light</span><span>Before and after photos</span></div></div></div>
-</div></section>
+<main class="work-split wrap">
+  <figure class="shot" data-reveal>
+    <img src="img/car.jpg" alt="Orange sedan, front view, on a tree-lined street" width="800" height="600" draggable="false">
+    <span class="dot" style="left:55%;top:75%" aria-hidden="true"><span>Lower bumper: road film and bug splatter</span></span>
+    <span class="dot" style="left:55%;top:37%" aria-hidden="true"><span>Hood: swirls that show under a light</span></span>
+    <span class="dot" style="left:31%;top:52%" aria-hidden="true"><span>Headlight: haze to polish out</span></span>
+    <figcaption>What we look for first. The spots are where the light shows the problems on a typical car.</figcaption>
+  </figure>
 
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Want the same steps on your car?</h2><p class="lede">Tell us the vehicle and what you need. We confirm the price and the time before you come in or we come to you.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a detail</a></div>
-</div></section>
+  <div data-reveal>
+    <h2>What we check, and where</h2>
+    <ul class="spots">
+      <li><b>Lower bumper</b><span>Road film, salt and bug splatter. Usually the first thing to wash off.</span></li>
+      <li><b>Hood and roof</b><span>Swirls and light scratches that only show when the sun or a lamp hits them.</span></li>
+      <li><b>Headlight lenses</b><span>Haze that dulls the light. Polished out when it can be, and we say so when it cannot.</span></li>
+      <li><b>Glass</b><span>Water spots and film, cleaned inside and out.</span></li>
+    </ul>
+  </div>
+</main>
+
+<section class="work-split wrap" style="padding-top:0" aria-labelledby="job-h">
+  <div data-reveal>
+    <h2 id="job-h">The job card, every visit</h2>
+    <p>Each car gets a card. It goes in the window and it comes home with you, so you know what was done and what was used.</p>
+  </div>
+  <div class="ticket" data-reveal>
+    <h3>Job card</h3>
+    <dl>
+      <div class="r"><dt>Vehicle</dt><dd>[year, make and model]</dd></div>
+      <div class="r"><dt>Condition at drop-off</dt><dd>Written down by panel, with photos.</dd></div>
+      <div class="r"><dt>Package and add-ons</dt><dd>As booked, with the price confirmed before we start.</dd></div>
+      <div class="r"><dt>Products used</dt><dd>Named on the card, with the sealant or coating applied.</dd></div>
+      <div class="r"><dt>Before and after</dt><dd>Taken at the same spots on each panel.</dd></div>
+      <div class="r"><dt>Pickup</dt><dd>[time], confirmed by text or phone.</dd></div>
+    </dl>
+  </div>
+</section>
+
 <script src="site.js"></script>
+<script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
+<script src="motion.js"></script>
 </body></html>

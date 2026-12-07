@@ -1,22 +1,24 @@
-/* Paver game stages: 1) clean the grime off the patio (erase), 2) seal it (paint). Uses ServiceGame from service-game.js.
-   Every play is different: grime splatters, their tilt and the mud texture's offset are random each time. */
+/* Paver stages: 1) clean the grime off the pavers (erase), 2) seal them (paint). Uses ServiceGame and the helpers in service-game.js.
+   Grime is the dark film of a real wet-paver photo (img/paver-wet.jpg), not painted blobs: bright stone and wet shine are left out,
+   the dark film is kept, and a random window, flip and tilt are used every play. */
 
-// Dirt and grime: soft splatters, stretched and tilted at random, filled with a real mud photo (img/mud.webp), then lit by the patio photo's own light.
-function grimeFill(mudImg) { return (c, W, H, m) => {
-  const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
-  g.filter = 'blur(1.5px)';
-  for (let i = 0; i < 150; i++) {
-    const x = Math.random() * W, y = Math.random() * H, r = 8 + Math.random() * 30;
-    g.save(); g.translate(x, y); g.rotate(Math.random() * Math.PI); g.scale(1, .3 + Math.random() * .55);
-    const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(.55, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(-r, -r, r * 2, r * 2); g.restore();
+// Grime film: keep the dark, dirty parts of a real photo as alpha, lit by the patio's own light (settle) and held inside the paver area (mask).
+function grimeFill(dirtImg) { return (c, W, H, m) => {
+  const sheet = randomSheet(dirtImg, W, H, null, false);                 // random window, flip, tilt and scale of the real photo
+  const g = sheet.getContext('2d'), p = g.getImageData(0, 0, W, H).data;
+  // a blurred copy: thin paver joints fade out, broad dark film stays (so the grime does not draw the photo's joint lines on top of this patio)
+  const bl = document.createElement('canvas'); bl.width = W; bl.height = H; const bg = bl.getContext('2d');
+  bg.filter = 'blur(6px)'; bg.drawImage(sheet, 0, 0); bg.filter = 'none'; const b = bg.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < p.length; i += 4) {
+    const cover = p[i + 3] / 255;                                         // outside the photo window there is no film
+    if (cover === 0) { p[i + 3] = 0; continue; }
+    const L = .3 * b[i] + .59 * b[i + 1] + .11 * b[i + 2];
+    let a = (118 - L) / 52; a = a < 0 ? 0 : a > 1 ? 1 : a;                // dark film in, wet shine and light stone out
+    a *= (.72 + .28 * Math.random()) * cover * Math.min(1, b[i + 3] / 200); // grit, and never past the photo's own edge
+    p[i + 3] = a * 255;
   }
-  g.filter = 'none';
-  g.globalCompositeOperation = 'source-in';
-  const pat = g.createPattern(mudImg, 'repeat'), s = 1 + Math.random() * .4, flip = Math.random() < .5 ? -1 : 1;
-  pat.setTransform(new DOMMatrix([flip * s, 0, 0, s, Math.random() * 400, Math.random() * 120]));
-  g.fillStyle = pat; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
-  c.drawImage(settle(o, m), 0, 0);
+  g.putImageData(new ImageData(p, W, H), 0, 0);
+  c.drawImage(settle(sheet, m), 0, 0);
   c.globalCompositeOperation = 'destination-in'; c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-over';
 }; }
 
@@ -49,9 +51,11 @@ function sealedCopy(photo, W, H) {
   return o;
 }
 
-function pavingStages(mudImg, sealedImg) { return [
-  { name: 'Clean the grime', icon: '', hint: 'Scrub the grime off the pavers: drag across the patio. It takes a few passes.', mode: 'erase', radius: 36, goal: .9, strength: .3,
-    fill: grimeFill(mudImg) },
-  { name: 'Seal', icon: '', hint: 'Brush on the sealer. The colour deepens and the wet-look shine comes up.', mode: 'paint', radius: 40, goal: .6,
+// Grime: strength .12 per dab, so one drag lifts only part of it and the step takes several drags (or key sweeps with the larger brush).
+// Sealer: a narrower brush and an 80% coverage goal, so it takes a full set of strokes across the patio, not one sweep.
+function pavingStages(dirtImg, sealedImg) { return [
+  { name: 'Clean the grime', icon: '', hint: 'Drag across the pavers to lift the grime. It takes a few passes.', mode: 'erase', radius: 36, goal: .9, strength: .12,
+    fill: grimeFill(dirtImg) },
+  { name: 'Seal', icon: '', hint: 'Brush on the sealer in strokes until every paver has a full coat. The colour deepens and the wet-look shine comes up.', mode: 'paint', radius: 28, goal: .8,
     paint: sealPainter(sealedImg) },
 ]; }
