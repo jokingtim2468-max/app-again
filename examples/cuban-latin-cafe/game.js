@@ -1,79 +1,34 @@
-/* Home page motion (GSAP + Lenis, bundled in vendor/) and the window game: pour the cafecito, take the order. */
+/* The counter game: 1) pour the cafecito to the line  2) take the order.
+   Mouse, touch, keyboard (hold Space or Enter to pour, select a pastry to add it), "Do this step for me", and "Skip to the result". */
 (() => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  gsap.registerPlugin(ScrollTrigger);
-  if (!reduce) {
-    const lenis = new Lenis({ lerp: .1 });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-  }
-
-  /* split headline into words */
-  document.querySelectorAll('[data-split]').forEach(el => {
-    const txt = el.textContent.trim(); el.setAttribute('aria-label', txt);
-    el.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
-    if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .06, delay: .15 });
-  });
-
-  ScrollTrigger.batch('[data-reveal]', { start: 'top 90%', once: true,
-    onEnter: els => gsap.to(els, { opacity: 1, y: 0, duration: reduce ? 0 : .9, ease: 'power3.out', stagger: .08 }) });
-
-  /* hook: each line lights up as it reaches the middle of the screen */
-  document.querySelectorAll('[data-lines] span').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 70%', onEnter: () => s.classList.add('lit'), onLeaveBack: () => s.classList.remove('lit') }));
-
-  /* pinned steps with photos (desktop), stacked steps (phone) */
-  const pin = document.querySelector('.pin'), steps = gsap.utils.toArray('.pin .pstep'), photos = gsap.utils.toArray('.pin-photos img');
-  const showPhoto = i => photos.forEach((p, k) => p.classList.toggle('on', k === i));
-  ScrollTrigger.matchMedia({
-    '(min-width: 861px)': () => {
-      if (reduce) return;
-      pin.classList.add('pinned');
-      const act = i => { steps.forEach((s, k) => s.classList.toggle('on', k === i)); showPhoto(i); }; act(0);
-      ScrollTrigger.create({ trigger: pin, start: 'top top', end: '+=' + steps.length * 60 + '%', pin: true,
-        onUpdate: s => act(Math.min(steps.length - 1, Math.floor(s.progress * steps.length))) });
-      gsap.to('.hero.h2>img', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      const track = document.querySelector('.h-track');
-      gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
-        scrollTrigger: { trigger: '.h-wrap', pin: true, scrub: 1, invalidateOnRefresh: true, end: () => '+=' + (track.scrollWidth - innerWidth) } });
-      return () => pin.classList.remove('pinned');
-    },
-    '(max-width: 860px)': () => { steps.forEach((s, i) => ScrollTrigger.create({ trigger: s, start: 'top 60%', onEnter: () => showPhoto(i), onEnterBack: () => showPhoto(i) })); }
-  });
-
-  if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.magnetic').forEach(b => {
-    b.addEventListener('mousemove', e => { const r = b.getBoundingClientRect();
-      gsap.to(b, { x: (e.clientX - r.left - r.width / 2) * .25, y: (e.clientY - r.top - r.height / 2) * .25, duration: .3 }); });
-    b.addEventListener('mouseleave', () => gsap.to(b, { x: 0, y: 0, duration: .5, ease: 'power3.out' }));
-  });
-
-  /* ===== the window game: 1) pour the cafecito to the line  2) take the order ===== */
   const fix = document.getElementById('fix'); if (!fix) return;
-  const panes = fix.querySelectorAll('.fx-pane'), lis = document.querySelectorAll('.fx-steps li');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const panes = fix.querySelectorAll('.pane'), lis = document.querySelectorAll('.rail li');
   const done = fix.querySelector('.fx-done'), skip = fix.querySelector('.fx-skip');
   const pour = document.getElementById('pour'), cvs = document.getElementById('pour-fx'), cx = cvs.getContext('2d');
-  const hint0 = fix.querySelector('[data-pane="0"] .fx-hint'), hint1 = fix.querySelector('[data-pane="1"] .fx-hint');
-  const tray = document.getElementById('tray'), tkLines = document.getElementById('tk-lines'), tkNo = document.getElementById('tk-no'), ticket = fix.querySelector('.order-ticket');
+  const hint0 = fix.querySelector('[data-hint="0"]'), hint1 = fix.querySelector('[data-hint="1"]');
+  const tray = document.getElementById('tray'), tkLines = document.getElementById('tk-lines'), tkNo = document.getElementById('tk-no'), ticket = fix.querySelector('.ticket');
   const ITEMS = [
     { id: 'pollo', name: 'Pastelito de pollo', img: 'img/pastelito-pollo.png' },
     { id: 'plain', name: 'Pastelito', img: 'img/pastelito.png' }
   ];
-  const H0 = { hint0: 'Hold the cup (or hold Space or Enter) to pour. Let go when the liquid reaches the line.', hint1: 'Drag each pastry onto the ticket, or select it to add it.' };
+  const H0 = { hint0: 'Hold the cup, or hold Space or Enter, to pour. Let go when the coffee is on the line.', hint1: 'Drag each pastry onto the ticket, or select it to add it.' };
   /* interior of the cup in the 800 x 600 photo space: rim at top, base at bottom */
   const RIM = 165, BASE = 340, XL0 = 240, XL1 = 285, XR0 = 505, XR1 = 460;
   const xAt = (y, a, b) => a + (b - a) * (y - RIM) / (BASE - RIM);
   const rnd = n => Math.random() * n | 0;
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  let stage = 0, target = .7, p = 0, holding = false, raf = 0, last = 0, poured = false, placed = new Set(), drag = null, autoRaf = 0;
+  let stage = 0, target = .7, p = 0, holding = false, raf = 0, last = 0, poured = false, placed = new Set(), drag = null, autoRaf = 0, spillT = 0;
 
   /* cup: coffee fills from the base up; the dashed line is where to stop */
   const draw = () => {
     cx.clearRect(0, 0, 800, 600);
     const lineY = BASE - target * (BASE - RIM);
-    cx.setLineDash([10, 8]); cx.strokeStyle = 'rgba(249,214,92,.95)'; cx.lineWidth = 3;
+    cx.setLineDash([10, 8]); cx.strokeStyle = 'rgba(232,201,155,.98)'; cx.lineWidth = 3;
     cx.beginPath(); cx.moveTo(250, lineY); cx.lineTo(500, lineY); cx.stroke(); cx.setLineDash([]);
-    cx.fillStyle = 'rgba(249,214,92,.95)'; cx.font = '700 22px Barlow Condensed, Arial Narrow, sans-serif';
-    cx.fillText("LINE", 514, lineY + 8);
+    cx.fillStyle = 'rgba(232,201,155,.98)'; cx.font = '700 22px Lato, Arial, sans-serif';
+    cx.fillText('LINE', 514, lineY + 8);
     if (p <= 0) return;
     const y = BASE - p * (BASE - RIM), f = y;
     const g = cx.createLinearGradient(0, y, 0, BASE); g.addColorStop(0, '#8a4a1e'); g.addColorStop(1, '#2e1408');
@@ -89,21 +44,21 @@
     lis.forEach((li, k) => li.className = k < i ? 'done' : k === i ? 'now' : '');
     done.hidden = i < 2; skip.hidden = i >= 2;
     if (i === 1) startOrder();
-    if (i === 2) { done.querySelector('a').focus({ preventScroll: true }); if (!reduce) gsap.from(done, { opacity: 0, y: 20, duration: .6, ease: 'power3.out' }); }
+    if (i === 2) { done.querySelector('a').focus({ preventScroll: true }); if (!reduce && window.gsap) gsap.from(done, { opacity: 0, y: 20, duration: .6, ease: 'power3.out' }); }
   };
 
   /* ---- step 1: pour ---- */
-  const tick = now => {
+  const tickPour = now => {
     if (!holding) return;
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     p = Math.min(1, p + dt * .42); draw(); progress();
     if (p >= 1 || p >= target + .12) { spill(); return; }
-    raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tickPour);
   };
   const startHold = () => {
     if (stage !== 0 || holding || poured || autoRaf) return;
-    holding = true; last = performance.now(); raf = requestAnimationFrame(tick);
-    hint0.textContent = 'Pouring. Let go when the liquid is on the line.';
+    holding = true; last = performance.now(); raf = requestAnimationFrame(tickPour);
+    hint0.textContent = 'Pouring. Let go when the coffee is on the line.';
   };
   const endHold = () => {
     if (!holding) return;
@@ -116,7 +71,8 @@
   const spill = () => {
     holding = false; cancelAnimationFrame(raf);
     hint0.textContent = 'Too full. It spilled over the rim. Starting the cup again.';
-    setTimeout(() => { if (stage !== 0 || poured) return; p = 0; draw(); progress(); }, 900);
+    clearTimeout(spillT);
+    spillT = setTimeout(() => { if (stage !== 0 || poured) return; p = 0; draw(); progress(); }, 900);
   };
   const succeed = () => {
     poured = true; progress();
@@ -154,7 +110,7 @@
     placed.clear();
     tkNo.textContent = String(100 + rnd(900));
     tkLines.innerHTML = shuffle(ITEMS).map(it => `<li data-line="${it.id}"><span>1 x ${it.name}</span><b>waiting</b></li>`).join('');
-    tray.innerHTML = shuffle(ITEMS).map(it => `<button type="button" class="tray-item" data-item="${it.id}" aria-label="Add ${it.name} to the ticket"><img src="${it.img}" alt="" draggable="false"><span>${it.name}</span></button>`).join('');
+    tray.innerHTML = shuffle(ITEMS).map(it => `<button type="button" class="tray-item" data-item="${it.id}" aria-label="Add ${it.name} to the ticket"><img src="${it.img}" alt="" draggable="false" width="170" height="120"><span>${it.name}</span></button>`).join('');
     hint1.textContent = H0.hint1;
   }
   tray.addEventListener('pointerdown', e => {
@@ -189,5 +145,4 @@
     setStage(0);
   }
   reset();
-  addEventListener('load', () => ScrollTrigger.refresh());
 })();

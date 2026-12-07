@@ -2,7 +2,7 @@
 title: Cuban and Latin cafe example site
 niche: cuban-latin-cafe
 tags: [websites, florida, examples, food, cafe]
-status: partial
+status: partial (redesign-14)
 ---
 # Cuban and Latin cafe example site
 
@@ -52,3 +52,10 @@ Example folder: `examples/cuban-latin-cafe/`. Built from `templates/hvac-site/`.
 - Horizontal and pinned motion checked only in the screenshots taken by the game run, not across scroll positions.
 - Forms do not send anything (demo).
 - Counter photos (hero reuse on story and menu pages): the same photos appear on several pages.
+
+## Redesign (redesign-14)
+- The example no longer uses the shared skeleton. Layout follows the design brief row: chalkboard hero (CSS chalk texture, wooden frame, arched photo window, 3:05 cafecito clock counting down from the visitor's clock), printed board menu with leader dots, flag-blue counter for the game, crema story with a timeline, hours board and find-us.
+- Pages: index, menu (tabs), work ("Our story"), visit (replaces book), golive. Nav is a solid brown bar; Spanish toggle swaps nav and labels only.
+- Game: same steps and behaviour as before, now in `game.js`. Motion in `motion.js`. `home.css` and `home.js` removed.
+- Verified: auditor 0 fail 0 warn; compare-structure PASS; Playwright 21 of 21 checks; screenshots in the scratchpad folder.
+- Gaps: wipe-the-counter step not built; game and clock strings partly English; no ES translation of the game; prices and hours are placeholders.
