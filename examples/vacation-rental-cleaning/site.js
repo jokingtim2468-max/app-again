@@ -4,7 +4,7 @@ const BIZ = {
   city: "Destin",
   area: "Destin, Miramar Beach, Santa Rosa Beach and Sandestin",
   phone: "(555) 555-0125",
-  hours: "Daily, [placeholder hours]. Turnovers booked by text or phone.",
+  hours: "Turnovers booked by text or phone.",
   demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels, credited in img/CREDITS.md. Sample reports and times are illustrative."
 };
 

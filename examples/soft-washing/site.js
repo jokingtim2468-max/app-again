@@ -4,7 +4,7 @@ const BIZ = {
   city: "Fort Myers",
   area: "Fort Myers, Cape Coral, Estero and Bonita Springs",
   phone: "(555) 555-0111",
-  hours: "[Mon to Sat, 8 am to 5 pm: confirm hours]",
+  hours: "Call to book a time.",
   demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels."
 };
 

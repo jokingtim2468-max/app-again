@@ -4,7 +4,7 @@ const BIZ = {
   city: "Sarasota",
   area: "Sarasota, Siesta Key, Lakewood Ranch and Venice",
   phone: "(941) 555-0144",
-  hours: "Mon to Sat, 7 am to 5 pm. [Confirm service hours with the owner.]",
+  hours: "Mon to Sat, 7 am to 5 pm.",
   demoNote: "Example site for a fictional business. Photos: Unsplash."
 };
 

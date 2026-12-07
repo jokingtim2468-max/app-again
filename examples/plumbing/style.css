@@ -93,7 +93,7 @@ section{scroll-margin-top:84px}
 .pick-btn[aria-pressed=true]{background:var(--water);color:#fff}
 .pick-btn[aria-pressed=true] small{color:#e3eef9}
 .pick-btn:focus-visible{outline-offset:-6px}
-.steps-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:28px 48px;align-items:start;background:#fff;border:2px solid var(--ink);border-top:0;padding:clamp(24px,3.6vw,44px)}
+.steps-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:28px 48px;align-items:start;background:#fff;border:2px solid var(--ink);margin-top:16px;padding:clamp(24px,3.6vw,44px)}
 .steps-panel h3{font-size:clamp(1.8rem,3vw,2.5rem);margin-bottom:18px;color:var(--copper-ink)}
 .todo{margin:0;padding:0;list-style:none;display:grid;gap:14px}
 .todo li{position:relative;padding-left:34px;font-size:1.1rem}
@@ -104,9 +104,9 @@ section{scroll-margin-top:84px}
 .do-call .btn{width:100%}
 @media (max-width:860px){
   .triage-head{grid-template-columns:minmax(0,1fr)}
-  .pick{grid-template-columns:minmax(0,1fr)}
-  .pick-btn{min-height:96px;border-right:0;border-bottom:2px solid var(--ink)}
-  .pick-btn:last-child{border-bottom:0}
+  .pick{grid-template-columns:minmax(0,1fr);gap:10px;border:0}
+  .pick-btn{min-height:96px;border:2px solid var(--ink)}
+  .pick-btn:last-child{border:2px solid var(--ink)}
   .steps-panel{grid-template-columns:minmax(0,1fr)}
   .do-call{max-width:none}
 }

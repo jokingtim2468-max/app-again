@@ -4,7 +4,7 @@ const BIZ = {
   city: "West Palm Beach",
   area: "West Palm Beach, Lake Worth and Palm Beach Gardens",
   phone: "(555) 555-0133",
-  hours: "Mon to Sat, 8 am to 6 pm. [placeholder: confirm hours]",
+  hours: "Call to book a time.",
   demoNote: "Example site for a fictional business. Photos: Unsplash, credited in img/CREDITS.md."
 };
 

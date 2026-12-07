@@ -237,7 +237,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 @media (max-width:900px){
   .arrive{grid-template-columns:minmax(0,1fr);padding-top:calc(var(--bar) + 30px)}
   .arch{justify-self:stretch;aspect-ratio:4/4.4;max-height:none}
-  .pair{grid-template-columns:minmax(0,1fr)}
+  .pair{grid-template-columns:minmax(0,1fr);gap:16px}
   .pair .hard{border-radius:30px 30px 6px 6px}
   .pair .soft{border-radius:6px 6px 30px 30px}
   .surfaces{grid-template-columns:minmax(0,1fr)}

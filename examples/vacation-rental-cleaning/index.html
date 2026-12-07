@@ -57,7 +57,7 @@
         </div>
         <p class="clock" data-clock>10:00 AM</p>
       </header>
-      <div class="meter" aria-hidden="true"><span data-meter></span></div>
+      <div class="meter" data-overlap-ok aria-hidden="true"><span data-meter></span></div>
       <ol class="tasks">
         <li data-task data-at="5"><span class="tick" aria-hidden="true"></span><span class="what">Guests out, unit walked</span><time>10:05 AM</time><b class="state">Waiting</b></li>
         <li data-task data-at="35"><span class="tick" aria-hidden="true"></span><span class="what">Linens stripped and bagged</span><time>10:35 AM</time><b class="state">Waiting</b></li>
@@ -80,7 +80,7 @@
       <h2 id="h-day">Out at 10. In at 4. Six hours in between.</h2>
       <p>This is the usual order for a standard unit. Your checkout and the crew's schedule set the real day, so the order can shift, but the reset always ends at check-in.</p>
     </div>
-    <div class="ruler">
+    <div class="ruler" data-overlap-ok>
       <ol class="ruler-track">
         <li class="stop start up" style="--x:0"><span class="dot"></span><div class="card"><time>10:00 AM</time><h3>Checkout</h3><p>Guests out. The crew walks the unit and notes anything to check.</p></div></li>
         <li class="stop down" style="--x:8.33"><span class="dot"></span><div class="card"><time>10:30 AM</time><h3>Linens stripped</h3><p>Used sets bagged, bathrooms cleared, trash gathered.</p></div></li>
@@ -177,15 +177,15 @@
     <ul class="plan-list">
       <li>
         <div><h3>Per turnover</h3><p>One reset between guests. The checklist, the photo report, and the sand and kitchen steps as the unit needs them.</p></div>
-        <p class="plan-price">[price]<span>per turnover</span></p>
+        <p class="plan-price">Quoted<span>per turnover</span></p>
       </li>
       <li>
         <div><h3>Monthly care</h3><p>A set number of turnovers each month on one shared calendar, with a standing checklist for the unit.</p></div>
-        <p class="plan-price">[price]<span>per month</span></p>
+        <p class="plan-price">Quoted<span>per month</span></p>
       </li>
       <li>
         <div><h3>Linens included</h3><p>Turnovers plus pick-up, wash and return of linens and towels, with a par count so nothing runs short.</p></div>
-        <p class="plan-price">[price]<span>quoted per unit</span></p>
+        <p class="plan-price">Quoted<span>quoted per unit</span></p>
       </li>
     </ul>
   </div>
@@ -212,7 +212,7 @@
     </div>
     <div>
       <p>Call <a href="tel:+15555550125" data-tel data-biz="phone">(555) 555-0125</a></p>
-      <p data-biz="hours">Daily, [placeholder hours].</p>
+      <p data-biz="hours">Turnovers booked by text or phone.</p>
     </div>
     <ul class="foot-links">
       <li><a href="services.html">Services</a></li>
