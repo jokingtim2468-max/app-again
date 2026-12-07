@@ -2,37 +2,45 @@
 title: Junk removal (example site)
 niche: junk-removal
 tags: [websites, florida, examples, junk-removal, home-interior]
-status: partial (audit 0 fail, 10 warn; game test 43 pass, 0 fail across desktop and phone (mouse, keyboard, Skip, Play again) and reduced motion; sweep step uses a reused grit texture, not a real dust photo)
+status: redesigned (truck-load archetype; audit 0 fail, 0 warn; compare-structure PASS; 22 game and scroll checks pass, 0 fail)
 ---
 # Junk removal: example site
 
 Folder: examples/junk-removal/ (index, work, services, book, golive pages). Part of [[Florida niche sites]].
-Business in the copy: "Seagrape Haul & Clear", Pensacola (fictional, phone (555) 555-0123). Hours, prices per truck load, licence and insurance are [placeholders]. Playbook: references/niches/home-interior.md, "Junk removal". Built on the template structure of templates/hvac-site/ (same page set and top bar); the game is new.
+Business in the copy: "Seagrape Haul & Clear", Pensacola (fictional, phone (555) 555-0123). Hours, prices per truck load, licence and insurance are placeholders: "[price]", "[hours to confirm]". Playbook: references/niches/home-interior.md, "Junk removal". Brief: docs/design-briefs.md, junk-removal row (truck-load archetype).
 
-## Palette and type
-- Bold yellow #F2B705 (hover #FFCF3A) and dark grey #25292C (second grey #363C41), paper #F3F2EC. Button text is dark ink, never white on yellow.
-- Barlow Condensed (headings), Source Sans 3 (body), IBM Plex Mono (numbers). Google Fonts CSS only.
+## Design (rebuilt from the brief, not from the shared template)
+- Home order: pinned hero with the truck bed, price by load (ledger), the game, what we take and what we leave, closing panel. Nav labels: Home, How we work, What we take, Book a load, Make it live.
+- Hero: a cut-away pickup bed (CSS: green cab wall, black rails, steel floor, scale marks 1/4, 1/2, 3/4, Full). Real item photos stack up as you scroll; the cardboard level line rises with them. On desktop the hero pins while the bed fills; on phones it is not pinned (the copy is taller than the screen) and the bed fills as its section scrolls past. Reduced motion: the full bed shows at once, no pin.
+- Top bar: solid truck-green bar with a cardboard progress strip. Below 1080 px the links fold into a Menu panel; below 560 px the quote button is hidden (the Menu has "Book a load").
+- Fonts: Bebas Neue (headings), Rubik (text), both self-hosted in fonts/ (latin woff2).
+- Palette: truck green #2e7d32 (deep #1d4f21), cardboard #c49a6c, black #161816, paper #f4f0e6. No purple.
+- Game: "Clear the garage yourself", same three steps and behaviour as before (sort the items, load the truck, sweep the floor with ServiceGame). Code in game.js; the step track is a three-part bar above it. Placed after price by load, as the brief says.
 
-## Game: "Clear the garage yourself" (custom DOM, plus one ServiceGame step)
-1. **Sort the items.** Five items from a fixed set of eight are shown each play: the two haul items always, and three of the six donate or recycle items, in random order. Each item is a numbered dot on the real garage photo. Tap or Enter the dot, then choose Donate, Recycle or Haul away. A wrong bin shakes the dot and gives the reason. A right bin ticks the item; all five ticked moves on.
-2. **Load the truck.** The two haul items are tapped onto the truck bed. A meter fills, a timer runs, and the estimate shows the placeholder "[price per load]". Not tap-ordered by weight: the playbook's heavy-first order and drag-and-drop were simplified to tap-to-load.
-3. **Sweep the floor.** ServiceGame erase over the real empty-shed photo, masked to the floor (a polygon, which fits a flat slab). The layer uses the template's grit texture (grime-1.webp with mud.webp). Goal 0.85, strength 0.45. Mouse drag, arrow keys, and "Do this step for me" all work.
-- Payoff: "Garage cleared." with a same-day quote CTA. Hidden on load and until stage 3.
-- "Skip to the result" is a visible button outside the game, works before anything has loaded, and "Play again" re-randomises the items.
-- On phones the numbered dots are 40 px and spaced so none overlap (closest centres about 48 px at 390 px wide). The sticky call bar slides away while the game is on screen.
-- Counters are removed: the site has no real figures to count.
+## Files
+- style.css (new), site.js (BIZ block, top bar, footer, reveal, booking form), motion.js (Lenis, GSAP, bed fill), game.js (game), service-game.js and vendor/ (shared engine and libraries, unchanged).
+- Old home.css and home.js were removed.
 
 ## Photos
-| File | Use | Source | Photographer |
+| File | Use | Source | Photographer / licence |
 |---|---|---|---|
-| img/junk-garage.jpg | Game step 1, services and work cards | Unsplash AuJMUwMBlP8 | seeetz |
-| img/junk-curbside.jpg | Hero, pinned step 1, curbside cards | Unsplash y9LIQmxqkNE | Ruoyu Li |
-| img/junk-empty-garage.jpg | Game step 3 base | Pexels 12771396 | Kevin Chuang |
+| junk-garage.jpg | Game step 1, services and work | Unsplash AuJMUwMBlP8 | seeetz (Unsplash) |
+| junk-curbside.jpg | Services curbside row; crops for the bed | Unsplash y9LIQmxqkNE | Ruoyu Li (Unsplash) |
+| junk-empty-garage.jpg | Game step 3 base; estate and work pages | Pexels 12771396 | Kevin Chuang (Pexels) |
+| load-cardboard-stack.jpg | Truck bed; cardboard row | Wikimedia Commons, Cardboard boxes by Henry Soderlund | CC BY 2.0 |
+| load-mixed-debris.jpg | Truck bed; storm debris row | Wikimedia Commons, Junk Pile Tzeret Street 02 | CC BY-SA 3.0 |
+| load-*.jpg (other tiles) | Truck bed tiles | Crops of the two Unsplash photos above | As those photos |
 
-Full list in img/CREDITS.md. All three were read with the Read tool. Cropped to remove a beer sign and a partial shelf label (garage) and a speaker with a readable logo (curbside). The Pexels shed still shows a faint red tag hanging from the roof; it is far from the floor.
-- Known limits: only three photos, reused across cards. No photo of a single cut-out item, so the sort step uses numbered dots on one photo instead of cut-out items. The sweep texture is dirt from the skill starter and reads as stains more than dust.
+Full list in img/CREDITS.md. Commons search was rate-limited after the first few queries, so only two single-subject Commons photos were added.
 
-## Verification
-- `NODE_PATH=$(npm root -g) node tools/audit-site.js examples/junk-removal /tmp/audit-junk-removal`: "0 fail, 10 warn". The warnings: phone tap targets in the template top bar and form inputs, "Skip to the result" at 36 px on phones (index), and the golive page's small text and inputs (its checkout is the template's unchanged upsell copy).
-- Game test (Playwright, Chrome, http://127.0.0.1:8830): 1280x800 and 390x844 each run mouse, keyboard, skip-first, and play-again; plus reduced motion at 1280x800. 43 checks, 43 pass, 0 fail. No console errors. Screenshots: /tmp/shots-junk-removal/ (read: desktop start, mobile start, desktop sweep, desktop end, mobile end).
-- Not tested: real touch devices (Playwright used mouse on a 390 px viewport), Firefox or Safari, Lighthouse scores, the golive checkout beyond the template's own run.
+## Verification (redesign-13)
+- compare-structure: PASS.
+- audit-site: 0 fail, 0 warn (all five widths, the top bar, anchors, tap targets, console).
+- Playwright (22 checks, 0 fail): desktop 1280 mouse, keyboard and Skip; "Play again" re-randomises; bed fills on scroll (0.34 to about 0.72 by mid-pin, 4 to 9 pieces); reduced motion shows the full bed (13 pieces) and Skip works; phone 390x844 with real touch events (CDP touch drags for the sweep, taps for sorting and loading) and Skip; no console errors.
+- Screenshots: /tmp/claude-0/s/300136095297/scratchpad/shots-junk-removal/ (home-1280.png taken 4.5 s after load, home-1280-filling.png, home-1280-full.png, home-390.png, home-390-bed.png, game and inner pages).
+
+## Honest gaps
+- Only three Unsplash/Pexels photos plus two Commons photos. Most truck tiles are crops (and some mirrored copies) of the same two Unsplash photos. Real before/after photos from the business would replace all of them.
+- The sweep texture is still the skill starter's dirt, which reads as stains more than dust.
+- Not tested: real phones, Firefox or Safari, Lighthouse scores, and the golive checkout beyond its own simulated steps.
+- On phones the bottom call bar covers the lower part of the bed at first load. The golive radio inputs are 44 px hit areas under their labels; the agree checkbox is 44 px.
