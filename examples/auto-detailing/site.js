@@ -1,68 +1,72 @@
 /* ===== Per-client config: the only block to edit for a new business ===== */
 const BIZ = {
   name: "Sawgrass Shine Auto Detail",
+  short: "Sawgrass Shine",
   city: "Tampa",
   area: "Tampa, St. Petersburg and Clearwater",
   phone: "(813) 555-0147",
   hours: "[Hours to confirm]. Mobile visits by appointment.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pixabay."
+  demoNote: "Example site for a fictional business. Photos: Unsplash and Pixabay (see img/CREDITS.md)."
 };
 
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html","Home","home"],["work.html","How we work","work"],["services.html","Services","services"],["book.html","Book a detail","book"],["golive.html","Make it live","golive"]];
+  const links = [["services.html", "Services", "services"], ["work.html", "Work", "work"], ["golive.html", "Make it live", "golive"]];
 
-  /* nav + footer are shared, so every page stays in sync */
+  /* top bar and footer are shared, so every page stays in sync */
   document.body.insertAdjacentHTML("afterbegin", `
-  <nav class="nav" aria-label="Main"><div class="wrap">
-    <a class="logo" href="index.html" data-biz="name"></a>
-    <div class="links">${pages.map(([h,t,k]) => `<a href="${h}"${k===page?' aria-current="page"':""}>${t}</a>`).join("")}</div>
-    <span class="tel" data-biz="phone"></span>
-    <a class="btn" href="book.html">Book a detail</a>
-    <button class="menu" type="button" aria-expanded="false">Menu</button>
-  </div><i class="bar" aria-hidden="true"></i></nav>`);
+  <header class="top" id="top"><div class="wrap">
+    <a class="logo" href="index.html"><span data-biz="short"></span></a>
+    <nav class="links" id="links" aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+    <a class="tel" href="tel:+${tel}" data-biz="phone"></a>
+    <a class="btn" href="book.html">Book<span class="lg"> a detail</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+    <i class="progress" aria-hidden="true"></i>
+  </div></header>`);
   document.body.insertAdjacentHTML("beforeend", `
   <footer><div class="wrap">
-    <div><b data-biz="name"></b><p>Auto detailing for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <span class="tel" data-biz="phone"></span></p><p data-biz="hours"></p></div>
-  </div></footer>
-  <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
+    <div><b data-biz="name"></b><p>Hand wash, paint correction and ceramic coating for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+    <div><p>Call <a href="tel:+${tel}" data-biz="phone"></a></p><p data-biz="hours"></p></div>
+  </div></footer>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
-  document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);
-  document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
+  document.querySelectorAll('a[href^="tel:"]').forEach(a => a.href = "tel:+" + tel);
   document.title = document.title.replace("{biz}", BIZ.name);
 
-  const nav = document.querySelector(".nav"), menu = nav.querySelector(".menu");
-  /* solid bar: hides while scrolling down, comes back on scroll up; its bottom edge shows reading progress */
-  { const bar = nav.querySelector(".bar"); let lastY = scrollY, tick = false;
-    const onScroll = () => { tick = false; const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-      if (!nav.classList.contains("open") && !nav.contains(document.activeElement)) nav.classList.toggle("away", y > lastY + 4 && y > 200);
-      if (y < lastY - 4 || y < 200) nav.classList.remove("away"); lastY = y; };
-    addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
-    nav.addEventListener("focusin", () => nav.classList.remove("away")); onScroll(); }
-  menu.addEventListener("click", () => { const o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
+  /* mobile menu */
+  const top = document.getElementById("top"), menu = top.querySelector(".menu");
+  menu.addEventListener("click", () => { const o = top.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
 
-  /* gentle reveal for blocks below the fold */
-  const ioR = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); ioR.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-  document.querySelectorAll(".rv").forEach(el => ioR.observe(el));
+  /* reading progress: the red line under the bar */
+  const prog = top.querySelector(".progress");
+  const onScroll = () => { const max = document.documentElement.scrollHeight - innerHeight;
+    prog.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`; };
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-  /* ===== booking form: validated in the page; demo never sends ===== */
-  const form = document.querySelector("#bookform");
+  /* ===== booking form: validated in the page; the demo never sends ===== */
+  const form = document.getElementById("bookform");
   if (form) {
+    /* add-ons linked from the home page arrive as ?add=coating,pet,... and are ticked here */
+    const want = (new URLSearchParams(location.search).get("add") || "").split(",").filter(Boolean);
+    form.querySelectorAll("input[name=addon]").forEach(i => { if (want.includes(i.dataset.key)) i.checked = true; });
+    const pk = new URLSearchParams(location.search).get("package");
+    if (pk) { const r = form.querySelector(`input[name=package][value="${pk}"]`); if (r) r.checked = true; }
+
     form.addEventListener("submit", e => {
       e.preventDefault();
-      const f = new FormData(form), err = form.querySelector(".err");
-      const miss = [["name", "your name"], ["phone", "a phone number"], ["vehicle", "the vehicle"]].filter(([k]) => !String(f.get(k) || "").trim()).map(([, v]) => v);
+      const f = new FormData(form), err = form.querySelector(".err"), ok = document.querySelector(".ok");
+      const miss = [["name", "your name"], ["phone", "a phone number"], ["vehicle", "the vehicle"]]
+        .filter(([k]) => !String(f.get(k) || "").trim()).map(([, v]) => v);
       if (miss.length) { err.textContent = "Please add " + (miss.length > 1 ? miss.slice(0, -1).join(", ") + " and " + miss.at(-1) : miss[0]) + " so we can confirm the booking."; return; }
       if (String(f.get("phone")).replace(/\D/g, "").length < 10) { err.textContent = "That phone number looks short. Use 10 digits, area code first."; return; }
+      if (!f.get("package")) { err.textContent = "Pick a package, or choose Not sure and we will call you."; return; }
       err.textContent = "";
-      const ok = document.querySelector(".ok");
+      const pkg = form.querySelector(`input[name=package][value="${f.get("package")}"]`).closest(".opt").querySelector(".nm").textContent;
+      const adds = [...form.querySelectorAll("input[name=addon]:checked")].map(i => i.closest(".opt").querySelector(".nm").textContent);
       ok.querySelector("[data-o=name]").textContent = f.get("name").trim().split(" ")[0];
-      ok.querySelector("[data-o=when]").textContent = f.get("when").replace(/^./, c => c.toLowerCase());
-      ok.querySelector("[data-o=what]").textContent = f.get("package").toLowerCase();
+      ok.querySelector("[data-o=what]").textContent = pkg + (adds.length ? ", plus " + adds.join(", ").toLowerCase() : "");
+      ok.querySelector("[data-o=when]").textContent = f.get("when") ? "for " + f.get("when") : "for the first slot that suits you";
       ok.classList.add("on"); form.hidden = true; ok.scrollIntoView({ block: "center" });
     });
   }

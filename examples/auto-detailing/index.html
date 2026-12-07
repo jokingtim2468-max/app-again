@@ -1,82 +1,86 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Hand-wash, interior, paint correction and ceramic coating for cars in Tampa, St. Petersburg and Clearwater. Clear price before we start.">
-<meta property="og:title" content="{biz} | Auto detailing">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta name="description" content="Hand wash, paint correction and ceramic coating for cars in Tampa, St. Petersburg and Clearwater. The price is quoted before we start.">
+<meta property="og:title" content="{biz} | Auto detailing"><meta property="og:description" content="Every swirl, under the light. Mobile auto detailing across Tampa Bay.">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Auto detailing</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/wash-rear.jpg" alt="A black sedan under a foam wash in a drive-through bay" data-speed="1">
-  <div class="wrap">
-    <h1 data-split>Salt, sun and summer storms, off the paint.</h1>
-    <p data-reveal>Hand-wash detailing, interiors, paint correction and ceramic coating across <span data-biz="area"></span>. You get the price before we start.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="book.html">Book a detail</a>
-      <a class="btn ghost" href="#play">Wash a car yourself</a>
-    </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Maintenance wash <b>[price]</b></span>
-      <span class="chip">Full detail <b>[price]</b></span>
+<header class="spot" tabindex="0" role="group" aria-label="Spotlight on a black sedan. Move the light with a mouse, a finger or the arrow keys.">
+  <div class="spot-photo" aria-hidden="true">
+    <img class="dim" src="img/wash-rear.jpg" alt="" draggable="false">
+    <img class="lit" src="img/wash-rear.jpg" alt="A black sedan in a foam wash bay, seen from behind" draggable="false">
+  </div>
+  <div class="spot-glow" aria-hidden="true"></div>
+  <div class="spot-copy">
+    <div class="wrap">
+      <h1>Every swirl, under the light.</h1>
+      <p class="spot-lede">Hand wash, paint correction and ceramic coating for cars across <span data-biz="area"></span>. We show you the flaws in the light first, then we take them out.</p>
+      <div class="row"><a class="btn" href="book.html">Book a detail</a><a class="btn ghost" href="#wash-game">Wash it yourself</a></div>
+      <p class="spot-hint">Move the light over the car with a mouse, a finger or the arrow keys.</p>
     </div>
   </div>
 </header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>The car looks tired after a month of summer rain. <span>Salt spray has built up on the lower panels.</span> <span>The paint has lost its gloss under the Florida sun.</span> <span>A proper wash, a clay bar and a polish fix most of it.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a detail goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/wash-rear.jpg" alt="Foam wash on a black sedan">
-    <img src="img/car.jpg" alt="Orange sedan on a Florida street, front view" style="object-position:50% 30%">
-    <img src="img/wash-rear.jpg" alt="Black sedan after a foam wash" style="object-position:80% 50%">
-    <img src="img/car.jpg" alt="Orange sedan, front view, with its paint lit by the street lamps" style="object-position:20% 60%">
+<section class="bay" id="wash-game" aria-labelledby="bay-h"><div class="wrap">
+  <div class="bay-head">
+    <h2 id="bay-h" data-reveal>Wash it yourself</h2>
+    <p data-reveal>The same four steps we run on your car, in the same order: pre-rinse, snow foam, rinse off, polish. Drag with a mouse or a finger, or use the arrow keys and the step button. About a minute.</p>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Pre-rinse</small><h3>Road film and salt come off first</h3><p>Loose grit rinsed away before any cloth touches the paint.</p></div>
-    <div class="pstep"><small>Step 2 · Snow foam</small><h3>Foam sits and lifts the grit</h3><p>The foam dwells on the paint, so the wash does less scratching.</p></div>
-    <div class="pstep"><small>Step 3 · Rinse and dry</small><h3>Soap off from the roof down</h3><p>Rinsed top to bottom and dried with a towel that is not reused.</p></div>
-    <div class="pstep"><small>Step 4 · Polish</small><h3>Swirls buffed out, gloss back</h3><p>Light polish by hand, so the shine is there the day you pick it up.</p></div>
+  <div class="wash" data-reveal>
+    <div id="wash"></div>
+    <a class="btn sg-cta" href="book.html" hidden>Want yours to shine like this? Book a detail</a>
   </div>
 </div></section>
 
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard plain"><div><h3>Maintenance wash</h3><p>Hand wash, wheels, tyres, glass and a dressing for the paint.</p></div></article>
-  <article class="hcard plain"><div><h3>Interior deep clean</h3><p>Seats and carpets extracted, vents and trim brushed out, glass inside.</p></div></article>
-  <article class="hcard plain"><div><h3>Paint correction</h3><p>Swirls and light scratches polished out. We say what cannot be removed.</p></div></article>
-  <article class="hcard plain"><div><h3>Ceramic coating</h3><p>Prep, polish, then a coating for UV and salt. Care guide included.</p></div></article>
-  <article class="hcard plain"><div><h3>Snowbird prep</h3><p>Before you drive north: wash, wax and a clean, sealed interior.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong>[00]</strong><span>cars detailed in [year]</span></div>
-  <div data-reveal><strong>[00]</strong><span>minutes for a maintenance wash</span></div>
-  <div data-reveal><strong>[00]</strong><span>days to book a mobile visit</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Wash the car yourself</h2>
-  <p class="lede" data-reveal>Pre-rinse, snow foam, rinse off and polish. The same four steps we use on your car. Takes about a minute.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Pre-rinse</li><li>Snow foam</li><li>Rinse off</li><li>Polish</li></ol>
-  <div class="fx" id="fix" data-stage="0" data-progress="0">
-    <div id="service-game"></div>
-    <a href="book.html" class="btn sg-cta" hidden>Want yours to shine like this? Book a detail</a>
+<section class="sheet" aria-labelledby="sheet-h"><div class="wrap">
+  <div class="sheet-head" data-reveal>
+    <h2 id="sheet-h">What each visit includes</h2>
+    <p>Three visits on one spec sheet. Yes means it is in that visit. Time and price are set before we start.</p>
   </div>
+  <div class="tbl" data-reveal>
+    <table class="spec">
+      <caption class="sr">Visits compared, item by item</caption>
+      <thead><tr><th scope="col">Included</th><th scope="col">Wash and dress</th><th scope="col">Full detail</th><th scope="col">Paint correction</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Hand wash and dry</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Wheels, tyres and wheel wells</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Dressing on tyres and trim</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Interior vacuum and wipe-down</th><td class="no"><span aria-hidden="true">No</span><span class="sr">Not included</span></td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Clay bar on the paint</th><td class="no"><span aria-hidden="true">No</span><span class="sr">Not included</span></td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Machine polish for swirls</th><td class="no"><span aria-hidden="true">No</span><span class="sr">Not included</span></td><td class="no"><span aria-hidden="true">No</span><span class="sr">Not included</span></td><td class="yes">Yes</td></tr>
+      </tbody>
+      <tfoot>
+        <tr><th scope="row">Time on site</th><td>[time]</td><td>[time]</td><td>[time]</td></tr>
+        <tr><th scope="row">Price</th><td>[price]</td><td>[price]</td><td>[price]</td></tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="spec-note" data-reveal>Fleet and dealer lots are quoted per vehicle. Ceramic coating and the other add-ons are below.</p>
 </div></section>
 
-<section class="marquee" aria-label="What every detail includes"><div class="marquee__inner">
-  <span>Hand wash only</span><span>Clear price before we start</span><span>Florida sun and salt treated</span><span>Mobile visits by appointment</span><span>Before and after photos</span>
-  <span aria-hidden="true">Hand wash only</span><span aria-hidden="true">Clear price before we start</span><span aria-hidden="true">Florida sun and salt treated</span><span aria-hidden="true">Mobile visits by appointment</span><span aria-hidden="true">Before and after photos</span>
+<section class="extras" aria-labelledby="extras-h"><div class="wrap">
+  <h2 id="extras-h" data-reveal>Add to any visit</h2>
+  <ul class="chips" data-reveal>
+    <li><a class="chip" href="book.html?add=coating">Ceramic coating <b>[price]</b></a></li>
+    <li><a class="chip" href="book.html?add=pet">Pet hair removal <b>[price]</b></a></li>
+    <li><a class="chip" href="book.html?add=headlight">Headlight restoration <b>[price]</b></a></li>
+    <li><a class="chip" href="book.html?add=engine">Engine bay clean <b>[price]</b></a></li>
+    <li><a class="chip" href="book.html?add=odour">Odour treatment <b>[price]</b></a></li>
+  </ul>
+  <p class="extras-note">Each chip opens the booking form with that add-on already ticked.</p>
 </div></section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Tired after the summer? We have a slot this week.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a detail</a><a class="btn ghost" data-tel data-call></a></div>
+<section class="closing" aria-labelledby="close-h"><div class="wrap">
+  <div data-reveal><h2 id="close-h">Pick a slot. We come to you.</h2></div>
+  <div data-reveal>
+    <p>Mobile visits by appointment across <span data-biz="area"></span>. Tell us the car and the package, and we confirm the time.</p>
+    <div class="row"><a class="btn" href="book.html">Book a detail</a><a class="btn ghost" href="tel:+18135550147">Call <span data-biz="phone"></span></a></div>
+  </div>
 </div></section>
 
 <script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="home.js"></script>
+<script src="service-game.js"></script><script src="motion.js"></script>
 </body></html>

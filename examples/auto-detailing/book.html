@@ -1,37 +1,76 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Book a mobile detail in Tampa, St. Petersburg or Clearwater. Choose the package and any add-ons.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Book a detail | {biz}</title></head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
+
+<header class="phead"><div class="wrap">
   <h1>Book a detail</h1>
-  <p class="lede">Tell us the car and what you need. We confirm the time and the price by text or phone. Mobile visits and drop-off are both offered.</p>
+  <p>Tell us the car and the package. Requests are checked by hand, and we confirm the time by phone or text.</p>
 </div></header>
-<section class="band"><div class="wrap book">
-  <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
-        <div class="seg">
-          <input type="radio" name="package" id="k1" value="Maintenance wash" checked><label for="k1">Maintenance wash</label>
-          <input type="radio" name="package" id="k2" value="Full detail"><label for="k2">Full detail</label>
-          <input type="radio" name="package" id="k3" value="Paint correction"><label for="k3">Paint correction</label>
-          <input type="radio" name="package" id="k4" value="Ceramic coating"><label for="k4">Ceramic coating</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>Vehicle (year, make, model)<input name="vehicle" placeholder="2019 Honda Accord"></label>
-        <label>Best time<select name="when"><option>This week, morning</option><option>This week, afternoon</option><option>Next week</option><option>Flexible</option></select></label></div>
-      <label>Where should we meet you?<select name="where"><option>Mobile: at my home or office</option><option>Drop off at the shop</option></select></label>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Salt on the lower doors, a scratch on the rear bumper"></textarea></label>
+
+<main class="book wrap">
+  <form id="bookform" novalidate>
+    <fieldset>
+      <legend>Your car</legend>
+      <div class="grid2">
+        <label class="f">Vehicle, year make and model <input type="text" name="vehicle" autocomplete="off" placeholder="2019 Honda Accord"></label>
+        <label class="f">Type of vehicle
+          <select name="vtype">
+            <option>Sedan</option><option>Coupe</option><option>SUV or pickup</option><option>Van</option><option>Other</option>
+          </select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Package</legend>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="package" value="wash"><i aria-hidden="true"></i><span class="txt"><span class="nm">Wash and dress</span><small>Hand wash, wheels, tyres and dressing</small></span><em>[price]</em></label>
+        <label class="opt"><input type="radio" name="package" value="full"><i aria-hidden="true"></i><span class="txt"><span class="nm">Full detail</span><small>Adds the interior, clay bar and the wipe-down</small></span><em>[price]</em></label>
+        <label class="opt"><input type="radio" name="package" value="correction"><i aria-hidden="true"></i><span class="txt"><span class="nm">Paint correction</span><small>Adds a machine polish to take out the swirls</small></span><em>[price]</em></label>
+        <label class="opt"><input type="radio" name="package" value="unsure"><i aria-hidden="true"></i><span class="txt"><span class="nm">Not sure yet</span><small>We call you and suggest one</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Add-ons</legend>
+      <div class="opts opts-add">
+        <label class="opt"><input type="checkbox" name="addon" value="ceramic" data-key="coating"><i aria-hidden="true"></i><span class="txt"><span class="nm">Ceramic coating</span></span><em>[price]</em></label>
+        <label class="opt"><input type="checkbox" name="addon" value="pet" data-key="pet"><i aria-hidden="true"></i><span class="txt"><span class="nm">Pet hair removal</span></span><em>[price]</em></label>
+        <label class="opt"><input type="checkbox" name="addon" value="headlight" data-key="headlight"><i aria-hidden="true"></i><span class="txt"><span class="nm">Headlight restoration</span></span><em>[price]</em></label>
+        <label class="opt"><input type="checkbox" name="addon" value="engine" data-key="engine"><i aria-hidden="true"></i><span class="txt"><span class="nm">Engine bay clean</span></span><em>[price]</em></label>
+        <label class="opt"><input type="checkbox" name="addon" value="odour" data-key="odour"><i aria-hidden="true"></i><span class="txt"><span class="nm">Odour treatment</span></span><em>[price]</em></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>You and the visit</legend>
+      <div class="grid2">
+        <label class="f">Your name <input type="text" name="name" autocomplete="name"></label>
+        <label class="f">Phone <input type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="(813) 555-0100"></label>
+        <label class="f">Email <small>optional</small> <input type="email" name="email" autocomplete="email"></label>
+        <label class="f">Where we park <input type="text" name="place" autocomplete="street-address" placeholder="Street or driveway"></label>
+        <label class="f">Preferred day <input type="date" name="when"></label>
+        <label class="f">Time of day
+          <select name="window"><option>Morning</option><option>Midday</option><option>Afternoon</option></select></label>
+      </div>
+      <label class="f" style="margin-top:18px">Anything we should know <small>optional</small> <textarea name="notes" rows="3" placeholder="Pet hair, a dent you already know about, a deadline"></textarea></label>
+    </fieldset>
+
+    <div class="form-foot">
       <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my booking</button>
-    </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> for a <span data-o="what"></span>. On the live site this goes to the booking desk. In this demo nothing was sent.</p></div>
+      <button class="btn" type="submit">Send booking request</button>
+      <p class="fine" style="margin:0;font-size:14px;color:var(--mute)">This is a demo form. Nothing is sent.</p>
+    </div>
+  </form>
+
+  <div class="ok" role="status">
+    <h3>Request sent.</h3>
+    <p>Thanks, <span data-o="name"></span>. We have <span data-o="what"></span> <span data-o="when"></span> on the list, and we will confirm by phone or text.</p>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>Price before work</h3><p>You get a written price before we start. Nothing is added unless you approve it.</p></div>
-  </aside>
-</div></section>
+</main>
+
 <script src="site.js"></script>
 </body></html>
