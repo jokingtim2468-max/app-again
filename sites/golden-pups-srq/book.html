@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Request a visit at Golden Pups Dog Grooming in Sarasota. Pick a day Tuesday to Saturday. Or call (941) 487-8541.">
+<meta name="theme-color" content="#FBF5EA">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' rx='3' fill='%239E4A22'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<title>Book a visit | Golden Pups Dog Grooming, Sarasota</title></head>
+<body data-page="book">
+
+<header class="top" id="top"><div class="top-in">
+  <a class="mark" href="index.html" aria-label="Golden Pups Dog Grooming, home"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><ellipse cx="5.5" cy="9" rx="2.2" ry="2.8"/><ellipse cx="10" cy="5" rx="2.2" ry="2.8"/><ellipse cx="14.5" cy="5" rx="2.2" ry="2.8"/><ellipse cx="18.5" cy="9" rx="2.2" ry="2.8"/><path d="M12 11c-3 0-5.5 3.2-5.5 5.6 0 2 1.6 3.2 3.4 3.2.7 0 1.2-.2 2.1-.2s1.4.2 2.1.2c1.8 0 3.4-1.2 3.4-3.2C17.5 14.2 15 11 12 11z"/></g></svg><span>Golden Pups</span></a>
+  <nav class="links" aria-label="Main">
+    <a href="index.html" data-page-link="home">Home</a>
+    <a href="services.html" data-page-link="services">Services</a>
+    <a href="work.html" data-page-link="work">Photos and reviews</a>
+    <a href="book.html" data-page-link="book">Book</a>
+  </nav>
+  <a class="phone" data-tel>Call <span data-biz-tel>(941) 487-8541</span></a>
+  <a class="btn sm" href="book.html">Book a visit</a>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="top">Menu</button>
+  <i class="read" aria-hidden="true"></i>
+</div></header>
+
+<main id="main">
+<header class="page-head">
+  <h1>Book a visit</h1>
+  <p class="lead-in">Tell us about your dog and the day you would like. We call you back on the number you give to confirm the time. This form is a demo: it checks your answers but does not send anything.</p>
+</header>
+
+<div class="book-grid">
+  <form class="form" id="bookform" novalidate>
+    <div class="row2">
+      <div class="fg" id="fg-name"><label for="f-name">Your first name</label><input id="f-name" name="name" autocomplete="given-name" required><span class="msg" aria-live="polite"></span></div>
+      <div class="fg" id="fg-phone"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required><small>Area code first.</small><span class="msg" aria-live="polite"></span></div>
+    </div>
+    <div class="row2">
+      <div class="fg" id="fg-dog"><label for="f-dog">Your dog's name</label><input id="f-dog" name="dog" required><span class="msg" aria-live="polite"></span></div>
+      <div class="fg"><label for="f-breed">Breed or size <small style="display:inline">(optional)</small></label><input id="f-breed" name="breed" placeholder="Golden Retriever, small terrier, a doodle"></div>
+    </div>
+    <div class="fg" id="fg-service"><label for="f-service">What is the visit for?</label>
+      <select id="f-service" name="service" required><option value="">Pick a service</option><option>Full grooming</option><option>Bath</option><option>Nail trim</option><option>Not sure yet</option></select><span class="msg" aria-live="polite"></span></div>
+    <div class="row2">
+      <div class="fg" id="fg-day"><label for="f-day">Day you would like</label>
+        <select id="f-day" name="day" required><option value="">Pick a day</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select><span class="msg" aria-live="polite"></span></div>
+      <div class="fg"><label for="f-time">Time of day</label>
+        <select id="f-time" name="time"><option>Right at opening, 7:30 AM</option><option>Late morning</option><option>Early afternoon</option><option>Not sure</option></select></div>
+    </div>
+    <div class="fg"><label class="check" for="f-nervous"><input id="f-nervous" name="nervous" type="checkbox"> My dog is nervous or skittish. Tell the team when they call.</label></div>
+    <div class="fg"><label for="f-note">Anything else we should know?</label><textarea id="f-note" name="note" placeholder="Their coat, a sore spot, how they like to be handled"></textarea></div>
+    <button class="btn" type="submit">Request a call back</button>
+    <p class="form-note">Mondays and Sundays we are closed, so those days are not offered.</p>
+  </form>
+
+  <div class="booked" id="booked" hidden>
+    <h2>Thanks, <span data-o="name"></span>.</h2>
+    <p><span data-o="dog"></span> is down for <span data-o="when"></span>. This is a demo, so nothing was sent. On the live site we would call you on the number you gave to confirm the time.</p>
+    <a class="btn ghost" href="index.html">Back to the home page</a>
+  </div>
+
+  <aside class="side" aria-labelledby="call-h">
+    <h2 id="call-h">Rather call?</h2>
+    <p>Call during opening hours and the team can book you right then.</p>
+    <a class="big" data-tel data-biz-tel>(941) 487-8541</a>
+    <dl>
+      <div><dt>Tuesday, Wednesday, Friday, Saturday</dt><dd>7:30 AM to 4 PM</dd></div>
+      <div><dt>Thursday</dt><dd>7:30 AM to 3:30 PM</dd></div>
+      <div><dt>Monday and Sunday</dt><dd>Closed</dd></div>
+    </dl>
+    <p class="open-now" data-open style="margin-top:18px">Hours</p>
+    <p style="margin-top:18px">5250 17th St, Unit 110<br>Sarasota, FL 34235</p>
+  </aside>
+</div>
+</main>
+
+<footer class="foot"><div class="wrap-f">
+  <div><b data-biz="name"></b><p data-biz="street"></p><p>Call <a data-tel data-biz-tel></a></p></div>
+  <div><p data-biz="hoursText"></p><p><a href="golive.html">Make it live</a></p><p class="fine" data-biz="demoNote"></p></div>
+</div></footer>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script src="site.js"></script>
+<script src="main.js"></script>
+<script src="quiz.js"></script>
+</body></html>
