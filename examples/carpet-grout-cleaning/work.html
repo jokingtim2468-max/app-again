@@ -1,54 +1,43 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How a carpet, tile or grout clean goes, from the walk-through to the drying check. Example site for a fictional business.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>How we work | {biz}</title></head>
 <body data-page="work">
-<header class="phead navy"><div class="wrap">
-  <h1>One floor clean, start to finish</h1>
-  <p class="lede">A sample living room with carpet and a tile entry. Scroll through it. Times, readings and prices in brackets are placeholders to fill in with the owner's real figures.</p>
-</div></header>
 
-<section class="band"><div class="wrap story">
-  <div class="pin">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines, before the clean">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines, during the clean">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines, after the clean">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines, sealed">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines, ready to use">
-    <div class="ticket"></div>
+<header class="page-head">
+  <div class="wrap">
+    <h1>How a floor clean goes</h1>
+    <p>Four stops, the same every visit. You know the price and the drying time before the water goes on.</p>
   </div>
-  <div class="steps">
-    <article class="step" data-time="[time]" data-read="Rooms [count]" data-stat="Walk-through">
-      <img class="shot" src="img/tile-floor.jpg" alt=""><time>[time]</time><h3>Walk the rooms with you</h3>
-      <p>We check the carpet type, the tile and the grout, and mark every stain and traffic lane. You get the price before we start.</p>
-      <ul><li>Carpet type and tile material noted</li><li>Price written down for each room</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="[time]" data-read="Pre-treated [count] spots" data-stat="Pre-treat">
-      <img class="shot" src="img/tile-floor.jpg" alt=""><time>[time]</time><h3>Vacuum, then pre-treat</h3>
-      <p>A thorough vacuum comes first. Then the stains and traffic lanes get a pre-treatment, so the hot-water pass has less to pull out.</p>
-      <ul><li>Furniture moved and set back on runners</li><li>Pet-safe products on request</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="[time]" data-read="Hot water [temp]" data-stat="Extracting">
-      <img class="shot" src="img/tile-floor.jpg" alt=""><time>[time]</time><h3>Hot-water extraction</h3>
-      <p>Heated water and cleaning solution go into the carpet, and the machine pulls the soil and the water back out. The pass is repeated until the water runs clear.</p>
-      <ul><li>Water temperature logged for each room</li><li>Two passes on high-traffic lanes</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="[time]" data-read="Grout cleaned" data-stat="Grout and seal">
-      <img class="shot" src="img/tile-floor.jpg" alt=""><time>[time]</time><h3>Clean and seal the grout</h3>
-      <p>The grout lines get a scrub with a grout brush, a rinse, and then a sealer once they are dry. Sealed grout is easier to clean next time.</p>
-      <ul><li>Dry time given before you walk on it</li><li>Sealer applied after a full dry</li></ul><div class="copperline"><i></i></div>
-    </article>
-    <article class="step" data-time="[time]" data-read="Dry in [hours]" data-stat="Done">
-      <img class="shot" src="img/tile-floor.jpg" alt=""><time>[time]</time><h3>Dry time, then the walk-through</h3>
-      <p>Before we leave we show you the drying time, the room-by-room result and any spot that did not fully lift, with a plan for it.</p>
-      <ul><li>Drying time written on your invoice</li><li>Photos of each room, before and after</li></ul><div class="copperline"><i></i></div>
-    </article>
-  </div>
-</div></section>
+</header>
 
-<section class="band navy"><div class="wrap plan">
-  <div><h2>Your clean follows the same steps every time.</h2><p class="lede">Same walk-through, same pricing, same paperwork, whatever the size of the job.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a clean</a><a class="btn ghost" href="services.html">See services</a></div>
-</div></section>
+<main>
+  <section class="wrap" aria-labelledby="steps-h" style="padding-bottom:clamp(56px,8vw,96px)">
+    <h2 id="steps-h" class="sr">The steps</h2>
+    <ol class="ruler">
+      <li class="rv"><h3>Walk-through</h3><p>We look at the carpet fibers, the tile material and the grout condition. That decides the method and the price per room, which we write down before we start.</p></li>
+      <li class="rv"><h3>Move and pre-treat</h3><p>Furniture moves out of the way. Traffic lanes and stains get pre-treated, so the extraction has less to pull out.</p></li>
+      <li class="rv"><h3>Clean and extract</h3><p>Hot water goes in and comes back out with the soil. Tile is scrubbed, grout lines are brushed, and everything is rinsed.</p></li>
+      <li class="rv"><h3>Dry and check</h3><p>We walk the room with you, point out anything still showing, and write the drying time on the receipt.</p></li>
+    </ol>
+  </section>
+
+  <section class="work-note" aria-labelledby="say-h">
+    <div class="wrap work-note-in">
+      <div class="rv">
+        <h2 id="say-h">What we say before we start</h2>
+      </div>
+      <div class="rv">
+        <p>Some stains do not come out in one visit. We tell you which ones, and what we tried, before we charge for the room.</p>
+        <p>Carpet and tile can be damp for a while after a clean. The drying time is given per room at the walk-through, so you can plan the day.</p>
+        <p>The price is the one you were given. If the floor needs more work than we saw at the walk-through, we stop and ask before we go on.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 </body></html>

@@ -1,84 +1,150 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Carpet, tile and grout cleaning for homes in Clearwater and nearby. Hot-water extraction, grout cleaning and sealing. Example site for a fictional business.">
+<meta name="description" content="Carpet, tile and grout cleaning for homes in Clearwater, Largo, Dunedin and Safety Harbor. Price per room before we start. Example site for a fictional business.">
 <meta property="og:title" content="{biz} | Carpet, tile and grout cleaning">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<meta name="theme-color" content="#f5f5f2">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Carpet, tile and grout cleaning</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/tile-floor.jpg" alt="Terracotta tile floor with grout lines, shot at a low angle" data-speed="1">
-  <div class="wrap">
-    <h1 data-split>Carpets and tile floors that come up brighter.</h1>
-    <p data-reveal>Hot-water extraction, grout cleaning and sealing for homes across <span data-biz="area"></span>. Drying time [hours].</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Clean the grout yourself</a>
-      <a class="btn ghost" href="book.html">Book a clean</a>
+<header class="cover">
+  <div class="wrap cover-in">
+    <div>
+      <h1>Clean grout, room by room.</h1>
+      <p class="lead rv">Carpet, tile and grout cleaning for homes in <span data-biz="area"></span>. You get the price for each room before we start.</p>
+      <div class="acts rv">
+        <a class="btn" href="book.html">Book a visit</a>
+        <a class="btn ghost" href="#game">Try the grout clean</a>
+      </div>
+      <dl class="facts rv">
+        <div><dt>Price per room</dt><dd>[price]</dd></div>
+        <div><dt>Drying time</dt><dd>[hours]</dd></div>
+        <div><dt>Service area</dt><dd>Four towns</dd></div>
+      </dl>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Carpet per room <b>[price]</b></span>
-      <span class="chip">Grout and tile <b>[price] per sq ft</b></span>
+    <div>
+      <figure class="macro rv" id="macro">
+        <div class="plate">
+          <img class="clean" src="img/tile-floor.jpg" width="800" height="533" alt="Terracotta floor tiles with dark grout lines, shot close up" draggable="false">
+          <div class="dirty" aria-hidden="true">
+            <img src="img/tile-floor.jpg" width="800" height="533" alt="" draggable="false">
+            <img class="t1" src="img/mud.webp" alt="" draggable="false">
+            <img class="t2" src="img/grime-1.webp" alt="" draggable="false">
+          </div>
+        </div>
+        <i class="seam" aria-hidden="true"></i>
+        <input class="range" id="seam" type="range" min="0" max="100" step="1" value="50" aria-label="Move the line between dirty and clean grout">
+      </figure>
+      <figcaption class="caption">One grout line, close up. Left of the line is dirty, right is cleaned. This is a treatment of one stock photo to show the difference. It is not a job photo.</figcaption>
     </div>
   </div>
 </header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>Sand from the beach gets tracked into every room. <span>It wears down carpet fibers from the inside.</span> <span>Humid air keeps grout damp, and damp grout grows mold.</span> <span>A hot-water clean lifts it out before it sets.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a floor clean goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/tile-floor.jpg" alt="Tile floor with grout lines">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines">
-    <img src="img/tile-floor.jpg" alt="Tile floor with grout lines">
+<section class="rooms" aria-labelledby="rooms-h">
+  <div class="wrap">
+    <div class="rooms-head rv">
+      <h2 id="rooms-h">What each room gets</h2>
+      <p>Every visit follows the same order: walk-through, pre-treat, clean, dry check. The method changes with the floor.</p>
+    </div>
+    <div class="rgrid">
+      <article class="room r-living rv">
+        <h3>Living room and bedrooms</h3>
+        <ul>
+          <li>Hot-water extraction on carpet, room by room</li>
+          <li>Traffic lanes and stains pre-treated before the water goes in</li>
+          <li>Furniture moved and set back on the same visit</li>
+        </ul>
+        <p class="price">Per room<b>[price]</b>Drying time <span>[hours]</span></p>
+      </article>
+      <article class="room r-kitchen rv">
+        <h3>Kitchen floor</h3>
+        <ul>
+          <li>Tile scrubbed and rinsed</li>
+          <li>Grout lines brushed and neutralised so no residue is left</li>
+        </ul>
+        <p class="price">Per square foot<b>[price]</b></p>
+      </article>
+      <article class="room r-bath rv">
+        <div>
+          <h3>Bathroom floor and grout</h3>
+          <p class="room-lead">The corners and the drain edge are where grime sits. We spend the time there.</p>
+        </div>
+        <ul>
+          <li>Floor tile and grout, edge to edge</li>
+          <li>Corners and the drain edge cleaned by hand</li>
+          <li>Sealing offered as a separate step</li>
+        </ul>
+        <p class="price">Per bathroom<b>[price]</b>Drying time <span>[hours]</span></p>
+      </article>
+    </div>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Walk-through</small><h3>We look at the fibers first</h3><p>Carpet type, tile material and grout condition decide the method and the price.</p></div>
-    <div class="pstep"><small>Step 2 · Pre-treat</small><h3>Spot and vacuum before the water</h3><p>Traffic lanes and stains get treated, so the extraction has less to pull out.</p></div>
-    <div class="pstep"><small>Step 3 · Extract</small><h3>Hot water out, soil out</h3><p>Heated water goes in and comes back out with the soil. Nothing is left to wick back up.</p></div>
-    <div class="pstep"><small>Step 4 · Grout</small><h3>Clean grout, then sealed</h3><p>We scrub the lines, rinse them and seal them, so the next clean is easier.</p></div>
+</section>
+
+<section class="clean" id="game" aria-labelledby="game-h">
+  <div class="wrap clean-grid">
+    <div class="rv">
+      <h2 id="game-h">Clean the grout yourself</h2>
+      <p>This is the first thing we do on a tile floor: lift the dirt out of the joints. It takes about a minute. No sign-up.</p>
+      <ol class="clean-steps" aria-label="Game steps">
+        <li class="now">Clean the grout</li>
+      </ol>
+    </div>
+    <div class="fx rv" id="grout" data-stage="0" data-progress="0">
+      <div id="service-game"><p class="fx-hint" role="status" aria-live="polite">Loading the game. You can skip to the result below.</p></div>
+      <div class="fx-done" id="grout-done" hidden>
+        <h3>Grout clean. Seal it next to keep the dirt out.</h3>
+        <p>That was one line. A whole floor is the same method, done room by room.</p>
+        <div class="acts"><a class="btn" href="book.html">Book a grout clean</a><button class="btn ghost" type="button" id="again">Play again</button></div>
+      </div>
+      <button type="button" class="fx-skip" id="grout-skip">Skip to the result</button>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/tile-floor.jpg" alt="" loading="lazy"><div><h3>Carpet cleaning</h3><p>Hot-water extraction by the room.</p></div></article>
-  <article class="hcard"><img src="img/tile-floor.jpg" alt="" loading="lazy"><div><h3>Tile floors</h3><p>Scrubbed, rinsed and neutralised.</p></div></article>
-  <article class="hcard"><img src="img/tile-floor.jpg" alt="" loading="lazy"><div><h3>Grout cleaning</h3><p>Lines cleaned, then sealed.</p></div></article>
-  <article class="hcard"><img src="img/tile-floor.jpg" alt="" loading="lazy"><div><h3>Upholstery</h3><p>Sofas and chairs on the same visit.</p></div></article>
-  <article class="hcard"><img src="img/tile-floor.jpg" alt="" loading="lazy"><div><h3>Pet odor</h3><p>Enzyme treatment for the heat-season smell.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong>[price]</strong><span>per carpeted room, quoted before the visit</span></div>
-  <div data-reveal><strong>[hours]</strong><span>drying time, given at the walk-through</span></div>
-  <div data-reveal><strong>[years]</strong><span>years serving the Tampa Bay area</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Clean the grout yourself</h2>
-  <p class="lede" data-reveal>The first thing we do on a tile job: lift the grime out of the grout lines. Takes about a minute.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Clean the grout</li></ol>
-  <div class="fx" id="grout" data-stage="0" data-progress="0">
-    <div id="service-game"><p class="fx-hint" role="status" aria-live="polite">Loading the game. You can skip to the result below.</p></div>
-    <div class="fx-done" id="grout-done" hidden><h3>Grout clean. Seal it next to keep the dirt out.</h3><p>That's the first pass. Want the whole floor done properly?</p>
-      <div class="row"><a class="btn magnetic" href="book.html">Book a floor clean</a><button class="btn ghost" type="button" id="again">Play again</button></div></div>
-    <button type="button" class="sg-skip fx-skip" id="grout-skip">Skip to the result</button>
+<section class="seal" aria-labelledby="seal-h" id="seal">
+  <div class="wrap">
+    <div class="seal-head rv">
+      <h2 id="seal-h">Two ways to seal grout</h2>
+      <p>Sealing comes after the clean, once the grout is dry. We test a small corner first, then recommend one.</p>
+    </div>
+    <div class="seal-grid rv">
+      <article class="opt">
+        <div class="swatch sheen" aria-hidden="true"><i class="swatch-grid"></i></div>
+        <h3>Clear penetrating sealer</h3>
+        <p>It soaks into the grout and leaves the colour as it is. Best when you like the grout the way it looks now.</p>
+        <dl>
+          <dt>Finish</dt><dd>Natural, low sheen</dd>
+          <dt>Price</dt><dd>[price] per sq ft</dd>
+        </dl>
+      </article>
+      <article class="opt tinted">
+        <div class="swatch tone" aria-hidden="true"></div>
+        <h3>Tinted grout sealer</h3>
+        <p>It adds a colour to the grout, so light stains blend in. Best for light or uneven grout that has been cleaned back.</p>
+        <dl>
+          <dt>Finish</dt><dd>One even shade</dd>
+          <dt>Price</dt><dd>[price] per sq ft</dd>
+        </dl>
+      </article>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="marquee" aria-label="What every visit includes"><div class="marquee__inner">
-  <span>Price given before the visit</span><span>Pre-treatment on every stain</span><span>Furniture moved and set back</span><span>Drying time written down</span><span>Pet-safe products on request</span>
-  <span aria-hidden="true">Price given before the visit</span><span aria-hidden="true">Pre-treatment on every stain</span><span aria-hidden="true">Furniture moved and set back</span><span aria-hidden="true">Drying time written down</span><span aria-hidden="true">Pet-safe products on request</span>
-</div></section>
+<section class="book-strip" aria-labelledby="book-h">
+  <div class="wrap book-strip-in rv">
+    <div>
+      <h2 id="book-h">Book the rooms you want done.</h2>
+      <p>Tell us the rooms and the floor types. We reply by text with a price per room and the drying time.</p>
+    </div>
+    <div class="acts">
+      <a class="btn" href="book.html">Book a visit</a>
+      <a class="btn ghost" data-tel data-call></a>
+    </div>
+  </div>
+</section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Floors that look like new, booked this week.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a clean</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
-
-<script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="home.js"></script>
+<script src="site.js"></script>
+<script src="service-game.js"></script><script src="grout-game.js"></script>
 </body></html>

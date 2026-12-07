@@ -1,29 +1,95 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Carpet, tile, grout, upholstery, sealing and pet odor cleaning in Clearwater, Largo, Dunedin and Safety Harbor. Example site for a fictional business.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>Services | {biz}</title></head>
 <body data-page="services">
-<header class="phead navy"><div class="wrap">
-  <h1>Carpet, tile, grout, upholstery</h1>
-  <p class="lede">Every job starts with a free walk-through. The price is written down before any work begins. Prices are placeholders for the owner to set.</p>
-</div></header>
-<section class="band" style="padding-top:20px"><div class="wrap">
-  <div class="svc rv"><div class="ph"><img src="img/tile-floor.jpg" alt="Tile floor with grout lines"></div><div>
-    <h2>Carpet cleaning</h2><p>Hot-water extraction by the room, with pre-treatment on traffic lanes and stains. Furniture is moved and set back on runners.</p>
-    <div class="facts"><span>Hot-water extraction</span><span>Pre-treat stains</span><span>Pet-odor option</span></div><p class="price">[price] per room</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/tile-floor.jpg" alt="Tile floor with grout lines"></div><div>
-    <h2>Tile floors</h2><p>Scrubbed, rinsed and neutralised so no soap film is left to attract dirt. Works on ceramic, porcelain, terracotta and natural stone with the right pH.</p>
-    <div class="facts"><span>Ceramic and porcelain</span><span>Stone with pH-safe products</span></div><p class="price">[price] per square foot</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/tile-floor.jpg" alt="Tile floor with grout lines"></div><div>
-    <h2>Grout cleaning and sealing</h2><p>Grout lines are scrubbed, rinsed and sealed once dry. Humid Florida air keeps grout damp, so sealing helps the lines stay clean between visits.</p>
-    <div class="facts"><span>Grout brush scrub</span><span>Sealer after full dry</span></div><p class="price">[price] per linear foot</p></div></div>
-  <div class="svc rv"><div class="ph"><img src="img/tile-floor.jpg" alt="Tile floor with grout lines"></div><div>
-    <h2>Upholstery and pet odor</h2><p>Sofas and chairs cleaned on the same visit. Pet odor treatment uses enzymes that break down the smell, not just cover it.</p>
-    <div class="facts"><span>Sofas and chairs</span><span>Enzyme pet treatment</span></div><p class="price">[price] per seat</p></div></div>
-</div></section>
-<section class="band frost"><div class="wrap plan">
-  <div><h2>Not sure what the floor needs?</h2><p class="lede">Tell us the rooms and the surfaces. We will say what to clean and what to leave alone.</p></div>
-  <div class="row"><a class="btn" href="book.html">Book a clean</a></div>
-</div></section>
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Services, by surface</h1>
+    <p>Each surface has its own method. The price is set per room or per square foot, and given before we start. Prices and drying times are placeholders in this demo.</p>
+  </div>
+</header>
+
+<main class="wrap svc">
+  <nav class="svc-nav" aria-label="Surfaces">
+    <a href="#carpet">Carpet</a>
+    <a href="#tile">Tile floors</a>
+    <a href="#grout">Grout</a>
+    <a href="#seal">Sealing</a>
+    <a href="#upholstery">Upholstery</a>
+    <a href="#odor">Pet odor</a>
+  </nav>
+  <div>
+    <section class="surface" id="carpet" aria-labelledby="carpet-h">
+      <h2 id="carpet-h">Carpet</h2>
+      <p>Hot-water extraction, one room at a time. Heated water goes in, and the soil comes back out with it, so less is left in the backing to wick back up.</p>
+      <dl class="spec">
+        <div><dt>Price</dt><dd>[price] per room</dd></div>
+        <div><dt>Drying</dt><dd>[hours]</dd></div>
+        <div><dt>Method</dt><dd>Hot-water extraction</dd></div>
+      </dl>
+      <ul class="plain">
+        <li>Traffic lanes and stains pre-treated first</li>
+        <li>Furniture moved and set back</li>
+        <li>Drying time written on the receipt</li>
+      </ul>
+    </section>
+
+    <section class="surface" id="tile" aria-labelledby="tile-h">
+      <h2 id="tile-h">Tile floors</h2>
+      <p>Tile is scrubbed, rinsed and neutralised so no cleaning residue is left to attract dirt. Stone and terracotta get a pH-matched product.</p>
+      <dl class="spec">
+        <div><dt>Price</dt><dd>[price] per sq ft</dd></div>
+        <div><dt>Drying</dt><dd>[hours]</dd></div>
+        <div><dt>Method</dt><dd>Scrub and rinse</dd></div>
+      </dl>
+    </section>
+
+    <section class="surface" id="grout" aria-labelledby="grout-h">
+      <h2 id="grout-h">Grout</h2>
+      <p>Grout lines are brushed with a stiff brush, rinsed, and dried before we say the job is done. This is the part that shows most, so we give it the time.</p>
+      <dl class="spec">
+        <div><dt>Price</dt><dd>[price] per linear ft</dd></div>
+        <div><dt>Drying</dt><dd>[hours]</dd></div>
+        <div><dt>Method</dt><dd>Brush, rinse, dry</dd></div>
+      </dl>
+    </section>
+
+    <section class="surface" id="seal" aria-labelledby="seal-h">
+      <h2 id="seal-h">Sealing</h2>
+      <p>Offered after the grout is clean and dry. A clear penetrating sealer keeps the colour. A tinted sealer evens out the shade. We test a small corner first.</p>
+      <dl class="spec">
+        <div><dt>Clear sealer</dt><dd>[price] per sq ft</dd></div>
+        <div><dt>Tinted sealer</dt><dd>[price] per sq ft</dd></div>
+        <div><dt>Cure</dt><dd>[time]</dd></div>
+      </dl>
+    </section>
+
+    <section class="surface" id="upholstery" aria-labelledby="up-h">
+      <h2 id="up-h">Upholstery</h2>
+      <p>Sofas and chairs on the same visit. The fabric code is checked before any water goes on, and we say so if a fabric should not be wet-cleaned.</p>
+      <dl class="spec">
+        <div><dt>Price</dt><dd>[price] per piece</dd></div>
+        <div><dt>Drying</dt><dd>[hours]</dd></div>
+        <div><dt>Method</dt><dd>Fabric check first</dd></div>
+      </dl>
+    </section>
+
+    <section class="surface" id="odor" aria-labelledby="odor-h">
+      <h2 id="odor-h">Pet odor</h2>
+      <p>An enzyme treatment for pet and heat-season odor, after the normal clean. Pet-safe products are used on request.</p>
+      <dl class="spec">
+        <div><dt>Price</dt><dd>[price] per room</dd></div>
+        <div><dt>Drying</dt><dd>[hours]</dd></div>
+        <div><dt>Products</dt><dd>Pet-safe on request</dd></div>
+      </dl>
+    </section>
+  </div>
+</main>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 </body></html>
