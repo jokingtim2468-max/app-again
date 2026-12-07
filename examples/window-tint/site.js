@@ -1,53 +1,51 @@
-/* ===== Per-client config: the only block to edit for a new business ===== */
+/* Per-client config: the only block to edit for a new business */
 const BIZ = {
   name: "Sunshield Coast Tint",
   city: "West Palm Beach",
   area: "West Palm Beach, Lake Worth and Palm Beach Gardens",
   phone: "(555) 555-0133",
   hours: "Mon to Sat, 8 am to 6 pm. [placeholder: confirm hours]",
-  demoNote: "Example site for a fictional business. Photos: Unsplash."
+  demoNote: "Example site for a fictional business. Photos: Unsplash, credited in img/CREDITS.md."
 };
 
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html", "Home", "home"], ["services.html", "Films", "services"], ["work.html", "How we install", "work"], ["book.html", "Book a tint", "book"], ["golive.html", "Make it live", "golive"]];
+  const links = [["services.html", "Films and law", "services"], ["work.html", "How we install", "work"], ["index.html#play", "Pick a film", "home"], ["golive.html", "Make it live", "golive"]];
 
-  /* nav + footer are shared, so every page stays in sync */
+  /* top bar and footer are shared so every page stays in sync; there is no bottom bar on the phone */
   document.body.insertAdjacentHTML("afterbegin", `
-  <nav class="nav" aria-label="Main"><div class="wrap">
-    <a class="logo" href="index.html"><i aria-hidden="true"></i><span data-biz="name"></span></a>
-    <div class="links">${pages.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</div>
-    <span class="tel" data-biz="phone"></span>
-    <a class="btn" href="book.html">Book a tint</a>
-    <button class="menu" type="button" aria-expanded="false">Menu</button>
-  </div><i class="bar" aria-hidden="true"></i></nav>`);
+  <nav class="top" aria-label="Main">
+    <div class="top-in">
+      <a class="mark" href="index.html" aria-label="${BIZ.name}, home">SC</a>
+      <a class="word" href="index.html" data-biz="name"></a>
+      <div class="top-links">${links.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</div>
+      <a class="top-tel" data-tel></a>
+      <a class="top-book" href="book.html">Book<span>&nbsp;a tint</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="drawer">Menu</button>
+      <div class="drawer" id="drawer">${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}<a class="drawer-tel" data-tel></a></div>
+      <i class="top-prog" aria-hidden="true"></i>
+    </div>
+  </nav>`);
   document.body.insertAdjacentHTML("beforeend", `
-  <footer><div class="wrap">
-    <div><b data-biz="name"></b><p>Window film for cars, homes and offices in <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <span data-biz="phone"></span></p><p data-biz="hours"></p></div>
-  </div></footer>
-  <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
+  <footer class="foot"><div class="wrap foot-in">
+    <div><b data-biz="name"></b><p class="fine">Window film for cars, homes and offices in <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+    <div><p>Call <a data-tel></a></p><p class="fine" data-biz="hours"></p></div>
+    <div><p><a href="book.html">Book a tint</a></p><p><a href="services.html">Florida light limits</a></p></div>
+  </div></footer>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
-  document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);
-  document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
+  document.querySelectorAll("[data-tel]").forEach(e => { e.href = "tel:" + tel; e.textContent = BIZ.phone; });
   document.title = document.title.replace("{biz}", BIZ.name);
 
-  const nav = document.querySelector(".nav"), menu = nav.querySelector(".menu");
-  /* solid bar: hides while scrolling down, comes back on scroll up; its bottom edge shows reading progress */
-  { const bar = nav.querySelector(".bar"); let lastY = scrollY, tick = false;
-    const onScroll = () => { tick = false; const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-      if (!nav.classList.contains("open") && !nav.contains(document.activeElement)) nav.classList.toggle("away", y > lastY + 4 && y > 200);
-      if (y < lastY - 4 || y < 200) nav.classList.remove("away"); lastY = y; };
-    addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
-    nav.addEventListener("focusin", () => nav.classList.remove("away")); onScroll(); }
+  const nav = document.querySelector(".top"), menu = nav.querySelector(".menu-btn"), prog = nav.querySelector(".top-prog");
+  /* reading progress on the bar's bottom edge */
+  let tick = false;
+  const onScroll = () => { tick = false; const max = document.documentElement.scrollHeight - innerHeight;
+    prog.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`; };
+  addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
   menu.addEventListener("click", () => { const o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
-
-  /* gentle reveal for blocks below the fold (no-JS: content is visible by default) */
-  const ioR = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); ioR.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-  document.querySelectorAll(".rv").forEach(el => ioR.observe(el));
 
   /* booking form: validated in the page; the demo never sends anything */
   const form = document.querySelector("#bookform");

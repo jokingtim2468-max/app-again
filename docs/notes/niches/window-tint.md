@@ -2,11 +2,20 @@
 title: Window tint example site
 niche: window-tint
 tags: [websites, florida, examples, window-tint]
-status: passed
+status: redesigned
 ---
 # Window tint example site
 
 Folder: examples/window-tint/. Fictional business: **Sunshield Coast Tint**, West Palm Beach, phone (555) 555-0133. Example site for a fictional business. Photos: Unsplash. Part of [[Florida niche sites]].
+
+## Design (redesign-20)
+- Archetype: architect's window schedule with a light ruler. Brief row in docs/design-briefs.md.
+- Page order (home): intro with front-window photo and headline, FS/RS/WS schedule table, light ruler (signature: a sample film marker slides from 12% to 35% light in as you scroll), Pick the film game in a dark panel, spec sheet section, teal call band. Services: law table, three film kinds as rows, cars/homes/offices. Work: five steps beside a sticky photo. Book: request form. Golive: [price] placeholders only.
+- Nav: solid paper top bar, square SC mark, links, Book button; phone gets Menu and Book, no bottom bar, so nothing covers the result card.
+- Type: Instrument Serif (display) and Instrument Sans (text), self-hosted in fonts/ (from @fontsource, OFL).
+- Palette: paper #F2EFE7, ink #1C2124, smoke #5A6267, film teal #245E5A (button text 6.5:1), brick #9A3B26, dark game panel #1C2124 with mute text #B9BFC3.
+- Shade-picker game: unchanged step config and behaviour (tint-game.js, service-game.js).
+
 
 ## Game: "Pick the film"
 1. **Pick the shade** (custom): a range slider (5% to 70% light let through) over a real car window photo. A CSS overlay, clipped to the glass outline, darkens the glass live. The legal note changes with the slider. "Use this shade" stays disabled until the shade passes the limit for that window.
@@ -15,15 +24,16 @@ Folder: examples/window-tint/. Fictional business: **Sunshield Coast Tint**, Wes
 
 Randomised each play: which of the two real window photos is used (rear side or front side window), the starting shade (15% to 69%), and the bubble layout (ServiceGame's random sheet). The CTA "Book a tint" is hidden until the end (`[hidden]{display:none!important}`). Skip to the result is a static button and works before anything loads. Play again rebuilds the game.
 
-## Florida light limits (checked)
-- Front side windows: at least 28% of light in, reflectance no more than 25%. Fla. Stat. 316.2953 (confirmed on flsenate.gov, 2025 and 2026 text).
-- Rear side windows (behind the driver): at least 15% of light in. Fla. Stat. 316.2954 (confirmed on flsenate.gov, 2024 and 2026 text).
-- Windshield: not stated on the site; marked [check current law] on the services page.
+## Florida light limits
+General guidance only, not legal advice. Check current Florida law before you buy or cut.
+- Front side windows: at least 28% of light in (Fla. Stat. 316.2953, as recorded in earlier checks).
+- Rear side windows: at least 15% of light in (Fla. Stat. 316.2954, as recorded in earlier checks).
+- Windshield and back glass: not stated as numbers on the site; marked "check current law".
 - The game gates each window on its own limit: rear window needs 15%, front needs 28%.
 
 ## Palette and type
 - Charcoal #16181B (glass), #22252A (game panel), sun-yellow #F4B400 with #FFC93C hover, paper #FBFAF7, ink #15171A, mute #5B6066, line #E2E0DA.
-- Archivo (wide grotesk) via Google Fonts CSS, display weight 800, stretch 118%.
+- Old palette and Archivo type were replaced in redesign-20; see Design above.
 
 ## Photos (img/CREDITS.md)
 - win-rear.jpg: Yeh Xintong (@blsnki), Unsplash. Rear side window from inside. Crop to 4:3, 800x600.
@@ -52,3 +62,9 @@ Randomised each play: which of the two real window photos is used (rear side or 
 - Touch on a real device: not tested (pointer events in headless Chromium only).
 - Phone: the fixed bottom call bar sits over the lower part of the result card on short screens (not a failure of the audit).
 - Gauge and heat numbers are placeholders by design. The photos are generic, not the business's own.
+
+## Tests (redesign-20)
+- Structure: `node tools/compare-structure.js examples/window-tint examples` PASS.
+- Audit: `NODE_PATH=$(npm root -g) node tools/audit-site.js examples/window-tint <out>` 0 fail, 0 warn.
+- Playwright (in-process server, screenshots in the scratchpad shots folder): desktop 1280 mouse and keyboard, Skip, Play again; phone 390x844 touch; reduced motion keyboard and phone Skip. All pass, no console errors.
+- Not tested: a real phone or real touch hardware; the photos are generic stock, not the business's own.

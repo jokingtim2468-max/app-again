@@ -1,25 +1,24 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Book a window tint visit in West Palm Beach. Tell us the car or window and the shade you have in mind.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23F4B400'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23245E5A'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>Book a tint | {biz}</title></head>
 <body data-page="book">
 
-<header class="phead dark"><div class="wrap">
-  <span class="sunrule" aria-hidden="true"></span>
+<header class="page-head"><div class="wrap">
   <h1>Book a tint</h1>
-  <p class="lede">Tell us what needs film. We check the light limit for that window, then set a time to look at the glass.</p>
+  <p class="lede">Tell us which glass and the shade you have in mind. We check the light limit for that window, then set a time to look at it.</p>
 </div></header>
 
-<section class="band"><div class="wrap split2">
+<section class="book"><div class="wrap book-grid">
   <div>
-    <div class="legal">
-      <p><b>Before you book:</b> front side windows need at least 28% of light in, rear side windows at least 15%. We will say so if your shade would not pass.</p>
-      <p><small>Service area: <span data-biz="area"></span>. Hours: <span data-biz="hours"></span></small></p>
+    <div class="book-note">
+      <p>Before you book: front side windows need at least 28% of the light in, rear side windows at least 15%. We will say so if your shade would not pass.</p>
+      <p class="fine">Service area: <span data-biz="area"></span>. Hours: <span data-biz="hours"></span></p>
     </div>
-    <p class="muted" style="margin-top:18px">Demo form: nothing is sent. Your details stay in this browser.</p>
+    <p class="fine" style="margin-top:22px">Demo form: nothing is sent, and your details stay in this browser.</p>
   </div>
 
   <div>
@@ -27,15 +26,15 @@
       <label>Your name<input name="name" autocomplete="name" required></label>
       <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
       <label class="full">Car, home or office<select name="kind"><option>Car</option><option>Home</option><option>Office</option></select></label>
-      <label class="full">Which window or car<input name="car" placeholder="e.g. rear side windows on a sedan" required></label>
-      <label class="full">Shade you have in mind<input name="shade" placeholder="e.g. at least 28% light in"></label>
+      <label class="full">Which glass or car<input name="car" placeholder="for example, rear side windows on a sedan" required></label>
+      <label class="full">Shade you have in mind<input name="shade" placeholder="for example, at least 28% light in"></label>
       <label class="full">Best time<select name="when"><option>Weekday morning</option><option>Weekday afternoon</option><option>Saturday</option></select></label>
       <p class="err" role="alert"></p>
       <div class="full"><button class="btn" type="submit">Request a visit</button></div>
     </form>
     <div class="ok-box" role="status">
       <h3>Thanks, <span data-o="name"></span>.</h3>
-      <p class="muted" style="margin-top:8px">Demo only: a real form would send this to the shop. We would check the light limit for your window and call to confirm a time.</p>
+      <p class="fine" style="margin-top:10px">Demo only: a real form would send this to the shop. We would check the light limit for your glass and call to confirm a time.</p>
     </div>
   </div>
 </div></section>
