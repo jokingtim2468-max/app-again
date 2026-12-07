@@ -11,9 +11,9 @@ const SITES = [
   ['soft-washing','Soft washing','Mangrove Bay Soft Wash','Fort Myers','Wash the stucco','outdoor'],
   ['hurricane-shutters','Hurricane shutters','Keystone Storm Shutter Co.','Naples','Shutter the house','home'],
   ['paver-sealing','Paver sealing','Coquina Coast Paver Care','Jacksonville','Clean and seal the pavers','outdoor'],
-  ['plumbing','Plumbing','Cypress Line Plumbing','Orlando','Stop the leak','home'],
+  ['plumbing','Plumbing','Cypress Line Plumbing','Orlando','Stop the leak yourself','home'],
   ['generator-install','Generator installation','Lighthouse Point Generator Co.','Tallahassee','Power the house','home'],
-  ['hvac','Heating and air','Northside Heating & Air','Columbus','Fix the AC','home'],
+  ['hvac','Heating and air','Sawgrass Air & Heat','Ocala','Fix the AC','home'],
   ['cuban-latin-cafe','Cuban cafe','La Ceiba Cafecito','Tampa','Pour the cafecito','food'],
   ['junk-removal','Junk removal','Seagrape Haul & Clear','Pensacola','Clear the garage','home'],
   ['vacation-rental-cleaning','Vacation rental cleaning','Sandollar Turnover Co.','Destin','Turn the unit','home'],
@@ -22,7 +22,7 @@ const SITES = [
   ['ceramic-coating','Ceramic coating','Gulf Glaze Coatings','Miami','Prep the panel','vehicles'],
   ['window-tint','Window tint','Sunshield Coast Tint','West Palm Beach','Pick the film','vehicles'],
   ['marine-mechanic','Marine mechanic','Back Bay Outboard Service','Key Largo','Start it yourself','water'],
-  ['golf-cart','Golf carts','Fairway Cove Carts','Ocala','Dress the cart','vehicles'],
+  ['golf-cart','Golf carts','Fairway Cove Carts','Ocala','Build your cart','vehicles'],
   ['mobile-mechanic','Mobile mechanic','Roadside Palm Mobile Repair','Gainesville','Check the engine bay','vehicles'],
 ];
 const KINDS = { all: 'All', home: 'In the home', outdoor: 'Outside the house', water: 'Pools and water', vehicles: 'Cars and boats', food: 'Food' };
