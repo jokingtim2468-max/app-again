@@ -4,7 +4,7 @@ const BIZ = {
   city: "Pensacola",
   area: "Pensacola, Gulf Breeze, Perdido Key and Pace",
   phone: "(555) 555-0123",
-  hours: "Mon to Sat, [hours to confirm]. Storm-week hours posted here when they change.",
+  hours: "Hours are confirmed when you book.",
   demoNote: "Example site for a fictional business. Sample content; not live until approved. Photos: Unsplash, Pexels and Wikimedia Commons, credited in ../../shared/CREDITS.md."
 };
 

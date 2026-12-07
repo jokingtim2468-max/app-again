@@ -19,13 +19,13 @@
       <a class="btn line" href="#play">Clear a garage yourself</a>
     </div>
     <div class="chips">
-      <span>Price by truck load <b>[price]</b></span>
-      <span>Pickup <b>[same day where we can]</b></span>
+      <span>Price by truck load <b>quoted first</b></span>
+      <span>Pickup <b>ask for a day</b></span>
     </div>
   </div>
 
   <figure class="bed-wrap">
-    <div class="bed" id="bed" role="img" aria-label="Pickup bed cut away from the side, filling with the load as you scroll" aria-valuetext="1/4 of a truck">
+    <div class="bed" id="bed" data-overlap-ok role="img" aria-label="Pickup bed cut away from the side, filling with the load as you scroll" aria-valuetext="1/4 of a truck">
       <div class="bed-cab" aria-hidden="true"></div>
       <div class="bed-marks" aria-hidden="true"><span style="bottom:25%">1/4</span><span style="bottom:50%">1/2</span><span style="bottom:75%">3/4</span><span style="bottom:92%">Full</span></div>
       <div class="bed-hold">
@@ -57,9 +57,9 @@
     <p class="lede">We price by how much of the truck your stuff fills. The number is written down before we load, and that is what you pay.</p>
   </div>
   <ul class="ledger" aria-label="Prices by truck load">
-    <li><span class="size">1/4 load</span><span class="amt">[price]</span><div class="gauge" aria-hidden="true"><i style="--v:.25"></i></div><p>A few boxes, a chair or two, a bag of clothes.</p></li>
-    <li><span class="size">1/2 load</span><span class="amt">[price]</span><div class="gauge" aria-hidden="true"><i style="--v:.5"></i></div><p>A garage clean-out, or most of one room.</p></li>
-    <li><span class="size">Full truck</span><span class="amt">[price]</span><div class="gauge" aria-hidden="true"><i style="--v:1"></i></div><p>A whole house, an estate, or a yard after a storm.</p></li>
+    <li><span class="size">1/4 load</span><span class="amt">Quoted first</span><div class="gauge" aria-hidden="true"><i style="--v:.25"></i></div><p>A few boxes, a chair or two, a bag of clothes.</p></li>
+    <li><span class="size">1/2 load</span><span class="amt">Quoted first</span><div class="gauge" aria-hidden="true"><i style="--v:.5"></i></div><p>A garage clean-out, or most of one room.</p></li>
+    <li><span class="size">Full truck</span><span class="amt">Quoted first</span><div class="gauge" aria-hidden="true"><i style="--v:1"></i></div><p>A whole house, an estate, or a yard after a storm.</p></li>
   </ul>
 </section>
 
@@ -95,7 +95,7 @@
       <section class="gm-pane" data-pane="2" aria-label="Sweep the floor"><div id="service-game"></div></section>
       <div class="gm-done" hidden>
         <h3>Garage cleared.</h3>
-        <p>Sorted, loaded and swept. The price is by truck load and written down before we start: [price].</p>
+        <p>Sorted, loaded and swept. The price is by truck load and written down before we start.</p>
         <div class="row"><a class="btn" href="book.html">Get a same-day quote</a><button class="btn line" type="button" id="gm-again">Play again</button></div>
       </div>
       <button type="button" class="gm-skip">Skip to the result</button>

@@ -137,7 +137,6 @@ h2+.lede{margin-top:16px}
 .plan-table tbody th small{display:block;font:400 .95rem "Source Lawn",sans-serif;color:var(--mute);margin-top:2px}
 .plan-table tr:last-child>*{border-bottom:0}
 .plan-table tr.now-season th{box-shadow:inset 8px 0 0 var(--sun)}
-.plan-table tr.now-season{background:#fbf3d4}
 .plan-table td ul{margin:0;padding-left:1.1em}
 .plan-table td li{margin:3px 0}
 .plan-table .rhythm{font-weight:600;white-space:nowrap}

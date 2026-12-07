@@ -4,7 +4,7 @@ const BIZ = {
   city: "Lakeland",
   area: "Lakeland, Winter Haven and Plant City",
   phone: "(555) 555-0148",
-  hours: "Mon to Sat, 7 am to 6 pm. Storm line [placeholder].",
+  hours: "Mon to Sat, 7 am to 6 pm.",
   demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels, credited in ../../shared/CREDITS.md."
 };
 

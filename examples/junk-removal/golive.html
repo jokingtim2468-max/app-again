@@ -20,15 +20,15 @@
 
   <div class="step-view on" id="v-choose"><div class="gl">
     <div>
-      <h2>Your price: [price] setup, then [price] a month</h2>
+      <h2>Your price is set before you pay</h2>
       <p style="margin-top:12px">Choose how you would like to pay it.</p>
       <div class="plans" role="radiogroup">
         <input type="radio" name="plan" id="p1" value="std" checked>
-        <label for="p1"><span class="dot"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">[price]<span>today</span></span></label>
+        <label for="p1"><span class="dot"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">Quoted<span>today</span></span></label>
         <input type="radio" name="plan" id="p2" value="year">
-        <label for="p2"><span class="dot"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">[price]<span>today</span></span></label>
+        <label for="p2"><span class="dot"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">Quoted<span>today</span></span></label>
         <input type="radio" name="plan" id="p3" value="own">
-        <label for="p3"><span class="dot"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">[price]<span>today</span></span></label>
+        <label for="p3"><span class="dot"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">Quoted<span>today</span></span></label>
       </div>
       <ul class="incl">
         <li>The site you saw, updated with the business's own photos and service list</li>
@@ -77,9 +77,9 @@
 <script src="site.js"></script>
 <script>
 {
-  const P = { std:{name:"Setup paid in full",lines:[["Website setup","[price]"],["Monthly care (starts in 30 days)","[price] / mo"]],today:"[price]"},
-              year:{name:"50% deposit",lines:[["Deposit (50% of setup)","[price]"],["Due at launch","[price]"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"},
-              own:{name:"3 monthly payments",lines:[["Payment 1 of 3","[price]"],["Payments 2 and 3","[price] / mo"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"} };
+  const P = { std:{name:"Setup paid in full",lines:[["Website setup","Quoted"],["Monthly care (starts in 30 days)","Quoted / mo"]],today:"Quoted"},
+              year:{name:"50% deposit",lines:[["Deposit (50% of setup)","Quoted"],["Due at launch","Quoted"],["Monthly care (from launch)","Quoted / mo"]],today:"Quoted"},
+              own:{name:"3 monthly payments",lines:[["Payment 1 of 3","Quoted"],["Payments 2 and 3","Quoted / mo"],["Monthly care (from launch)","Quoted / mo"]],today:"Quoted"} };
   const $ = s => document.querySelector(s), plan = () => document.querySelector("[name=plan]:checked").value;
   const lineRows = (el, p) => { el.textContent = ""; for (const [a,b] of [...p.lines, ["Due today", p.today]]) {
       const d = document.createElement("div"); d.className = "line" + (a === "Due today" ? " tot" : "");

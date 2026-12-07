@@ -117,7 +117,7 @@ section{position:relative}
 /* ===== layers: exploded stack ===== */
 .stack-grid{display:grid;gap:48px;align-items:center}
 @media (min-width:900px){.stack-grid{grid-template-columns:minmax(0,4fr) minmax(0,6fr)}}
-.pile{list-style:none;margin:0;padding:24px 0;display:grid;gap:14px;--e:0}
+.pile{list-style:none;margin:0;padding:64px 0 80px;display:grid;gap:14px;--e:0}
 .pile li{--k:var(--i);transform:translate3d(0,calc(var(--e) * (var(--k) - 1.5) * 34px),0);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-left:0}
 .pile .slab{height:44px;border-radius:3px;position:relative;overflow:hidden;border:1px solid #2c3138}
 .pile .slab::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%,rgba(255,255,255,.08) 70%,rgba(255,255,255,0))}

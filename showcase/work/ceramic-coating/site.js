@@ -4,8 +4,8 @@ const BIZ = {
   city: "Miami",
   area: "Miami, Coral Gables, Doral and the Keys",
   phone: "(555) 555-0131",
-  hours: "Mon to Sat, 8 am to 6 pm. [weekend hours]",
-  demoNote: "Example site for a fictional business. Photos: Pexels (see ../../shared/CREDITS.md). Coating brand, durability and warranty terms are [placeholders]."
+  hours: "Mon to Sat, 8 am to 6 pm.",
+  demoNote: "Example site for a fictional business. Photos: Pexels (see ../../shared/CREDITS.md). Coating brand, durability and warranty terms are not shown on this demo."
 };
 
 (() => {

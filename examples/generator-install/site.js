@@ -4,7 +4,7 @@ const BIZ = {
   city: "Tallahassee",
   area: "Tallahassee and the Big Bend",
   phone: "(555) 555-0119",
-  hours: "Mon to Sat, 7 am to 6 pm. Storm line: [after-hours number].",
+  hours: "Mon to Sat, 7 am to 6 pm.",
   demoNote: "Example site for a fictional business. Photos: Unsplash (credits in img/CREDITS.md)."
 };
 

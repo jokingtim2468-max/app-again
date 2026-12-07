@@ -4,7 +4,7 @@ const BIZ = {
   city: "Ocala",
   area: "Ocala, Belleview and The Villages area",
   phone: "(555) 555-0139",
-  hours: "Mon to Sat, [hours]. Service calls by appointment.",
+  hours: "Service calls by appointment.",
   demoNote: "Example site for a fictional business. Photos are stock images from Unsplash, not the business's own carts."
 };
 
