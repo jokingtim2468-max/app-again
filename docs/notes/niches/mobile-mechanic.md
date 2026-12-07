@@ -2,7 +2,7 @@
 title: Mobile mechanic (example site)
 niche: mobile-mechanic
 tags: [websites, florida, examples, auto-repair]
-status: partial
+status: redesigned
 ---
 # Mobile mechanic
 
@@ -12,9 +12,11 @@ Example folder: `examples/mobile-mechanic/`. Built per [[Florida niche sites]] a
 - Roadside Palm Mobile Repair, Gainesville, FL. Phone (555) 555-0135. Area: Gainesville, Alachua County and Ocala.
 - Prices, labour rate, warranty, hours and diagnostic policy are `[placeholder]` brackets. No reviews, licences or stats are invented.
 
-## Look
-- Palette: asphalt `#1F2327`, asphalt mid `#2E333A`, safety orange `#C2410C` (hover `#FF7A1A`), concrete `#ECEBE7`, paper `#FAFAF7`, ink `#1B1E22`, muted `#5B636B`, focus ring caution yellow `#FFC857`.
-- Type: Archivo (utility sans) for display and body; JetBrains Mono for readings.
+## Look (redesign, per docs/design-briefs.md)
+- Palette: shop red `#C62828`, asphalt `#262626`, paper `#F2F2F2`. Ink `#1D1D1D`, muted `#4D4D4D`.
+- Type: Saira Condensed 700/800 for headings, Saira 400/600 for text (self-hosted in `fonts/`).
+- Layout: route hero (inline SVG van drives the route as you scroll; illustrative, not a live map), job sheet, engine-bay game on a dark bay, till-receipt price examples, red booking band. Phone bottom dock (Call, Book, Services) slides away while the game is on screen.
+- Old notes below (asphalt/Archivo/orange) are superseded.
 
 ## Game: "Check the engine bay" (3 steps)
 1. **Find the fault (custom DOM).** One real engine-bay photo (`img/engine.jpg`, 800x600) with three real `<button>` spots: battery terminals, coolant reservoir cap, air filter box. The symptom and the faulty spot are random each play. Tapping a good spot reads a one-line check; tapping the faulty one turns it red and moves on after 2.2 s.
@@ -35,7 +37,8 @@ The CTA block is hidden on load (`[hidden]{display:none!important}`). Skip works
 No rembg mask was needed. The game base is a full photo. Only the erase mask is drawn: an ellipse per faulty spot (battery rx 64/ry 48 at 500,360; coolant 44/42 at 370,347; air box 62/38 at 489,277). The spots were checked against a marker overlay before use.
 
 ## Verification
-- Auditor: `NODE_PATH=$(npm root -g) node tools/audit-site.js examples/mobile-mechanic /tmp/audit-mobile-mechanic` gives **0 fail, 10 warn**. Warnings: `Skip` and the nav logo under 40 px on phone; four hidden radio inputs on book.html and golive.html; template text under 13 px on golive.html. Header sheet not reviewed by eye.
+- Redesign check: auditor `0 fail, 0 warn`; `tools/compare-structure.js examples/mobile-mechanic examples` PASS; play test (desktop, phone, reduced motion by mouse, keyboard and Skip) 29 pass; phone touch test pass.
+- Older (pre-redesign) auditor run: 0 fail, 10 warn. Warnings: `Skip` and the nav logo under 40 px on phone; four hidden radio inputs on book.html and golive.html; template text under 13 px on golive.html. Header sheet not reviewed by eye.
 - Game test (`/tmp/claude-0/s/300136095297/scratchpad/mm-test.js`, port 8836, server killed after): **52 pass, 0 fail**. Covered: desktop mouse, phone mouse, reduced motion (mouse), desktop keyboard, phone keyboard, Skip and Play again at desktop and phone. Every run reaches stage 3 and the CTA shows only at the end, with no console errors. Symptom randomisation: 3 symptoms seen over 8 plays.
 - Screenshots: `/tmp/shots-mobile-mechanic/`. The "cranking" frame was taken after the end state, so it does not show a mid-hold state.
 

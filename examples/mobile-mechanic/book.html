@@ -1,37 +1,94 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a visit | Roadside Palm Mobile Repair</title>
+<meta name="description" content="Book a mobile car repair visit. Tell us the symptom and where the car is parked, and a tech calls back.">
+<meta name="theme-color" content="#262626">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='12' fill='%23c62828'/%3E%3Ccircle cx='13' cy='13' r='4.5' fill='%23f2f2f2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<title>Book a visit | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+</head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a visit</h1>
-  <p class="lede">Tell us what the car is doing and where it is parked. A dispatcher calls back within 15 minutes during business hours.</p>
-</div></header>
-<section class="band"><div class="wrap book">
+<a class="skip-link" href="#main">Skip to the content</a>
+<header class="tb" id="top">
+ <div class="tb-in">
+  <a class="tb-mark" href="index.html" aria-label="Roadside Palm Mobile Repair, home"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#c62828"/><circle cx="13" cy="13" r="4.5" fill="#f2f2f2"/></svg><span data-biz="short">Roadside Palm</span></a>
+  <nav class="tb-links" aria-label="Main">
+   <a href="services.html">Services</a>
+   <a href="work.html">How a visit goes</a>
+   <a href="golive.html" aria-current="page">Make it live</a>
+  </nav>
+  <a class="tb-tel" data-tel><span class="long" data-biz="phone"></span><span class="short">Call</span></a>
+  <a class="tb-book" href="book.html">Book a visit</a>
+  <button class="tb-menu" type="button" aria-expanded="false" aria-controls="tb-drawer">Menu</button>
+ </div>
+ <i class="tb-prog" aria-hidden="true"></i>
+ <nav class="tb-drawer" id="tb-drawer" aria-label="Pages" hidden>
+  <a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How a visit goes</a><a href="book.html">Book a visit</a><a href="golive.html">Make it live</a>
+ </nav>
+</header>
+<main>
+<section class="pg-head">
+ <div class="pg-head-in">
+  <h1 id="main">Book a visit</h1>
+  <p>Tell us what the car is doing and where it is parked. A tech calls you back to confirm the time.</p>
+ </div>
+</section>
+<section class="pg-body">
+ <div class="pg-in book">
   <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What is the car doing?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Won't start" checked><label for="i1">Won't start</label>
-          <input type="radio" name="issue" id="i2" value="Battery or charging light"><label for="i2">Battery light</label>
-          <input type="radio" name="issue" id="i3" value="Brake noise"><label for="i3">Brake noise</label>
-          <input type="radio" name="issue" id="i4" value="Oil or service"><label for="i4">Oil or service</label>
-          <input type="radio" name="issue" id="i5" value="Something else"><label for="i5">Something else</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Where is the car?<select name="when"><option>Driveway</option><option>Office lot</option><option>Parking garage</option><option>Side of the road, safe spot</option></select></label></div>
-      <label>Anything else we should know?<textarea name="notes" placeholder="Gate code, when the car was last driven, what you heard"></textarea></label>
-      <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my visit</button>
-    </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for a visit at <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the dispatcher. In this demo nothing was sent.</p></div>
+   <form class="order" id="bookform" novalidate>
+    <fieldset>
+     <legend>About you</legend>
+     <div class="grid2">
+      <label class="f">Name<input name="name" autocomplete="name" required></label>
+      <label class="f">Phone<input name="phone" type="tel" autocomplete="tel" required></label>
+     </div>
+     <label class="f">Where the car is parked<input name="where" autocomplete="street-address" placeholder="Street, driveway or office lot"></label>
+    </fieldset>
+    <fieldset>
+     <legend>The car</legend>
+     <div class="grid2">
+      <label class="f">Make and model<input name="car" placeholder="For example, a 2014 sedan"></label>
+      <label class="f">What it is doing<select name="issue"><option>Will not start</option><option>Battery or charging</option><option>Brakes</option><option>Oil or tires</option><option>A warning light</option><option>Something else</option></select></label>
+     </div>
+    </fieldset>
+    <fieldset>
+     <legend>When</legend>
+     <div class="choice">
+      <label><input type="radio" name="when" value="Today" checked>Today</label>
+      <label><input type="radio" name="when" value="Tomorrow">Tomorrow</label>
+      <label><input type="radio" name="when" value="This week">This week</label>
+     </div>
+    </fieldset>
+    <button class="btn-red" type="submit">Request the visit</button>
+    <p class="err" role="alert"></p>
+    <p class="cap">Demo form: nothing is sent. Once connected, the request goes to dispatch.</p>
+   </form>
+   <div class="order-ok ok" hidden>
+    <h3>Got it, <span data-o="name"></span>.</h3>
+    <p>We have you down for <b data-o="when"></b>, for: <b data-o="what"></b>. A tech calls back on the number you gave. [response time]</p>
+    <p class="cap">Demo confirmation. No booking has been made.</p>
+   </div>
   </div>
   <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What the visit costs</h3><p>Diagnostic [price]. You get the written price before any work starts. [diagnostic policy]</p></div>
+   <h3>What happens next</h3>
+   <ol>
+    <li><b>We call you back</b> to confirm the time and the symptom.</li>
+    <li><b>The tech arrives</b> with tools and the usual parts, and tests the car where it sits.</li>
+    <li><b>You get a written quote</b> before any part comes off.</li>
+   </ol>
+   <a class="tel-big" data-tel data-call-label></a>
   </aside>
-</div></section>
+ </div>
+</section>
+</main>
+<footer class="site-foot">
+ <div class="site-foot-in">
+  <div><b data-biz="name"></b><p>Mobile car repair across <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div><p>Call <a data-tel data-biz="phone"></a></p><p>Hours: <span data-biz="hours"></span></p></div>
+  <div><p><a href="services.html">Services</a><br><a href="work.html">How a visit goes</a><br><a href="book.html">Book a visit</a><br><a href="golive.html">Make it live</a></p></div>
+ </div>
+</footer>
+<nav class="dock" aria-label="Quick actions"><a data-tel data-call-label></a><a class="dk-book" href="book.html">Book a visit</a><a href="services.html">Services</a></nav>
 <script src="site.js"></script>
 </body></html>

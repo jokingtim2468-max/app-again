@@ -1,141 +1,69 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make it live | Roadside Palm Mobile Repair</title>
+<meta name="description" content="What it takes to put this mobile repair site live on your own domain, with your prices, photos and service list.">
+<meta name="theme-color" content="#262626">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='12' fill='%23c62828'/%3E%3Ccircle cx='13' cy='13' r='4.5' fill='%23f2f2f2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<style>
-.gl{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
-.plans{display:grid;gap:12px}
-.plans input{position:absolute;opacity:0;pointer-events:none}
-.plans label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;box-shadow:var(--e1);transition:border-color .2s,box-shadow .2s}
-.plans label:hover{box-shadow:var(--e2)}
-.plans input:checked+label{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy),var(--e2)}
-.plans input:focus-visible+label{outline:3px solid var(--ice);outline-offset:2px}
-.dot{width:20px;height:20px;border-radius:50%;border:2px solid #9AA7AF;display:grid;place-items:center}
-.plans input:checked+label .dot{border-color:var(--navy)}
-.plans input:checked+label .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--navy)}
-.plans b{font:700 1.4rem/1.1 var(--disp);display:block}
-.plans small{color:var(--mute);font-size:.95rem}
-.amt{font:500 1.15rem var(--mono);text-align:right;white-space:nowrap}
-.amt span{display:block;font:400 .8rem var(--body);color:var(--mute)}
-.incl{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:10px}
-.incl li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;color:var(--mute)}
-.incl li::before{content:"";width:14px;height:8px;margin-top:7px;border-left:2.5px solid var(--copper);border-bottom:2.5px solid var(--copper);transform:rotate(-45deg)}
-.sum{position:sticky;top:96px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--e3)}
-.sum h3{margin-bottom:14px}
-.line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:1rem}
-.line span:last-child{font-family:var(--mono);white-space:nowrap}
-.line.tot{border:0;font-weight:600;font-size:1.1rem;padding-top:14px}
-.agree{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.95rem;color:var(--mute);margin:16px 0}
-.agree input{flex:none;min-height:0;padding:0;width:22px;height:22px;margin-top:1px;accent-color:var(--navy)}
-.sum .btn{width:100%}
-.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
-.secure{display:flex;gap:8px;align-items:center;justify-content:center;font-size:.88rem;color:var(--mute);margin-top:12px}
-.secure i{width:12px;height:10px;border:2px solid var(--mute);border-radius:2px;position:relative;margin-top:4px}
-.secure i::before{content:"";position:absolute;left:1px;top:-8px;width:6px;height:7px;border:2px solid var(--mute);border-bottom:0;border-radius:5px 5px 0 0}
-.demo{background:#FFF6E8;border:1px solid #F0C98F;color:#6B4210;border-radius:10px;padding:10px 14px;font-size:.92rem;margin-bottom:18px}
-/* hand-off + confirmation states */
-.step-view{display:none}.step-view.on{display:block}
-.handoff{text-align:center;padding:48px 20px;max-width:560px;margin:auto}
-.spin{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--navy);margin:0 auto 20px;animation:sp 1s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.track{display:grid;gap:0;margin:28px 0 0;text-align:left}
-.track div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:10px 0;color:var(--mute);transition:color .4s}
-.track div::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--line);margin-top:4px;transition:.4s}
-.track div.done{color:var(--ink)}
-.track div.done::before{background:var(--copper);border-color:var(--copper)}
-.track b{display:block}
-.track small{font-family:var(--mono);font-size:.85rem}
-.receipt{max-width:620px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(22px,4vw,36px);box-shadow:var(--e3)}
-.receipt h2{margin-bottom:8px}
-.next{margin:22px 0 0;padding-left:20px;color:var(--mute)}
-.next li{margin:6px 0}
-@media (max-width:900px){.gl{grid-template-columns:minmax(0,1fr)}.sum{position:static}}
-@media (prefers-reduced-motion:reduce){.spin{animation:none}}
-</style>
-<title>Make your site live | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+</head>
 <body data-page="golive">
-<header class="phead navy"><div class="wrap">
-  <h1>Put this site to work</h1>
-  <p class="lede">You've seen the demo. Pick a plan and it goes live on your own web address within 3 business days.</p>
-</div></header>
-
-<section class="band" style="padding-top:40px"><div class="wrap">
-  <p class="demo">Demo page. The checkout step below is simulated: no card is asked for and no money moves. On the live version, the button opens Stripe's secure checkout.</p>
-
-  <div class="step-view on" id="v-choose"><div class="gl">
-    <div>
-      <h2>Your price: [price] setup, then [price] a month</h2><p class="lede" style="margin-top:8px">Choose how you'd like to pay it.</p>
-      <div class="plans" style="margin-top:18px" role="radiogroup">
-        <input type="radio" name="plan" id="p1" value="std" checked>
-        <label for="p1"><span class="dot"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">[price]<span>today</span></span></label>
-        <input type="radio" name="plan" id="p2" value="year">
-        <label for="p2"><span class="dot"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">[price]<span>today</span></span></label>
-        <input type="radio" name="plan" id="p3" value="own">
-        <label for="p3"><span class="dot"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">[price]<span>today</span></span></label>
-      </div>
-      <ul class="incl">
-        <li>The site you saw, updated with your real photos, logo and service list</li>
-        <li>Connected to your own domain, with HTTPS, or we help you buy one</li>
-        <li>Google Business Profile linked, so the site shows up next to your reviews</li>
-        <li>Booking requests sent to your phone by text and email</li>
-        <li>Cancel the monthly plan any time; the site is yours to keep</li>
-      </ul>
-    </div>
-    <aside class="sum" aria-live="polite">
-      <h3>Order summary</h3>
-      <div id="lines"></div>
-      <label class="agree"><input type="checkbox" id="agree"><span>I agree to the service terms and the 7-day refund policy: if you don't want the site live, you get a full refund within 7 days of paying.</span></label>
-      <button class="btn" id="pay" type="button" disabled>Continue to secure checkout</button>
-      <p class="secure"><i></i>Card details are entered on Stripe, never on this site</p>
-    </aside>
-  </div></div>
-
-  <div class="step-view" id="v-handoff"><div class="handoff">
-    <div class="spin"></div>
-    <h2>Confirming your payment</h2>
-    <p class="lede" style="margin-inline:auto">In the live version you'd be on Stripe's checkout now. This demo shows what happens after you pay.</p>
-    <div class="track">
-      <div data-k="0"><span><b>Payment received by Stripe</b><small>checkout.session.completed</small></span></div>
-      <div data-k="1"><span><b>Signature checked</b><small>Webhook verified against your signing secret</small></span></div>
-      <div data-k="2"><span><b>Order marked paid</b><small>Lead status: paid</small></span></div>
-      <div data-k="3"><span><b>Build started</b><small>Your site is assigned to a builder</small></span></div>
-    </div>
-  </div></div>
-
-  <div class="step-view" id="v-done"><div class="receipt">
-    <h2>You're all set</h2>
-    <p class="lede">Payment confirmed for <b id="r-plan"></b>. A receipt from Stripe is on its way to your email.</p>
-    <div id="r-lines" style="margin-top:18px"></div>
-    <h3 style="margin-top:26px">What happens next</h3>
-    <ol class="next">
-      <li>Today: we text you to collect photos, your logo and any changes.</li>
-      <li>Within 3 business days: you review the finished site.</li>
-      <li>On your OK: it goes live on your domain and we connect your Google profile.</li>
-    </ol>
-    <div class="row" style="margin-top:22px"><a class="btn" href="index.html">Back to the site</a><button class="btn ghost" type="button" id="again">Restart demo</button></div>
-    <p class="fine" style="color:var(--mute);margin-top:14px">Demo only. No payment was taken and this is not a receipt.</p>
-  </div></div>
-</div></section>
+<a class="skip-link" href="#main">Skip to the content</a>
+<header class="tb" id="top">
+ <div class="tb-in">
+  <a class="tb-mark" href="index.html" aria-label="Roadside Palm Mobile Repair, home"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#c62828"/><circle cx="13" cy="13" r="4.5" fill="#f2f2f2"/></svg><span data-biz="short">Roadside Palm</span></a>
+  <nav class="tb-links" aria-label="Main">
+   <a href="services.html">Services</a>
+   <a href="work.html">How a visit goes</a>
+   <a href="golive.html" aria-current="page">Make it live</a>
+  </nav>
+  <a class="tb-tel" data-tel><span class="long" data-biz="phone"></span><span class="short">Call</span></a>
+  <a class="tb-book" href="book.html">Book a visit</a>
+  <button class="tb-menu" type="button" aria-expanded="false" aria-controls="tb-drawer">Menu</button>
+ </div>
+ <i class="tb-prog" aria-hidden="true"></i>
+ <nav class="tb-drawer" id="tb-drawer" aria-label="Pages" hidden>
+  <a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How a visit goes</a><a href="book.html">Book a visit</a><a href="golive.html">Make it live</a>
+ </nav>
+</header>
+<main>
+<section class="pg-head">
+ <div class="pg-head-in">
+  <h1 id="main">Make it live</h1>
+  <p>This site is built around how a mobile repair van works. We swap in your name, prices, photos and service list, then put it on your own domain.</p>
+ </div>
+</section>
+<section class="pg-body">
+ <div class="pg-in lv">
+  <ul class="lv-list">
+   <li><h3>Your business, in your words</h3><p>Name, phone, service area, hours and the job list rewritten to match what your techs actually do.</p></li>
+   <li><h3>Your prices, written as examples</h3><p>Price examples and quote wording are set from your real rates. Nothing is shown until you approve it.</p></li>
+   <li><h3>Your photos</h3><p>Real photos of your van and your techs. Until we have them, the site uses stock photos and says so.</p></li>
+   <li><h3>Booking and calls</h3><p>The booking form and phone button go to your dispatch line. Request forms are tested before launch.</p></li>
+   <li><h3>Your domain</h3><p>We connect your domain and check the mobile pages, the form and the game before we tell you it is live.</p></li>
+  </ul>
+  <aside class="quote" aria-labelledby="q-h">
+   <h3 id="q-h">Setup and monthly</h3>
+   <div class="big">[price] <small>one-time setup</small></div>
+   <div class="big">[price] <small>a month</small></div>
+   <p>Set up once, then hosting and small edits each month.</p>
+   <ul>
+    <li>Site built to your services and area</li>
+    <li>Booking form and call button</li>
+    <li>Mobile check before launch</li>
+   </ul>
+   <a class="btn-red" href="book.html">Start with a call</a>
+  </aside>
+ </div>
+</section>
+</main>
+<footer class="site-foot">
+ <div class="site-foot-in">
+  <div><b data-biz="name"></b><p>Mobile car repair across <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div><p>Call <a data-tel data-biz="phone"></a></p><p>Hours: <span data-biz="hours"></span></p></div>
+  <div><p><a href="services.html">Services</a><br><a href="work.html">How a visit goes</a><br><a href="book.html">Book a visit</a><br><a href="golive.html">Make it live</a></p></div>
+ </div>
+</footer>
+<nav class="dock" aria-label="Quick actions"><a data-tel data-call-label></a><a class="dk-book" href="book.html">Book a visit</a><a href="services.html">Services</a></nav>
 <script src="site.js"></script>
-<script>
-{
-  const P = { std:{name:"Setup paid in full",lines:[["Website setup","[price]"],["Monthly care (starts in 30 days)","[price] / mo"]],today:"[price]"},
-              year:{name:"50% deposit",lines:[["Deposit (50% of setup)","[price]"],["Due at launch","[price]"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"},
-              own:{name:"3 monthly payments",lines:[["Payment 1 of 3","[price]"],["Payments 2 and 3","[price] / mo"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"} };
-  const $ = s => document.querySelector(s), plan = () => document.querySelector("[name=plan]:checked").value;
-  const lineRows = (el, p) => { el.textContent = ""; for (const [a,b] of [...p.lines, ["Due today", p.today]]) {
-      const d = document.createElement("div"); d.className = "line" + (a === "Due today" ? " tot" : "");
-      const x = document.createElement("span"), y = document.createElement("span"); x.textContent = a; y.textContent = b; d.append(x, y); el.append(d); } };
-  const draw = () => lineRows($("#lines"), P[plan()]);
-  document.querySelectorAll("[name=plan]").forEach(r => r.addEventListener("change", draw));
-  $("#agree").addEventListener("change", e => $("#pay").disabled = !e.target.checked);
-  const show = id => { document.querySelectorAll(".step-view").forEach(v => v.classList.toggle("on", v.id === id)); scrollTo({top:0,behavior:"smooth"}); };
-  $("#pay").addEventListener("click", () => {
-    show("v-handoff"); const steps = document.querySelectorAll(".track div"); steps.forEach(s => s.classList.remove("done"));
-    steps.forEach((s, i) => setTimeout(() => s.classList.add("done"), 700 + i * 650));
-    setTimeout(() => { $("#r-plan").textContent = P[plan()].name; lineRows($("#r-lines"), P[plan()]); show("v-done"); }, 700 + steps.length * 650 + 500);
-  });
-  $("#again").addEventListener("click", () => { $("#agree").checked = false; $("#pay").disabled = true; show("v-choose"); });
-  draw();
-}
-</script>
 </body></html>
