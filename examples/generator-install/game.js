@@ -39,7 +39,7 @@
   }
   function dropGen() {
     if (stage !== 0 || gen.classList.contains('set')) return false;
-    if (hitsZone()) { hint(0, 'Too close to the doors, windows or AC units. Move it clear of the red areas.'); return false; }
+    if (hitsZone()) { hint(0, 'Too close to the doors, windows or AC units. Move it clear of the amber areas.'); return false; }
     if (!inPad()) { hint(0, 'Set it on the pad, away from the house.'); return false; }
     gen.classList.add('set'); pad.classList.add('ok');
     hint(0, 'Set on the pad, clear of the house. Good.');
@@ -74,7 +74,7 @@
   chips.forEach(c => {
     const pick = () => { if (connected[c.dataset.item] || stage !== 1) return; sel = c.dataset.item; chips.forEach(x => x.setAttribute('aria-pressed', String(x === c))); hint(1, 'Now press the matching port.'); };
     c.addEventListener('click', pick);
-    c.addEventListener('pointerdown', pick);
+    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); pick(); });   /* capture so the release over a port still reaches this line */
     c.addEventListener('pointerup', e => { const t = document.elementFromPoint(e.clientX, e.clientY); const p = t && t.closest('.port'); if (p && sel) tryConnect(p.dataset.port); });
   });
   $$('.port', root).forEach(p => p.addEventListener('click', () => tryConnect(p.dataset.port)));

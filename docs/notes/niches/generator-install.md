@@ -12,33 +12,32 @@ Example site: `examples/generator-install/`. Links: [[Florida niche sites]].
 ## Fictional business
 - Name: Lighthouse Point Generator Co. (fictional)
 - City: Tallahassee and the Big Bend. Phone: (555) 555-0119. After-hours line: [placeholder]
-- License, permit office, price ranges, plan terms: all [placeholder]. Appliance wattages: none stated, typical only if added later.
+- License, permit office, price ranges, plan terms: all [placeholder]. Golive uses [price] only.
 - Facts used: hurricane season June 1 to November 30. No counters with invented numbers.
 
-## Look
-- Steel grey `#2A3138`, grey-blue `#3A434C`, storm amber `#E0A526` (hi) and `#A65E0E` (buttons), frost `#E6E9EC`, white paper.
-- Type: Barlow Condensed (headings), Source Sans 3 (body), IBM Plex Mono (readings). Google Fonts CSS only.
-
-## Game: "Power the house"
-Steps follow the trades playbook (`generator-install` in `references/niches/trades.md`), built as custom DOM (no ServiceGame; no erase/paint step):
-1. Place the generator: drag or arrow keys (Shift for fine steps) onto one of three random lawn pads. Red zones (doors and windows, the AC units) refuse a drop.
-2. Connect the transfer switch: pick a line (click or drag), then press its port. Port order is shuffled each play.
-3. Test the switch: flip the lever; the four rooms (kitchen, living room, bedroom, hallway) light one at a time in a shuffled order.
-- The CTA ("Book a generator install") appears only at the end. Skip to the result and Play again work; Skip also works with the vendor scripts blocked.
-- The brief's suggested outage steps (loads, sizing, flip) were not used because the playbook has its own steps; the brief says to use the playbook.
+## Design (redesign 12, from docs/design-briefs.md)
+- Archetype: power status board. Dark instrument panels, green = running, amber = grid or warning.
+- Type: Rajdhani (headings and readings), Inter (text). Self-hosted in `fonts/` (latin woff2 from @fontsource).
+- Palette: panel #14171c, panel #1c2128, power green #3ddc84, amber #ffb300. The install log is a light spec sheet.
+- Page order: hero (status panel with load meter) → rough sizing calculator → "Power the house" game → install log → book CTA.
+- Nav: solid dashboard top bar with a status dot; solid background, hides on scroll down.
+- Pages: index, services (spec table, not cards), work ("How we work": load list sheet and test-run checklist), book (quote form, demo), golive (simulated checkout, [price] only).
+- Signature moment: the load meter needle springs toward its reading as you scroll; reduced motion jumps to the value.
+- Sizing calculator: typical appliance kW ranges, labelled as a rough guide, not a load calculation or quote. Peak = running high + the largest motor-start allowance.
+- Game steps (unchanged from the playbook): place the generator on a pad clear of red zones (amber here), connect the transfer switch lines, test the switch room by room. Skip, Play again, mouse, touch, keyboard and reduced motion all work.
+- Fix in this pass: dragging a line (chip) onto its port now works (the chip captures the pointer).
 
 ## Photos
-- House side yard: Josh Lemmon, Unsplash, read in full (no faces, no readable plates or logos). Used for hero and game scene.
-- Generator photo: NOT FOUND. About 14 searches on Unsplash, Pexels and Pixabay. Rejected for branding or wrong subject: turqpower (logo and URL), Bundu Power and SunSynk (logos), Atlas Copco (brand), Jackery and Zendure (brand), a cooling tower, a boat engine, a mine generator room. The game shows a labelled placeholder ("Generator [photo pending]") until a clean photo is found.
-- Mask (rembg, hand patch): not made, because there is no generator photo yet.
+- House side yard: Josh Lemmon, Unsplash, read in full (no faces, no readable plates or logos). Used for the hero panel and the game scene. Credit in `img/CREDITS.md`.
+- Generator photo: NOT FOUND. Wikimedia Commons has standby generator photos under CC BY-SA 2.0, but they show generator buildings, not home units, and the Commons image host returned errors during this pass. Unsplash and Pexels block automated access (bot challenge), so they were not searched in this pass. The game token is labelled only "Generator unit".
 
-## Verification
-- Audit (`NODE_PATH=$(npm root -g) node tools/audit-site.js examples/generator-install /tmp/audit-generator-install`): `0 fail, 4 warn`.
-  Warnings left: phone-bar tap targets on all pages, and four input fields on the book page (template markup).
-- Game test (`/tmp/gen-test/game-test.js`, Playwright, 1280x800, 390x844 and reduced motion): `SUMMARY 37 passed, 0 failed`. Covered: house photo loads; CTA hidden on load; mouse drag, click and lever for all three steps; keyboard arrows and Enter for all three steps; Play again; Skip; no console or page errors; Skip with vendor scripts blocked.
-- Screenshots: `/tmp/shots-generator-install/` (read: desktop start, desktop end, mobile step 2 after the padding fix).
+## Verification (redesign 12)
+- `node tools/compare-structure.js examples/generator-install examples`: PASS.
+- Auditor: 0 fail, 0 warn.
+- Browser test (Playwright, 1280x800, 390x844 with touch, reduced motion): 23 pass, 0 fail, no console errors. Covered: needle low on load and at 58 after scroll; mouse drag and chip-to-port drag; keyboard arrows and Enter on all three steps (focus set by script, not by Tab); touch drag and taps; Play again; Skip; calculator by mouse, keyboard and tap; Skip with vendor and motion scripts blocked.
+- Screenshots: `/tmp/claude-0/s/300136095297/scratchpad/shots-generator-install/`.
 
 ## Not tested
-- Real generator photo, mask and placement polish (step 1 uses a placeholder token).
-- Lighthouse scores, real drag on touch devices, screen-reader pass.
-- The pinned scroll story from the template was dropped (no second photo); the horizontal services row is text-only.
+- Real generator photo, and a mask for it.
+- Lighthouse scores, real touch hardware, screen-reader pass.
+- Header contact sheet checked by the auditor pixel test only; thumbnails too small to judge by eye.

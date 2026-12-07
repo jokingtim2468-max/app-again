@@ -1,24 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How a generator install runs from the site visit and load list to the test run. Example site.">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <title>How we work | {biz}</title></head>
 <body data-page="work">
-<header class="phead navy"><div class="wrap">
-  <h1>One install, start to finish</h1>
-  <p class="lede">Every job follows the same order. Numbers and clearances are placeholders until a real site survey is done.</p>
-</div></header>
-<section class="band"><div class="wrap">
-  <ol class="plain-steps">
-    <li><h3>Load list</h3><p>We list what must stay on in an outage: fridge, AC, well pump, lights. Typical running and starting loads are added up before we size anything.</p></li>
-    <li><h3>Site survey</h3><p>We check the pad position against the manufacturer's clearances from doors, windows and vents, and against any HOA rules. Permit office: [permit office].</p></li>
-    <li><h3>Fuel and switch</h3><p>Gas or propane feed checked for flow at full load. The transfer switch is wired and labelled room by room.</p></li>
-    <li><h3>Test run</h3><p>We cut grid power on purpose, watch the generator take the load, and restore grid power. You see it happen before we leave.</p></li>
-    <li><h3>Paperwork</h3><p>Written quote before work, and the permit and inspection papers handed over at the end.</p></li>
-  </ol>
-</div></section>
-<section class="band navy"><div class="wrap plan">
-  <div><h2>Same steps, every time.</h2><p class="lede">Whether it is a portable hookup or a whole-home standby install.</p></div>
-  <div class="row"><a class="btn" href="book.html">Request a quote</a><a class="btn ghost" href="services.html">See services</a></div>
-</div></section>
+
+<main>
+<header class="phead">
+  <div class="wrap">
+    <h1>How we work</h1>
+    <p class="lede">Every install starts on paper. The load list decides the size, the permit decides the date, and the test run decides when we leave.</p>
+  </div>
+</header>
+
+<section class="sect" aria-labelledby="h-sheet">
+  <div class="wrap two-col">
+    <div>
+      <h2 id="h-sheet">The load list</h2>
+      <p class="lede">Before any quote, we write down what must stay on. Here is the layout of the sheet. The values are filled in on site, from your appliances and your meter.</p>
+      <p class="fine" style="margin-top:18px">Motor starts matter more than running loads. A pump or an AC compressor pulls several times its running power for a moment.</p>
+    </div>
+    <div class="sheet" aria-label="Blank load list layout">
+      <h3>Load list, site visit</h3>
+      <p class="small">Client, address and meter number go at the top.</p>
+      <dl>
+        <div><dt>Refrigerator and freezer</dt><dd>[running kW] / [start kW]</dd></div>
+        <div><dt>Well pump</dt><dd>[running kW] / [start kW]</dd></div>
+        <div><dt>Central AC or heat pump</dt><dd>[running kW] / [start kW]</dd></div>
+        <div><dt>Water heater</dt><dd>[running kW]</dd></div>
+        <div><dt>Lights, outlets, fans</dt><dd>[running kW]</dd></div>
+        <div><dt>Largest motor start, added</dt><dd>[kW]</dd></div>
+        <div><dt>Fuel feed and length</dt><dd>[gas or propane, run length]</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="sect" aria-labelledby="h-test">
+  <div class="wrap two-col">
+    <div>
+      <h2 id="h-test">The test run</h2>
+      <p class="lede">We do not leave until the house runs on the generator and the grid comes back clean. You get the report on paper.</p>
+    </div>
+    <ul class="check" aria-label="Test run checklist">
+      <li><div><h3>Transfer switch under load</h3><p>Flipped to the generator with the house running, then back to the grid.</p></div></li>
+      <li><div><h3>Circuits checked room by room</h3><p>Fridge, pump, AC, lights and outlets each confirmed on the generator.</p></div></li>
+      <li><div><h3>Gas or propane flow at full load</h3><p>Pressure and flow read with the set at full output, not at idle.</p></div></li>
+      <li><div><h3>Clearances and exhaust</h3><p>Set on its pad, clear of doors, windows and AC units, exhaust pointed away.</p></div></li>
+      <li><div><h3>Written report</h3><p>Readings, settings and the next maintenance date, left with you.</p></div></li>
+    </ul>
+  </div>
+</section>
+</main>
+
 <script src="site.js"></script>
 </body></html>
