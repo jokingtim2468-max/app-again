@@ -103,7 +103,8 @@ h1 { margin: 18px 0 18px; font: 400 clamp(2.5rem, 5.6vw, 4.8rem)/1.02 var(--disp
 .quiz-track { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
 .quiz-bar { display: block; height: 100%; background: var(--clay); transform-origin: 0 50%; transform: scaleX(0); transition: transform .45s ease; }
 .quiz-count { margin: 14px 0 0; font-weight: 700; font-size: 15px; color: var(--sage); }
-.quiz-body { min-height: 300px; padding-top: 6px; }
+.quiz-body { min-height: 0; padding-top: 6px; }
+.quiz-desk:not([data-stage="ready"]) .quiz-body { min-height: 260px; }
 .quiz-body > .quiz-start { margin-top: 18px; }
 .quiz-q { margin: 10px 0 20px; font: 400 clamp(1.6rem, 3.4vw, 2.4rem)/1.15 var(--display); }
 .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -200,9 +201,12 @@ h1 { margin: 18px 0 18px; font: 400 clamp(2.5rem, 5.6vw, 4.8rem)/1.02 var(--disp
 .fg small { display: block; margin-top: 6px; color: var(--ink-2); font-size: 14px; }
 .fg .msg { min-height: 1.4em; margin: 6px 0 0; font-weight: 700; font-size: 15px; color: var(--red); }
 .fg.bad input, .fg.bad select, .fg.bad textarea { border-color: var(--red); background: #FFF4F2; }
-.fg label.check, .check { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; font-weight: 600; margin: 0; }
+.fg label.check, .check { display: block; position: relative; min-height: 48px; padding: 12px 0 12px 42px; font-weight: 600; margin: 0; }
 .page-h2 { margin: 0; font: 400 clamp(2rem, 4vw, 2.8rem)/1.1 var(--display); }
-.check input { width: 40px; height: 40px; margin-top: 2px; accent-color: var(--clay); flex: none; }
+.check input { position: absolute; left: -6px; top: 0; width: 48px; height: 48px; margin: 0; opacity: 0; cursor: pointer; }
+.check::before { content: ""; position: absolute; left: 0; top: 13px; width: 26px; height: 26px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; }
+.check:has(input:checked)::before { background: var(--clay); border-color: var(--clay); box-shadow: inset 0 0 0 4px #fff; }
+.check:has(input:focus-visible)::before { outline: 3px solid var(--ink); outline-offset: 3px; }
 .form .btn { justify-self: start; }
 .form-note { margin: 0; font-size: 15px; color: var(--ink-2); }
 .side { background: var(--bubble); border: 2px solid var(--ink); padding: 30px; }
@@ -227,6 +231,12 @@ h1 { margin: 18px 0 18px; font: 400 clamp(2.5rem, 5.6vw, 4.8rem)/1.02 var(--disp
 .price-box .line { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px dashed var(--line); font-weight: 600; }
 .price-box .line b { font: 400 24px var(--display); color: var(--clay-d); }
 .price-box .demo { font-size: 15px; color: var(--ink-2); }
+
+.tub-run.still .tub-frame { position: relative; opacity: 1; transform: none; }
+.tub-run.still .tub-stage { display: block; opacity: 1; }
+.tub-run.still .tub-pics { display: grid; gap: 26px; height: auto; }
+.tub-run.still .tub-stick { height: auto; min-height: 0; }
+.tub-run.still .tub-fine { display: block; }
 
 /* ---- phones and small laptops ---- */
 @media (max-width: 1160px) { .phone span { display: none; } .links { gap: 16px; } }
