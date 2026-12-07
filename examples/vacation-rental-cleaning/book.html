@@ -1,36 +1,125 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a turnover | Sandollar Turnover Co.</title>
+<meta name="description" content="Book a between-guest turnover. Tell us the unit, the checkout time and the next check-in.">
+<meta name="theme-color" content="#faf8f4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230f766e'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/manrope-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<title>Book a cleaning | {biz}</title></head>
+<script>document.documentElement.classList.add('js')</script>
+</head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a turnover</h1>
-  <p class="lede">Tell us the unit, the checkout and the next check-in. We reply by text or phone within the business day.</p>
-</div></header>
-<section class="band"><div class="wrap book">
-  <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Turnover clean" checked><label for="i1">Turnover</label>
-          <input type="radio" name="issue" id="i2" value="Linen service"><label for="i2">Linens</label>
-          <input type="radio" name="issue" id="i3" value="Sand deep clean"><label for="i3">Sand deep clean</label>
-          <input type="radio" name="issue" id="i4" value="Not sure yet"><label for="i4">Not sure</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>Unit or street address<input name="zip" autocomplete="street-address"></label>
-        <label>Next check-in<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Anything the crew should know?<textarea name="notes" placeholder="Lockbox code will be sent separately; the owner keeps spare towels in the hall closet"></textarea></label>
-      <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my cleaning</button>
-    </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have a turnover request for <span data-o="when"></span>. On the live site this goes to the scheduler. In this demo nothing was sent.</p></div>
+<a class="skip-link" href="#main">Skip to the content</a>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span><span data-biz="name">Sandollar Turnover Co.</span></a>
+    <nav class="tabs" aria-label="Main">
+      <a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Checklist</span></a>
+      <a href="services.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Services</span></a>
+      <a href="work.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Photo reports</span></a>
+      <a href="golive.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg><span>Set up</span></a>
+    </nav>
+    <a class="btn btn-sm top-book" href="book.html" aria-current="page"><span class="long">Book a turnover</span><span class="short">Book</span></a>
   </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>What you get</h3><p>A checklist for every unit, and a photo report to the host before check-in. [Pricing placeholder: confirmed with the owner before a visit.]</p></div>
-  </aside>
-</div></section>
+</header>
+
+<main id="main">
+<section class="page-head">
+  <div class="wrap">
+    <h1>Book a turnover.</h1>
+    <p>Send the unit and the times. The scheduler confirms the slot by text or phone.</p>
+  </div>
+</section>
+
+<section class="page-body">
+  <div class="wrap book">
+    <div>
+      <h2>What we need</h2>
+      <ul class="needs" style="margin-top:20px">
+        <li><b>The unit address and bedrooms</b><span>So the crew brings the right supplies and linen count.</span></li>
+        <li><b>Checkout and next check-in</b><span>The window the reset has to fit inside.</span></li>
+        <li><b>How the crew gets in</b><span>Lockbox code, smart lock, or keys left with the host.</span></li>
+        <li><b>Anything special</b><span>Sand after a beach week, a stain to check, a bin to take out.</span></li>
+      </ul>
+    </div>
+
+    <div>
+      <form class="form" id="bookform" novalidate>
+        <div class="two">
+          <label>Your name
+            <input name="name" autocomplete="name" required>
+          </label>
+          <label>Phone
+            <input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(555) 555-0125" required>
+          </label>
+        </div>
+        <label>Unit address
+          <input name="address" autocomplete="street-address" required>
+        </label>
+        <div class="two">
+          <label>Checkout date
+            <input name="checkout" type="date" required>
+          </label>
+          <label>Next check-in
+            <input name="checkin" type="date">
+          </label>
+        </div>
+        <div class="two">
+          <label>Bedrooms
+            <select name="bedrooms">
+              <option>1</option><option selected>2</option><option>3</option><option>4 or more</option>
+            </select>
+          </label>
+          <label>How the crew gets in
+            <select name="access">
+              <option>Lockbox</option><option>Smart lock</option><option>Keys from the host</option>
+            </select>
+          </label>
+        </div>
+        <label>Notes <span class="opt">(optional)</span>
+          <input name="notes" placeholder="Sand, a stain, a bin">
+        </label>
+        <p class="err" role="alert" aria-live="assertive"></p>
+        <button class="btn" type="submit">Request this turnover</button>
+        <p class="form-note">This is a demo form. Nothing is sent and no card is taken.</p>
+      </form>
+
+      <div class="confirm" hidden>
+        <h2>Thanks, <span data-o="name">there</span>.</h2>
+        <p>We have the checkout on <span data-o="when">the date you gave</span> and the next check-in on <span data-o="checkin">the next check-in</span>. In a real booking the scheduler would text you to confirm the slot.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <p class="foot-name" data-biz="name">Sandollar Turnover Co.</p>
+      <p>Short-term rental turnover cleaning in <span data-biz="area">Destin</span>.</p>
+      <p class="fine" data-biz="demoNote"></p>
+    </div>
+    <div>
+      <p>Call <a href="tel:+15555550125" data-tel data-biz="phone">(555) 555-0125</a></p>
+      <p data-biz="hours">Daily, [placeholder hours].</p>
+    </div>
+    <ul class="foot-links">
+      <li><a href="index.html">Checklist</a></li>
+      <li><a href="services.html">Services</a></li>
+      <li><a href="work.html">Photo reports</a></li>
+      <li><a href="golive.html">Set up your rental</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
-</body></html>
+</body>
+</html>

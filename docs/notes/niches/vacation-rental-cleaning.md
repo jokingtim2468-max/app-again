@@ -39,3 +39,12 @@ Seven real free photos, each opened and checked by eye (credits in `img/CREDITS.
 - No Lighthouse run.
 - golive.html is text only, with [placeholder] values and no $ amounts.
 - Real pricing, hours and the business's own photos are placeholders.
+
+## Redesign (redesign-17)
+Rebuilt in `examples/vacation-rental-cleaning/` around the brief's row in `docs/design-briefs.md` (host checklist / ops board). It replaces the palette and type above.
+- Palette: linen #faf8f4, teal #0f766e (deep #093f3b for the game), coral #ef6f5e for status only (never text on light). Type: Manrope 400/600/800, self-hosted in `fonts/`.
+- Order: checklist board hero (clock runs 10:00 AM to 4:00 PM, jobs tick in time) → day ruler (scroll moves a playhead) → "Turn the unit" game → sample photo report (labelled sample, stock photos) → host plans (`[price]`) → closing call.
+- Top bar is solid. Tabs sit in a pill tray on desktop and in a fixed bottom tab bar on phone. The game's result card is scrolled clear of the bottom bar.
+- Game: same four steps and engine as before. The emoji tool icons were removed. Keyboard, mouse, touch, Skip and Play again all work.
+- Photos: the existing img/ set and masks, unchanged. Credits in `img/CREDITS.md`. The bed mask is still approximate.
+- Checks: auditor 0 fail, 0 warn. Structure check PASS. Playwright passes on desktop, phone touch and reduced motion (no console errors).
