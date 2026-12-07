@@ -11,18 +11,26 @@
     a.innerHTML = '<img src="img/work/' + s[0] + '.jpg" alt="' + s[2] + ' sample site, ' + s[3] + '" decoding="async" draggable="false"><span>' + s[2] + ", " + s[3] + "</span>";
     deck.appendChild(a); return a;
   });
-  var n = cards.length, i = 0, paused = false;
+  var n = cards.length, i = 0, paused = false, trio = [0, 1, 2], last = 0;
   function place() {
     cards.forEach(function (c, k) {
-      var d = (k - i + n) % n;
-      c.dataset.pos = d < 3 ? d : (d === n - 1 ? "out" : "wait");
-      c.tabIndex = d === 0 ? 0 : -1; c.setAttribute("aria-hidden", d === 0 ? "false" : "true");
+      var t = trio.indexOf(k), d = (k - i + n) % n;
+      c.dataset.pos = t >= 0 ? t : (d === n - 1 ? "out" : "wait");
+      c.tabIndex = t === 0 ? 0 : -1; c.setAttribute("aria-hidden", t === 0 ? "false" : "true");
     });
   }
-  deck.addEventListener("click", function (e) { var c = e.target.closest("a"); if (c && cards.indexOf(c) !== i) e.preventDefault(); });
+  function next() { i = (i + 1) % n; trio = [i, (i + 1) % n, (i + 2) % n]; place(); }
+  // Hovering a card behind brings it to the front; the other two step back, so you can keep moving between all three.
+  function lift(c) {
+    var k = cards.indexOf(c), t = trio.indexOf(k); if (t <= 0 || Date.now() - last < 450) return;
+    last = Date.now(); trio = trio.slice(t).concat(trio.slice(0, t)); place();
+  }
+  deck.addEventListener("pointerover", function (e) { var c = e.target.closest("a"); if (c) lift(c); });
+  deck.addEventListener("focusin", function (e) { var c = e.target.closest("a"); if (c) lift(c); });
+  deck.addEventListener("click", function (e) { var c = e.target.closest("a"); if (c && cards.indexOf(c) !== trio[0]) { e.preventDefault(); last = 0; lift(c); } });
   ["mouseenter", "focusin"].forEach(function (ev) { deck.addEventListener(ev, function () { paused = true; }); });
   ["mouseleave", "focusout"].forEach(function (ev) { deck.addEventListener(ev, function () { paused = false; }); });
   if (reduce) deck.classList.add("still");
-  else setInterval(function () { if (!paused && !document.hidden) { i = (i + 1) % n; place(); } }, 2600);
+  else setInterval(function () { if (!paused && !document.hidden) next(); }, 2600);
   place();
 })();
