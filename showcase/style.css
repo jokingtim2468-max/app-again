@@ -200,11 +200,4 @@ footer b{color:#fff}
 .deck.live a[data-pos="0"]:hover{transform:translate(6%,4%) rotate(2deg)}
 .deck.still a{transition:none}
 .deck:focus-visible{outline:2px solid var(--or);outline-offset:8px;border-radius:12px}
-.deck-ctl{display:flex;align-items:center;gap:14px;margin-top:22px;justify-content:center}
-.deck-ctl button{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff0d;cursor:pointer;position:relative;transition:background .2s,transform .15s}
-.deck-ctl button:hover{background:#ffffff1f}.deck-ctl button:active{transform:scale(.94)}
-.deck-ctl button::before{content:"";position:absolute;inset:0;margin:auto;width:9px;height:9px;border-left:2px solid #F4EBDD;border-bottom:2px solid #F4EBDD;transform:translateX(2px) rotate(45deg)}
-.deck-ctl .next::before{transform:translateX(-2px) rotate(-135deg)}
-.deck-ctl .count{font:500 .82rem var(--m);color:#A9ADB2;min-width:16ch;text-align:center}
-.deck-wrap{min-width:0}
 .deck.live a[data-pos="wait"],.deck.live a[data-pos="out"]{pointer-events:none;visibility:hidden;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s ease,visibility 0s .4s}
