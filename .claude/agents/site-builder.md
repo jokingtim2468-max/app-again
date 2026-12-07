@@ -32,3 +32,6 @@ Every site follows the `/anthropic-skills:interactive-website` skill: load it fi
 ## Assigned businesses
 You are started as `builder-1` or `builder-2`. Work ONLY on leads where `assigned_agent` equals your name. You own those businesses end to end: build the site, then write the pitch (follow `.claude/agents/pitch-writer.md`), and record everything under `sites/<lead-slug>/`. Never touch another builder's leads.
 For restaurants: replace Services with Menu Highlights + Hours + Location; skip reviews if none collected.
+
+## Lesson: numbers never in the display font
+Phone numbers, prices, hours and any other digits go in the body sans with `font-variant-numeric: lining-nums tabular-nums`, never in the display/serif face. Display serifs (e.g. Young Serif) draw digits with uneven heights and look broken in a big call-to-action. (Found on Golden Pups, 2026-12-07.)
