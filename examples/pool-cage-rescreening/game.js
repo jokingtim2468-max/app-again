@@ -1,70 +1,19 @@
-/* Home page motion (GSAP + Lenis, bundled in vendor/) and the "Re-screen the cage" game. */
+/* "Re-screen a bay" game: rip out the old screen -> stretch the new mesh -> spline the groove -> compare.
+   Uses ServiceGame (service-game.js) for the two mesh stages, and a canvas for the spline. Needs gsap + ScrollTrigger (vendor/). */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   gsap.registerPlugin(ScrollTrigger);
-  if (!reduce) {
-    const lenis = new Lenis({ lerp: .1 });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-  }
-
-  /* split headline into words */
-  document.querySelectorAll('[data-split]').forEach(el => {
-    const txt = el.textContent.trim(); el.setAttribute('aria-label', txt);
-    el.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
-    if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .06, delay: .15 });
-  });
-
-  ScrollTrigger.batch('[data-reveal]', { start: 'top 90%', once: true,
-    onEnter: els => gsap.to(els, { opacity: 1, y: 0, duration: reduce ? 0 : .9, ease: 'power3.out', stagger: .08 }) });
-
-  /* hook: each line lights up as it reaches the middle of the screen */
-  document.querySelectorAll('[data-lines] span').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 70%', onEnter: () => s.classList.add('lit'), onLeaveBack: () => s.classList.remove('lit') }));
-
-  /* counters: only counts that the page itself states */
-  document.querySelectorAll('[data-count]').forEach(el => {
-    const o = { v: 0 }, pre = el.dataset.pre || '';
-    el.textContent = pre + el.dataset.count;
-    gsap.fromTo(o, { v: 0 }, { v: +el.dataset.count, duration: reduce ? 0 : 1.6, ease: 'power2.out',
-      scrollTrigger: { trigger: el, start: 'top 90%', once: true }, onUpdate: () => el.textContent = pre + Math.round(o.v) });
-  });
-
-  const pin = document.querySelector('.pin'), steps = gsap.utils.toArray('.pin .pstep'), photos = gsap.utils.toArray('.pin-photos img');
-  const showPhoto = i => photos.forEach((p, k) => p.classList.toggle('on', k === i));
-  ScrollTrigger.matchMedia({
-    '(min-width: 861px)': () => {
-      if (reduce) return;
-      pin.classList.add('pinned');
-      const act = i => { steps.forEach((s, k) => s.classList.toggle('on', k === i)); showPhoto(i); }; act(0);
-      ScrollTrigger.create({ trigger: pin, start: 'top top', end: '+=' + steps.length * 60 + '%', pin: true,
-        onUpdate: s => act(Math.min(steps.length - 1, Math.floor(s.progress * steps.length))) });
-      gsap.to('.hero.h2>img', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      const track = document.querySelector('.h-track');
-      gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
-        scrollTrigger: { trigger: '.h-wrap', pin: true, scrub: 1, invalidateOnRefresh: true, end: () => '+=' + (track.scrollWidth - innerWidth) } });
-      return () => pin.classList.remove('pinned');
-    },
-    '(max-width: 860px)': () => { steps.forEach((s, i) => ScrollTrigger.create({ trigger: s, start: 'top 60%', onEnter: () => showPhoto(i), onEnterBack: () => showPhoto(i) })); }
-  });
-
-  if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.magnetic').forEach(b => {
-    b.addEventListener('mousemove', e => { const r = b.getBoundingClientRect();
-      gsap.to(b, { x: (e.clientX - r.left - r.width / 2) * .25, y: (e.clientY - r.top - r.height / 2) * .25, duration: .3 }); });
-    b.addEventListener('mouseleave', () => gsap.to(b, { x: 0, y: 0, duration: .5, ease: 'power3.out' }));
-  });
-
-  /* ===== Re-screen the cage: rip out the old screen -> stretch the new one -> spline the frame -> compare ===== */
-  const cage = document.getElementById('cage');
+  const cage = document.getElementById('rig');
   if (!cage) { addEventListener('load', () => ScrollTrigger.refresh()); return; }
 
   const W = 800, H = 600, GOAL_SPLINE = .9;
   // the five screen bays of the photo (canvas px), inset from the frame. Traced by hand and checked over the photo.
   const BAYS = [[0, 250, 110, 468], [124, 262, 337, 462], [355, 262, 536, 455], [556, 268, 697, 432], [716, 276, 800, 428]];
-  const panes = cage.querySelectorAll('.fx-pane'), lis = document.querySelectorAll('.fx-steps li');
-  const done = cage.querySelector('.fx-done'), skip = cage.querySelector('.fx-skip');
+  const panes = cage.querySelectorAll('.rig-pane'), lis = document.querySelectorAll('.rig-steps li');
+  const done = cage.querySelector('.rig-done'), skip = cage.querySelector('.rig-skip');
   const hostEl = document.getElementById('screen-game');
   const splineCanvas = document.getElementById('spline'), sctx = splineCanvas.getContext('2d');
-  const sbar = cage.querySelector('.spline-ui .sg-bar span'), shint = document.getElementById('spline-hint');
+  const sbar = cage.querySelector('.rig-spline .sg-bar span'), shint = document.getElementById('spline-hint');
   const cmpBox = document.getElementById('cmp'), cmpRange = document.getElementById('cmp-range');
   const paneFor = [0, 0, 1, 2];                       // stage -> pane (stages 0 and 1 are both inside the ServiceGame)
   let stage = 0, play = null, game = null, obs = null, assets = null, raf = 0;

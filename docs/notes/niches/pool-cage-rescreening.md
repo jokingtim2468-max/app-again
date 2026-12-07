@@ -2,7 +2,7 @@
 title: Screen enclosure and pool cage repair, rescreening (example site)
 niche: pool-cage-rescreening
 tags: [websites, florida, examples, pool-cage, screen-enclosure]
-status: passed (audit 0 fail; game test passed on desktop, phone and reduced motion, plus keyboard and button path)
+status: rebuilt as blueprint sheet (audit 0 fail; game passed on desktop, phone touch, reduced motion, keyboard and button paths)
 ---
 # Screen enclosure and pool cage repair, rescreening: example site
 
@@ -44,3 +44,13 @@ Payoff: a before/after slider (old screen on the left, new on the right) and the
 - Phone-size tap-target warnings from the auditor were reduced (logo and skip button). The hidden radio inputs on book.html are still flagged; they are probably false positives.
 - Business details, prices, licence and insurance, warranty terms and after-hours number are [placeholders]. No reviews, stats or awards were invented.
 - Real Unsplash licence pages were not opened; the snippet licence text was used.
+
+
+## Rebuild (blueprint sheet, redesign-24)
+- Design: navy drafting hero with the photo under a navy film, a grid, and a white cage elevation that draws itself (stroke-dashoffset). Desktop nav is a left rail; phone gets a solid top bar with a menu sheet. Screen-type section cut (SVG, drawn on scroll) with a text key on phone, a spec table for the three screens, the game ("Re-screen a bay yourself"), a measurements FAQ and a job-ticket booking form on book.html.
+- Sections on home: hero, screen types, game, FAQ, closing band. No band/hook/pin/h-wrap/numbers/frost/marquee classes.
+- Fonts: IBM Plex Sans 400/600 and IBM Plex Mono 400/500, self-hosted in fonts/ (latin woff2 from @fontsource).
+- Game code moved into game.js (same stage config and behaviour, ids renamed to rig). service-game.js and vendor/ unchanged.
+- Fixes found while testing: the game area now has user-select none (a text-selection drag cancelled the paint stage with pointercancel); the page skip button jumps to the result from any stage.
+- Test: Playwright on desktop 1280, phone 390 touch (CDP), reduced motion, keyboard arrows and buttons. All game paths reached stage 3 with the result card; result card not covered by the top bar. Screenshots in scratchpad shots-cage.
+- Gaps: no photos of real screen types (the section cut is a drawing, the stock photos are labelled as stock); no desktop top bar, so the auditor warns on desktop and tablet widths (the rail is the nav); price stays [price] on golive; no lead row exists for this example, so no price was written to leads.csv.
