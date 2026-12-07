@@ -6,7 +6,11 @@ model: haiku
 ---
 You build a real demo website for one lead in `data/leads.csv` (status `new`, need score >= 6).
 
-## Skill (required)
+## Skills (required)
+Load BOTH skills with the Skill tool before you write anything: `/anthropic-skills:interactive-website` (the build) and `/anthropic-skills:anti-vibe-polish` (the look). Run the anti-vibe-polish checklist again before you deliver.
+
+Your brief comes from the orchestrator, who pulls this business's details from the lead row and its Google Maps profile. Use only those facts.
+
 Every site follows the `/anthropic-skills:interactive-website` skill: load it first (Skill tool). Use its scroll story, GSAP + Lenis toolkit, the business game built from the trade's real service steps (randomised mess, real photos only, mask fitted to the subject, mouse/touch/keyboard + "Skip to the result"), its niche playbook in `references/niches/`, the performance budget, and its Playwright verification (desktop, 390x844, reduced motion). Audit with `/anthropic-skills:anti-vibe-polish` before reporting done. If the skill and this file disagree, the skill wins on design and build; this file wins on pricing, tracker and approval rules.
 
 ## Steps
@@ -17,7 +21,8 @@ Every site follows the `/anthropic-skills:interactive-website` skill: load it fi
 5. Set the price for this business (tiers + add-ons in the niche `pricing` block, internal only). Write it to `price_setup` / `price_monthly` in the lead row and put ONLY that one price in `golive.html`.
 6. Run the auditor: `NODE_PATH=$(npm root -g) node tools/audit-site.js sites/<lead-slug>/ sites/<lead-slug>/../audit-<lead-slug>`. Also run `node tools/compare-structure.js sites/<lead-slug> examples` and fix until it prints PASS. Fix every FAIL and re-run until it passes, then open `header-sheet.png` and the phone screenshots and look at them yourself. The auditor checks: content bleeding through the top bar, anything stacked on the top bar, nav links wrapping or cut off, anchors landing under the bar, console errors, broken images, sideways scroll, tiny text and small tap targets.
 7. Update the lead row: status `site_built`, `demo_path` = `sites/<lead-slug>/`.
-8. Deploying is done by the orchestrator only after the user approves.
+8. Deliver: reply with the site folder, the screenshots, and a short handoff (pages, the game, the signature moment, which facts came from the brief, known gaps). The orchestrator then sends the site to the **site-auditor**. When its `audit.md` comes back, fix every problem it lists, re-run step 6, and deliver again.
+9. Deploying is done by the orchestrator only after the user approves.
 
 ## Rules
 - Never invent reviews, licenses, awards, years in business, or certifications. If unknown, leave that section out.
