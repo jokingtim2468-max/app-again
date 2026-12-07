@@ -1,36 +1,53 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>Book a detail | {biz}</title>
+<meta name="description" content="Request a boat detail slot. We call back to confirm the dock rules and a time.">
 <link rel="stylesheet" href="style.css">
-<title>Book a detail | {biz}</title></head>
+</head>
 <body data-page="book">
-<header class="phead navy"><div class="wrap">
-  <h1>Book a boat detail</h1>
-  <p class="lede">Tell us the boat length, where it is kept and when suits you. Someone calls back the same business day.</p>
-</div></header>
-<section class="band"><div class="wrap book">
-  <div>
-    <form id="bookform" novalidate>
-      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px"><legend style="font-weight:600;margin-bottom:8px">What do you need?</legend>
-        <div class="seg">
-          <input type="radio" name="issue" id="i1" value="Hull detail" checked><label for="i1">Hull detail</label>
-          <input type="radio" name="issue" id="i2" value="Waterline and oxidation"><label for="i2">Waterline</label>
-          <input type="radio" name="issue" id="i3" value="Protectant coat"><label for="i3">Protectant</label>
-          <input type="radio" name="issue" id="i4" value="Dockside visit"><label for="i4">Dockside</label>
-        </div></fieldset>
-      <div class="two"><label>Your name<input name="name" autocomplete="name"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel"></label></div>
-      <div class="two"><label>ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code"></label>
-        <label>Best time<select name="when"><option>Today, as soon as possible</option><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label></div>
-      <label>Boat length, where it is kept, anything else<textarea name="notes" placeholder="26 ft center console, lift at a dock in Cape Coral"></textarea></label>
-      <p class="err" role="alert"></p>
-      <button class="btn" type="submit">Request my detail</button>
-    </form>
-    <div class="ok" role="status"><h3>Got it, <span data-o="name"></span>.</h3><p>We have you down for <span data-o="when"></span> about <span data-o="what"></span>. On the live site this goes straight to the office. In this demo nothing was sent.</p></div>
-  </div>
-  <aside class="side">
-    <div class="tile"><h3>Rather talk to someone?</h3><p>Call <span class="tel" data-biz="phone"></span>. <span data-biz="hours"></span></p></div>
-    <div class="tile"><h3>Where we work</h3><p data-biz="area"></p></div>
-    <div class="tile"><h3>Before we start</h3><p>We check the dock or marina rules and tell you if a visit has to happen at a different spot. [Price placeholder: $XX.]</p></div>
-  </aside>
-</div></section>
+<main>
+  <section class="head" aria-labelledby="book-h">
+    <div class="wrap">
+      <h1 id="book-h" data-split>Book a detail</h1>
+      <div class="brass" data-brass></div>
+      <p class="lede" data-rv>Tell us about the boat and the marina. Nothing is booked until we call you back and confirm the dock rules.</p>
+    </div>
+  </section>
+
+  <section class="form-wrap">
+    <div class="narrow">
+      <form id="bookform" novalidate data-rv>
+        <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
+        <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
+        <div class="field"><label for="f-zip">ZIP code of the marina</label><input id="f-zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" required></div>
+        <div class="field"><label for="f-boat">Boat type</label>
+          <select id="f-boat" name="boat"><option>Sailboat</option><option>Cruiser</option><option>Center console</option><option>Other</option></select></div>
+        <div class="field"><label for="f-issue">What you want done</label>
+          <select id="f-issue" name="issue"><option>Rinse and wash</option><option>Hull and deck</option><option>Show finish</option><option>Not sure yet</option></select></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0 0 24px">
+          <legend class="lab" style="padding:0;margin-bottom:8px">Best time</legend>
+          <div class="opts">
+            <label><input type="radio" name="when" value="Morning" checked>Morning</label>
+            <label><input type="radio" name="when" value="Afternoon">Afternoon</label>
+            <label><input type="radio" name="when" value="Flexible">Flexible</label>
+          </div>
+        </fieldset>
+        <div class="field"><label for="f-notes">Anything we should know</label><textarea id="f-notes" name="notes" placeholder="Dock number, last detail, canvas or teak to work around"></textarea></div>
+        <p class="err" role="alert"></p>
+        <div class="form-actions">
+          <button class="btn" type="submit">Send request</button>
+          <span class="fine">We call back. Nothing is charged here.</span>
+        </div>
+      </form>
+      <div class="ok" role="status" tabindex="-1">
+        <h2>Thanks, <span data-o="name"></span>.</h2>
+        <p>This demo sends nothing. A real request would reach the office as a <span data-o="what"></span> booking for <span data-o="when"></span>, and the office would call you to confirm the dock rules.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
 <script src="site.js"></script>
 </body></html>

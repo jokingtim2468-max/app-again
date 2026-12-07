@@ -1,60 +1,8 @@
-/* Home page motion (GSAP + Lenis, bundled in vendor/) and the "Bring the hull back" game. */
+/* "Bring the hull back": rinse the salt -> scrub the waterline -> buff the oxidation.
+   Runs on the ServiceGame engine in service-game.js. Behaviour is unchanged from the previous build. */
 (() => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  gsap.registerPlugin(ScrollTrigger);
-  if (!reduce) {
-    const lenis = new Lenis({ lerp: .1 });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-  }
-
-  /* split headline into words */
-  document.querySelectorAll('[data-split]').forEach(el => {
-    const txt = el.textContent.trim(); el.setAttribute('aria-label', txt);
-    el.innerHTML = txt.split(/\s+/).map(w => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
-    if (!reduce) gsap.from(el.querySelectorAll('.w>span'), { yPercent: 110, duration: 1, ease: 'expo.out', stagger: .06, delay: .15 });
-  });
-
-  ScrollTrigger.batch('[data-reveal]', { start: 'top 90%', once: true,
-    onEnter: els => gsap.to(els, { opacity: 1, y: 0, duration: reduce ? 0 : .9, ease: 'power3.out', stagger: .08 }) });
-
-  /* hook: each line lights up as it reaches the middle of the screen */
-  document.querySelectorAll('[data-lines] span').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 70%', onEnter: () => s.classList.add('lit'), onLeaveBack: () => s.classList.remove('lit') }));
-
-  /* counters: only facts the site itself states */
-  document.querySelectorAll('[data-count]').forEach(el => {
-    const o = { v: 0 }, pre = el.dataset.pre || '';
-    el.textContent = pre + el.dataset.count;
-    gsap.fromTo(o, { v: 0 }, { v: +el.dataset.count, duration: reduce ? 0 : 1.6, ease: 'power2.out',
-      scrollTrigger: { trigger: el, start: 'top 90%', once: true }, onUpdate: () => el.textContent = pre + Math.round(o.v) });
-  });
-
-  const pin = document.querySelector('.pin'), steps = gsap.utils.toArray('.pin .pstep'), photos = gsap.utils.toArray('.pin-photos img');
-  const showPhoto = i => photos.forEach((p, k) => p.classList.toggle('on', k === i));
-  ScrollTrigger.matchMedia({
-    '(min-width: 861px)': () => {
-      if (reduce) return;
-      pin.classList.add('pinned');
-      const act = i => { steps.forEach((s, k) => s.classList.toggle('on', k === i)); showPhoto(i); }; act(0);
-      ScrollTrigger.create({ trigger: pin, start: 'top top', end: '+=' + steps.length * 60 + '%', pin: true,
-        onUpdate: s => act(Math.min(steps.length - 1, Math.floor(s.progress * steps.length))) });
-      gsap.to('.hero.h2>img', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      const track = document.querySelector('.h-track');
-      gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
-        scrollTrigger: { trigger: '.h-wrap', pin: true, scrub: 1, invalidateOnRefresh: true, end: () => '+=' + (track.scrollWidth - innerWidth) } });
-      return () => pin.classList.remove('pinned');
-    },
-    '(max-width: 860px)': () => { steps.forEach((s, i) => ScrollTrigger.create({ trigger: s, start: 'top 60%', onEnter: () => showPhoto(i), onEnterBack: () => showPhoto(i) })); }
-  });
-
-  if (matchMedia('(hover:hover)').matches && !reduce) document.querySelectorAll('.magnetic').forEach(b => {
-    b.addEventListener('mousemove', e => { const r = b.getBoundingClientRect();
-      gsap.to(b, { x: (e.clientX - r.left - r.width / 2) * .25, y: (e.clientY - r.top - r.height / 2) * .25, duration: .3 }); });
-    b.addEventListener('mouseleave', () => gsap.to(b, { x: 0, y: 0, duration: .5, ease: 'power3.out' }));
-  });
-
-  /* ===== Bring the hull back: rinse the salt -> scrub the waterline -> buff the oxidation ===== */
   const gameRoot = document.getElementById('hull-game'); if (!gameRoot) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
   const assets = Promise.all(['img/hull.jpg', 'img/hull-mask.png', 'img/salt.webp', 'img/mud.webp', 'img/grime-1.webp'].map(load));
 
@@ -113,11 +61,11 @@
           { name: 'Buff the oxidation', icon: '✨', hint: 'Buff the chalky oxidation off the gelcoat.', mode: 'erase', radius: 32, goal: .85, strength: .5, early: true, fill: oxidationFill(grime) },
         ],
         doneText: 'Clean, white gelcoat. The protectant goes on next.',
-        onDone: () => { if (cta) { cta.hidden = false; if (!reduce) gsap.from(cta, { opacity: 0, y: 16, duration: .6, ease: 'power3.out' }); } } });
-      ScrollTrigger.refresh();
+        onDone: () => { if (cta) { cta.hidden = false; if (!reduce && window.gsap) gsap.from(cta, { opacity: 0, y: 16, duration: .6, ease: 'power3.out' }); } } });
+      if (window.ScrollTrigger) ScrollTrigger.refresh();
     }).catch(e => { console.error(e); gameRoot.innerHTML = '<p>The hull game could not load. Use the booking button below.</p>'; });
   }
-  /* lazy start: the game loads when it nears the screen */
-  ScrollTrigger.create({ trigger: gameRoot, start: 'top 110%', once: true, onEnter: startHullGame });
-  addEventListener('load', () => ScrollTrigger.refresh());
+  /* lazy start: the game loads when it nears the screen (or straight away when GSAP is missing) */
+  if (window.ScrollTrigger) ScrollTrigger.create({ trigger: gameRoot, start: 'top 110%', once: true, onEnter: startHullGame });
+  else startHullGame();
 })();
