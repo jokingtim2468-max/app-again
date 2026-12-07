@@ -144,3 +144,11 @@ footer b{color:#fff}
   .phone{width:34%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.rv{opacity:1;transform:none}}
+
+/* Gulfside Studio wordmark */
+@font-face{font-family:"Young Serif";src:url("young-serif-400.woff2") format("woff2");font-weight:400;font-display:swap}
+.logo{gap:10px;font-weight:400}
+.logo .mk{width:34px;height:34px;flex:none}
+.logo .wm{font-family:"Young Serif",Georgia,serif;font-size:1.3rem;letter-spacing:-.01em;line-height:1}
+.logo .wm em{font-style:normal;font-family:Archivo,system-ui,sans-serif;font-weight:600;font-size:.72em;color:#E8673C;margin-left:.15em}
+.logo .mk{border-radius:5px;box-shadow:0 0 0 1px rgba(244,235,221,.28)}
