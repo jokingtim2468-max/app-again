@@ -2,11 +2,22 @@
 title: Roof cleaning and soft wash (example site)
 niche: roof-cleaning
 tags: [websites, florida, examples, roof-cleaning, soft-wash]
-status: partial (audit 0 fail, 1 warn; game passed to the end on desktop, phone, reduced motion, keyboard button and Skip; stand-in textures)
+status: redesigned (science explainer, brief row roof-cleaning; audit 0 fail, 0 warn; game passed on desktop, phone touch, reduced motion, keyboard and Skip; stand-in textures)
 ---
 # Roof cleaning and soft wash: example site
 
 Folder: examples/roof-cleaning/ (index, work, services, book, golive pages). Part of [[Florida niche sites]].
+
+## Redesign (current)
+Rebuilt from the brief row "roof-cleaning" in docs/design-briefs.md: a science explainer, not the shared band/pin/numbers skeleton.
+- Order on home: hero with a magnifier over the stain, "How the streak gets there" (four steps on a rail that fills with scroll), "Lift the streaks yourself" (game), "No pressure. The soft wash is slower on purpose." (power washer vs soft wash, with a 15 to 20 minute dwell scale), closing estimate band.
+- Signature: the magnifier starts over the whole photo and zooms onto the stained patch (roof-before.jpg, the lens shows the same photo magnified). Works by mouse, touch (pan-y, drag or tap), keyboard (arrows, shift for bigger steps, plus and minus for zoom, Home returns) and reduced motion (no zoom tween).
+- Nav: solid paper top bar, one row; collapses to a Menu button under 1180px.
+- Type: Space Grotesk (500, 700) and Inter (400, 600), self-hosted in fonts/. Palette: terracotta #b5532d, algae #2f3b2a, sky #dbe9f4, paper #fbfcfd.
+- Inner pages: services (one row per service plus a standard visit list), work (native-range before and after slider, sample visit log), book (estimate form, same validation), golive (checklist, [price] placeholder).
+- The game config is unchanged (same three steps and masks); the game moved to after "How the streak gets there".
+- Checks: compare-structure PASS; audit-site 0 fail, 0 warn; Playwright: game to the end by mouse (1280), touch (390), keyboard (Do this step) and Skip, and reduced motion; magnifier keys and back-to-stain; 0 console errors.
+- Open: the stain photo is a moss-covered roof, not a black-streak roof; the foam layer is still car foam. Licence, insurance, prices and hours stay as placeholders.
 Business in the copy: "Tidewater Roof Wash Co.", Sarasota (fictional, phone (555) 555-0109, licence and insurance as [placeholders]). Playbook: references/niches/home-exterior.md, "Roof cleaning". Built on the pool-service example (same engine and page set).
 
 ## Game: "Lift the streaks yourself"

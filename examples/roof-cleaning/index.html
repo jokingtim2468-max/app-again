@@ -1,83 +1,114 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Soft-wash roof cleaning for shingle, tile and metal roofs across Sarasota and Siesta Key. Black streaks lifted with low-pressure soft wash, never a power washer on shingles. Written quote first.">
+<meta name="description" content="Roof cleaning with a soft wash for shingle and tile roofs in Sarasota and nearby. Most dark streaks are algae. We lift them with low-pressure water and a soft-wash cleaner, never a power washer on shingles.">
 <meta property="og:title" content="{biz} | Roof cleaning and soft wash">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Roof cleaning and soft wash</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/hero.jpg" alt="Florida house with a shingle roof, palms and a clean white wall in bright sun" data-speed="1">
+<header class="intro">
   <div class="wrap">
-    <h1 data-split>Black streaks gone, roof life protected.</h1>
-    <p data-reveal>Soft-wash roof cleaning for shingle, tile and metal roofs across <span data-biz="area"></span>. We never use a power washer on shingles, and we rinse with water only.</p>
-    <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Lift the streaks yourself</a>
-      <a class="btn ghost" href="book.html">Get a free roof estimate</a>
+    <div class="intro-copy">
+      <h1 data-split>Those black streaks are alive.</h1>
+      <p class="intro-lede">Most dark streaks on a roof are algae, not dirt. Move the magnifier over the stain to see it up close. Then see how a soft wash lifts it with water and a cleaner, without a power washer on the shingles.</p>
+      <div class="intro-actions">
+        <a class="btn" href="#lift">Lift the streaks yourself</a>
+        <a class="btn quiet" href="book.html">Request a free estimate</a>
+      </div>
+      <p class="intro-fine">Serving <span data-biz="area"></span>. Licence and insurance numbers: [to be added by the owner].</p>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Written quote <b>before any work</b></span>
-      <span class="chip">License <b>[number]</b>, insured</span>
+
+    <div class="specimen" id="specimen" tabindex="0" role="group" aria-label="Magnifier over a stained roof. Drag or tap to move it, or use the arrow keys. Plus and minus change the magnification.">
+      <img class="specimen-photo" src="img/roof-before.jpg" alt="Shingle roof with moss and dark staining across the left slope" draggable="false">
+      <div class="lens" aria-hidden="true"><div class="lens-view"></div><i class="lens-ring"></i></div>
+      <div class="specimen-meta">
+        <span>Magnification <b id="zoomVal">3.0</b>x</span>
+        <button class="specimen-find" type="button" id="findStain">Back to the stain</button>
+      </div>
     </div>
   </div>
 </header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>Dark streaks run down the roof every summer. <span>They look like dirt, soot or tree droppings, but most of the time it is algae.</span> <span>Gloeocapsa magma is the most common species behind them, and humid Florida air feeds it.</span> <span>Pressure washing is the wrong fix: it can strip the granules off the shingles.</span> <span>We soft-wash instead, and rinse with water only.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a roof wash goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/roof-before.jpg" alt="Mossy, stained grey shingle roof before cleaning">
-    <img src="img/moss-tiles.jpg" alt="Old roof with moss and lichen across the surface">
-    <img src="img/roof.jpg" alt="Clean shingle roof after a soft wash">
-    <img src="img/tile-roof.jpg" alt="Orange tile roof with dormer windows">
+<section class="spread" aria-labelledby="spread-t">
+  <div class="wrap">
+    <div class="spread-head">
+      <h2 id="spread-t">How the streak gets there</h2>
+      <p>Algae does not need a dirty roof. It needs a damp shingle surface and time. This is the usual path from a spore to a stripe down the slope.</p>
+    </div>
+    <div class="spread-rail" id="spreadRail">
+      <i class="spread-fill" aria-hidden="true"></i>
+      <ul class="spread-track">
+      <li class="spread-step"><h3>Spores arrive</h3><p>Algae spores travel on wind and rain and land on any roof nearby. <em>Gloeocapsa magma</em> is the species most often behind roof discoloration.</p></li>
+      <li class="spread-step"><h3>They settle and wait</h3><p>A shingle that stays damp, and sits in shade for part of the day, lets the colony take hold. Humid Florida air keeps the surface wet for longer.</p></li>
+      <li class="spread-step"><h3>The colony darkens</h3><p>Over time the algae darkens the granules, so the stain looks like dirt, soot or tree droppings. It is often mistaken for them.</p></li>
+      <li class="spread-step"><h3>Rain runs it down the slope</h3><p>Rainwater carries the stain down the roof, so it shows as streaks running from the ridge toward the eave, <em>and they keep growing back</em> without treatment.</p></li>
+      </ul>
+    </div>
   </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Walk the roof</small><h3>We look before we wash</h3><p>Shingle type, granule loss and the streak pattern are noted before any cleaner goes on.</p></div>
-    <div class="pstep"><small>Step 2 · Soft wash</small><h3>Cleaner on, not blasted</h3><p>An approved cleaner goes on at low pressure and sits for 15 to 20 minutes so it can work.</p></div>
-    <div class="pstep"><small>Step 3 · Rinse</small><h3>Gentle rinse, no scrubbing</h3><p>Water runs down the roof from the ridge. No brushes on the shingles, so the granules stay on.</p></div>
-    <div class="pstep"><small>Step 4 · Proof</small><h3>Before and after photos</h3><p>We photograph the roof and gutters both ways and send you the set.</p></div>
+</section>
+
+<section class="lift" id="lift" aria-labelledby="lift-t">
+  <div class="wrap">
+    <div class="lift-head">
+      <h2 id="lift-t">Lift the streaks yourself</h2>
+      <p>Three steps, in the order our crew uses on a streaked roof. It takes about a minute. The stains land in new places each time you play.</p>
+    </div>
+    <div class="lift-game" id="roof-game"></div>
+    <div class="lift-end" id="liftEnd" hidden>
+      <h3>Clean roof, streaks gone.</h3>
+      <p>That is the soft-wash visit. Want yours done before the next rainy season?</p>
+      <div class="row"><a class="btn light" href="book.html">Book a free roof wash</a><a class="btn ghost-light" href="services.html">See the services</a></div>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/roof.jpg" alt="" loading="lazy"><div><h3>Shingle roofs</h3><p>Soft wash that lifts streaks and keeps the granules.</p></div></article>
-  <article class="hcard"><img src="img/tile-roof.jpg" alt="" loading="lazy"><div><h3>Tile roofs</h3><p>Barrel and flat tile, rinsed by hand where the mortar is weak.</p></div></article>
-  <article class="hcard"><img src="img/moss-tiles.jpg" alt="" loading="lazy"><div><h3>Moss and lichen</h3><p>Growth lifted by hand and treated, with a plan to slow it returning.</p></div></article>
-  <article class="hcard"><img src="img/roof-before.jpg" alt="" loading="lazy"><div><h3>Roof inspections</h3><p>A walk-over before storm season, with photos and notes.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong data-count="15">0</strong><span>minutes minimum for the soft-wash solution to sit</span></div>
-  <div data-reveal><strong data-count="20">0</strong><span>minutes maximum dwell, per the ARMA shingle guide</span></div>
-  <div data-reveal><strong data-count="0">0</strong><span>power washers used on shingles, ever</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Lift the streaks yourself</h2>
-  <p class="lede" data-reveal>The three steps our crew takes on a streaked roof. Takes about a minute. Each play the streaks land in new spots.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li>Lift the streaks</li><li>Soft-wash the cleaner</li><li>Gentle rinse</li></ol>
-  <div class="fx" id="roof-game"></div>
-  <div class="game-cta" hidden>
-    <h3>Clean roof, streaks gone.</h3>
-    <p>That is the soft-wash visit. Want yours done this month?</p>
-    <div class="row"><a class="btn magnetic" href="book.html">Book a free roof wash</a><a class="btn ghost" href="services.html">See the services</a></div>
+<section class="method" aria-labelledby="method-t">
+  <div class="wrap">
+    <h2 id="method-t" class="rv">No pressure. The soft wash is slower on purpose.</h2>
+    <div class="method-cols">
+      <div class="method-no rv">
+        <h3>Power washer</h3>
+        <ul>
+          <li>Blasts water into the shingle, and can strip the granules off</li>
+          <li>The ARMA shingle bulletin says not to use one on algae</li>
+          <li>Scrubbing loosens the granules too, so we never brush shingles</li>
+        </ul>
+      </div>
+      <div class="method-yes rv">
+        <h3>Soft wash</h3>
+        <ul>
+          <li>Roof walked first, and the shingle type and streak pattern noted</li>
+          <li>Approved cleaner goes on at low pressure</li>
+          <li>It sits 15 to 20 minutes, so it can work into the algae</li>
+          <li>Water-only rinse from the ridge down, with the granules kept on</li>
+        </ul>
+      </div>
+    </div>
+    <figure class="dwell rv">
+      <p class="dwell-label">The dwell window</p>
+      <div class="dwell-scale" role="img" aria-label="Scale from 0 to 30 minutes. The cleaner sits from 15 minutes at the least to 20 minutes at the most.">
+        <div class="dwell-win"></div>
+      </div>
+      <div class="dwell-ticks" aria-hidden="true"><span style="left:0">0</span><span style="left:50%">15</span><span style="left:66.66%">20</span><span style="left:100%">30 min</span></div>
+      <figcaption>The shaded part is the 15 to 20 minute dwell from the ARMA shingle guidance. We time it on every roof, and rinse with water only once it is done.</figcaption>
+    </figure>
   </div>
-</div></section>
+</section>
 
-<section class="marquee" aria-label="What every roof wash includes"><div class="marquee__inner">
-  <span>Soft wash, never pressure</span><span>Written quote before work</span><span>Roof walked before we wash</span><span>Gutters checked</span><span>Before and after photos</span>
-  <span aria-hidden="true">Soft wash, never pressure</span><span aria-hidden="true">Written quote before work</span><span aria-hidden="true">Roof walked before we wash</span><span aria-hidden="true">Gutters checked</span><span aria-hidden="true">Before and after photos</span>
-</div></section>
+<section class="close" aria-labelledby="close-t">
+  <div class="wrap rv">
+    <h2 id="close-t">Streaks on your roof? Start with a free walk-over.</h2>
+    <p>Tell us the roof type and what you see. We call back the same business day to set a time, and the written quote comes before any work.</p>
+    <div class="row"><a class="btn light" href="book.html">Request a free estimate</a><a class="btn ghost-light" data-tel data-call></a></div>
+  </div>
+</section>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Streaks on your roof? Get a free estimate.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Get a free roof estimate</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
-
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
-<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="home.js"></script>
+<script src="service-game.js"></script>
+<script src="home.js"></script>
 </body></html>
