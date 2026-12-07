@@ -22,3 +22,10 @@ Studio name chosen 2026-12-07, replacing the working name "Workbench Web". Rule:
 ## Anti-vibe pass (v2)
 - **Removed:** the generic app-icon squircle, the tracked all-caps "STUDIO" (an eyebrow-label tell), and the centered, symmetric waves.
 - **Added:** the folded-page tile (it says "web page"), the sun offset west, and ragged-right lines that read as text.
+
+## FINAL (chosen 2026-12-07): v3 mark + font option A
+- **Mark:** the original concept, polished: a teal tile with a 14/96 corner radius, a coral half-sun, a sand horizon, and three swells that step inward and fade (opacity 0.8, 0.6, 0.4), with coral glints under the sun.
+- **Wordmark:** "Gulfside" in Young Serif Regular, 56 px, teal #0F4C5C (sand on the dark version), and "studio" in Archivo Medium, 22 px, coral #E8673C.
+- **Dark version:** background #0A3440, tile #14596B.
+- **Files:** brand/gulfside-logo-light.png, brand/gulfside-logo-dark.png, brand/gulfside-icon-512.png (exported at 3x).
+- **Figma nodes:** FINAL Logo / Light 6:2, FINAL Logo / Dark 7:2, FINAL Icon 7:14.
