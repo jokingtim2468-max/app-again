@@ -2,12 +2,12 @@
 title: Hurricane shutters (example site)
 niche: hurricane-shutters
 tags: [websites, florida, examples, hurricane-shutters, storm-protection]
-status: partial (audit 0 fail, 2 warn; game reaches the end on desktop and phone by drag, by keyboard, and by the do-this-step button in reduced motion; accordion, storm panel and impact window photos not sourced)
+status: redesign 9 (audit 0 fail, 0 warn; structure PASS; game reaches the end by mouse, touch, keyboard, Skip and the do-this-step buttons; accordion, storm panel and impact window photos not sourced)
 ---
 # Hurricane shutters: example site
 
 Folder: examples/hurricane-shutters/ (index, work, services, book, golive pages). Part of [[Florida niche sites]].
-Business in the copy: "Keystone Storm Shutter Co.", Naples (fictional, phone (555) 555-0113). Licence, product approval and NOA numbers are [placeholders]. Playbook: references/niches/home-exterior.md, "Hurricane shutters and impact windows". Built on the template structure of templates/hvac-site/ (same page set and top bar); the game is new.
+Business in the copy: "Keystone Storm Shutter Co.", Naples (fictional, phone (555) 555-0113). Licence, product approval and NOA numbers are [placeholders]. Playbook: references/niches/home-exterior.md, "Hurricane shutters and impact windows". Redesigned to docs/design-briefs.md (storm-prep countdown): hero radar dial counts the season from the visitor's date, types side by side, the game, install timeline, booking band. Fonts Oswald and Roboto Flex, self-hosted in fonts/. Game in storm-game.js, unchanged.
 
 ## Game: "Shutter the house" (custom DOM, no mask)
 1. **Cover the windows.** Four storm panels sit in a tray (order shuffled each play). Drag a panel onto its window: it snaps only when the panel's centre is over that window. Keyboard: Enter on a panel picks it up, Enter on its window places it. A wrong window gets a hint and the panel stays in the tray.
@@ -26,14 +26,13 @@ Business in the copy: "Keystone Storm Shutter Co.", Naples (fictional, phone (55
 Full list in img/CREDITS.md. Checked with the Read tool: no company names, logos, readable plates or faces.
 - Known limit: the house photo already has decorative plum shutters on its upper windows. The game's slate panels are drawn over those windows, so the house looks shuttered before the game starts. A photo with bare windows would be better.
 - Not sourced: accordion shutters, storm panels and impact windows (labelled placeholders on the services page). Florida house photos with real hurricane shutters were not found on Unsplash or Pexels in about 9 searches.
-- Florida facts used: hurricane season June 1 to November 30 (chip, and the 183-day counter, which is the count of those days).
+- Florida facts used: hurricane season June 1 to November 30. The hero counts days left in the season during it, otherwise days to the next June 1.
 
 ## Mask method
 None. The game has no erase or paint steps, so no rembg mask or texture is used.
 
 ## Palette and type
-- Storm slate #1F2A36 (and #2E3E4E), signal orange #F07A1F (hi #FF9A3D, dark #A7500F), warm paper #F5F2EC, frost #E9EEF1, ink #16202A, mute #58636E, line #D6D0C4.
-- Oswald (display, uppercase headings) and Work Sans (body), Google Fonts CSS only.
+- Brief palette (redesign 9): storm gray #2b2f36, warning yellow #ffd21f, white; Oswald and Roboto Flex, self-hosted woff2.
 
 ## Verification
 - `NODE_PATH=$(npm root -g) node tools/audit-site.js examples/hurricane-shutters /tmp/audit-hurricane-shutters`: **0 fail, 2 warn**.
