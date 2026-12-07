@@ -155,7 +155,7 @@ h1 { margin: 18px 0 18px; font: 400 clamp(2.5rem, 5.6vw, 4.8rem)/1.02 var(--disp
 .cta-tear h2 { max-width: 1180px; margin: 0 auto; font: 400 clamp(2.4rem, 5vw, 4rem)/1.05 var(--display); }
 .cta-tear > p { max-width: 1180px; margin: 14px auto 0; font-size: 20px; }
 .cta-tear .ctas { max-width: 1180px; margin: 28px auto 0; align-items: center; }
-.big-phone { color: var(--paper); font: 400 clamp(1.8rem, 3.6vw, 2.6rem)/1 var(--display); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; min-height: 50px; display: inline-flex; align-items: center; }
+.big-phone { color: var(--paper); font: 700 clamp(1.7rem, 3.4vw, 2.4rem)/1 var(--text); font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0.01em; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; min-height: 50px; display: inline-flex; align-items: center; }
 
 /* ---- footer ---- */
 .foot a, .quote-more a { display: inline-flex; align-items: center; min-height: 44px; }
