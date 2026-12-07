@@ -17,9 +17,9 @@
     <div class="row" style="margin-top:26px"><a class="btn" href="work.html">See all 24 sites</a><a class="btn ghost" href="#how">How it works</a></div>
   </div>
   <div class="deck" aria-label="Three of our sample sites">
-    <a href="work/pool-service/index.html" target="_blank" rel="noopener"><img src="img/work/pool-service.jpg" alt="Gulfside Pool Co. sample site, Sarasota"><span>Gulfside Pool Co., Sarasota</span></a>
-    <a href="work/cuban-latin-cafe/index.html" target="_blank" rel="noopener"><img src="img/work/cuban-latin-cafe.jpg" alt="La Ceiba Cafecito sample site, Tampa"><span>La Ceiba Cafecito, Tampa</span></a>
-    <a href="work/hurricane-shutters/index.html" target="_blank" rel="noopener"><img src="img/work/hurricane-shutters.jpg" alt="Keystone Storm Shutter Co. sample site, Naples"><span>Keystone Storm Shutter Co., Naples</span></a>
+    <a href="work/pool-service/index.html"><img src="img/work/pool-service.jpg" alt="Gulfside Pool Co. sample site, Sarasota"><span>Gulfside Pool Co., Sarasota</span></a>
+    <a href="work/cuban-latin-cafe/index.html"><img src="img/work/cuban-latin-cafe.jpg" alt="La Ceiba Cafecito sample site, Tampa"><span>La Ceiba Cafecito, Tampa</span></a>
+    <a href="work/hurricane-shutters/index.html"><img src="img/work/hurricane-shutters.jpg" alt="Keystone Storm Shutter Co. sample site, Naples"><span>Keystone Storm Shutter Co., Naples</span></a>
   </div>
 </div></header>
 
@@ -84,6 +84,6 @@
 <script src="sites.js"></script>
 <script>
 document.getElementById('board').innerHTML = SITES.map(([id, niche, biz, city, game], i) =>
-  `<a href="work/${id}/index.html" target="_blank" rel="noopener"><span class="no">WO-${String(101 + i).padStart(4, '0')}</span><b>${biz}</b><span class="town">${niche}, ${city}</span><span class="game">Game: ${game}</span><span class="st">Sample</span></a>`).join('');
+  `<a href="work/${id}/index.html"><span class="no">WO-${String(101 + i).padStart(4, '0')}</span><b>${biz}</b><span class="town">${niche}, ${city}</span><span class="game">Game: ${game}</span><span class="st">Sample</span></a>`).join('');
 </script>
 </body></html>
