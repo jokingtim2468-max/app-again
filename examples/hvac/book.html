@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Book a visit. Tell us the symptom and your ZIP code and we will call you back to confirm the time.">
+<meta property="og:title" content="Book a visit | {biz}">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<title>Book a visit | {biz}</title></head>
+<body data-page="book">
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Book a visit</h1>
+    <p class="lead">Tell us what the system is doing. We call you back to confirm the time. This form is a demo: it does not send anything.</p>
+  </div>
+</header>
+
+<main class="wrap book">
+  <div class="book-main">
+  <form class="form" id="bookform" novalidate>
+    <div class="row2">
+      <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" required></div>
+      <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required><small>Area code first.</small></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="f-zip">ZIP code</label><input id="f-zip" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" required></div>
+      <div class="field"><label for="f-when">When would you like a visit?</label>
+        <select id="f-when" name="when"><option>Today, if there is a slot</option><option>Tomorrow</option><option>This week</option><option>Not sure yet</option></select></div>
+    </div>
+    <div class="field"><label for="f-issue">What is the system doing?</label>
+      <select id="f-issue" name="issue"><option>Not cooling</option><option>Short cycling</option><option>Ice on the line or unit</option><option>Water near the indoor unit</option><option>A new noise</option><option>Heat pump or furnace</option><option>Check-up or plan</option></select></div>
+    <div class="field"><label for="f-note">Anything else we should know?</label><input id="f-note" name="note" placeholder="Model sticker, what you tried, a gate code"></div>
+    <p class="err" role="alert"></p>
+    <button class="btn" type="submit">Request a callback</button>
+  </form>
+  <div class="booked" id="booked" hidden>
+    <h2>Thanks, <span data-o="name"></span>.</h2>
+    <p>We have your <span data-o="what"></span> request for <span data-o="when"></span>. In the live site this would call you back to confirm the time.</p>
+    <a class="btn ghost" href="index.html">Back to the home page</a>
+  </div>
+  </div>
+
+  <aside class="side" aria-labelledby="safety">
+    <h2 id="safety">Before you call, check this</h2>
+    <div class="stop"><b>Smell gas, or see flames from a furnace?</b>Leave the house, then call the gas company or 911 from outside.</div>
+    <p>Water near the electrical box, or a burning smell from the unit? Switch the system off at the thermostat, keep away from the box, and call us.</p>
+    <p>Call the emergency line any time: <a href="tel:+15555550142" data-biz-tel></a>. Office hours: <span data-biz="hours"></span></p>
+  </aside>
+</main>
+
+<script src="site.js"></script>
+</body></html>

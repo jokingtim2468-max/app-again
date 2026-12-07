@@ -7,7 +7,7 @@ One example site per niche, built with the interactive-website skill. Brief: doc
 
 | Niche | Folder | Game | Audit + game test |
 |---|---|---|---|
-| HVAC and AC repair | templates/hvac-site/ | Fix the AC | passed |
+| HVAC and AC repair | examples/hvac/ | Fix the AC | redesign-23 (thermostat-first, see docs/notes/niches/hvac.md) |
 | Pressure washing | examples/pressure-washing/ | Wash the slab (seam hero: drag dirty to clean) | rebuilt as a split-screen poster (own layout, Anton / Inter Tight, concrete / wet black / safety orange). Auditor 0 fail 0 warn; structure PASS; game plus seam tested by mouse, keyboard, touch, Skip and button on desktop 1280, phone 390 and reduced motion, 0 console errors. Price table is [price] placeholders. Not committed. |
 | Pool cleaning and service | examples/pool-service/ | Clear the pool (redesigned: calm water magazine, Fraunces/Work Sans, caustic light on scroll) | redesign 3: compare-structure PASS; audit 0 fail, 25 warn (all "no fixed top bar": the masthead is static by design); Playwright game passed by mouse, touch (phone), keyboard, Skip, Play again, reduced motion; no console errors |
 | Screen enclosure and pool cage repair, rescreening | examples/pool-cage-rescreening/ | Re-screen the cage | passed (0 fail, 1 warn: hidden radio inputs on book.html at phone size; game passed on desktop, phone and reduced motion, plus keyboard and button path) |
