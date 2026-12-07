@@ -8,3 +8,5 @@ All photos are free-licence stock (Pexels and Unsplash). Each was looked at befo
 | lake-lift.jpg, lake-dock.jpg | https://unsplash.com/photos/wooden-dock-and-boat-lift-on-lake-DYjSg3PZgEw | Quinn Simonson (Unsplash) | Unsplash licence (free for commercial use) | Old steel lift frame and dock in a lake. Crops only |
 
 Replace all of these with the business's own photos (ideally a before and after of a lift check).
+
+Used as stock placeholders. Captions and alt text on the site say "stock photo". Replace with the business's own photos.

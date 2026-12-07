@@ -1,127 +1,162 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Boat lift installation and repair in Cape Coral and North Fort Myers. Every part checked against the tide line before the boat goes back down.">
+<meta name="description" content="Boat lift installation and repair in Cape Coral and North Fort Myers. Bunks set above the tide, every part checked before the boat goes back down.">
 <meta property="og:title" content="{biz} | Boat lifts and docks">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Boat lifts and docks</title></head>
 <body data-page="home">
 
-<header class="hero h2">
-  <img src="img/hero-lift.jpg" alt="A white center console boat raised on a dock lift above a marsh-side channel" data-speed="1">
-  <div class="wrap">
-    <h1 data-split>Lift the boat clear of the tide. Every time.</h1>
-    <p data-reveal>Boat lift installation and repair across <span data-biz="area"></span>. Motor covers, cables, guide posts and bunks checked before the boat goes back down.</p>
+<header class="chart-hero dark">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+    <h1 data-split>Lift the boat clear of the tide.</h1>
+    <p class="lead" data-reveal>Boat lift installation and repair across <span data-biz="area"></span>. Motor covers, cables, guide posts and bunks are checked, and the bunks are set so the hull stays dry at high water.</p>
     <div class="row" data-reveal>
-      <a class="btn magnetic" href="#play">Check a lift yourself</a>
+      <a class="btn" href="#play">Check a lift yourself</a>
       <a class="btn ghost" href="book.html">Book a lift check</a>
     </div>
-    <div class="row" style="margin-top:22px" data-reveal>
-      <span class="chip">Licence <b>[licence number]</b></span>
-      <span class="chip">Insurance <b>[details]</b></span>
+    <p class="fine" style="color:#9fb8c4;margin-top:16px" data-reveal>Licence [licence number]. Insurance [details to confirm].</p>
+
     </div>
+    <div class="hero-chart">
+        <div class="sheet" data-reveal id="tide-sheet">
+      <p class="chart-key"><b>Sample water level</b> (illustrative, not live tide data). The dashed line is clear of the sample high tide.</p>
+      <svg viewBox="0 0 1200 400" role="img" aria-labelledby="tide-title tide-desc" focusable="false">
+        <title id="tide-title">Sample tide curve with a lift bunk marker</title>
+        <desc id="tide-desc">An illustrative tide curve. The bunk marker sits on the chart and moves with the slider below. It is not live tide data.</desc>
+        <g class="grid"><line x1="60" x2="1140" y1="40" y2="40"/><line x1="60" x2="1140" y1="135" y2="135"/><line x1="60" x2="1140" y1="230" y2="230"/><line x1="60" x2="1140" y1="325" y2="325"/></g>
+        <path class="water" id="tide-water" d="M60 161.6 L69 155.6 L78 150.3 L87 146.0 L96 142.6 L105 140.2 L114 138.6 L123 137.9 L132 138.0 L141 138.7 L150 139.9 L159 141.6 L168 143.5 L177 145.5 L186 147.5 L195 149.5 L204 151.2 L213 152.7 L222 153.9 L231 154.7 L240 155.3 L249 155.6 L258 155.7 L267 155.7 L276 155.7 L285 155.8 L294 156.2 L303 156.9 L312 158.2 L321 160.0 L330 162.5 L339 165.7 L348 169.7 L357 174.5 L366 180.0 L375 186.2 L384 193.1 L393 200.5 L402 208.2 L411 216.2 L420 224.2 L429 232.1 L438 239.6 L447 246.8 L456 253.3 L465 259.0 L474 263.9 L483 267.9 L492 270.8 L501 272.7 L510 273.5 L519 273.4 L528 272.3 L537 270.5 L546 267.9 L555 264.8 L564 261.2 L573 257.3 L582 253.3 L591 249.3 L600 245.5 L609 241.8 L618 238.5 L627 235.5 L636 232.9 L645 230.7 L654 228.8 L663 227.2 L672 225.9 L681 224.6 L690 223.3 L699 221.9 L708 220.3 L717 218.3 L726 215.9 L735 213.0 L744 209.5 L753 205.3 L762 200.6 L771 195.2 L780 189.3 L789 182.9 L798 176.2 L807 169.2 L816 162.1 L825 155.2 L834 148.4 L843 142.1 L852 136.4 L861 131.4 L870 127.2 L879 124.0 L888 121.8 L897 120.7 L906 120.7 L915 121.8 L924 123.9 L933 126.9 L942 130.7 L951 135.2 L960 140.3 L969 145.8 L978 151.5 L987 157.3 L996 163.0 L1005 168.5 L1014 173.8 L1023 178.6 L1032 182.9 L1041 186.8 L1050 190.2 L1059 193.1 L1068 195.5 L1077 197.6 L1086 199.5 L1095 201.2 L1104 202.9 L1113 204.7 L1122 206.6 L1131 208.8 L1140 211.5 L1140 360 L60 360 Z"/>
+        <path class="curve" id="tide-curve" d="M60 161.6 L69 155.6 L78 150.3 L87 146.0 L96 142.6 L105 140.2 L114 138.6 L123 137.9 L132 138.0 L141 138.7 L150 139.9 L159 141.6 L168 143.5 L177 145.5 L186 147.5 L195 149.5 L204 151.2 L213 152.7 L222 153.9 L231 154.7 L240 155.3 L249 155.6 L258 155.7 L267 155.7 L276 155.7 L285 155.8 L294 156.2 L303 156.9 L312 158.2 L321 160.0 L330 162.5 L339 165.7 L348 169.7 L357 174.5 L366 180.0 L375 186.2 L384 193.1 L393 200.5 L402 208.2 L411 216.2 L420 224.2 L429 232.1 L438 239.6 L447 246.8 L456 253.3 L465 259.0 L474 263.9 L483 267.9 L492 270.8 L501 272.7 L510 273.5 L519 273.4 L528 272.3 L537 270.5 L546 267.9 L555 264.8 L564 261.2 L573 257.3 L582 253.3 L591 249.3 L600 245.5 L609 241.8 L618 238.5 L627 235.5 L636 232.9 L645 230.7 L654 228.8 L663 227.2 L672 225.9 L681 224.6 L690 223.3 L699 221.9 L708 220.3 L717 218.3 L726 215.9 L735 213.0 L744 209.5 L753 205.3 L762 200.6 L771 195.2 L780 189.3 L789 182.9 L798 176.2 L807 169.2 L816 162.1 L825 155.2 L834 148.4 L843 142.1 L852 136.4 L861 131.4 L870 127.2 L879 124.0 L888 121.8 L897 120.7 L906 120.7 L915 121.8 L924 123.9 L933 126.9 L942 130.7 L951 135.2 L960 140.3 L969 145.8 L978 151.5 L987 157.3 L996 163.0 L1005 168.5 L1014 173.8 L1023 178.6 L1032 182.9 L1041 186.8 L1050 190.2 L1059 193.1 L1068 195.5 L1077 197.6 L1086 199.5 L1095 201.2 L1104 202.9 L1113 204.7 L1122 206.6 L1131 208.8 L1140 211.5"/>
+        <line class="clear-line" x1="60" x2="1140" y1="101" y2="101" stroke="#1f5777" stroke-width="2" stroke-dasharray="8 8"/>
+        <line id="bunk-line" class="bunk-line" x1="60" x2="1140" y1="296" y2="296"/>
+        <g id="bunk-tag" transform="translate(1140 296)"><circle r="15" fill="#8b6a4a" stroke="#fff" stroke-width="4"/></g>
+      </svg>
+      <div class="sheet-foot">
+        <div class="ctl">
+          <label for="bunk-h">Bunk height <output id="bunk-out" for="bunk-h">20%</output></label>
+          <input type="range" id="bunk-h" min="0" max="100" value="20" aria-describedby="bunk-read">
+        </div>
+        <p id="bunk-read" role="status" aria-live="polite">Under the water line. Raise the bunks until they clear the curve.</p>
+        <button class="btn ghost" type="button" id="bunk-clear">Set it above the tide</button>
+      </div>
+    </div>
+    <p class="sample-note">Sample tide curve for layout only. It is not live tide data for any water. We measure your dock's tide range on site.</p>
+  </div>
   </div>
 </header>
 
-<section class="band hook"><div class="wrap">
-  <p class="lines" data-lines>Salt air gets into every part of a lift. <span>The motor cover looks fine from the dock.</span> <span>The cable and the bunks take the load each time the boat goes up.</span> <span>We check each part before we sign off.</span></p>
-</div></section>
-
-<section class="pin navy" aria-label="How a lift check goes"><div class="pin-inner wrap">
-  <div class="pin-photos">
-    <img class="on" src="img/hull-detail.jpg" alt="A boat sitting in the bunks of a dock lift, with the motor covers and crossbar in view">
-    <img src="img/lake-dock.jpg" alt="Water and dock pilings in the afternoon sun">
-    <img src="img/hero-lift.jpg" alt="A boat raised on a dock lift beside a marsh">
-    <img src="img/lake-lift.jpg" alt="An old steel lift frame standing in a lake">
-  </div>
-  <div class="pin-steps">
-    <div class="pstep"><small>Step 1 · Inspect</small><h3>Every part, one at a time</h3><p>Motor covers, guide posts, cables and bunks, checked by hand and written down.</p></div>
-    <div class="pstep"><small>Step 2 · Tide</small><h3>Set the height for the water</h3><p>The bunks sit above the tide line so the hull stays dry at high water.</p></div>
-    <div class="pstep"><small>Step 3 · Run</small><h3>Run it up and down</h3><p>We raise the boat fully and watch the hoist for drag, binding and noise.</p></div>
-    <div class="pstep"><small>Step 4 · Record</small><h3>A written checklist</h3><p>You get the list, the parts we changed and photos of the worn ones.</p></div>
-  </div>
-</div></section>
-
-<section class="h-wrap" aria-label="Services"><div class="h-track">
-  <article class="hcard"><img src="img/hull-detail.jpg" alt="" loading="lazy"><div><h3>Lift repair</h3><p>Motors, covers, electrical and hoist fixes.</p></div></article>
-  <article class="hcard"><img src="img/lake-lift.jpg" alt="" loading="lazy"><div><h3>Lift installation</h3><p>New lifts sized to the boat and the dock.</p></div></article>
-  <article class="hcard"><img src="img/lake-dock.jpg" alt="" loading="lazy"><div><h3>Cables and pulleys</h3><p>Replaced with the same rating as the original.</p></div></article>
-  <article class="hcard"><img src="img/hero-lift.jpg" alt="" loading="lazy"><div><h3>Bunks and guide posts</h3><p>Straightened, rebuilt or replaced.</p></div></article>
-  <article class="hcard"><img src="img/hull-detail.jpg" alt="" loading="lazy"><div><h3>Docks and seawalls</h3><p>Built around the lift, for salt water.</p></div></article>
-</div></section>
-
-<section class="band numbers"><div class="wrap">
-  <div data-reveal><strong>[number]</strong><span>lifts installed in our service area</span></div>
-  <div data-reveal><strong>[years]</strong><span>years working on this coast</span></div>
-  <div data-reveal><strong>[#]</strong><span>day slots for lift checks</span></div>
-</div></section>
-
-<section class="band frost game" id="play"><div class="wrap">
-  <h2 data-reveal>Check the lift yourself</h2>
-  <p class="lede" data-reveal>Three steps our techs take on a lift check. It takes about a minute.</p>
-  <ol class="fx-steps" aria-label="Game steps"><li class="now">Find the worn part</li><li>Set the bunks for the tide</li><li>Run the lift</li></ol>
-  <div class="fx" id="lift-game" data-stage="0" data-progress="0">
-    <section class="fx-pane on" data-pane="0">
-      <div class="lstage">
-        <img src="img/game-lift.jpg" alt="Boat on a dock lift with the motor covers, guide posts and bunk marked" width="800" height="600">
-        <button class="hs" type="button" data-part="motor" style="left:16.5%;top:49.2%" aria-label="Check the left motor cover">1</button>
-        <button class="hs" type="button" data-part="motor" style="left:82.3%;top:48.4%" aria-label="Check the right motor cover">2</button>
-        <button class="hs" type="button" data-part="guide" style="left:29.5%;top:70%" aria-label="Check the guide post and cable">3</button>
-        <button class="hs" type="button" data-part="bunk" style="left:50.5%;top:80.9%" aria-label="Check the bunk">4</button>
-      </div>
-      <p class="fx-hint" role="status" aria-live="polite">Tap the parts to check them. One of them has worn out.</p>
-      <div class="fx-row"><button class="btn ghost" type="button" id="find-auto">Find it for me</button></div>
-    </section>
-    <section class="fx-pane" data-pane="1">
-      <div class="lstage">
-        <img src="img/game-lift.jpg" alt="Boat on a dock lift with the water line marked" width="800" height="600">
-        <div class="water" id="water" style="top:50%"></div>
-        <span class="tide-label" id="tide-label" style="top:50%">Tide line</span>
-        <div class="keel" id="keel" style="top:92%"></div>
-        <span class="keel-label" id="keel-label" style="top:92%">Bunk height</span>
-      </div>
-      <div class="slide">
-        <label for="lift-h">Lift height <output id="lift-hout">0%</output></label>
-        <input type="range" id="lift-h" min="0" max="100" value="0" aria-describedby="tide-hint">
-      </div>
-      <p class="fx-hint" id="tide-hint" role="status" aria-live="polite">The bunks are under the tide line. Raise the lift until the keel clears the water.</p>
-      <div class="fx-row"><button class="btn ghost" type="button" id="tide-auto">Set it for me</button></div>
-    </section>
-    <section class="fx-pane" data-pane="2">
-      <div class="lstage">
-        <img src="img/game-lift.jpg" alt="Boat on a dock lift ready to run" width="800" height="600">
-      </div>
-      <div class="gauge">
-        <small><span>Hoist load</span><output id="gauge-out">0%</output></small>
-        <div class="track-bar"><i id="gauge-bar"></i></div>
-      </div>
-      <div class="fx-row">
-        <button class="btn hold" type="button" id="hold" aria-label="Hold to run the lift">Hold to run the lift</button>
-        <button class="btn ghost" type="button" id="run-auto">Run it for me</button>
-      </div>
-      <p class="fx-hint" role="status" aria-live="polite"></p>
-    </section>
-    <div class="fx-done" hidden>
-      <h3>Boat dry, lift run to the top.</h3>
-      <p class="fx-result"></p>
-      <p>Want a lift check at your own dock?</p>
-      <div class="row"><a class="btn magnetic" href="book.html">Book a lift check</a><button class="btn ghost" type="button" id="again">Play again</button></div>
+<section class="kinds" id="lift-types" aria-labelledby="kinds-h">
+  <div class="wrap">
+    <div class="kinds-head">
+      <h2 id="kinds-h" data-reveal>Lift types, and what we check first on each</h2>
+      <p data-reveal>The type decides where the wear shows up. Post lifts show it at the waterline, cantilevers at the pivots, floating lifts in the sleeves. Tell us which one you have and we will check the right parts.</p>
     </div>
-    <button type="button" class="fx-skip">Skip to the result</button>
+    <table class="spec" data-reveal aria-label="Lift types">
+      <thead><tr><th scope="col">Lift type</th><th scope="col">Usually suits</th><th scope="col">What we check first</th></tr></thead>
+      <tbody>
+        <tr><td scope="row">Vertical post lift<span class="kind-tag">Most common on canals</span></td><td data-l="Usually suits">Protected water where the posts can stand in the bottom</td><td data-l="What we check first">Guide posts, cable and pulleys, bunk crossbars</td></tr>
+        <tr><td scope="row">Cantilever lift<span class="kind-tag">Side-mounted arms</span></td><td data-l="Usually suits">Narrow docks where the arms reach over the water</td><td data-l="What we check first">Arm pivots, the cable at the pulley, the motor cover</td></tr>
+        <tr><td scope="row">Floating lift<span class="kind-tag">Rises with the water</span></td><td data-l="Usually suits">Deeper water where the dock cannot reach the bottom</td><td data-l="What we check first">Float chambers, guide sleeves, the hoist</td></tr>
+        <tr><td scope="row">Hoist repair<span class="kind-tag">Your frame stays</span></td><td data-l="Usually suits">A lift frame already in place that needs a motor or cable</td><td data-l="What we check first">Motor cover, electrical, the cable on the drum</td></tr>
+      </tbody>
+    </table>
   </div>
-</div></section>
+</section>
 
-<section class="marquee" aria-label="What every lift visit includes"><div class="marquee__inner">
-  <span>Every part checked by hand</span><span>Bunks set above the tide</span><span>Written checklist</span><span>Worn parts shown to you</span><span>Price before work</span>
-  <span aria-hidden="true">Every part checked by hand</span><span aria-hidden="true">Bunks set above the tide</span><span aria-hidden="true">Written checklist</span><span aria-hidden="true">Worn parts shown to you</span><span aria-hidden="true">Price before work</span>
-</div></section>
+<section class="playbox" id="play" aria-labelledby="play-h">
+  <div class="wrap">
+    <div class="playbox-head">
+      <h2 id="play-h" data-reveal>Check the lift yourself</h2>
+      <p data-reveal>Three steps from a real lift check: find the worn part, set the bunks above the tide, then run the hoist. It takes about a minute.</p>
+    </div>
 
-<section class="band navy cta"><div class="wrap">
-  <h2 data-reveal>Lift still stuck, or the cable looks worn? Book a check.</h2>
-  <div class="row" data-reveal style="justify-content:center"><a class="btn magnetic" href="book.html">Book a lift check</a><a class="btn ghost" data-tel data-call></a></div>
-</div></section>
+    <div class="lift-game" id="lift-game" data-stage="0" data-progress="0" data-reveal>
+      <div class="fx-top">
+        <strong>Lift check</strong>
+        <button class="fx-skip" type="button">Skip to the result</button>
+      </div>
+      <ol class="fx-track" aria-label="Game steps">
+        <li class="now">Find the worn part</li><li>Set the bunks for the tide</li><li>Run the lift</li>
+      </ol>
+
+      <section class="fx-pane on" data-pane="0" aria-label="Step 1">
+        <div class="stage">
+          <img src="img/game-lift.jpg" alt="Boat on a dock lift with the motor covers, guide post and bunk marked" width="800" height="600" draggable="false">
+          <button class="hs" type="button" data-part="motor" style="left:16.5%;top:49.2%" aria-label="Check the left motor cover">+</button>
+          <button class="hs" type="button" data-part="motor" style="left:82.3%;top:48.4%" aria-label="Check the right motor cover">+</button>
+          <button class="hs" type="button" data-part="guide" style="left:29.5%;top:70%" aria-label="Check the guide post and cable">+</button>
+          <button class="hs" type="button" data-part="bunk" style="left:50.5%;top:80.9%" aria-label="Check the bunk">+</button>
+        </div>
+        <p class="fx-hint" role="status" aria-live="polite">Tap the parts to check them. One of them has worn out.</p>
+        <div class="fx-row"><button class="btn ghost" type="button" id="find-auto">Find it for me</button></div>
+      </section>
+
+      <section class="fx-pane" data-pane="1" aria-label="Step 2">
+        <div class="stage">
+          <img src="img/game-lift.jpg" alt="Boat on a dock lift with the water line marked" width="800" height="600" draggable="false">
+          <div class="water" id="water" style="top:50%"></div>
+          <span class="tag" id="tide-label" style="top:50%">Tide line</span>
+          <div class="keel" id="keel" style="top:92%"></div>
+          <span class="keel-tag" id="keel-label" style="top:92%">Bunk height</span>
+        </div>
+        <div class="slide">
+          <label for="lift-h">Lift height <output id="lift-hout">0%</output></label>
+          <input type="range" id="lift-h" min="0" max="100" value="0" aria-describedby="tide-hint">
+        </div>
+        <p class="fx-hint" id="tide-hint" role="status" aria-live="polite">The bunks are under the tide line. Raise the lift until the keel clears the water.</p>
+        <div class="fx-row"><button class="btn ghost" type="button" id="tide-auto">Set it for me</button></div>
+      </section>
+
+      <section class="fx-pane" data-pane="2" aria-label="Step 3">
+        <div class="stage">
+          <img src="img/game-lift.jpg" alt="Boat on a dock lift ready to run" width="800" height="600" draggable="false">
+        </div>
+        <div class="gauge">
+          <small><span>Hoist load</span><output id="gauge-out">0%</output></small>
+          <div class="track-bar"><i id="gauge-bar"></i></div>
+        </div>
+        <div class="fx-row" style="margin-top:14px">
+          <button class="btn hold" type="button" id="hold" aria-label="Hold to run the lift">Hold to run the lift</button>
+        </div>
+        <div class="fx-row" style="margin-top:12px"><button class="btn ghost" type="button" id="run-auto">Run it for me</button></div>
+        <p class="fx-hint" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="fx-done" hidden>
+        <h3>Boat dry, lift run to the top.</h3>
+        <p class="fx-result" role="status"></p>
+        <p>Want a lift check at your own dock?</p>
+        <div class="row"><a class="btn" href="book.html">Book a lift check</a><button class="btn ghost" type="button" id="again">Play again</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="upkeep" aria-labelledby="up-h">
+  <div class="wrap upkeep-grid">
+    <div>
+      <h2 id="up-h" data-reveal>Between lift checks</h2>
+      <p data-reveal>Salt air and standing water do most of the wear. This schedule is a guide. Follow your lift maker's manual for the exact intervals.</p>
+    </div>
+    <ol class="rail" data-reveal>
+      <li><span class="when">Every month, all year</span><h3>Rinse the motor cover</h3><p>Fresh water over the cover and housing. Look for cracks and a salt crust at the seams.</p></li>
+      <li><span class="when">Every three months</span><h3>Look at the cable and pulleys</h3><p>Check for fraying where the cable runs over the pulleys and through the guide post. Note any binding on the way up.</p></li>
+      <li><span class="when">After every storm or high-wind day</span><h3>Check the bunks and guide posts</h3><p>Look for bunks that have moved, bent crossbars and debris in the cradle. Then run the lift once with nothing on it.</p></li>
+      <li><span class="when">Once a year</span><h3>Full check with the boat on it</h3><p>Every part on the checklist, a full up-and-down run, and the tide set for the season. You get the list in writing.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="closing dark" aria-labelledby="close-h">
+  <div class="wrap">
+    <h2 id="close-h" data-reveal>Lift still stuck, or the cable looks worn?</h2>
+    <p data-reveal>Book a lift check and we will look at every part, set the bunks for your water, and tell you the price before any work starts.</p>
+    <div class="row" data-reveal style="margin-top:20px"><a class="btn" href="book.html">Book a lift check</a><a class="btn ghost" data-tel href="#">Call <span data-biz="phone"></span></a></div>
+  </div>
+</section>
 
 <script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="home.js"></script>
+<script src="tide.js"></script>
 </body></html>
