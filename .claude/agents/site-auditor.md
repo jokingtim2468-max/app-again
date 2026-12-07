@@ -26,6 +26,16 @@ For each item, note a match, a mismatch or something missing:
 - Check the site against its row in `docs/design-briefs.md` (archetype, page order, nav, fonts, palette, voice, signature moment).
 - Run `node tools/compare-structure.js <site> examples`; it must print PASS.
 - Run `NODE_PATH=$(npm root -g) node tools/audit-site.js <site> <scratch folder>`; it must report 0 FAIL.
+- Run `NODE_PATH=$(npm root -g) node tools/check-overlap.js <site> <scratch folder>/overlap`; it must print PASS. It finds text covered by other elements and boxes jammed against the section above with no gap, at desktop and phone width.
+
+## Look for EVERYTHING
+Your job is to find every flaw a picky customer would notice, not only the checklist items. Look at every screenshot section by section, at both widths, and report anything that looks off, even if no script flags it:
+- text cut off, covered, overlapping, or jammed against a border or the section above (e.g. a stat box whose top edge touches the hero with no gap)
+- uneven gaps, cards touching each other, things misaligned with their neighbours
+- odd-looking fonts or digits, wrong sizes, low contrast, widows (one word alone on a line in a heading)
+- images stretched, cropped badly, blurry or loading late
+- anything that would make an owner think "that looks broken"
+If you are unsure whether something is a problem, report it as polish. Never pass a page you have not looked at.
 
 ## 3. Act as a customer
 Serve the folder and drive it with Playwright, all in one foreground Bash command that also stops the server. Do it at 1280x800 and at 390x844 with touch, and once with reduced motion. Play the part of a homeowner who found this business on Google Maps and wants to book:
