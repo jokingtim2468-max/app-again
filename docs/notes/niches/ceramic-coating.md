@@ -2,7 +2,7 @@
 title: Ceramic coating and paint protection example site
 niche: Ceramic coating and paint protection
 tags: [websites, florida, examples, ceramic-coating]
-status: partial
+status: redesigned
 ---
 # Ceramic coating and paint protection example site
 
@@ -47,3 +47,12 @@ Example site for a fictional business, built from the interactive-website skill 
 - `[hidden]{display:none!important}` in style.css keeps the CTA hidden on load.
 - `service-game.js` changes from the template: `data-stage` and `data-progress` are set at the end (100 and the last stage index), and `skip()` is returned for the outer Skip button, which works before the game loads.
 - The Skip button is outside the engine; the engine's own copy is hidden (`.sg-ui .sg-skip`).
+
+## Redesign (redesign-18)
+- Layout is its own: light silver "bench" surface, carbon solid top bar (48px), sections hero / exploded layers (dark) / prep test / relative protection bars / closing (dark) / footer. Type: Syne (display) and Inter (body), self-hosted in fonts/.
+- Signature moment: the hero test panel carries water beads that roll off as you scroll (scroll-driven, no pinning). Reduced motion: beads stay put.
+- Gloss meter reading (86 GU) is illustrative and labelled as such. Durability, cure time and coating brand are [placeholder]. Protection bars show order only, not years.
+- Game: same two steps and engine (decontaminate, apply the coating). Stage is focusable; Skip works before load and during play.
+- Verification: auditor 0 fail, 0 warn. compare-structure PASS. Playwright at 1280 and 390 (touch): mouse, touch, keyboard, Skip and reduced motion all reach stage 2 with no console errors. Not tested: Safari/Firefox, a real touch device, Lighthouse.
+- Photo credits unchanged (img/CREDITS.md); photographer names still to fill before launch.
+

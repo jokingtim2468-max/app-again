@@ -1,25 +1,54 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="What the owner needs to provide before this example site goes live.">
+<meta property="og:title" content="{biz} | Make it live">
+<meta property="og:image" content="img/panel.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%234fd1ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Make it live</title></head>
 <body data-page="golive">
 
-<header class="band navy phead"><div class="wrap">
-  <h1>Make it live</h1>
-  <p class="lede">This page is for the owner, not for customers. Nothing here is published until each item is done.</p>
-</div></header>
+<div class="top" id="top"><div class="in">
+    <a class="brand" href="index.html"><i aria-hidden="true"></i><span data-biz="name"></span></a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="services.html">Services</a>
+      <a href="work.html">How we work</a>
+      <a href="book.html">Book</a>
+      <a href="golive.html" aria-current="page">Make it live</a>
+    </nav>
+    <a class="tel" href="tel:+15555550131" data-tel data-biz-tel></a>
+    <a class="btn quote" href="book.html">Book a consult</a>
+    <button class="menu" type="button" aria-expanded="false">Menu</button>
+    <span class="prog" aria-hidden="true"></span>
+  </div></div>
 
-<section class="band"><div class="wrap grid3">
-  <article class="card"><span class="tag">Content</span><h3>Replace the placeholders</h3><p>Coating brand, durability years, warranty terms, cure time and every [price] in the services table need the owner's real numbers and the product's own test data.</p></article>
-  <article class="card"><span class="tag">Photos</span><h3>Use the shop's own work</h3><p>Swap the stock photos for before-and-after shots of real cars the shop has coated. Keep the panel photo's light and crop for the game.</p></article>
-  <article class="card"><span class="tag">Booking</span><h3>Connect the form</h3><p>The booking form is a demo. Connect it to the shop's scheduling inbox and check it on a phone before launch.</p></article>
-  <article class="card"><span class="tag">Legal</span><h3>Check the claims</h3><p>Every product claim needs a source on the page or in the scope. Remove any claim the shop cannot back up.</p></article>
-  <article class="card"><span class="tag">Domain</span><h3>Pick a domain</h3><p>Point a domain at the hosting once the owner approves the content. Set up a phone number that rings the shop.</p></article>
-  <article class="card"><span class="tag">Review</span><h3>Final walk-through</h3><p>Test the game on a phone, check the nav, and read each page aloud once for anything that overpromises.</p></article>
-</div></section>
+<header class="phead dark">
+  <div class="wrap">
+    <h1>Make it live.</h1>
+    <p>This page is for the owner, not for customers. Nothing here is published until each item is done.</p>
+  </div>
+</header>
 
-<footer><div class="wrap"><div><b data-biz="name"></b><p class="fine" data-biz="demoNote"></p></div><div><p>Call <span class="tel" data-biz="phone"></span></p></div></div></footer>
+<section class="sheet">
+  <div class="wrap">
+    <dl class="gl-list">
+      <div><dt>Content</dt><dd>Replace the placeholders: coating brand, durability years, cure time, warranty terms and the product sheet. Every product claim needs a source on the page or in the scope.</dd></div>
+      <div><dt>Photos</dt><dd>Swap the stock photos for before-and-after shots of real cars the shop has coated, with the owner's permission. Keep the test panel's light and crop for the game.</dd></div>
+      <div><dt>Booking</dt><dd>The booking form is a demo. Connect it to the shop's scheduling inbox and check it on a phone.</dd></div>
+      <div><dt>Price</dt><dd><span class="price-line">[price]</span>Setup and monthly fee for this site, to be confirmed with the owner.</dd></div>
+      <div><dt>Domain</dt><dd>Point a domain at the hosting once the owner approves the content. Set up a phone line that rings the shop.</dd></div>
+      <div><dt>Review</dt><dd>Test the game on a phone and with a keyboard, check the top bar on a small screen, and read each page once for anything that overpromises.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <div><b data-biz="name"></b><p>Ceramic coating and paint protection for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div class="foot-nav"><a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a consult</a></div>
+  <div><p>Call <span data-biz="phone"></span></p><p data-biz="hours"></p></div>
+</div></footer>
+
 <script src="site.js"></script>
 </body></html>

@@ -2,30 +2,82 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Ceramic coating, decontamination, paint correction, paint protection film and maintenance washes in Miami.">
 <meta property="og:title" content="{biz} | Services">
+<meta property="og:image" content="img/panel.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%234fd1ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <title>{biz} | Services</title></head>
 <body data-page="services">
 
-<header class="band navy phead"><div class="wrap">
-  <h1>Services and what they include</h1>
-  <p class="lede">Prices are placeholders until the owner sets them. Every quote lists prep, product and aftercare separately.</p>
-</div></header>
+<div class="top" id="top"><div class="in">
+    <a class="brand" href="index.html"><i aria-hidden="true"></i><span data-biz="name"></span></a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="services.html" aria-current="page">Services</a>
+      <a href="work.html">How we work</a>
+      <a href="book.html">Book</a>
+      <a href="golive.html">Make it live</a>
+    </nav>
+    <a class="tel" href="tel:+15555550131" data-tel data-biz-tel></a>
+    <a class="btn quote" href="book.html">Book a consult</a>
+    <button class="menu" type="button" aria-expanded="false">Menu</button>
+    <span class="prog" aria-hidden="true"></span>
+  </div></div>
 
-<section class="band"><div class="wrap">
-  <div style="overflow-x:auto"><table class="tbl">
-    <thead><tr><th>Service</th><th>Includes</th><th>Starts at</th></tr></thead>
-    <tbody>
-      <tr><td><b>Ceramic coating</b><small>Coating brand: [placeholder]</small></td><td>Inspection, decontamination, one coat, water-beading check, aftercare sheet.</td><td>[price]</td></tr>
-      <tr><td><b>Decontamination</b><small>Standalone prep</small></td><td>Wash, iron and tar removal, clay, water-spot treatment.</td><td>[price]</td></tr>
-      <tr><td><b>Paint correction</b><small>Depends on paint thickness</small></td><td>Machine polish for swirls and haze. Depth agreed before work.</td><td>[price]</td></tr>
-      <tr><td><b>Paint protection film</b><small>Film brand and warranty: [placeholder]</small></td><td>Front-end coverage. Coverage map shown before cutting.</td><td>[price]</td></tr>
-      <tr><td><b>Maintenance wash</b><small>Monthly or quarterly</small></td><td>Hand wash, dry, coating check, shine check under light.</td><td>[price]</td></tr>
-    </tbody>
-  </table></div>
-  <p class="fine" style="margin-top:14px;color:var(--mute)">Warranty terms: [placeholder]. Durability: [placeholder] years, based on the product's own test data.</p>
-</div></section>
+<header class="phead">
+  <div class="wrap">
+    <h1>Services, written out like a spec sheet.</h1>
+    <p>Each line says what is done, what is included and what is not. Prices are set after we see the car and write the scope.</p>
+  </div>
+</header>
 
-<footer><div class="wrap"><div><b data-biz="name"></b><p class="fine" data-biz="demoNote"></p></div><div><p>Call <span class="tel" data-biz="phone"></span></p></div></div></footer>
+<section class="sheet" style="padding-top:0" aria-label="Service list">
+  <div class="wrap">
+    <table class="spec">
+      <thead><tr><th scope="col">Service</th><th scope="col">What it covers</th><th scope="col">Included</th><th scope="col">Price</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Ceramic coating<span class="sub">Coating brand and cure time: [placeholder]</span></td>
+          <td data-l="What it covers">A sacrificial layer over prepared paint, applied by hand in a dust-controlled bay.</td>
+          <td data-l="Included">Decontamination, a written scope, aftercare sheet</td>
+          <td data-l="Price">[price]</td>
+        </tr>
+        <tr>
+          <td>Decontamination</td>
+          <td data-l="What it covers">Clay, iron and tar removal, and treatment of water spots before anything is applied.</td>
+          <td data-l="Included">Paint checked under light before and after</td>
+          <td data-l="Price">[price]</td>
+        </tr>
+        <tr>
+          <td>Paint correction<span class="sub">Depth depends on the paint</span></td>
+          <td data-l="What it covers">Machine polish for swirl marks and haze. We say how much the paint can take before we start.</td>
+          <td data-l="Included">Test area first, then the full car</td>
+          <td data-l="Price">[price]</td>
+        </tr>
+        <tr>
+          <td>Paint protection film</td>
+          <td data-l="What it covers">Clear film on the front end for stone chips and bug spots on highway miles.</td>
+          <td data-l="Included">Film brand and warranty: [placeholder]</td>
+          <td data-l="Price">[price]</td>
+        </tr>
+        <tr>
+          <td>Maintenance washes</td>
+          <td data-l="What it covers">Hand wash and dry on a schedule, with the coating checked at each visit.</td>
+          <td data-l="Included">Schedule set in the written scope</td>
+          <td data-l="Price">[price]</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="spec-foot">Every quote shows the prep steps it includes. If a spot needs more work than the scope, we write that down and ask before we start.</p>
+    <div class="btn-row"><a class="btn" href="book.html">Book a consult</a></div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <div><b data-biz="name"></b><p>Ceramic coating and paint protection for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
+  <div class="foot-nav"><a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a consult</a></div>
+  <div><p>Call <span data-biz="phone"></span></p><p data-biz="hours"></p></div>
+</div></footer>
+
 <script src="site.js"></script>
 </body></html>
