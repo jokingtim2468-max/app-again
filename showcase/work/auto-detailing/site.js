@@ -5,7 +5,7 @@ const BIZ = {
   city: "Tampa",
   area: "Tampa, St. Petersburg and Clearwater",
   phone: "(813) 555-0147",
-  hours: "[Hours to confirm]. Mobile visits by appointment.",
+  hours: "Call for today's hours. Mobile visits by appointment.",
   demoNote: "Example site for a fictional business. Photos: Unsplash and Pixabay (see ../../shared/CREDITS.md)."
 };
 

@@ -4,7 +4,7 @@ const BIZ = {
   city: "Cape Coral",
   area: "Cape Coral, North Fort Myers and Matlacha",
   phone: "(555) 555-0129",
-  hours: "Mon to Sat, [hours]. Storm-season line [number].",
+  hours: "Call for today's hours.",
   demoNote: "Example site for a fictional business. Photos: Pexels and Unsplash, credited in img/CREDITS.md."
 };
 

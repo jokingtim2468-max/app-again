@@ -36,12 +36,12 @@
 
     <div class="step-view on" id="v-choose"><div class="gl">
       <div>
-        <h2>Your price: [price] setup, then [price] a month</h2>
+        <h2>Setup and monthly care: quoted on request</h2>
         <p style="margin-top:8px;color:var(--mute)">Choose how you would like to pay it.</p>
         <div class="plans" role="radiogroup" aria-label="Payment plan">
-          <button type="button" role="radio" aria-checked="true" data-plan="std"><span class="dot"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">[price]<span>today</span></span></button>
-          <button type="button" role="radio" aria-checked="false" data-plan="deposit"><span class="dot"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">[price]<span>today</span></span></button>
-          <button type="button" role="radio" aria-checked="false" data-plan="three"><span class="dot"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">[price]<span>today</span></span></button>
+          <button type="button" role="radio" aria-checked="true" data-plan="std"><span class="dot"></span><span><b>Pay setup in full</b><small>Monthly care starts in 30 days</small></span><span class="amt">Quoted on request</span></button>
+          <button type="button" role="radio" aria-checked="false" data-plan="deposit"><span class="dot"></span><span><b>50% deposit now</b><small>The rest is due when the site goes live</small></span><span class="amt">Quoted on request</span></button>
+          <button type="button" role="radio" aria-checked="false" data-plan="three"><span class="dot"></span><span><b>3 monthly payments</b><small>Same total, spread out</small></span><span class="amt">Quoted on request</span></button>
         </div>
         <ul class="incl">
           <li>The site you saw, with your real board, prices, hours and photos</li>
@@ -104,9 +104,9 @@
 <script src="motion.js"></script>
 <script>
 {
-  const P = { std:{name:"Setup paid in full",lines:[["Website setup","[price]"],["Monthly care (starts in 30 days)","[price] / mo"]],today:"[price]"},
-              deposit:{name:"50% deposit",lines:[["Deposit (50% of setup)","[price]"],["Due at launch","[price]"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"},
-              three:{name:"3 monthly payments",lines:[["Payment 1 of 3","[price]"],["Payments 2 and 3","[price] / mo"],["Monthly care (from launch)","[price] / mo"]],today:"[price]"} };
+  const P = { std:{name:"Setup paid in full",lines:[["Website setup","Quoted on request"],["Monthly care (starts in 30 days)","Quoted on request"]],today:"Quoted on request"},
+              deposit:{name:"50% deposit",lines:[["Deposit (50% of setup)","Quoted on request"],["Due at launch","Quoted on request"],["Monthly care (from launch)","Quoted on request"]],today:"Quoted on request"},
+              three:{name:"3 monthly payments",lines:[["Payment 1 of 3","Quoted on request"],["Payments 2 and 3","Quoted on request"],["Monthly care (from launch)","Quoted on request"]],today:"Quoted on request"} };
   const $ = s => document.querySelector(s), plan = () => document.querySelector("[role=radio][aria-checked=true]").dataset.plan;
   const lineRows = (el, p) => { el.textContent = ""; for (const [a,b] of [...p.lines, ["Due today", p.today]]) {
       const d = document.createElement("div"); d.className = "line" + (a === "Due today" ? " tot" : "");

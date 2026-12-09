@@ -4,7 +4,7 @@ const BIZ = {
   city: "Tampa",
   area: "Ybor City, Tampa",
   phone: "(555) 555-0121",
-  hours: "[hours]",
+  hours: "Call for today's hours",
   demoNote: "Example site for a fictional business. Photos: Pexels (The_a DoTe, Change C.C.) and Unsplash (Inc inductgroup), see ../../shared/CREDITS.md."
 };
 

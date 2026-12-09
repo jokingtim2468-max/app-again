@@ -4,7 +4,7 @@ const BIZ = {
   city: "Punta Gorda",
   area: "Charlotte Harbor, Pine Island Sound and the Gulf",
   phone: "(239) 555-0163",
-  hours: "Office hours [to confirm]. Trip times [to confirm].",
+  hours: "Call for today's hours.",
   demoNote: "Example site for a fictional business. Photos: Unsplash, see ../../shared/CREDITS.md."
 };
 
