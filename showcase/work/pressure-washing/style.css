@@ -27,7 +27,7 @@ p{margin:0}
 .wrap{width:min(1200px,calc(100% - 2 * var(--gut)));margin:0 auto}
 .lede{font-size:1.15rem;max-width:56ch;color:#c4c6c7;margin-top:16px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.fine{font-size:.92rem;color:#8a8d8f;margin-top:18px;max-width:70ch}
+.fine{font-size:1rem;color:#8a8d8f;margin-top:18px;max-width:70ch}
 
 /* buttons: solid orange with black text, or outlined */
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;background:var(--orange);color:var(--wet);font:700 1rem/1.1 var(--text);text-decoration:none;border:0;cursor:pointer;transition:background .2s,transform .2s}
@@ -64,7 +64,7 @@ p{margin:0}
 .split-copy a,.split-copy .btn{pointer-events:auto}
 .split-copy h1{font-size:clamp(2.7rem,6.6vw,5.6rem)}
 .split-copy .lede{color:#d4d6d7}
-.drag-hint{margin-top:16px;font-size:.98rem;color:#c4c6c7;border-left:4px solid var(--orange);padding-left:12px}
+.drag-hint{margin-top:16px;font-size:1rem;color:#c4c6c7;border-left:4px solid var(--orange);padding-left:12px}
 
 
 /* ---- price by surface: a ledger table, stacked on phones ---- */
@@ -109,7 +109,7 @@ p{margin:0}
 .foot nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
 .foot nav a{display:flex;align-items:center;min-height:44px;color:#fff;text-decoration:none;border-bottom:1px solid var(--wet-line)}
 .foot nav a[aria-current="page"]{color:var(--orange)}
-.foot p{color:#c4c6c7;font-size:.98rem}
+.foot p{color:#c4c6c7;font-size:1rem}
 .foot .fine{color:#8a8d8f}
 @media (min-width:760px){.foot nav{grid-template-columns:repeat(5,auto);justify-content:start;gap:0 32px}.foot nav a{border-bottom:0}}
 
@@ -160,7 +160,7 @@ p{margin:0}
 .book{padding:clamp(56px,8vw,110px) 0;background:var(--wet)}
 .book-grid{display:grid;gap:48px}
 .book-copy h1{font-size:clamp(3rem,8vw,6rem)}
-.book-note{margin-top:22px;color:#8a8d8f;font-size:.98rem;max-width:44ch}
+.book-note{margin-top:22px;color:#8a8d8f;font-size:1rem;max-width:44ch}
 .req{display:grid;gap:18px;background:var(--concrete-lt);color:var(--wet);padding:clamp(22px,3.4vw,40px)}
 .req label{display:grid;gap:8px;font-weight:600;font-size:1rem}
 .req input,.req select,.req textarea{width:100%;min-height:52px;padding:12px 14px;font:400 1rem/1.3 var(--text);color:var(--wet);background:#fff;border:2px solid var(--wet);border-radius:0}
@@ -195,3 +195,6 @@ p{margin:0}
   html{scroll-behavior:auto}
   .js .rv{opacity:1;transform:none;transition:none}
 }
+
+.field-err{display:block;margin-top:6px;color:#8f1d00;font-size:1rem;font-weight:600;line-height:1.35}
+[aria-invalid="true"]{border-color:#8f1d00!important;outline-color:#8f1d00}

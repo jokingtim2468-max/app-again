@@ -1,3 +1,24 @@
+/* field-level form errors: message inside the field's wrapper, aria-invalid + aria-describedby, cleared once fixed */
+function setFieldErr(el, msg) {
+  const id = (el.form && el.form.id ? el.form.id + "-" : "") + el.name + "-err", wrap = el.closest("label, .field") || el.parentElement;
+  let m = document.getElementById(id);
+  if (msg) {
+    if (!m) { m = document.createElement("span"); m.id = id; m.className = "field-err"; wrap.appendChild(m); }
+    m.textContent = msg; el.setAttribute("aria-invalid", "true"); el.setAttribute("aria-describedby", id);
+  } else { if (m) m.remove(); el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); }
+}
+function showFieldErrs(form, check) {
+  const bad = check(); let first = null;
+  form.querySelectorAll('[aria-invalid="true"]').forEach(el => { if (!bad[el.name]) setFieldErr(el, ""); });
+  Object.keys(bad).forEach(k => { const el = form.elements[k]; if (el && el.name) { setFieldErr(el, bad[k]); first = first || el; } });
+  if (!form.dataset.liveErr) {
+    form.dataset.liveErr = "1";
+    const re = e => { const el = e.target; if (el.getAttribute && el.getAttribute("aria-invalid") === "true") setFieldErr(el, check()[el.name] || ""); };
+    form.addEventListener("input", re); form.addEventListener("change", re);
+  }
+  if (first) first.focus();
+  return !!first;
+}
 /* ===== Per-client config: the only block the builder agent edits ===== */
 const BIZ = {
   name: "Cypress Line Plumbing",
@@ -64,10 +85,12 @@ const BIZ = {
     form.addEventListener("submit", e => {
       e.preventDefault();
       const f = new FormData(form), err = form.querySelector(".err");
-      const miss = [["name", "your name"], ["phone", "a phone number"], ["zip", "your ZIP code"]].filter(([k]) => !String(f.get(k) || "").trim()).map(([, v]) => v);
-      if (miss.length) { err.textContent = "Please add " + (miss.length > 1 ? miss.slice(0, -1).join(", ") + " and " + miss.at(-1) : miss[0]) + " so the dispatcher can reach you."; return; }
-      if (String(f.get("phone")).replace(/\D/g, "").length < 10) { err.textContent = "That phone number looks short. Use 10 digits, area code first."; return; }
+      const check = () => { const f = new FormData(form), bad = {};
+        [["name", "your name"], ["phone", "a phone number"], ["zip", "your ZIP code"]].forEach(([k, v]) => { if (!String(f.get(k) || "").trim()) bad[k] = "Please add " + v + " so the dispatcher can reach you."; });
+        if (!bad.phone && String(f.get("phone")).replace(/\D/g, "").length < 10) bad.phone = "That phone number looks short. Use 10 digits, area code first.";
+        return bad; };
       err.textContent = "";
+      if (showFieldErrs(form, check)) return;
       const ok = document.querySelector(".ok");
       ok.querySelector("[data-o=name]").textContent = f.get("name").trim().split(" ")[0];
       ok.querySelector("[data-o=when]").textContent = f.get("when").replace(/^./, c => c.toLowerCase());
@@ -79,9 +102,9 @@ const BIZ = {
   /* ===== make it live: simulated checkout (no card, no money) ===== */
   const gl = document.getElementById("v-choose");
   if (gl) {
-    const P = { std: { name: "Setup paid in full", lines: [["Website setup", "[price]"], ["Monthly care (starts in 30 days)", "[price] / mo"]], today: "[price]" },
-                 year: { name: "50% deposit", lines: [["Deposit (50% of setup)", "[price]"], ["Due at launch", "[price]"], ["Monthly care (from launch)", "[price] / mo"]], today: "[price]" },
-                 own: { name: "3 monthly payments", lines: [["Payment 1 of 3", "[price]"], ["Payments 2 and 3", "[price] / mo"], ["Monthly care (from launch)", "[price] / mo"]], today: "[price]" } };
+    const P = { std: { name: "Setup paid in full", lines: [["Website setup", "Price confirmed with you before launch"], ["Monthly care (starts in 30 days)", "Price confirmed with you before launch"]], today: "Price confirmed with you before launch" },
+                 year: { name: "50% deposit", lines: [["Deposit (50% of setup)", "Price confirmed with you before launch"], ["Due at launch", "Price confirmed with you before launch"], ["Monthly care (from launch)", "Price confirmed with you before launch"]], today: "Price confirmed with you before launch" },
+                 own: { name: "3 monthly payments", lines: [["Payment 1 of 3", "Price confirmed with you before launch"], ["Payments 2 and 3", "Price confirmed with you before launch"], ["Monthly care (from launch)", "Price confirmed with you before launch"]], today: "Price confirmed with you before launch" } };
     const $ = s => document.querySelector(s), plan = () => document.querySelector("[name=plan]:checked").value;
     const lineRows = (el, p) => { el.textContent = ""; for (const [a, b] of [...p.lines, ["Due today", p.today]]) {
         const d = document.createElement("div"); d.className = "line" + (a === "Due today" ? " tot" : "");

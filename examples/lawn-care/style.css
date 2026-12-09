@@ -32,7 +32,7 @@ p{margin:0 0 1em}
 .wrap{width:min(1200px,100% - var(--pad) * 2);margin:0 auto}
 .lede{font-size:1.2rem;color:var(--mute);max-width:52ch}
 h2+.lede{margin-top:16px}
-.fine{font-size:.9rem;color:var(--mute)}
+.fine{font-size:1rem;color:var(--mute)}
 :focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 
 /* ---------- top bar: solid, never see-through ---------- */
@@ -85,15 +85,15 @@ h2+.lede{margin-top:16px}
 .wedge:nth-of-type(even){background:#356f32}
 .wedge.on{background:var(--sun)}
 .mo{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;transform:rotate(calc(var(--i) * 30deg)) translateY(calc(var(--R) * -1))}
-.mo span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font:800 .98rem "Bricolage Lawn",sans-serif;color:#fff;transform:rotate(calc(var(--rot) * -1 - var(--i) * 30deg))}
+.mo span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font:800 1rem "Bricolage Lawn",sans-serif;color:#fff;transform:rotate(calc(var(--rot) * -1 - var(--i) * 30deg))}
 .mo.on span{color:var(--ink)}
 .mo:hover span{text-decoration:underline;text-underline-offset:3px}
 .dial-rim{position:absolute;inset:0;border-radius:50%;border:12px solid var(--soil);pointer-events:none;z-index:2}
 .dial-hub{position:absolute;inset:31%;border-radius:50%;background:var(--paper);z-index:3;display:grid;place-content:center;text-align:center;padding:10px;box-shadow:0 0 0 6px var(--soil)}
 .dial-hub b{font:800 clamp(1.1rem,2.6vw,1.6rem)/1 "Bricolage Lawn",sans-serif;letter-spacing:-.01em}
-.dial-hub span{font-size:.9rem;color:var(--mute);margin-top:4px}
+.dial-hub span{font-size:1rem;color:var(--mute);margin-top:4px}
 .dial-pointer{position:absolute;left:50%;top:-18px;translate:-50%;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:24px solid var(--ink);z-index:4;pointer-events:none}
-.dial-note{text-align:center;color:var(--mute);font-size:.95rem;margin:18px 0 0}
+.dial-note{text-align:center;color:var(--mute);font-size:1rem;margin:18px 0 0}
 
 /* ---------- season table ---------- */
 .seasons{padding:clamp(56px,7vw,96px) 0}
@@ -137,7 +137,7 @@ h2+.lede{margin-top:16px}
 .signoff .btn.line:hover{background:#f6f3e8;color:var(--soil)}
 
 /* ---------- footer ---------- */
-footer{background:var(--ink);color:#d9d4c2;padding:44px 0 110px;font-size:.98rem}
+footer{background:var(--ink);color:#d9d4c2;padding:44px 0 110px;font-size:1rem}
 footer .wrap{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:28px}
 footer b{color:#fff;font:800 1.15rem "Bricolage Lawn",sans-serif}
 footer a{color:#f4e3a3;display:inline-flex;align-items:center;min-height:44px}
@@ -161,7 +161,7 @@ footer .fine{color:#aca792}
 .plans h2{font-size:clamp(1.6rem,3vw,2.2rem)}
 .plans p{margin:0 0 12px}
 .plans>li>ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-.plans>li>ul>li{display:inline-flex;padding:6px 12px;border:1px solid var(--rule);border-radius:99px;font-size:.95rem;background:var(--card)}
+.plans>li>ul>li{display:inline-flex;padding:6px 12px;border:1px solid var(--rule);border-radius:99px;font-size:1rem;background:var(--card)}
 .plans .cost{font:800 1.5rem "Bricolage Lawn",sans-serif;white-space:nowrap;text-align:right}
 .plans .cost small{display:block;font:400 .95rem "Source Lawn",sans-serif;color:var(--mute)}
 
@@ -176,10 +176,10 @@ footer .fine{color:#aca792}
 .visit p{margin:6px 0 0;color:var(--mute)}
 .visit figure{margin:14px 0 0}
 .visit img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
-.visit figcaption{font-size:.9rem;color:var(--mute);margin-top:6px}
+.visit figcaption{font-size:1rem;color:var(--mute);margin-top:6px}
 .note{position:sticky;top:calc(var(--top) + 28px);background:#fffdf5;border:1px solid var(--rule);padding:26px 26px 22px;border-radius:4px;box-shadow:0 18px 30px -22px rgba(31,42,28,.45);transform:rotate(-.6deg)}
 .note h3{margin-bottom:6px}
-.note .pad{font-size:.85rem;color:var(--mute);margin:0 0 14px}
+.note .pad{font-size:1rem;color:var(--mute);margin:0 0 14px}
 .note ul{list-style:none;margin:0;padding:0}
 .note li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--rule)}
 .note li:last-child{border-bottom:0}
@@ -212,7 +212,7 @@ footer .fine{color:#aca792}
 .side a{display:inline-flex;align-items:center;min-height:44px}
 .photo{margin:0}
 .photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px}
-.photo figcaption{font-size:.9rem;color:var(--mute);margin-top:8px}
+.photo figcaption{font-size:1rem;color:var(--mute);margin-top:8px}
 
 /* owner checklist */
 .check{list-style:none;margin:0;padding:0;counter-reset:none;max-width:780px}
@@ -272,3 +272,8 @@ footer .fine{color:#aca792}
   *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}
   .js .rise{opacity:1;transform:none}
 }
+
+.field-err{display:block;margin-top:6px;color:#9b2c12;font-size:1rem;font-weight:600;line-height:1.35}
+[aria-invalid="true"]{border-color:#9b2c12!important;outline-color:#9b2c12}
+.now-photo{margin:0}
+.now-photo img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:10px}

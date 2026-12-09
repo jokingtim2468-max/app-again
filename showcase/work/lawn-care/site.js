@@ -1,3 +1,24 @@
+/* field-level form errors: message inside the field's wrapper, aria-invalid + aria-describedby, cleared once fixed */
+function setFieldErr(el, msg) {
+  const id = (el.form && el.form.id ? el.form.id + "-" : "") + el.name + "-err", wrap = el.closest("label, .field") || el.parentElement;
+  let m = document.getElementById(id);
+  if (msg) {
+    if (!m) { m = document.createElement("span"); m.id = id; m.className = "field-err"; wrap.appendChild(m); }
+    m.textContent = msg; el.setAttribute("aria-invalid", "true"); el.setAttribute("aria-describedby", id);
+  } else { if (m) m.remove(); el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); }
+}
+function showFieldErrs(form, check) {
+  const bad = check(); let first = null;
+  form.querySelectorAll('[aria-invalid="true"]').forEach(el => { if (!bad[el.name]) setFieldErr(el, ""); });
+  Object.keys(bad).forEach(k => { const el = form.elements[k]; if (el && el.name) { setFieldErr(el, bad[k]); first = first || el; } });
+  if (!form.dataset.liveErr) {
+    form.dataset.liveErr = "1";
+    const re = e => { const el = e.target; if (el.getAttribute && el.getAttribute("aria-invalid") === "true") setFieldErr(el, check()[el.name] || ""); };
+    form.addEventListener("input", re); form.addEventListener("change", re);
+  }
+  if (first) first.focus();
+  return !!first;
+}
 /* ===== Per-client config: the only block the builder agent edits ===== */
 const BIZ = {
   name: "Palmetto Ridge Lawn Co.",
@@ -72,9 +93,13 @@ const BIZ = {
   if (form) {
     const ok = document.querySelector(".ok"), err = form.querySelector(".err");
     form.addEventListener("submit", e => {
-      e.preventDefault(); const f = new FormData(form), name = (f.get("name") || "").trim(), phone = (f.get("phone") || "").replace(/\D/g, "");
-      if (!name || phone.length < 10) { err.textContent = "Add your name and a 10-digit phone number so we can call you back."; return; }
-      err.textContent = ""; ok.querySelector('[data-o="name"]').textContent = name.split(" ")[0];
+      e.preventDefault(); const f = new FormData(form), name = (f.get("name") || "").trim();
+      const check = () => { const g = new FormData(form), bad = {};
+        if (!String(g.get("name") || "").trim()) bad.name = "Add your name so we can call you back.";
+        if (String(g.get("phone") || "").replace(/\D/g, "").length < 10) bad.phone = "Add a 10-digit phone number so we can call you back.";
+        return bad; };
+      err.textContent = "";
+      if (showFieldErrs(form, check)) return; ok.querySelector('[data-o="name"]').textContent = name.split(" ")[0];
       ok.querySelector('[data-o="when"]').textContent = f.get("when");
       ok.querySelector('[data-o="what"]').textContent = (f.get("issue") || "a visit").toLowerCase();
       ok.querySelector('[data-o="grass"]').textContent = f.get("grass") === "Not sure" ? "we will check at the walk-around" : f.get("grass");
