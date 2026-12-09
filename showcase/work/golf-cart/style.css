@@ -60,6 +60,51 @@ img{display:block;max-width:100%;height:auto}
 .promise li{position:relative;padding-left:34px;font-weight:600}
 .promise li::before{content:"";position:absolute;left:0;top:4px;width:20px;height:20px;border-radius:6px;background:var(--fair)}
 
+/* ---- money: financing worksheet and street-rules checklist ---- */
+.money{padding:80px 0;background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:48px}
+@media (min-width:900px){.split{grid-template-columns:1fr 1fr;gap:72px}}
+.money p{max-width:60ch}
+h2+p{margin-top:14px}
+.worksheet{margin:26px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:2px solid var(--ink);border-radius:18px;overflow:hidden;background:#fff}
+.worksheet div{padding:14px 16px;border-top:1px solid var(--line)}
+.worksheet div:nth-child(-n+2){border-top:0}
+.worksheet div:nth-child(odd){border-right:1px solid var(--line)}
+.worksheet dt{font-weight:600;color:var(--mute);font-size:.98rem}
+.worksheet dd{margin:4px 0 0;overflow-wrap:anywhere;font:800 1.25rem/1.1 "Outfit",sans-serif}
+.checklist{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:14px}
+.checklist li{position:relative;padding-left:42px;font-weight:600}
+.checklist li::before{content:"";position:absolute;left:0;top:3px;width:26px;height:26px;border:2px solid var(--ink);border-radius:8px;background:#fff}
+.checklist li::after{content:"";position:absolute;left:9px;top:6px;width:6px;height:12px;border:solid var(--fair);border-width:0 3px 3px 0;transform:rotate(45deg)}
+
+/* ---- service sheet: a real table, not cards ---- */
+.sheet{padding:88px 0}
+.sheet-head{max-width:62ch;margin-bottom:30px;display:grid;gap:12px}
+.sheet-table{width:100%;border-collapse:collapse;background:var(--paper);font-size:1.02rem}
+.sheet-table th,.sheet-table td{padding:18px 16px;text-align:left;border-bottom:2px solid var(--ink);vertical-align:top}
+.sheet-table thead th{font-weight:600;color:var(--mute);font-size:.95rem}
+.sheet-table tbody th{font-weight:800;font-size:1.2rem;width:30%}
+.sheet-table td:last-child{font-weight:800;white-space:nowrap}
+@media (max-width:640px){.sheet-table th,.sheet-table td{padding:12px 8px}.sheet-table tbody th{font-size:1.05rem}}
+
+/* ---- visit: the one dark band, sun button for the call to action ---- */
+.visit{padding:92px 0;background:var(--fair-deep);color:var(--cream)}
+.visit-in{display:grid;gap:18px;justify-items:start}
+.visit h2{color:var(--cream);max-width:18ch}
+.visit p{max-width:52ch;margin:0}
+.hours{font-weight:600;color:#D8E4D5}
+.visit .row{margin-top:6px}
+
+/* ---- footer ---- */
+.foot{background:var(--ink);color:#D5DDD2;padding:40px 0 48px}
+.foot-in{display:grid;gap:22px}
+@media (min-width:800px){.foot-in{grid-template-columns:1fr 1fr}}
+.foot b{color:var(--cream);font-size:1.15rem}
+.foot a{color:var(--cream)}
+.foot p{margin:0 0 6px}
+.foot .inline-link{min-height:44px}
+.fine{font-size:.95rem;color:#B9C4B8}
+
 /* ---- motion (GSAP adds .motion; without it every block is visible) ---- */
 .motion .rv{opacity:0;transform:translateY(18px)}
 .motion .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}

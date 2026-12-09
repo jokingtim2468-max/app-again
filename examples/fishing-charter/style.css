@@ -138,6 +138,7 @@ button{font:inherit}
 .stub span{font:italic 1.1rem var(--serif)}
 .stub b{font:400 2.4rem/1 var(--serif);color:var(--coral)}
 .ticket-body{padding:clamp(26px,4vw,44px)}
+.book-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;align-items:center}
 .ticket-body h2{font-size:clamp(1.9rem,3.6vw,2.7rem)}
 .ticket-body>p{margin-top:14px;max-width:50ch}
 .bookdate .btn.coral{background:var(--ink);color:var(--paper)}

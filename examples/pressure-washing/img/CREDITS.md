@@ -4,10 +4,9 @@ All photos are Unsplash photos under the Unsplash licence (free to use, no attri
 
 | File | Used for | Source | Photographer |
 |---|---|---|---|
-| driveway-game.jpg | Game base photo (800x600 crop of the driveway photo) and the "after" side of the slider | https://unsplash.com/photos/modern-white-house-two-garage-doors-and-concrete-driveway-mledaZ8XtVM | @salvomedia |
-| driveway-mask.png | Hand-traced cutout of the slab, made from driveway-game.jpg (see CREDITS notes below) | made here | n/a |
-| card-driveway.jpg | Hero and "Driveways" card (full frame of the same photo) | same as driveway-game.jpg | @salvomedia |
-| hero-driveway.jpg | Hero split (dirty left, clean right): a 4:3 crop of card-driveway.jpg, x 77 to 1321, full height. The slab mask is scaled onto this frame | same as driveway-game.jpg | @salvomedia |
+| driveway-mask.png | Hand-traced cutout of the slab, made from the 800x600 crop of the driveway photo (see CREDITS notes below) | made here | n/a |
+| card-driveway.jpg | Hero and "Driveways" card (full frame of the same photo) | https://unsplash.com/photos/modern-white-house-two-garage-doors-and-concrete-driveway-mledaZ8XtVM | @salvomedia | @salvomedia |
+| hero-driveway.jpg | Hero split (dirty left, clean right): a 4:3 crop of card-driveway.jpg, x 77 to 1321, full height. The slab mask is scaled onto this frame | same photo as card-driveway.jpg | @salvomedia |
 | card-house.jpg | "House washing" card and pinned step 1 (crop of the house photo, the bench with a logo is cut off) | https://unsplash.com/photos/modern-white-house-with-large-windows-and-a-concrete-driveway-W7XqqixNnII (crop) | @salvomedia |
 | card-patio.jpg | "Pool decks and patios" card | https://unsplash.com/photos/circular-paved-patio-with-low-stone-wall-and-green-bushes-NvApISBMvXY | Sergej ***** (@skstrannik) |
 | card-walk.jpg | "Walkways" card | https://unsplash.com/photos/wildflowers-growing-between-paving-stones-pIca3LDmm48 | T (@tanyabarrow) |
