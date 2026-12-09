@@ -49,11 +49,23 @@ const BIZ = {
       done.style.strokeDashoffset = (L * (1 - p)).toFixed(1);
       stops.forEach(li => li.classList.toggle("hit", p >= +li.dataset.at - 0.001));
     };
-    /* progress 0 when the route sits low on screen, 1 once it has scrolled past the top */
-    const onRoute = () => { const r = route.getBoundingClientRect(), vh = innerHeight;
-      at(Math.min(1, Math.max(0, (vh * .12 - r.top) / (r.height + vh * .04)))); };
-    if (reduce) at(1);
-    else { addEventListener("scroll", () => requestAnimationFrame(onRoute), { passive: true }); addEventListener("resize", onRoute); onRoute(); }
+    /* The drive plays once, while the route is on screen: it starts when most of the map is visible,
+       pauses if the map scrolls away, and always finishes where the visitor can see it. */
+    let p = 0, playing = false, last = 0, seen = false;
+    const DUR = 2600, ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    let t = 0;
+    const tick = now => {
+      if (!playing) return;
+      t = Math.min(1, t + (now - last) / DUR); last = now; at(ease(t));
+      if (t < 1) requestAnimationFrame(tick); else playing = false;
+    };
+    at(0);
+    if (reduce || !("IntersectionObserver" in window)) at(1);
+    else new IntersectionObserver(([e]) => {
+      seen = e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height * .55, innerHeight * .5);
+      if (seen && t < 1 && !playing) { playing = true; last = performance.now(); requestAnimationFrame(tick); }
+      else if (!seen) playing = false;
+    }, { threshold: [0, .1, .2, .3, .4, .5, .55, .6, .7, .8, .9, 1] }).observe(route);
   }
 
   /* booking form: validated in the page; the demo never sends anything */
