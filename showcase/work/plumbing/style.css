@@ -29,8 +29,8 @@ section{scroll-margin-top:84px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;border:2px solid #9a5a22;border-radius:3px;background:#9a5a22;color:#fff;font:600 1.1rem/1.1 var(--body);text-decoration:none;cursor:pointer;transition:transform .2s ease,background .2s ease}
-.btn:hover{background:#7f4818;border-color:#7f4818}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;border:2px solid #155a98;border-radius:3px;background:#155a98;color:#fff;font:600 1.1rem/1.1 var(--body);text-decoration:none;cursor:pointer;transition:transform .2s ease,background .2s ease}
+.btn:hover{background:#103f6c;border-color:#103f6c}
 .btn:active{transform:translateY(1px)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
 .btn.ghost:hover{background:var(--ink);color:#fff}

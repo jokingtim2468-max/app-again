@@ -103,3 +103,6 @@ The reference server is api/worker.js; its tests are api/worker.test.mjs.
 9. URL parameters used inside a CSS selector, HTML or a link without checking them against a fixed list.
 10. Old unused scripts left in the published folder.
 Run the attack test: fill every form field with `"><img src=x onerror=alert(1)>` and add the same to every URL parameter; nothing may run, and no page error may appear.
+
+## No inferred claims
+Fail any statement the business didn't give us and we can't show from its Google profile: laws, statutes, legal limits, licences, certifications, warranties, permits, safety or health claims, performance numbers. Don't flag these for the owner to confirm; remove them and reword the section around what the customer chooses or sees.

@@ -61,3 +61,6 @@ The auditor tests each rule by using the site as a customer on a phone (375px) a
 ## Security
 All checks run on the server (see api/worker.js): rate limits, sign-in, payment confirmation. The browser holds nothing about other users and no passwords, tokens or keys. Show user text with textContent. Generic error messages that never reveal whether an account exists.
 Deploy every client site with templates/deploy/_headers (Cloudflare) or templates/deploy/vercel.json (Vercel). Keep all scripts in .js files so those headers work. Contact and booking forms post to /api/contact (rate limited, hidden bot field named `website`). Never ship golive.html to the client's live site.
+
+## No inferred claims
+Never write laws, statutes, legal limits, licences, warranties, safety claims or performance numbers unless the business gave them to us. Build sections around the customer's choice instead (e.g. "pick a shade, see samples on your glass").
