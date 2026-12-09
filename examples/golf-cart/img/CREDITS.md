@@ -10,3 +10,4 @@ Example site for a fictional business. Photos are placeholders for the demo, not
 Checked by eye: no other company's name, logo or readable plate is in the photos that are used. Photos reviewed but not used: a grey cart on a beach (Samuel Overla) and a white multi-seat cart (Karl Joshua Bernal) with a visible make badge.
 
 Unsplash licence: free to use, no attribution required; credit is kept here for the owner's records.
+- cart.jpg is also used as the home page hero photo (2026-12-09), replacing the removed build game.

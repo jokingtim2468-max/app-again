@@ -1,49 +1,45 @@
-/* Showcase-only: a way back from a demo site to the page they came from. */
+/* Showcase-only: a slim bar along the bottom with a way back to the page they came from.
+   The page gets matching bottom padding, so the bar never sits on top of the site's own content. */
 (function () {
   if (document.getElementById("gs-back")) return;
-  var a = document.createElement("a");
-  a.id = "gs-back";
-  /* Go back to wherever they came from: the home page or the work board. Remembered across pages of the demo. */
   var from = new URLSearchParams(location.search).get("from");
   try { if (from) sessionStorage.setItem("gsFrom", from); else from = sessionStorage.getItem("gsFrom"); } catch (e) {}
   var home = from === "home";
+  var bar = document.createElement("div");
+  bar.id = "gs-back";
+  var a = document.createElement("a");
   a.href = home ? "../../index.html" : "../../work.html";
   a.textContent = home ? "Back to home" : "Back to all our sites";
   a.setAttribute("aria-label", "Leave this demo and go back to " + (home ? "the Gulfside Studio home page" : "all our sites"));
+  var note = document.createElement("span");
+  note.textContent = "Sample site by Gulfside Studio";
+  bar.appendChild(a); bar.appendChild(note);
+  var H = 44;
   var s = document.createElement("style");
   s.textContent =
-    "#gs-back{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;" +
-    "min-height:44px;padding:0 18px 0 14px;border-radius:10px;font:600 15px/1 system-ui,-apple-system,'Segoe UI',sans-serif;" +
-    "color:#F4EBDD;background:#0A3440;border:1px solid rgba(244,235,221,.25);box-shadow:0 6px 20px rgba(10,52,64,.35);" +
-    "text-decoration:none;transition:transform .18s cubic-bezier(.3,1.5,.6,1)}" +
-    "#gs-back::before{content:'';width:9px;height:9px;border-left:2px solid #E8673C;border-bottom:2px solid #E8673C;transform:rotate(45deg);margin-left:4px}" +
-    "#gs-back.tuck{transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none}" +
-    "#gs-back{transition:transform .25s ease,opacity .2s ease}" +
-    "#gs-back:hover{transform:translateY(-2px)}#gs-back:active{transform:scale(.97)}" +
-    "#gs-back:focus-visible{outline:3px solid #E8673C;outline-offset:3px}" +
-    "@supports (backdrop-filter:blur(1px)){#gs-back{background:rgba(10,52,64,.82);backdrop-filter:blur(14px)}}" +
-    "@media (prefers-reduced-motion:reduce){#gs-back{transition:none}}" +
+    "#gs-back{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;height:" + H + "px;display:flex;align-items:center;justify-content:space-between;gap:12px;" +
+    "padding:0 16px;font:600 14px/1 system-ui,-apple-system,'Segoe UI',sans-serif;background:#0F2233;color:#DCE8F4;border-top:1px solid #23394F}" +
+    "#gs-back a{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border-radius:8px;color:#fff;background:#2B7BD3;text-decoration:none}" +
+    "#gs-back a::before{content:'';width:8px;height:8px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);margin-left:3px}" +
+    "#gs-back a:hover{background:#1C5FA8}#gs-back a:focus-visible{outline:3px solid #9FD0F5;outline-offset:2px}" +
+    "#gs-back span{font-weight:500;color:#93A8BC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    "@media (max-width:420px){#gs-back span{display:none}}" +
     "@media print{#gs-back{display:none}}";
   document.head.appendChild(s);
-  document.body.appendChild(a);
-  /* Sit above any bar the site pins to the bottom (sticky call bars on phones). */
-  function lift() {
+  document.body.appendChild(bar);
+  /* Leave room for the bar, and sit above any bar the site pins to the bottom (sticky call bars on phones). */
+  function fit() {
     var h = 0, all = document.body.getElementsByTagName("*");
     for (var i = 0; i < all.length; i++) {
-      var el = all[i]; if (el === a) continue;
+      var el = all[i]; if (el === bar || bar.contains(el)) continue;
       var cs = getComputedStyle(el);
-      if ((cs.position === "fixed" || cs.position === "sticky") && cs.display !== "none" && cs.visibility !== "hidden") {
+      if (cs.position === "fixed" && cs.display !== "none" && cs.visibility !== "hidden") {
         var r = el.getBoundingClientRect();
-        if (r.height > 0 && r.height < innerHeight / 3 && r.bottom >= innerHeight - 2 && r.top > innerHeight / 2) h = Math.max(h, innerHeight - r.top);
+        if (r.height > 0 && r.height < innerHeight / 3 && r.bottom >= innerHeight - H - 2 && r.top > innerHeight / 2) h = Math.max(h, innerHeight - r.top - (parseFloat(bar.style.bottom) || 0));
       }
     }
-    a.style.bottom = (16 + h) + "px";
+    bar.style.bottom = h + "px";
+    document.body.style.paddingBottom = (H + h) + "px";
   }
-  /* Tuck away while scrolling down so it never sits on top of what they are reading; back as soon as they scroll up or reach the end. */
-  var y0 = scrollY;
-  addEventListener("scroll", function () {
-    var y = scrollY, end = y + innerHeight >= document.documentElement.scrollHeight - 4;
-    a.classList.toggle("tuck", y > y0 + 4 && y > 120 && !end); if (Math.abs(y - y0) > 4) y0 = y;
-  }, { passive: true });
-  lift(); addEventListener("resize", lift); addEventListener("load", lift); setTimeout(lift, 800);
+  fit(); addEventListener("resize", fit); addEventListener("load", fit); setTimeout(fit, 800);
 })();
