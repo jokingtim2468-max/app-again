@@ -1,0 +1,40 @@
+---
+title: Gulfside Studio pricing and packages
+tags: [gulfside, pricing, plan]
+status: draft, prices not yet researched against the local market
+---
+
+# Gulfside Studio packages (decided 2026-12-09)
+
+Sites start with NO game. A game is an add-on.
+
+| | Starter | Plus (decoy) | Pro |
+|---|---|---|---|
+| Setup, regular | $299 | $549 | $649 |
+| Setup, founding (50% off) | $149 | $275 | $325 |
+| Monthly | $29 | $49 | $59 |
+| Custom site, hosting, web address | yes | yes | yes |
+| Unlimited edits, first day after launch | yes | yes | yes |
+| Edits after that | 1 a month | 3 a month | unlimited small edits |
+| Support | within 1 business day | within 1 business day | inbox checked every hour, every day |
+| Business email | no | no | free forwarding OR separate inbox (+$8/mo) |
+| Google Business Profile help, monthly visitor report | no | no | yes |
+
+Add-on: customer game on the site, $149 one time.
+
+Pro email:
+- Free: info@theirdomain forwards to the personal inbox the client types into the go-live form (Cloudflare Email Routing).
+- Separate inbox: +$8/mo (covers Google Workspace, about $7/user/mo; confirm price before selling).
+
+## Founding 10
+- 50% off setup on any plan.
+- First 2 days after launch: unlimited edits and hourly support, whatever the plan.
+- Monthly price locked for 12 months.
+- In return: permission to show their site and review in the showcase.
+- "X of 10 spots left" must match the real count.
+
+## Rules
+- "24/7" is written as "checked every hour, every day" (scheduled check, 1 hour minimum).
+- Every reply goes through email-auditor; money or refund questions wait for the owner's OK.
+- Hosting: Cloudflare Pages (free, business use allowed). Oracle Always Free skipped: card + ID, capacity and upkeep risk.
+- Stripe fees about 2.9% + 30c per card payment.
