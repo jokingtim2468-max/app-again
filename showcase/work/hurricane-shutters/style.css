@@ -77,6 +77,7 @@ p{margin:0}
 .sweep{position:absolute;inset:0;z-index:2;border-radius:50%;pointer-events:none;
   background:conic-gradient(from 0deg,#ffd21f00 0deg,#ffd21f00 292deg,#ffd21f4d 350deg,#ffd21fb3 360deg);animation:sweep 5s linear infinite}
 @keyframes sweep{to{transform:rotate(360deg)}}
+html.motion .sweep:not(.on){animation-play-state:paused}
 .count{position:absolute;inset:0;z-index:3;display:grid;place-content:center;text-align:center;padding:12%;isolation:isolate}
 .count::before{content:"";position:absolute;inset:22%;border-radius:50%;z-index:-1;background:#1d2025e6;border:2px solid #ffd21f80}
 .num{font:700 clamp(5rem,15vw,8.5rem)/.9 var(--disp);color:var(--warn);font-variant-numeric:tabular-nums}
@@ -252,3 +253,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .rv,.motion [data-reveal]{opacity:1;transform:none}
 }
+
+/* phone: keep "Book a measure" on the first screen */
+@media (max-width:900px){.dial{order:0}}
+@media (max-width:760px){.hero{padding-top:calc(86px + 20px)}.hero h1{margin-bottom:14px}.hero-lede{margin-bottom:22px}}

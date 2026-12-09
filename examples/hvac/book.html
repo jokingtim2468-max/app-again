@@ -10,7 +10,7 @@
 <header class="page-head">
   <div class="wrap">
     <h1>Book a visit</h1>
-    <p class="lead">Tell us what the system is doing. We call you back to confirm the time. This form is a demo: it does not send anything.</p>
+    <p class="lead">Tell us what the system is doing. We call you back to confirm the time.</p>
   </div>
 </header>
 
@@ -32,9 +32,9 @@
     <p class="err" role="alert"></p>
     <button class="btn" type="submit">Request a callback</button>
   </form>
-  <div class="booked" id="booked" hidden>
+  <div class="booked" id="booked" role="status" tabindex="-1" hidden>
     <h2>Thanks, <span data-o="name"></span>.</h2>
-    <p>We have your <span data-o="what"></span> request for <span data-o="when"></span>. In the live site this would call you back to confirm the time.</p>
+    <p>We have your <span data-o="what"></span> request for <span data-o="when"></span>. We will call you back to confirm the time.</p>
     <a class="btn ghost" href="index.html">Back to the home page</a>
   </div>
   </div>

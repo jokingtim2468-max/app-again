@@ -48,7 +48,7 @@ p{margin:0 0 1em}
 .dark .btn.ghost{color:#fff;border-color:#fff}
 .dark .btn.ghost:hover{background:#fff;color:var(--night)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.fine{font-size:.86rem;color:var(--mute)}
+.fine{font-size:.94rem;color:var(--mute)}
 
 /* ---------- reveal (only when JS runs) ---------- */
 .js [data-reveal]{opacity:0;transform:translateY(18px)}
@@ -87,7 +87,7 @@ p{margin:0 0 1em}
 .spec th{font:700 .88rem/1.2 var(--body);color:var(--mute);background:#ebe7de;border-bottom:2px solid var(--wood)}
 .spec td:first-child{font:700 1.2rem/1.2 var(--disp);color:var(--night);width:24%}
 .spec tr:last-child td{border-bottom:0}
-.spec .kind-tag{display:inline-block;margin-top:6px;font-size:.84rem;color:var(--water-d)}
+.spec .kind-tag{display:inline-block;margin-top:6px;font-size:.94rem;color:var(--water-d)}
 
 /* ---------- upkeep: a timeline rail, not cards ---------- */
 .upkeep{padding:clamp(56px,8vw,96px) 0;background:var(--paper)}
@@ -98,7 +98,7 @@ p{margin:0 0 1em}
 .rail li:last-child{padding-bottom:0}
 .rail li::before{content:"";position:absolute;left:-41px;top:4px;width:17px;height:17px;border-radius:50%;background:var(--paper);border:3px solid var(--wood)}
 .rail h3{margin-bottom:.25em}
-.rail .when{font:600 .9rem var(--body);color:var(--water-d);margin-bottom:.3em;display:block}
+.rail .when{font:600 .94rem var(--body);color:var(--water-d);margin-bottom:.3em;display:block}
 .rail p{margin:0;color:var(--mute)}
 
 /* ---------- booking call to action ---------- */
@@ -116,7 +116,7 @@ p{margin:0 0 1em}
 .ledger{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,64px);align-items:start}
 .ledger-photo{position:sticky;top:calc(var(--bar) + 24px)}
 .ledger-photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px}
-.ledger-photo figcaption{font-size:.84rem;color:var(--mute);margin-top:8px}
+.ledger-photo figcaption{font-size:.94rem;color:var(--mute);margin-top:8px}
 .ledger-list article{padding:26px 0;border-top:1px solid var(--steel-l)}
 .ledger-list article:first-child{border-top:2px solid var(--wood);padding-top:22px}
 .ledger-list p{color:var(--mute)}
@@ -136,7 +136,7 @@ p{margin:0 0 1em}
 .log-photos{display:grid;gap:14px}
 .log-photos img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px}
 .log-photos figure{margin:0}
-.log-photos figcaption{font-size:.84rem;color:var(--mute);margin-top:6px}
+.log-photos figcaption{font-size:.94rem;color:var(--mute);margin-top:6px}
 
 /* ---------- book ---------- */
 .bookgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(28px,4vw,52px);align-items:start}
@@ -146,7 +146,7 @@ input:not([type=radio]),select,textarea{font:400 1rem var(--body);padding:12px 1
 textarea{min-height:110px;resize:vertical}
 .pick{display:flex;flex-wrap:wrap;gap:8px}
 .pick input{position:absolute;opacity:0;pointer-events:none}
-.pick label{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #aeb9bf;border-radius:999px;background:#fff;cursor:pointer;font-weight:600;font-size:.94rem}
+.pick label{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #aeb9bf;border-radius:999px;background:#fff;cursor:pointer;font-weight:600;font-size:1rem}
 .pick input:checked+label{background:var(--night);color:#fff;border-color:var(--night)}
 .pick input:focus-visible+label{outline:3px solid var(--water);outline-offset:2px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -227,3 +227,10 @@ textarea{min-height:110px;resize:vertical}
 }
 .chart-hero .sample-note{color:#9fb8c4}
 .dark #bunk-clear{color:var(--night);border-color:var(--night)} .dark #bunk-clear:hover{background:var(--night);color:#fff}
+
+form label{font-size:1rem}
+/* phone and tablet: a one-tap call link in the top bar */
+.call-m{display:none;align-items:center;min-height:44px;padding:0 8px;color:#fff;font-weight:600;text-decoration:none}
+@media (max-width:1240px){.call-m{display:inline-flex}}
+@media (max-width:900px){.call-m{margin-left:auto}.call-m~.menu{margin-left:0}.logo{max-width:calc(100vw - 210px)}}
+.call-m{min-width:44px;justify-content:center}

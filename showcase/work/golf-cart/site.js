@@ -5,7 +5,7 @@ const BIZ = {
   area: "Ocala, Belleview and The Villages area",
   phone: "(555) 555-0139",
   hours: "Service calls by appointment.",
-  demoNote: "Example site for a fictional business. Photos are stock images from Unsplash, not the business's own carts."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 (() => {
@@ -67,3 +67,24 @@ const BIZ = {
     });
   }
 })();
+
+/* ===== phone check: a short number gets a message right under the phone field ===== */
+document.addEventListener("submit", e => {
+  const tel = e.target.querySelector && e.target.querySelector('input[type="tel"]');
+  if (!tel) return;
+  const id = (tel.id || tel.name || "phone") + "-msg";
+  let m = document.getElementById(id);
+  if (!m) {
+    m = document.createElement("p"); m.id = id; m.className = "field-msg"; m.setAttribute("aria-live", "polite");
+    m.style.cssText = "margin:6px 0 0;font-size:16px;font-weight:600;grid-column:1/-1";
+    const lab = tel.closest("label"); (lab || tel).insertAdjacentElement("afterend", m);
+    tel.setAttribute("aria-describedby", ((tel.getAttribute("aria-describedby") || "") + " " + id).trim());
+    tel.addEventListener("input", () => { if (tel.value.replace(/\D/g, "").length >= 10) { m.textContent = ""; tel.removeAttribute("aria-invalid"); } });
+  }
+  const n = tel.value.replace(/\D/g, "").length;
+  if (n > 0 && n < 10) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    m.textContent = "That phone number looks short. Use 10 digits, area code first.";
+    tel.setAttribute("aria-invalid", "true"); tel.focus();
+  } else { m.textContent = ""; tel.removeAttribute("aria-invalid"); }
+}, true);

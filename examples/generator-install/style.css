@@ -40,7 +40,7 @@ h3{font-size:1.5rem;line-height:1.1}
 .nav.open{transform:none}
 .nav .bar{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--amber);transform:scaleX(0);transform-origin:0 50%}
 .nav .wrap{display:flex;align-items:center;gap:20px;height:60px}
-.logo{display:flex;align-items:center;gap:12px;min-height:44px;text-decoration:none;font:700 1.2rem/1 var(--disp);white-space:nowrap}
+.logo{display:flex;align-items:center;gap:12px;min-height:44px;min-width:44px;text-decoration:none;font:700 1.2rem/1 var(--disp);white-space:nowrap}
 .led{flex:none;width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px #3ddc8426,0 0 12px #3ddc8488}
 .links{display:flex;gap:4px;margin-left:auto}
 .links a{text-decoration:none;font:600 1.06rem/1 var(--disp);padding:10px 12px;color:var(--mute);border-radius:4px;white-space:nowrap}
@@ -90,7 +90,7 @@ h3{font-size:1.5rem;line-height:1.1}
 .meter-read b{font:700 3rem/1 var(--disp);color:var(--text)}
 .meter-read span{color:var(--mute);font-size:.92rem}
 .meter-read b span{font:inherit;color:inherit}
-.meter-read small{color:#7d8894;font-size:.84rem}
+.meter-read small{color:#8f9aa6;font-size:.94rem}
 
 /* ---------- sizer ---------- */
 .sizer{background:var(--panel);border-block:1px solid var(--line);padding:clamp(60px,8vw,104px) 0}
@@ -159,7 +159,7 @@ h3{font-size:1.5rem;line-height:1.1}
 .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,56px);align-items:start}
 .sheet{background:var(--paper);color:var(--ink);border-radius:10px;padding:clamp(20px,3vw,30px);box-shadow:var(--shadow)}
 .sheet h3{color:var(--ink);font-size:1.6rem}
-.sheet p.small{font-size:.9rem;color:var(--ink-mute);margin-top:4px}
+.sheet p.small{font-size:.94rem;color:var(--ink-mute);margin-top:4px}
 .sheet dl{margin:20px 0 0;display:grid;gap:0}
 .sheet dl div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px dashed #9aa6b2}
 .sheet dt{font-weight:600}
@@ -254,3 +254,5 @@ footer nav a{color:var(--mute);display:inline-flex;align-items:center;min-height
   .bar{transition:none}
   .bar i,.log-list li::before{transition:none}
 }
+
+footer nav a{min-width:44px}

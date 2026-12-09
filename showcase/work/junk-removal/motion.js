@@ -7,7 +7,7 @@
 
   const pieces = [...bed.querySelectorAll(".pc")];
   const size = bed.querySelector("[data-size]"), txt = bed.querySelector("[data-txt]");
-  /* readout text for the fill, in the business's own words; prices stay placeholders */
+  /* readout text for the fill, in the business's own words; prices are quoted by phone */
   const READ = [
     [.4, "1/4", "a few boxes and a chair so far"],
     [.7, "1/2", "about half a truck"],

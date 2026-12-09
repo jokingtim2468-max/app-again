@@ -237,3 +237,11 @@ textarea{min-height:110px;resize:vertical;background-image:repeating-linear-grad
   .motion .hours li{opacity:1}
   .hookspot{animation:none}
 }
+
+/* phone and tablet: a one-tap call link in the top bar */
+.tab-tel{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.call-m{display:none;align-items:center;min-height:44px;padding:0 8px;font-weight:700;color:var(--teal-d);text-decoration:none}
+@media (max-width:1099px){.call-m{display:inline-flex;margin-left:auto}.call-m~.tab-menu{margin-left:0}}
+@media (min-width:901px) and (max-width:1099px){.call-m{margin-left:0}}
+.lede a[data-tel]{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.call-m{min-width:44px;justify-content:center}

@@ -5,7 +5,7 @@ const BIZ = {
   area: "Charlotte Harbor, Pine Island Sound and the Gulf",
   phone: "(239) 555-0163",
   hours: "Call for today's hours.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash, see ../../shared/CREDITS.md."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 (() => {
@@ -19,14 +19,15 @@ const BIZ = {
   <nav class="tab" aria-label="Main"><div class="tab-in">
     <a class="tab-logo" href="index.html">${BIZ.name}</a>
     <div class="tab-links" id="tab-links">${links.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</div>
-    <span class="tab-tel" data-biz="phone"></span>
+    <a class="tab-tel" data-tel href="#" data-biz="phone"></a>
+    <a class="call-m" data-tel href="#">Call</a>
     <a class="btn coral tab-book" href="book.html">Book a date</a>
     <button class="tab-menu" type="button" aria-expanded="false" aria-controls="tab-links">Menu</button>
   </div><i class="tab-progress" aria-hidden="true"></i></nav>`);
   document.body.insertAdjacentHTML("beforeend", `
   <footer class="foot"><div class="foot-in">
     <div><b data-biz="name"></b><p>Half-day, full-day and Keys trips from <span data-biz="city"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <span class="tel" data-biz="phone"></span></p><p data-biz="hours"></p><p><a href="golive.html">Owner: make it live</a></p></div>
+    <div><p>Call <a class="tel" data-tel href="#" data-biz="phone"></a></p><p data-biz="hours"></p><p><a href="golive.html">Owner: make it live</a></p></div>
   </div></footer>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
@@ -118,3 +119,24 @@ const BIZ = {
   }
   addEventListener("load", () => hasGsap && ScrollTrigger.refresh());
 })();
+
+/* ===== phone check: a short number gets a message right under the phone field ===== */
+document.addEventListener("submit", e => {
+  const tel = e.target.querySelector && e.target.querySelector('input[type="tel"]');
+  if (!tel) return;
+  const id = (tel.id || tel.name || "phone") + "-msg";
+  let m = document.getElementById(id);
+  if (!m) {
+    m = document.createElement("p"); m.id = id; m.className = "field-msg"; m.setAttribute("aria-live", "polite");
+    m.style.cssText = "margin:6px 0 0;font-size:16px;font-weight:600;grid-column:1/-1";
+    const lab = tel.closest("label"); (lab || tel).insertAdjacentElement("afterend", m);
+    tel.setAttribute("aria-describedby", ((tel.getAttribute("aria-describedby") || "") + " " + id).trim());
+    tel.addEventListener("input", () => { if (tel.value.replace(/\D/g, "").length >= 10) { m.textContent = ""; tel.removeAttribute("aria-invalid"); } });
+  }
+  const n = tel.value.replace(/\D/g, "").length;
+  if (n > 0 && n < 10) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    m.textContent = "That phone number looks short. Use 10 digits, area code first.";
+    tel.setAttribute("aria-invalid", "true"); tel.focus();
+  } else { m.textContent = ""; tel.removeAttribute("aria-invalid"); }
+}, true);

@@ -42,7 +42,7 @@
       read.textContent = clear ? 'Clear. The bunks sit above the sample high tide.' : 'Under the water line. Raise the bunks until they clear the curve.';
       sheet.classList.toggle('is-clear', clear);
     };
-    setBunk(20);
+    setBunk(reduce ? 84 : 20);   /* reduced motion: show the finished, clear state */
     input.addEventListener('input', () => { if (tween) tween.kill(); setBunk(+input.value); });
     document.getElementById('bunk-clear').addEventListener('click', () => { if (tween) tween.kill(); setBunk(84); });
     if (!reduce) {

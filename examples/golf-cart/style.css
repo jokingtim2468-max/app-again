@@ -175,3 +175,8 @@ h2+p{margin-top:14px}
 .floor-photo{margin:0;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgba(20,30,20,.18)}
 .floor-photo img{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:4/3}
 @media (min-width:900px){.floor{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center}}
+
+/* phone and tablet: a one-tap call link in the top bar */
+.call-m{display:none;align-self:center;align-items:center;min-height:48px;padding:0 10px;font-weight:700;color:var(--ink);text-decoration:none}
+@media (max-width:1079px){.call-m{display:inline-flex;margin-left:auto}.call-m~.menu-btn{margin-left:0}}
+.call-m{min-width:44px;justify-content:center}

@@ -210,7 +210,7 @@ footer .fine{color:#9b9686;font-size:14px}
 .agree{display:grid;grid-template-columns:auto 1fr;gap:10px;margin:18px 0;font-size:15px;align-items:start}
 .agree input{width:44px;height:44px;margin:-10px 0 0 -10px;accent-color:var(--truck)}
 #pay{width:100%}
-#pay:disabled{background:#d7cfbd;color:#6f6a5c;cursor:not-allowed}
+#pay:disabled{background:#d7cfbd;color:#4a463c;cursor:not-allowed}
 .secure{font-size:14px;color:var(--mute);margin:12px 0 0}
 .step-view{display:none}
 .step-view.on{display:block}
@@ -270,3 +270,6 @@ footer .fine{color:#9b9686;font-size:14px}
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
   .js .rv{opacity:1;transform:none}
 }
+
+/* phone and tablet: the main button comes before the truck, on the first screen */
+@media (max-width:1000px){.load-copy .row{order:3}.bed-wrap{order:4}.load-copy .lede{order:5}}

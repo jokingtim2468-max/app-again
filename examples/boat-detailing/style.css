@@ -33,7 +33,7 @@ h1,h2,h3{font-weight:500;margin:0;font-family:var(--serif)}
 .links a:hover::after,.links a[aria-current]::after{transform:scaleX(1)}
 .mark{grid-column:2;display:flex;align-items:center;gap:9px;min-height:44px;text-decoration:none;white-space:nowrap;font:500 1.3rem/1 var(--serif)}
 .mark svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--navy);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-.btn-s{display:inline-flex;align-items:center;min-height:42px;padding:0 20px;border:1px solid var(--navy);text-decoration:none;font-size:.9375rem;transition:background .35s,color .35s}
+.btn-s{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border:1px solid var(--navy);text-decoration:none;font-size:.9375rem;transition:background .35s,color .35s}
 .links .btn-s{padding:0 20px;color:var(--navy)}
 .links .btn-s::after{display:none}
 .btn-s:hover{background:var(--navy);color:#fff}
@@ -55,7 +55,7 @@ h2{font-size:clamp(2.2rem,4.4vw,3.4rem);line-height:1.02;text-wrap:balance}
 h3{font-size:1.75rem;line-height:1.08}
 .kicker{font:italic 400 1.4rem/1.3 var(--serif);margin:0 0 18px;color:var(--ink-2)}
 .lede{font-size:1.1875rem;line-height:1.6;color:var(--ink-2);max-width:37em;margin:18px 0 0}
-.fine{font-size:.875rem;color:var(--ink-2)}
+.fine{font-size:.9375rem;color:var(--ink-2)}
 .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
 .w>span{display:inline-block}
 
@@ -85,7 +85,7 @@ h3{font-size:1.75rem;line-height:1.08}
 .tier+.tier::before{content:"";position:absolute;background:repeating-linear-gradient(-45deg,var(--brass) 0 2px,transparent 2px 6px);opacity:.85}
 @media (min-width:900px){.tier+.tier::before{left:-5px;top:36px;bottom:36px;width:10px}}
 @media (max-width:899px){.tier+.tier::before{left:40px;right:40px;top:-5px;height:10px;background:repeating-linear-gradient(90deg,var(--brass) 0 2px,transparent 2px 6px)}}
-.tier .from{font:italic 400 1.3rem/1.3 var(--serif);margin:12px 0 24px;color:var(--ink-2)}
+.tier .from{font:italic 400 1.1rem/1.4 var(--serif);margin:12px 0 24px;color:var(--ink-2)}
 .tier ul{list-style:none;padding:0;margin:0}
 .tier li{padding:11px 0 11px 22px;border-top:1px solid var(--line);position:relative}
 .tier li::before{content:"";position:absolute;left:0;top:19px;width:10px;height:1px;background:var(--brass)}
@@ -135,7 +135,7 @@ h3{font-size:1.75rem;line-height:1.08}
 .row h3{font:500 2rem/1.05 var(--serif)}
 .row ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .row li::before{content:"\2014";color:var(--brass);margin-right:12px}
-.row .amt{font:italic 400 1.4rem/1.2 var(--serif);color:var(--ink-2)}
+.row .amt{font:italic 400 1.1rem/1.4 var(--serif);color:var(--ink-2)}
 .addons{margin:72px 0 0;padding:34px 0 0;border-top:1px solid var(--brass);display:grid;gap:18px}
 @media (min-width:900px){.addons{grid-template-columns:1fr 1.4fr;gap:60px}}
 .addons dl{margin:0;display:grid;gap:0}
@@ -186,3 +186,8 @@ footer{padding:64px 0 72px;border-top:1px solid var(--line);background:var(--pap
 .js.still .brass{transform:none !important}
 
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.links a::after,.btn,.btn-s{transition:none}}
+
+/* phone: a one-tap call link at the left of the top bar */
+.call-m{display:none}
+@media (max-width:899px){.call-m{display:inline-flex;grid-column:1;grid-row:1;justify-self:start;align-items:center;min-height:44px;padding:0 6px 0 0;font-weight:600;color:var(--navy);text-decoration:none}}
+.call-m{min-width:44px;justify-content:center}

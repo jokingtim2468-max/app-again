@@ -46,7 +46,12 @@
   if (!reduce) gsap.fromTo('#rail', { scaleY: 0 }, { scaleY: 1, ease: 'none',
     scrollTrigger: { trigger: '.track', start: 'top 75%', end: 'bottom 70%', scrub: true } });
 
-  /* the radar sweep is decoration: it is a CSS animation, and reduced motion turns it off in style.css */
+  /* the radar sweep is decoration: a CSS animation that only runs while the dial is on screen;
+     reduced motion turns it off in style.css */
+  const sweep = document.querySelector('.sweep');
+  if (sweep && 'IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e => sweep.classList.toggle('on', e.isIntersecting))).observe(sweep.closest('.dial') || sweep);
+  }
 
   addEventListener('load', () => ScrollTrigger.refresh());
 })();

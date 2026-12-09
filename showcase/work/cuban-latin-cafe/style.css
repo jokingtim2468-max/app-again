@@ -207,7 +207,7 @@ h3{font-size:1.5rem;line-height:1.1}
 .line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(43,26,18,.15)}
 .line.tot{border:0;font-weight:700;padding-top:14px}
 .agree{display:flex;gap:10px;align-items:flex-start;font-size:.95rem;color:var(--mute);margin:16px 0}
-.agree input{flex:none;width:40px;height:40px;margin:-9px 0 0 -9px;accent-color:var(--blue)}
+.agree input{flex:none;width:44px;height:44px;margin:-11px 0 0 -11px;accent-color:var(--blue)}
 .sum .btn{width:100%}
 .demo{background:#fff1d6;border:2px solid #e9c27a;color:#5a3a10;border-radius:10px;padding:12px 16px;margin-bottom:22px}
 .step-view{display:none}.step-view.on{display:block}
@@ -263,3 +263,5 @@ h3{font-size:1.5rem;line-height:1.1}
   html{scroll-behavior:auto}
   .btn:hover{transform:none}
 }
+
+.hours-tag a,.hours-board dd a{color:inherit;display:inline-flex;align-items:center;min-height:44px}

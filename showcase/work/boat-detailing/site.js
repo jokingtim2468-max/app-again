@@ -7,7 +7,7 @@ const BIZ = {
   area: "Fort Myers, Cape Coral, Sanibel and Naples",
   phone: "(239) 555-0163",
   hours: "Call for today's hours.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels, credited in ../../shared/CREDITS.md."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 {
@@ -25,6 +25,7 @@ const BIZ = {
       <div class="links l">${L(ALL[1])}${L(ALL[2])}</div>
       <a class="mark" href="index.html" aria-label="${BIZ.name}, home"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="6" r="2.6"/><path d="M14 8.6V23M9 11.5h10M6.5 17.5c0 4.2 3.4 6.5 7.5 6.5s7.5-2.3 7.5-6.5M6.5 17.5l2.2-3.4M21.5 17.5l-2.2-3.4"/></svg><span data-biz="name"></span></a>
       <div class="links r">${L(ALL[4])}<a class="btn-s" href="book.html"${page === "book" ? ' aria-current="page"' : ""}>Book a detail</a></div>
+      <a class="call-m" href="tel:+1${tel}">Call</a>
       <button class="menu" type="button" aria-expanded="false" aria-controls="drop">Menu</button>
     </div>
     <div class="drop" id="drop">${ALL.map(L).join("")}</div>
@@ -98,3 +99,24 @@ const BIZ = {
     });
   }
 }
+
+/* ===== phone check: a short number gets a message right under the phone field ===== */
+document.addEventListener("submit", e => {
+  const tel = e.target.querySelector && e.target.querySelector('input[type="tel"]');
+  if (!tel) return;
+  const id = (tel.id || tel.name || "phone") + "-msg";
+  let m = document.getElementById(id);
+  if (!m) {
+    m = document.createElement("p"); m.id = id; m.className = "field-msg"; m.setAttribute("aria-live", "polite");
+    m.style.cssText = "margin:6px 0 0;font-size:16px;font-weight:600;grid-column:1/-1";
+    const lab = tel.closest("label"); (lab || tel).insertAdjacentElement("afterend", m);
+    tel.setAttribute("aria-describedby", ((tel.getAttribute("aria-describedby") || "") + " " + id).trim());
+    tel.addEventListener("input", () => { if (tel.value.replace(/\D/g, "").length >= 10) { m.textContent = ""; tel.removeAttribute("aria-invalid"); } });
+  }
+  const n = tel.value.replace(/\D/g, "").length;
+  if (n > 0 && n < 10) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    m.textContent = "That phone number looks short. Use 10 digits, area code first.";
+    tel.setAttribute("aria-invalid", "true"); tel.focus();
+  } else { m.textContent = ""; tel.removeAttribute("aria-invalid"); }
+}, true);

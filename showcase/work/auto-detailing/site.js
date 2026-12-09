@@ -6,7 +6,7 @@ const BIZ = {
   area: "Tampa, St. Petersburg and Clearwater",
   phone: "(813) 555-0147",
   hours: "Call for today's hours. Mobile visits by appointment.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pixabay (see ../../shared/CREDITS.md)."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 {
@@ -20,6 +20,7 @@ const BIZ = {
     <a class="logo" href="index.html"><span data-biz="short"></span></a>
     <nav class="links" id="links" aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
     <a class="tel" href="tel:+${tel}" data-biz="phone"></a>
+    <a class="call-m" href="tel:+${tel}">Call</a>
     <a class="btn" href="book.html">Book<span class="lg"> a detail</span></a>
     <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
     <i class="progress" aria-hidden="true"></i>
@@ -51,7 +52,7 @@ const BIZ = {
     const want = (new URLSearchParams(location.search).get("add") || "").split(",").filter(Boolean);
     form.querySelectorAll("input[name=addon]").forEach(i => { if (want.includes(i.dataset.key)) i.checked = true; });
     const pk = new URLSearchParams(location.search).get("package");
-    if (pk) { const r = form.querySelector(`input[name=package][value="${pk}"]`); if (r) r.checked = true; }
+    if (pk) { const r = [...form.querySelectorAll("input[name=package]")].find(i => i.value === pk); if (r) r.checked = true; }
 
     form.addEventListener("submit", e => {
       e.preventDefault();
@@ -71,3 +72,24 @@ const BIZ = {
     });
   }
 }
+
+/* ===== phone check: a short number gets a message right under the phone field ===== */
+document.addEventListener("submit", e => {
+  const tel = e.target.querySelector && e.target.querySelector('input[type="tel"]');
+  if (!tel) return;
+  const id = (tel.id || tel.name || "phone") + "-msg";
+  let m = document.getElementById(id);
+  if (!m) {
+    m = document.createElement("p"); m.id = id; m.className = "field-msg"; m.setAttribute("aria-live", "polite");
+    m.style.cssText = "margin:6px 0 0;font-size:16px;font-weight:600;grid-column:1/-1";
+    const lab = tel.closest("label"); (lab || tel).insertAdjacentElement("afterend", m);
+    tel.setAttribute("aria-describedby", ((tel.getAttribute("aria-describedby") || "") + " " + id).trim());
+    tel.addEventListener("input", () => { if (tel.value.replace(/\D/g, "").length >= 10) { m.textContent = ""; tel.removeAttribute("aria-invalid"); } });
+  }
+  const n = tel.value.replace(/\D/g, "").length;
+  if (n > 0 && n < 10) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    m.textContent = "That phone number looks short. Use 10 digits, area code first.";
+    tel.setAttribute("aria-invalid", "true"); tel.focus();
+  } else { m.textContent = ""; tel.removeAttribute("aria-invalid"); }
+}, true);
