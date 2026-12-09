@@ -105,7 +105,7 @@ h2 { font-size:clamp(1.8rem, 3.6vw, 2.75rem); margin-bottom: 16px; max-width: 22
 .schedule caption { caption-side: top; text-align: left; padding: 0 0 12px; text-wrap: balance; }
 .types-table th, .types-table td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--rule); font-size:1rem; line-height: 1.5; }
 .types-table thead th { font: 500 .875rem/1.4 var(--mono); color: var(--gray); background: #e6ecf0; }
-.types-table tbody th { font-weight: 600; font-size:16px; white-space: nowrap; }
+.types-table tbody th { font-weight: 600; font-size:16px; }
 .types-table tbody th .swatch { display: inline-block; vertical-align: middle; width: 44px; height: 44px; margin-right: 10px; }
 .swatch { display: inline-block; }
 
@@ -243,6 +243,7 @@ h2 { font-size:clamp(1.8rem, 3.6vw, 2.75rem); margin-bottom: 16px; max-width: 22
   .types-table, .types-table tbody, .types-table tr, .types-table th, .types-table td { display: block; width: 100%; }
   .types-table tr { border-bottom: 1px solid var(--rule); padding: 8px 0; }
   .types-table th, .types-table td { border: 0; padding: 6px 16px; }
+  .types-table tbody th { white-space: nowrap; }
   .types-table td::before { content: attr(data-label); display: block; font: 500 .875rem/1.4 var(--mono); color: var(--gray); }
   .types-table caption { display: block; width: 100%; caption-side: top; text-align: left; padding: 0 0 12px; }
   .schedule caption { display: block; width: 100%; caption-side: top; text-align: left; padding: 0 0 12px !important; }
