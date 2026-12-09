@@ -20,14 +20,12 @@
         <label class="pick-opt"><input type="radio" name="plan" value="plus"><span><b>Plus</b><em>3 edits a month, replies within 1 day</em></span><i data-p="plus"></i></label>
         <label class="pick-opt"><input type="radio" name="plan" value="pro"><span><b>Pro</b><em>Unlimited small edits, inbox checked every hour, business email</em></span><i data-p="pro"></i></label>
       </div>
-      <label class="addon"><input type="checkbox" id="game"> Add a game your customers play, <b>$149</b> one time</label>
     </div>
     <aside class="acct-card sum">
       <p class="eyebrow">Founding client <span id="spots2">10</span> of 10</p>
       <h2 id="sname">Pro</h2>
       <table class="bills">
         <tr><td>Setup <span class="was" id="sreg">$800</span></td><td id="sset">$400.00</td></tr>
-        <tr id="grow" hidden><td>Game add-on</td><td>$149.00</td></tr>
         <tr><td>First month</td><td id="smo">$69.00</td></tr>
         <tr class="tot"><td>Due today</td><td id="stot">$469.00</td></tr>
       </table>
@@ -48,9 +46,9 @@ const $=id=>document.getElementById(id),f=n=>'$'+n.toFixed(2);
 document.querySelectorAll('.pick-opt i').forEach(i=>{const p=P[i.dataset.p];i.innerHTML=`<s>$${p.r}</s> $${p.s}<small> + $${p.m}/mo</small>`;});
 let plan=new URLSearchParams(location.search).get('plan');if(!P[plan])plan='pro';
 document.querySelector(`input[value=${plan}]`).checked=true;
-function draw(){const p=P[plan],g=$('game').checked?149:0;$('sname').textContent=p.n;$('sreg').textContent='$'+p.r;$('sset').textContent=f(p.s);$('grow').hidden=!g;$('smo').textContent=f(p.m);$('smo2').textContent='$'+p.m;$('stot').textContent=f(p.s+p.m+g);}
+function draw(){const p=P[plan];$('sname').textContent=p.n;$('sreg').textContent='$'+p.r;$('sset').textContent=f(p.s);$('smo').textContent=f(p.m);$('smo2').textContent='$'+p.m;$('stot').textContent=f(p.s+p.m);}
 document.querySelectorAll('input[name=plan]').forEach(r=>r.onchange=()=>{plan=r.value;draw();});
-$('game').onchange=draw;$('ok').onchange=()=>{$('go').disabled=!$('ok').checked};
+$('ok').onchange=()=>{$('go').disabled=!$('ok').checked};
 $('go').onclick=()=>{$('gomsg').hidden=false};
 draw();
 </script>

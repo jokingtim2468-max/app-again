@@ -47,7 +47,7 @@ If you are unsure whether something is a problem, report it as polish. Never pas
 Serve the folder and drive it with Playwright, all in one foreground Bash command that also stops the server. Do it at 1280x800 and at 390x844 with touch, and once with reduced motion. Play the part of a homeowner who found this business on Google Maps and wants to book:
 - Land on the home page. Can you tell in five seconds what they do, where, and how to call?
 - Tap the phone number and every nav link, then every page: index, services, work, book, golive. A restaurant has a menu and hours/location instead of book.
-- Play the game to the end with the mouse, then by touch, then with the keyboard, and use "Skip to the result". Then press Play again.
+- No games: sites have no game (owner decision 2026-12-09). Flag any game, "play", spin, scratch or discount-code widget as a FAIL.
 - Fill in the booking form. Try it empty, with a bad phone number and with good details, and read every message it shows.
 - Watch for console errors, broken images, sideways scroll, text under the top bar, tiny text and small tap targets.
 Save screenshots of every page and step and LOOK at them.

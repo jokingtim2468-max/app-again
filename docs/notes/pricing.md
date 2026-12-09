@@ -6,7 +6,7 @@ status: draft, prices not yet researched against the local market
 
 # Gulfside Studio packages (decided 2026-12-09)
 
-Sites start with NO game. A game is an add-on.
+No games on any site (removed 2026-12-09 at the owner's request).
 
 | | Starter | Plus (decoy) | Pro |
 |---|---|---|---|
@@ -20,7 +20,6 @@ Sites start with NO game. A game is an add-on.
 | Business email | no | no | free forwarding OR separate inbox (+$8/mo) |
 | Google Business Profile help, monthly visitor report | no | no | yes |
 
-Add-on: customer game on the site, $149 one time.
 
 Pro email:
 - Free: info@theirdomain forwards to the personal inbox the client types into the go-live form (Cloudflare Email Routing).
@@ -77,7 +76,7 @@ All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up f
 | Starter | prod_VmLQKX3PeeWmSG | price_1UkmjNLqDKcqXpTfjPQrTM0r ($35) | starter_setup ($450) | starter_setup_founding ($225) |
 | Plus | prod_VmLQTgq4WP7EOv | price_1UkmjPLqDKcqXpTfIJvga4Cx ($55) | plus_setup ($650) | plus_setup_founding ($325) |
 | Pro | prod_VmLQRkHkSRHQSG | price_1UkmjSLqDKcqXpTfPDsq6X6F ($69) | pro_setup ($800) | pro_setup_founding ($400) |
-| Game add-on | prod_VmLQOwSwoo6sqK | — | price_1Ukmk5LqDKcqXpTfEN9xQxeF ($149 one-time) | — |
+| Game add-on | prod_VmLQOwSwoo6sqK | ARCHIVED 2026-12-09 | — | — |
 | Separate inbox | prod_VmLRHfWw90u7h1 | price_1Ukmk8LqDKcqXpTfa4QsXAxG ($8/mo) | — | — |
 - Setup prices are found by lookup_key. Upgrade = setup(new) − setup(old) charged as one-time price_data at checkout; monthly swapped with proration.
 - Live mode: recreate the same catalog only after the owner's OK.

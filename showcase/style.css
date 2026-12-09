@@ -169,10 +169,10 @@ footer b{color:#fff}
 .board a:hover{background:var(--con)}
 .board .no{font:500 .88rem var(--m);color:var(--or-d)}
 .board b{font-weight:700}
-.board .town,.board .game{color:var(--mute)}
+.board .town{color:var(--mute)}
 .board .st{font:500 .8rem var(--m);justify-self:end;padding:3px 8px;border:1.5px solid currentColor;border-radius:4px;color:var(--ink2)}
 .board-foot{margin-top:18px;color:var(--mute)}
-@media (max-width:760px){.board a{grid-template-columns:5.5rem minmax(0,1fr)}.board .town,.board .st{display:none}.board .game{grid-column:2}}
+@media (max-width:760px){.board a{grid-template-columns:5.5rem minmax(0,1fr)}.board .town,.board .st{display:none}}
 .gallery figure.big{grid-column:span 2;grid-row:span 2}
 .gallery figure:not(.big){box-shadow:none}
 .gallery figure.big{box-shadow:var(--e3);border-radius:14px}

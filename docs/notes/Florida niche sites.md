@@ -1,4 +1,6 @@
 ---
+
+> 2026-12-09: all games were removed from every site at the owner's request. The Game column below is history only.
 title: Florida niche sites
 tags: [websites, florida, examples]
 ---

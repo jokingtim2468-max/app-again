@@ -13,6 +13,8 @@ Your brief comes from the orchestrator, who pulls this business's details from t
 
 Every site follows the `/anthropic-skills:interactive-website` skill: load it first (Skill tool). Use its scroll story, GSAP + Lenis toolkit, the business game built from the trade's real service steps (randomised mess, real photos only, mask fitted to the subject, mouse/touch/keyboard + "Skip to the result"), its niche playbook in `references/niches/`, the performance budget, and its Playwright verification (desktop, 390x844, reduced motion). Audit with `/anthropic-skills:anti-vibe-polish` before reporting done. If the skill and this file disagree, the skill wins on design and build; this file wins on pricing, tracker and approval rules.
 
+**No games.** Owner decision 2026-12-09: do not build any game, toy, spin-to-win, scratch card or discount-code widget. Use the skill only for layout, scroll motion and polish.
+
 ## Steps
 1. Read the lead row and `niches/<niche>.json` (palette, hero copy, services, trust, CTA).
 2. Read the niche's row in `docs/design-briefs.md` (archetype, page order, nav, fonts, palette, voice, signature moment). Design the site around THIS business: its own layout, section order, nav, type and colours. Never copy a page or stylesheet from `templates/hvac-site` or another example; reuse only `service-game.js` and `vendor/`. If the niche has no brief, write one first, different from every existing row, and add it to the table.
