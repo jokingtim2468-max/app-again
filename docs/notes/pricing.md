@@ -49,3 +49,15 @@ Pro email:
 | First year, regular | $830 | $1,257 | $1,566 |
 
 All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up front, $554/month, $9,841 first year.
+
+## Switching plans (decided 2026-12-09)
+- Clients switch any time from a "My account" page on our site.
+- Upgrade: pay only the setup difference (credit for the setup already paid). Founding clients pay the difference between founding prices. Monthly changes at once, prorated by Stripe.
+- Downgrade: monthly drops from the next bill; setup already paid is not refunded (the work is done). Features above the new plan stop at the next bill.
+- Build: Stripe Customer Portal (sign in by emailed link, no passwords) for card, invoices, cancel. "Upgrade" button opens a Stripe Checkout for the setup difference; a Cloudflare Pages Function (free) gets the webhook and switches the subscription.
+
+| Upgrade | Regular | Founding |
+|---|---|---|
+| Starter to Plus | $200 | $100 |
+| Plus to Pro | $150 | $75 |
+| Starter to Pro | $350 | $175 |
