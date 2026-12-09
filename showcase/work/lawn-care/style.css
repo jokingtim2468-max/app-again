@@ -137,15 +137,13 @@ h2+.lede{margin-top:16px}
 .signoff .btn.line:hover{background:#f6f3e8;color:var(--soil)}
 
 /* ---------- footer ---------- */
-footer{background:var(--ink);color:#d9d4c2;padding:44px 0 110px;font-size:1rem}
+footer{background:var(--ink);color:#d9d4c2;padding:44px 0;font-size:1rem}
 footer .wrap{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:28px}
 footer b{color:#fff;font:800 1.15rem "Bricolage Lawn",sans-serif}
 footer a{color:#f4e3a3;display:inline-flex;align-items:center;min-height:44px}
 footer p{margin:0 0 .5em}
 footer .fine{color:#aca792}
 
-/* ---------- phone bottom bar ---------- */
-.bottombar{display:none}
 
 /* ---------- inner pages ---------- */
 .phead{padding:clamp(44px,6vw,80px) 0 clamp(28px,4vw,48px);border-bottom:1px solid var(--rule)}
@@ -162,7 +160,7 @@ footer .fine{color:#aca792}
 .plans p{margin:0 0 12px}
 .plans>li>ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
 .plans>li>ul>li{display:inline-flex;padding:6px 12px;border:1px solid var(--rule);border-radius:99px;font-size:1rem;background:var(--card)}
-.plans .cost{font:800 1.5rem "Bricolage Lawn",sans-serif;white-space:nowrap;text-align:right}
+.plans .cost{text-decoration:none;font:800 1.5rem "Bricolage Lawn",sans-serif;white-space:nowrap;text-align:right}
 .plans .cost small{display:block;font:400 .95rem "Source Lawn",sans-serif;color:var(--mute)}
 
 /* visit timeline */
@@ -261,12 +259,9 @@ footer .fine{color:#aca792}
   .grass-col,.grass-col+.grass-col{padding:24px 0;border-left:0;border-top:1px solid var(--rule)}
   .book .two{grid-template-columns:1fr}
   footer .wrap{grid-template-columns:1fr}
-  .bottombar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--ink);box-shadow:0 -6px 18px rgba(0,0,0,.25)}
-  .bottombar a{display:flex;align-items:center;justify-content:center;min-height:56px;color:#f6f3e8;font-weight:700;text-decoration:none;border-left:1px solid rgba(255,255,255,.12)}
-  .bottombar a:first-child{border-left:0}
-  .bottombar a.hot{background:var(--sun);color:var(--ink)}
-  body{padding-bottom:56px}
-  footer{padding-bottom:40px}
+  .plan-table tr.now-season{box-shadow:inset 8px 0 0 var(--sun)}
+  .plan-table tr.now-season th{box-shadow:none}
+  .now-photo img{aspect-ratio:4/3}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}
@@ -275,5 +270,7 @@ footer .fine{color:#aca792}
 
 .field-err{display:block;margin-top:6px;color:#9b2c12;font-size:1rem;font-weight:600;line-height:1.35}
 [aria-invalid="true"]{border-color:#9b2c12!important;outline-color:#9b2c12}
-.now-photo{margin:0}
-.now-photo img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:10px}
+.now-photo{margin:0;grid-column:1/-1}
+.now-photo img{width:100%;height:auto;aspect-ratio:12/5;object-fit:cover;object-position:50% 70%;border-radius:10px}
+body{min-height:100vh;display:flex;flex-direction:column}
+main{flex:1 0 auto}

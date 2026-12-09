@@ -26,7 +26,7 @@ const BIZ = {
   area: "Lakeland, Winter Haven and Plant City",
   phone: "(555) 555-0148",
   hours: "Mon to Sat, 7 am to 6 pm.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels, credited in img/CREDITS.md."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 {
@@ -35,7 +35,7 @@ const BIZ = {
   const pages = [["index.html", "Home", "home"], ["services.html", "Plans", "services"], ["work.html", "How a visit goes", "work"], ["book.html", "Book", "book"]];
   const linkHtml = pages.map(([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`).join("");
 
-  /* one solid top bar on every page (never see-through); phone gets a menu sheet and a bottom bar */
+  /* one solid top bar on every page (never see-through); phone gets a menu sheet */
   document.body.insertAdjacentHTML("afterbegin", `
   <header class="topbar" id="top"><div class="wrap">
     <a class="brand" href="index.html"><i class="brand-mark" aria-hidden="true"></i><span data-biz="name"></span></a>
@@ -50,11 +50,9 @@ const BIZ = {
   <footer><div class="wrap">
     <div><b data-biz="name"></b><p>Lawn care for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
     <div><p>Call <a data-tel data-call></a></p><p data-biz="hours"></p></div>
-    <div><p><a href="services.html">Plans and add-ons</a></p><p><a href="work.html">How a visit goes</a></p><p><a href="golive.html">Owner checklist before going live</a></p></div>
+    <div><p><a href="services.html">Plans and add-ons</a></p><p><a href="work.html">How a visit goes</a></p></div>
   </div></footer>
-  <nav class="bottombar" aria-label="Quick actions">
-    <a href="tel:${tel}">Call</a><a href="services.html">Plans</a><a class="hot" href="book.html">Book</a>
-  </nav>`);
+`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
   document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);
