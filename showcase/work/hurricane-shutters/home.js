@@ -1,4 +1,4 @@
-/* Home page motion (GSAP + Lenis from vendor/) and the season countdown. The game lives in storm-game.js. */
+/* Home page motion (GSAP + Lenis from vendor/) and the season countdown. */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   gsap.registerPlugin(ScrollTrigger);

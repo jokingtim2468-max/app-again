@@ -17,7 +17,6 @@
       <p class="hero-lede">Roll-down, accordion, storm panel and impact window shutters for homes in <span data-biz="area"></span>. We measure on site, quote in writing and book the install day.</p>
       <div class="row">
         <a class="btn" href="book.html">Book a measure</a>
-        <a class="btn line" href="#game">Shutter a house yourself</a>
       </div>
     </div>
 
@@ -65,51 +64,6 @@
   </div>
 </section>
 
-<section class="arena" id="game" aria-labelledby="h-game">
-  <div class="wrap">
-    <div class="arena-head" data-reveal>
-      <h2 id="h-game">Shutter the house</h2>
-      <p>The three steps our crew takes before a storm: cover each window, lock the latches in the order the manual shows, then ride out the wind. About a minute.</p>
-    </div>
-    <ol class="fx-steps" aria-label="Game steps"><li class="now">Cover the windows</li><li>Lock the latches</li><li>Ride out the wind</li></ol>
-
-    <div class="sg" id="storm" data-stage="0" data-progress="0">
-      <div class="sg-stage" id="sg-stage">
-        <img src="img/house-game.jpg" alt="Front of a two-storey Florida house with four windows marked for storm panels" width="800" height="600" draggable="false">
-        <!-- window targets and shutter overlays are added by storm-game.js so the positions live in one place -->
-        <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
-      </div>
-
-      <div class="sg-side">
-        <section class="sg-pane on" data-pane="0" aria-label="Step 1: cover each window with its panel">
-          <div class="tray" id="tray" role="group" aria-label="Storm panels. Press Enter on a panel, then Enter on its window, or drag it there."></div>
-          <p class="hint" role="status" aria-live="polite">Drag each panel onto its window. On a keyboard, press Enter on a panel, then Enter on its window.</p>
-          <button type="button" class="link-btn" data-auto="0">Do this step for me</button>
-        </section>
-
-        <section class="sg-pane" data-pane="1" aria-label="Step 2: lock the latches in the order the manual shows">
-          <p class="manual"><b>Manual order:</b> <span id="manual"></span></p>
-          <div class="latches" id="latches" role="group" aria-label="Latches. Arrow keys move between them, Enter locks."></div>
-          <p class="hint" role="status" aria-live="polite">Lock the latches in the order shown.</p>
-          <button type="button" class="link-btn" data-auto="1">Do this step for me</button>
-        </section>
-
-        <section class="sg-pane" data-pane="2" aria-label="Step 3: wind check">
-          <p class="hint" role="status" aria-live="polite" id="wind-hint">Checking the storm.</p>
-          <p class="storm-label">Storm strength: <b id="storm-name"></b></p>
-        </section>
-      </div>
-
-      <div class="sg-done" hidden>
-        <h3>Dry inside. Every window is covered.</h3>
-        <p>That is the job. Want it measured and installed for your house?</p>
-        <div class="row"><a class="btn" id="cta" href="book.html">Get a shutter quote</a><button class="btn line" type="button" id="again">Play again</button></div>
-      </div>
-      <button type="button" class="skip">Skip to the result</button>
-    </div>
-  </div>
-</section>
-
 <section class="sec route" aria-labelledby="h-route">
   <div class="wrap route-grid">
     <figure class="route-photo" data-reveal>
@@ -146,6 +100,6 @@
 
 <script src="site.js"></script>
 <script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
-<script src="storm-game.js"></script><script src="home.js"></script>
+<script src="home.js"></script>
 <script src="../../shared/back.js" defer></script>
 </body></html>

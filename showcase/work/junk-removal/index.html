@@ -16,7 +16,6 @@
     <p class="lede">Garages, estates, curbside piles and storm debris, hauled off in one visit. Keep scrolling and watch the truck fill.</p>
     <div class="row">
       <a class="btn" href="book.html">Get a quote</a>
-      <a class="btn line" href="#play">Clear a garage yourself</a>
     </div>
     <div class="chips">
       <span>Price by truck load <b>quoted first</b></span>
@@ -63,46 +62,6 @@
   </ul>
 </section>
 
-<section class="play" id="play" aria-labelledby="h-play">
-  <div class="play-in">
-    <h2 id="h-play" class="rv">Clear the garage yourself</h2>
-    <p class="lede rv">The same three steps our crew runs on every pickup. About a minute, and nothing to install.</p>
-    <ol class="gm-track rv" aria-label="Game steps"><li class="now">Sort the items</li><li>Load the truck</li><li>Sweep the floor</li></ol>
-    <div class="gm" id="gm" data-stage="0" data-progress="0">
-      <section class="gm-pane on" data-pane="0" aria-label="Sort the items">
-        <div class="gm-garage">
-          <img src="img/junk-garage.jpg" alt="Cluttered garage: plastic totes, a wicker basket, a picture frame, a wire basket and a pink plastic chair" width="800" height="491" draggable="false">
-          <div class="gm-dots" id="gm-dots"></div>
-        </div>
-        <ol class="gm-list" id="gm-list" aria-label="Items to sort"></ol>
-        <p class="gm-hint" role="status" aria-live="polite">Tap a numbered item, then choose where it goes.</p>
-        <div class="gm-tray" id="gm-tray" hidden>
-          <p>Where does <b id="gm-selname"></b> go?</p>
-          <div class="gm-bins">
-            <button class="btn" type="button" data-bin="donate">Donate</button>
-            <button class="btn" type="button" data-bin="recycle">Recycle</button>
-            <button class="btn" type="button" data-bin="haul">Haul away</button>
-          </div>
-        </div>
-      </section>
-      <section class="gm-pane" data-pane="1" aria-label="Load the truck">
-        <p class="gm-readout">Load <output id="gm-ld">0</output>% of this run. Time <span id="gm-clock">0:00</span>.</p>
-        <div class="gm-meter" role="progressbar" aria-label="Truck load" aria-valuemin="0" aria-valuemax="100"><i id="gm-meter"></i></div>
-        <div class="gm-deck" id="gm-deck"><span class="empty">Nothing on the truck yet</span></div>
-        <p class="gm-hint">Tap each item to load it on the truck. Only the haul-away items go on.</p>
-        <div class="gm-loadlist" id="gm-loadlist"></div>
-      </section>
-      <section class="gm-pane" data-pane="2" aria-label="Sweep the floor"><div id="service-game"></div></section>
-      <div class="gm-done" hidden>
-        <h3>Garage cleared.</h3>
-        <p>Sorted, loaded and swept. The price is by truck load and written down before we start.</p>
-        <div class="row"><a class="btn" href="book.html">Get a same-day quote</a><button class="btn line" type="button" id="gm-again">Play again</button></div>
-      </div>
-      <button type="button" class="gm-skip">Skip to the result</button>
-    </div>
-  </div>
-</section>
-
 <section class="takes" aria-labelledby="h-takes">
   <div>
     <h2 id="h-takes">We take</h2>
@@ -141,6 +100,5 @@
 
 <script src="site.js"></script>
 <script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
-<script src="../../shared/service-game-25de6f675d.js"></script><script src="motion.js"></script><script src="game.js"></script>
-<script src="../../shared/back.js" defer></script>
+<script src="motion.js"></script><script src="../../shared/back.js" defer></script>
 </body></html>

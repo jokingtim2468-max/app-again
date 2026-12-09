@@ -1,5 +1,5 @@
 /* Home page: the thermostat dial (scroll-linked reading + setpoint control) and the symptom finder.
-   GSAP, ScrollTrigger and Lenis come from vendor/ and load before this file. The game is in game.js. */
+   GSAP, ScrollTrigger and Lenis come from vendor/ and load before this file. */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hero = document.querySelector('.dial-hero'); if (!hero) return;

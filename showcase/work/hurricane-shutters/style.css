@@ -56,7 +56,6 @@ p{margin:0}
 .btn.line:hover{background:#ffffff1a}
 .btn.dark{background:var(--storm);color:#fff}
 .btn.dark:hover{background:var(--storm-dk)}
-.link-btn{min-height:44px;padding:10px 0;background:none;border:0;color:var(--warn);font:600 1rem var(--body);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 
 /* ---------- hero (home) ---------- */
@@ -87,7 +86,7 @@ p{margin:0}
 /* ---------- shared sections ---------- */
 .sec{padding:clamp(60px,8vw,112px) 0}
 .sec-head{display:grid;gap:14px;max-width:760px}
-.sec-head p,.arena-head p{color:var(--mute);font-size:1.12rem;max-width:60ch}
+.sec-head p{color:var(--mute);font-size:1.12rem;max-width:60ch}
 .lede{font-size:1.15rem;color:var(--on-dark);max-width:60ch;margin-top:18px}
 
 /* ---------- types side by side (home) ---------- */
@@ -97,54 +96,6 @@ p{margin:0}
 .sbs tbody th{width:19%;font:500 .95rem/1.35 var(--body);color:var(--mute);padding-left:0}
 .sbs tbody td:first-of-type{padding-left:16px}
 .sbs tbody tr:first-child td{font-weight:500}
-
-/* ---------- the game (home) ---------- */
-.arena{background:var(--storm);color:#fff;padding:clamp(60px,8vw,112px) 0;position:relative}
-.arena h2{color:#fff}
-.arena-head{display:grid;gap:14px;max-width:820px}
-.arena-head p{color:var(--on-dark);font-size:1.12rem}
-.fx-steps{display:flex;flex-wrap:wrap;gap:0 26px;list-style:none;padding:0;margin:34px 0 30px;border-bottom:2px solid #ffffff1f}
-.fx-steps li{font:600 1.05rem/1 var(--body);color:#9aa3ae;padding:0 0 14px;margin-bottom:-2px;border-bottom:4px solid transparent}
-.fx-steps li.now{color:#fff;border-color:var(--warn)}
-.fx-steps li.done{color:#fff;border-color:#ffffff66}
-.sg{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(22px,3.5vw,44px);align-items:start}
-.sg-stage{position:relative;aspect-ratio:4/3;overflow:hidden;isolation:isolate;background:var(--storm-dk);border:2px solid #ffffff1f}
-.sg-stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
-.target{position:absolute;margin:0;padding:0;min-width:44px;min-height:44px;background:#ffd21f12;border:2px dashed #ffd21fb3;cursor:pointer;z-index:2}
-.target:hover{border-color:var(--warn);background:#ffd21f24}
-.target:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
-.target.covered{border:0;background:none;cursor:default;pointer-events:none}
-.target .shutter{position:absolute;inset:0;background:repeating-linear-gradient(180deg,#4a515c 0 9px,#2e333b 9px 14px);box-shadow:inset 0 0 0 2px #1d2025,0 8px 16px #0008;transform:scaleY(0);transform-origin:top;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-.target.covered .shutter{transform:scaleY(1)}
-.gauge{position:absolute;right:14px;top:14px;bottom:14px;width:18px;background:#00000080;border:2px solid #ffffffb3;overflow:hidden;opacity:0;transition:opacity .4s;z-index:4}
-.gauge i{position:absolute;inset:0;background:linear-gradient(0deg,var(--warn),#ff9d3a);transform-origin:bottom;transform:scaleY(0)}
-.sg[data-stage="2"] .gauge{opacity:1}
-.sg-side{min-height:300px}
-.sg-pane{display:none}
-.sg-pane.on{display:block}
-.tray{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.panel{position:relative;display:grid;gap:10px;align-content:start;min-height:112px;padding:12px;background:var(--storm-2);color:#fff;border:2px solid #ffffff2e;font:600 1rem/1.2 var(--body);text-align:left;cursor:grab;touch-action:none;user-select:none;transition:box-shadow .2s,border-color .2s}
-.panel i{display:block;height:46px;background:repeating-linear-gradient(-45deg,var(--warn) 0 8px,var(--storm-dk) 8px 16px)}
-.panel:hover{border-color:#ffffff80}
-.panel[aria-pressed="true"]{border-color:var(--warn);box-shadow:0 0 0 3px #ffd21f66}
-.panel.drag{cursor:grabbing;position:relative;z-index:5;box-shadow:0 18px 30px #0009;transition:none}
-.hint{font-size:1.02rem;color:#e6e9ed;margin:16px 0 4px;min-height:3.2em}
-.manual{margin:0 0 14px;color:#e6e9ed}
-.manual b{font-weight:700;color:var(--warn)}
-.latches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.latch{min-height:56px;padding:0 12px;background:var(--storm-2);color:#fff;border:2px solid #ffffff59;font:600 1rem var(--body);cursor:pointer}
-.latch:hover:not(:disabled){border-color:var(--warn)}
-.latch.locked{background:var(--warn);color:var(--ink);border-color:var(--warn);cursor:default}
-.latch.locked:disabled{opacity:1}
-.latch.wrong{animation:nope .4s}
-@keyframes nope{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-.storm-label{color:#e6e9ed;margin-top:10px}
-.storm-label b{color:var(--warn);text-transform:uppercase;font-family:var(--disp);font-weight:600;letter-spacing:.04em}
-.sg-done{grid-column:1 / -1;margin-top:8px;padding:clamp(22px,3vw,34px);background:var(--warn);color:var(--ink)}
-.sg-done h3{font-size:clamp(2rem,4vw,2.8rem);margin-bottom:10px}
-.sg-done p{margin-bottom:20px;font-size:1.08rem}
-.sg-done .btn.line{color:var(--ink)}
-.skip{grid-column:1 / -1;justify-self:start;min-height:44px;padding:8px 0;background:none;border:0;color:var(--on-dark);text-decoration:underline;text-underline-offset:4px;font:500 1rem var(--body);cursor:pointer}
 
 /* ---------- install timeline (home) ---------- */
 .route{background:var(--paper)}
@@ -274,7 +225,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
   .spec-row{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:760px){
-  .sg{grid-template-columns:minmax(0,1fr)}
   .sbs thead{display:none}
   .sbs,.sbs tbody,.sbs tr,.sbs th,.sbs td{display:block;width:100%}
   .sbs tr{padding:16px 0;border-top:2px solid var(--ink)}
@@ -297,8 +247,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
   .brand::before{width:20px;height:20px}
   .menu{min-width:64px;min-height:44px;padding:0 12px}
   .hero::after,.page-top::after{height:10px}
-  .tray,.latches{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .panel{min-height:100px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

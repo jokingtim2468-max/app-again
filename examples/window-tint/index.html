@@ -22,7 +22,6 @@
       <p class="lede">We check the Florida light limit for each window before anything gets cut. Then we fit the shade you chose, and show you the film's own numbers.</p>
       <p class="fine">Serving <span data-biz="area"></span>.</p>
       <div class="btns">
-        <a class="btn" href="#play">Pick a film</a>
         <a class="btn line" href="book.html">Book a tint</a>
       </div>
     </div>
@@ -60,69 +59,6 @@
   <p class="fine">The scale is a picture of the rule, not a measurement of any film. Each film maker's spec sheet gives its own light-in number.</p>
 </div></section>
 
-<section class="game" id="play" aria-labelledby="play-h"><div class="wrap">
-  <h2 id="play-h">Pick the film</h2>
-  <p class="lede">Three steps, the same ones our installers follow: choose the shade inside the law, squeegee the film on, then look at the cabin. About a minute.</p>
-  <ul class="tg-steps" aria-label="Game steps"><li class="now">Pick the shade</li><li>Squeegee it on</li><li>See the cabin</li></ul>
-
-  <div id="tint-game" class="tg" data-overlap-ok data-stage="0" data-progress="0">
-    <section class="tg-pane on" data-pane="0" aria-label="Step 1: pick the shade">
-      <div class="tg-view">
-        <img id="tg-img" src="img/win-rear.jpg" alt="">
-        <div class="tg-shade" id="tg-shade"></div>
-        <span class="tg-tag" id="tg-tag">Window</span>
-      </div>
-      <div class="tg-ctrl">
-        <label for="tg-range">Light let through: <output id="tg-out" for="tg-range">40</output>%</label>
-        <input type="range" id="tg-range" min="5" max="70" step="1" value="40" aria-describedby="tg-legal tg-scale">
-        <div class="tg-scale" id="tg-scale" aria-hidden="true"><span>Darker (5%)</span><span>Lighter (70%)</span></div>
-        <p class="tg-legal" id="tg-legal" role="status" aria-live="polite"></p>
-        <p class="tg-note">This is a simulation of the light let through. Real film varies, so check the film maker's spec sheet before you buy.</p>
-      </div>
-      <div class="row">
-        <button class="btn" id="tg-use" type="button">Use this shade</button>
-        <button class="btn ghost tg-do" type="button">Do this step for me</button>
-      </div>
-    </section>
-
-    <section class="tg-pane" data-pane="1" aria-label="Step 2: squeegee the film on">
-      <p class="tg-note">Drag across the glass with the mouse or your finger, or use the arrow keys. Push the bubbles out toward the edges.</p>
-      <div id="squeegee-game"></div>
-    </section>
-
-    <section class="tg-pane" data-pane="2" aria-label="Step 3: see the cabin">
-      <div class="tg-split">
-        <figure><div class="tg-view"><img id="before-img" src="img/win-rear.jpg" alt="The same window without film"></div><figcaption>Without film</figcaption></figure>
-        <figure><div class="tg-view"><img id="after-img" src="img/win-rear.jpg" alt=""><div class="tg-shade" id="after-shade"></div></div><figcaption>With film at <span id="after-out">40</span>% light in</figcaption></figure>
-      </div>
-      <div class="gauge">
-        <svg viewBox="0 0 200 118" role="img" aria-label="Cabin heat gauge. Hot without film, cooler with film. Illustrative, not a measurement.">
-          <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#3A4248" stroke-width="16" stroke-linecap="round"/>
-          <path d="M20 100 A80 80 0 0 1 100 20" fill="none" stroke="#C8674F" stroke-width="16" stroke-linecap="round"/>
-          <path d="M100 20 A80 80 0 0 1 180 100" fill="none" stroke="#8FD3C7" stroke-width="16" stroke-linecap="round"/>
-          <g class="needle" id="needle" style="transform-box:view-box;transform-origin:100px 100px">
-            <line x1="100" y1="100" x2="100" y2="34" stroke="#F2EFE7" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="100" cy="100" r="7" fill="#F2EFE7"/>
-          </g>
-        </svg>
-        <div class="gauge-cap"><span>Hot cabin</span><span>Cooler cabin</span></div>
-        <p>Illustrative needle, not a measurement. The heat rejected by this film is listed on the film maker's spec sheet.</p>
-      </div>
-      <div class="row"><button class="btn" id="tg-cabin" type="button">Read the cabin</button></div>
-    </section>
-
-    <div class="tg-done" hidden>
-      <h3 tabindex="-1">Cooler glass, same view.</h3>
-      <p>That is the job in three steps. The real shade and heat numbers come from the film you pick, and we check the law for your window before we cut.</p>
-      <div class="row">
-        <a class="btn" href="book.html">Book a tint</a>
-        <button class="btn ghost" type="button" id="tg-again">Play again</button>
-      </div>
-    </div>
-    <button type="button" class="tg-skip">Skip to the result</button>
-  </div>
-</div></section>
-
 <section class="spec" aria-labelledby="spec-h"><div class="wrap spec-grid">
   <div>
     <h2 id="spec-h">Read the spec sheet, not just the shade.</h2>
@@ -145,5 +81,5 @@
 
 <script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="tint-game.js"></script><script src="motion.js"></script>
+<script src="motion.js"></script>
 </body></html>

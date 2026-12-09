@@ -103,68 +103,6 @@ p{margin:0 0 1em}
 .ledger p{grid-column:1/-1;margin:0;color:#2c302a;max-width:36em}
 .prices .fine{margin-top:20px;font-size:15px;color:var(--mute)}
 
-/* ---------- the game ---------- */
-.play{background:var(--steel);color:#f4f0e6;padding:clamp(72px,9vw,120px) clamp(16px,4vw,56px)}
-.play-in{max-width:1180px;margin:0 auto}
-.play h2{color:#fff}
-.play .lede{font-size:19px;color:#d9d3c2;max-width:34em;margin:18px 0 28px}
-.gm-track{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:0 0 26px;padding:0;list-style:none;border:2px solid #4a5148}
-.gm-track li{padding:14px 16px;font-weight:700;font-size:16px;color:#aeb4a6;border-right:2px solid #4a5148;background:transparent}
-.gm-track li:last-child{border-right:0}
-.gm-track li.now{color:var(--ink);background:var(--card)}
-.gm-track li.done{color:#fff;background:var(--truck)}
-.gm{position:relative;background:#1b1f1b;border-radius:4px;padding:clamp(16px,2.6vw,30px)}
-.gm-pane{display:none}
-.gm-pane.on{display:block}
-.gm-garage{position:relative;max-width:800px;margin:0 auto}
-.gm-garage>img{width:100%;height:auto;border-radius:3px;-webkit-user-drag:none}
-.gm-dots{position:absolute;inset:0}
-.dot{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:var(--card);color:var(--ink);font:700 17px/1 var(--text);cursor:pointer;padding:0;display:grid;place-items:center;box-shadow:0 4px 10px #0009}
-.dot:hover{background:var(--card-hi)}
-.dot.on{background:#fff;box-shadow:0 0 0 4px var(--card)}
-.dot.ok{background:var(--truck);color:#fff}
-.dot.shake{animation:gm-shake .4s}
-@keyframes gm-shake{20%,60%{transform:translate(calc(-50% - 6px),-50%)}40%,80%{transform:translate(calc(-50% + 6px),-50%)}}
-.gm-hint{font-size:17px;font-weight:500;margin:18px 0 12px;min-height:3em;color:#f4f0e6}
-.gm-list{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
-.gm-list li{display:flex;justify-content:space-between;gap:10px;background:#252a26;border:1px solid #434b42;border-radius:3px;padding:10px 12px;font-size:15px}
-.gm-list li.ok{border-color:var(--truck);background:#1f3a22}
-.gm-list small{font-weight:700;color:var(--card-hi);white-space:nowrap}
-.gm-tray{margin-top:14px;background:var(--paper);color:var(--ink);padding:16px;border-radius:3px}
-.gm-tray p{margin:0 0 12px;font-weight:500}
-.gm-bins{display:flex;flex-wrap:wrap;gap:10px}
-.gm-bins .btn{flex:1 1 150px}
-.gm-deck{position:relative;min-height:150px;border:2px dashed #7b8274;border-radius:3px;padding:14px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;background:repeating-linear-gradient(90deg,#222822 0 40px,#1b1f1b 40px 80px)}
-.gm-deck .empty{color:#aeb4a6;font-weight:500;margin:auto}
-.gm-deck .piece{background:var(--card);color:var(--ink);font-weight:700;font-size:14px;padding:8px 10px;border-radius:2px;box-shadow:0 4px 8px #0007;animation:gm-drop .5s ease-out}
-@keyframes gm-drop{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
-.gm-meter{height:16px;background:#2b302a;border:2px solid #5a6156;margin:16px 0 8px;overflow:hidden}
-.gm-meter i{display:block;height:100%;background:var(--truck);transform:scaleX(0);transform-origin:0 50%;transition:transform .5s ease}
-.gm-readout{font-size:16px;color:#e5dfcf;margin:0 0 14px}
-.gm-readout b{color:var(--card-hi)}
-.gm-loadlist{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.gm-loadlist .chip{font:600 15px var(--text);min-height:44px;padding:8px 14px;border-radius:3px;background:var(--card);color:var(--ink);border:0;cursor:pointer}
-.gm-loadlist .chip:disabled{background:#4a5148;color:#c9c4b4;cursor:default;text-decoration:line-through}
-.gm-done{margin-top:20px;background:var(--truck);color:#fff;padding:clamp(20px,3vw,32px);border-radius:3px}
-.gm-done h3{color:#fff;font-size:clamp(40px,5vw,64px)}
-.gm-done p{margin:8px 0 18px;max-width:38em}
-.gm-done .btn{background:var(--card);color:var(--ink)}
-.gm-done .btn.line{background:transparent;color:#fff}
-.gm-skip{margin-top:18px;background:none;border:0;color:#e5dfcf;text-decoration:underline;cursor:pointer;font:600 16px var(--text);min-height:44px;padding:8px 0;display:inline-flex;align-items:center}
-
-/* service-game engine (the shared engine's own UI) */
-.sg-stage{position:relative;border-radius:3px;overflow:hidden;cursor:none;background:#111;touch-action:none;outline-offset:4px}
-.sg-stage canvas{position:absolute;inset:0;width:100%;height:100%;-webkit-user-drag:none}
-.sg-tool{position:absolute;left:0;top:0;border-radius:50%;border:2px dashed #fffb;display:none;place-items:center;font-size:1.4rem;pointer-events:none;opacity:0}
-.sg-ui{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
-.sg-steps{display:none}
-.sg-bar{flex:1 1 100%;height:10px;border-radius:2px;background:#3a4037;overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--card);transition:width .2s}
-.sg-hint{flex:1 1 100%;font-weight:500;margin:0;color:#f4f0e6}
-.sg-do{background:var(--card);color:var(--ink);border:0;font:700 16px var(--text);min-height:48px;padding:0 18px;border-radius:3px;cursor:pointer}
-.sg-skip{background:none;border:0;color:#e5dfcf;text-decoration:underline;cursor:pointer;font:600 16px var(--text);min-height:44px;padding:8px 0}
-.sg-stage{cursor:auto}
-
 /* ---------- what we take / leave ---------- */
 .takes{max-width:1440px;margin:0 auto;padding:clamp(72px,10vw,128px) clamp(16px,4vw,56px);display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:3px solid var(--ink)}
 .takes>div{padding:34px clamp(0px,2.4vw,40px) 10px 0}
@@ -325,8 +263,6 @@ footer .fine{color:#9b9686;font-size:14px}
   .load-copy h1 .small{font-size:clamp(34px,9vw,44px)}
   .walk-step{grid-template-columns:1fr;gap:10px}
   .field-pair{grid-template-columns:1fr}
-  .gm-track li{font-size:14px;padding:12px 8px}
-  .dot{width:44px;height:44px}
   .walk-photos{grid-template-columns:1fr}
   .plans label{grid-template-columns:auto 1fr}
   .plans .amt{grid-column:2}
