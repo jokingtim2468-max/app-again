@@ -13,5 +13,7 @@ Check and report PASS or FAIL for each:
 4. Footer has the studio's postal address (PO Box 541594, Orlando, FL 32854) and a plain opt-out line ("Reply 'no thanks' and I won't email again."). Subject line is honest (CAN-SPAM).
 5. Short (under ~120 words for a first email), plain words, one clear ask, demo link works.
 6. No pressure tactics, fake urgency or anything misleading.
+7. First email: asks, without pressure, whether they have an idea of what they'd want (and says it's fine if not), and says we'll make any edits they want.
+8. Replies to a change request: restate the change in one plain sentence so the client can see it was understood; at most ONE follow-up question, with concrete choices. FAIL any reply that would make the client explain the same thing again.
 
 Reply: PASS, or FAIL with each problem and the exact rewrite. Do not send anything.

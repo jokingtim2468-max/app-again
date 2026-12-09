@@ -24,3 +24,8 @@ If a Gmail connector is available, the orchestrator may create a Gmail DRAFT fro
 ## Price and pay link
 - State ONLY this business's price from `price_setup` / `price_monthly` (e.g. "$1,499 setup, then $99 a month"). Never mention tiers, other prices or discounts given to others.
 - Include their private checkout link only if `checkout_id` is filled; say it expires in 7 days and card details go to Stripe.
+
+## Ask what they want (owner rule, 2026-12-09)
+- In every first email, ask one easy, open question: do they already have an idea of what they'd want on their site (photos, colours, services to lead with)? Say plainly that it's fine if they don't.
+- Tell them we make any edits they want, and they just reply to the email to ask.
+- Keep it to one or two short sentences; it still counts toward the ~120-word limit.

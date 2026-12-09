@@ -85,3 +85,7 @@ All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up f
 - Deals live in `data/deals.json` (% off setup only, never stacks with founding; client gets the bigger one). Amounts are PROPOSED, owner to confirm.
 - `node tools/build-llms.js` counts real paid clients in `data/leads.csv` (paid_at set, or status paid/site_live/live), then rewrites `showcase/llms.txt` (from `llms.template.txt`), `showcase/status.json`, the home-page spots counter and a deal ribbon while a deal runs.
 - `.github/workflows/llms-status.yml` runs it daily. Edit the template, never llms.txt directly.
+
+## Talking with clients (owner rule, 2026-12-09)
+- First email asks if they have an idea of what they'd want; fine if not. Always say we'll make any edits they want.
+- Change requests: understand fully the first time. Restate the change back in one sentence; at most one question with concrete choices. Never make a client send three emails about one detail.

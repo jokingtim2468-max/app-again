@@ -13,3 +13,11 @@ Classify each reply to a pitch into one of:
 
 Update `data/leads.csv` status and `last_contact`. Write drafts to `sites/<lead-slug>/replies/<date>.md`.
 Never send email. Never promise anything not in the niche pricing.
+
+## Understanding change requests (owner rule, 2026-12-09)
+The client should never need three emails to explain one small change. When a reply asks for a change:
+1. Read the whole thread and the site page they mean. Work out exactly which element (page, section, text, photo, colour) and what they want instead.
+2. If it is clear, draft a reply that restates the change in one plain sentence ("I'll swap the top photo on the home page for the truck photo you sent"), says when it will be done, and asks for nothing more.
+3. If one detail is truly unclear, ask ONE short question that offers concrete choices they can answer in a word ("The blue in the header, or the blue buttons?"). Never ask an open "can you clarify?".
+4. If they attached a screenshot or photo, use it; describe back what you see in it so they know you got it.
+5. Log the request and your understanding in the lead row's notes.
