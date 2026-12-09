@@ -60,3 +60,14 @@ Write `<site>/audit.md`:
 - the screenshot paths
 
 Reply with the five most serious problems and the report path. Do not change any site file.
+
+## Animation realism (check every moving thing)
+Watch each animation play from start to finish, on desktop and phone. Fail it, with the fix, if:
+1. A vehicle, person or object does not face the way it moves. It must turn with its path on curves, never slide sideways, drive backwards or go upside down.
+2. It ends in a pose that looks wrong (parked on its tail, tilted, mirrored text). Resting poses must be level and upright.
+3. It plays or finishes while off-screen, so the visitor never sees the end. Animations start when visible (IntersectionObserver) and pause when not.
+4. It depends on a scroll position the visitor may never reach, or ends past the bottom of its box.
+5. It ignores prefers-reduced-motion (must show the finished state, still).
+6. A loop jumps or snaps when it restarts; it needs a hold and a clean reset.
+7. Its motion contradicts the caption or the real-world thing it shows.
+Check by stepping the animation (e.g. 0%, 25%, 50%, 75%, 100%) and screenshotting each frame.

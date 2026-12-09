@@ -43,9 +43,23 @@ const BIZ = {
     const road = route.querySelector(".rt-road"), done = route.querySelector("#rt-done"), van = route.querySelector("#rt-van");
     const L = road.getTotalLength(); done.style.strokeDasharray = `${L} ${L}`;
     const stops = [...document.querySelectorAll(".stops li")];
+    let heading = -90, facing = 1;
     const at = p => {
-      const pt = road.getPointAtLength(L * p);
-      van.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+      const d = L * p, pt = road.getPointAtLength(d);
+      /* Point the van along the road: read the road's direction just around this spot. */
+      const a = road.getPointAtLength(Math.max(0, d - 3)), b = road.getPointAtLength(Math.min(L, d + 3));
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+      if (len > .01) {
+        const cos = dx / len;
+        if (cos < -.2) facing = -1; else if (cos > .2) facing = 1; /* hysteresis: no flip-flop on straight-up roads */
+        heading = Math.atan2(dy, dx) * 180 / Math.PI;
+      }
+      /* Facing left: mirror the van instead of turning it upside down. */
+      let h = heading;
+  if (p > .9) { const t = (p - .9) / .1, target = facing < 0 ? 180 : 0;
+    let diff = ((target - h + 540) % 360) - 180; h += diff * t; }
+  const turn = facing < 0 ? `rotate(${(h + 180).toFixed(1)}) scale(-1 1)` : `rotate(${h.toFixed(1)})`;
+      van.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) ${turn}`);
       done.style.strokeDashoffset = (L * (1 - p)).toFixed(1);
       stops.forEach(li => li.classList.toggle("hit", p >= +li.dataset.at - 0.001));
     };

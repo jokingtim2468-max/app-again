@@ -37,3 +37,6 @@ For restaurants: replace Services with Menu Highlights + Hours + Location; skip 
 
 ## Lesson: numbers never in the display font
 Phone numbers, prices, hours and any other digits go in the body sans with `font-variant-numeric: lining-nums tabular-nums`, never in the display/serif face. Display serifs (e.g. Young Serif) draw digits with uneven heights and look broken in a big call-to-action. (Found on Golden Pups, 2026-12-07.)
+
+## Animation realism
+Anything that moves must face and turn with its path, rest level and upright, start only when visible, pause off-screen, respect reduced motion, and loop without snapping. The auditor fails any animation that breaks these.
