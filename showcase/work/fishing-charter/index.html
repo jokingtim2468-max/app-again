@@ -50,60 +50,6 @@
   </ol>
 </section>
 
-<section class="reel" id="play" aria-labelledby="reel-h">
-  <div class="reel-head">
-    <h2 id="reel-h">Land the one</h2>
-    <p>Three steps from the dock: rig, cast, fight. About a minute. The dock photo is grey until you start, and the colour comes back with each step.</p>
-  </div>
-  <ol class="reel-steps" aria-label="Game steps"><li class="now">Rig the bait</li><li>Cast and wait</li><li>Fight the fish</li></ol>
-  <div class="reel-game" id="game" data-stage="0" data-progress="0">
-    <section class="reel-pane rig on" data-pane="0" aria-label="Rig the bait">
-      <div class="reel-scene rig-scene">
-        <img src="img/game-tackle.jpg" alt="Rod with a lure on the line, dull grey light" width="800" height="600" draggable="false">
-        <span class="hookspot" aria-hidden="true"></span>
-      </div>
-      <div class="rig-side">
-        <p class="reel-clue" id="clue" role="status" aria-live="polite"></p>
-        <div class="tray" aria-label="Baits"></div>
-        <div class="reel-row"><button class="btn line rig-auto" type="button">Rig the right bait for me</button></div>
-        <p class="reel-hint">Pick a bait, or drag it onto the hook on the rod.</p>
-      </div>
-    </section>
-    <section class="reel-pane" data-pane="1" aria-label="Cast and wait">
-      <div class="reel-scene cast-pad" tabindex="0" aria-label="Cast pad. Hold Space or press and hold, then let go in the band.">
-        <img src="img/game-cast.jpg" alt="Rod tip over a calm sunrise sea" width="800" height="600" draggable="false">
-        <div class="meter"><i></i><b></b></div>
-        <p class="reel-hint in-scene" role="status" aria-live="polite"></p>
-      </div>
-      <div class="reel-row"><button class="btn line cast-auto" type="button">Cast for me</button></div>
-    </section>
-    <section class="reel-pane" data-pane="2" aria-label="Fight the fish">
-      <div class="reel-scene fight-pad" tabindex="0" aria-label="Fight pad. Hold Space to reel and keep the marker in the band.">
-        <img src="img/game-reel.jpg" alt="Gold reel and rod with the line running over offshore water" width="800" height="600" draggable="false">
-        <div class="tension"><i></i><b></b></div>
-        <div class="prog"><i></i></div>
-        <p class="reel-hint in-scene" role="status" aria-live="polite"></p>
-      </div>
-      <div class="reel-row"><button class="btn line fight-auto" type="button">Land it for me</button></div>
-    </section>
-    <div class="reel-done" hidden>
-      <img src="img/catch.jpg" alt="A cod on a wooden dock beside a rod" width="800" height="600" draggable="false">
-      <div class="reel-log">
-        <h3 tabindex="-1">In the box. This log is for the game only.</h3>
-        <dl>
-          <div><dt>Bait</dt><dd data-log="bait"></dd></div>
-          <div><dt>Depth clue</dt><dd data-log="day"></dd></div>
-          <div><dt>Cast</dt><dd data-log="cast"></dd></div>
-          <div><dt>Fight</dt><dd data-log="fight"></dd></div>
-        </dl>
-        <p>On a real trip the captain picks the bait on the day, from the sounder.</p>
-        <div class="reel-row"><a class="btn coral" href="book.html">Book a half-day</a><button class="btn line again" type="button">Play again</button></div>
-      </div>
-    </div>
-    <button type="button" class="reel-skip">Skip to the result</button>
-  </div>
-</section>
-
 <section class="season" aria-labelledby="season-h">
   <div class="season-head">
     <h2 id="season-h">When each fish is on the feed</h2>
@@ -149,6 +95,5 @@
 
 <script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
-<script src="game.js"></script>
 <script src="../../shared/back.js" defer></script>
 </body></html>

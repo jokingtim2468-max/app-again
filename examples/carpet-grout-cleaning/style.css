@@ -120,38 +120,6 @@ footer .fine{font-size:.85rem;margin-top:12px}
 .r-bath .room-lead{color:var(--mute);margin:0}
 @media (max-width:860px){.r-living,.r-kitchen{grid-column:1/-1}.r-bath{grid-template-columns:1fr}}
 
-/* ===== the game ===== */
-.clean{padding:clamp(60px,8vw,108px) 0;background:var(--tile2);border-top:1px solid var(--grout-l);border-bottom:1px solid var(--grout-l)}
-.clean-grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,5vw,64px);align-items:start}
-.clean-grid>div:first-child p{color:var(--mute)}
-.clean-steps{margin:22px 0 0;padding:0;list-style:none;border-top:1px solid var(--grout);color:var(--mute)}
-.clean-steps li{padding:12px 0;border-bottom:1px solid var(--grout-l)}
-.clean-steps .now{color:var(--ink);font-weight:600}
-.fx{min-width:0}
-.sg-stage{position:relative;overflow:hidden;cursor:none;background:#55534e;touch-action:none}
-.sg-stage canvas{position:absolute;inset:0;width:100%;height:100%}
-.sg-tool{position:absolute;left:0;top:0;border-radius:50%;border:2px dashed rgba(255,255,255,.85);pointer-events:none;opacity:0}
-.sg-steps{display:none}
-.sg-ui{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
-.sg-bar{flex:1 1 100%;height:8px;background:var(--grout-l);overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
-.sg-hint{flex:1 1 100%;margin:0;font-weight:600;min-height:1.6em}
-.sg-do{min-height:46px;padding:0 18px;border:0;border-radius:3px;background:var(--teal-d);color:#fff;font:600 1rem "Libre Franklin",sans-serif;cursor:pointer}
-.sg-skip{display:none}
-.fx-skip{min-height:46px;padding:0 4px;border:0;background:none;color:var(--teal-d);font:600 1rem "Libre Franklin",sans-serif;text-decoration:underline;cursor:pointer}
-.fx-done{margin-top:18px;padding:26px;background:var(--ink);color:var(--tile)}
-.fx-done h3{font-size:clamp(1.5rem,3vw,2.1rem);margin-bottom:8px}
-.fx-done p{color:#d6d8d3;margin-bottom:18px}
-.fx-done .acts{align-items:center}
-.fx-done .btn{background:var(--teal);color:var(--ink)}
-.fx-done .btn:hover{background:#29bcb2}
-.fx-done .btn.ghost{background:transparent;color:var(--tile);box-shadow:inset 0 0 0 1.5px var(--tile)}
-.fx-done .btn.ghost:hover{background:var(--tile);color:var(--ink)}
-.fx-hint{font-weight:600;margin:12px 0 0}
-#grout[data-stage="1"] .sg-do,#grout[data-stage="1"] .sg-hint{display:none}  /* the result card carries these */
-@media (hover:none){.sg-stage{cursor:auto}.sg-tool{display:none}}
-@media (max-width:860px){.clean-grid{grid-template-columns:1fr}}
-
 /* ===== seal options ===== */
 .seal{padding:clamp(60px,8vw,108px) 0}
 .seal-head{max-width:640px;margin-bottom:36px}

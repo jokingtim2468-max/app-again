@@ -48,7 +48,6 @@
     <h1>Torn screen? Rescreened to spec, bay by bay.</h1>
     <p class="lede">Torn panels, sagging mesh and a loose spline, fixed by a crew that measures each bay before it cuts screen. Serving <span data-biz="area">Tampa, Brandon, Riverview, Wesley Chapel and Lutz</span>.</p>
     <div class="cta-row">
-      <a class="btn hot" href="#game">Try a bay in the game</a>
       <a class="btn line" href="book.html">Book a rescreen</a>
     </div>
     <dl class="specs">
@@ -112,37 +111,6 @@
   </div>
 </section>
 
-<section class="rig-sec sec" id="game" aria-labelledby="rig-h">
-  <div class="wrap">
-    <p class="label on-dark">Game: one bay, three jobs</p>
-    <h2 id="rig-h">Re-screen a bay yourself.</h2>
-    <p class="lede">The three jobs a crew does on a torn-screen call. About a minute. Mouse, touch or keyboard all work.</p>
-    <ol class="rig-steps" aria-label="Game steps"><li class="now">Rip out the old screen</li><li>Stretch the new screen</li><li>Spline the frame</li></ol>
-
-    <div class="rig" id="rig" data-stage="0" data-progress="0">
-      <section class="rig-pane on" data-pane="0"><div id="screen-game"></div></section>
-      <section class="rig-pane" data-pane="1">
-        <div class="spline-wrap"><canvas id="spline" width="800" height="600" tabindex="0" aria-label="Spline stage: drag along the top and bottom groove of each bay, or use the arrow keys"></canvas></div>
-        <div class="rig-spline">
-          <div class="sg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Spline progress"><span></span></div>
-          <p class="rig-hint" id="spline-hint" role="status" aria-live="polite"></p>
-          <button type="button" class="btn spline-do">Do this step for me</button>
-        </div>
-      </section>
-      <section class="rig-pane" data-pane="2">
-        <div class="cmp" id="cmp"></div>
-        <label class="cmp-label"><span>Old screen</span><input type="range" id="cmp-range" min="0" max="100" value="50" aria-label="Slide to compare the old screen with the new"><span>New screen</span></label>
-      </section>
-      <div class="rig-done" hidden>
-        <h3>Screen tight, cage bright.</h3>
-        <p>That is the whole bay. Want yours done this week?</p>
-        <div class="cta-row"><a class="btn navy" href="book.html">Book a rescreen</a><button class="btn line-navy" type="button" id="again">Play again</button></div>
-      </div>
-      <button type="button" class="rig-skip">Skip to the result</button>
-    </div>
-  </div>
-</section>
-
 <section class="faq sec" aria-labelledby="faq-h">
   <div class="wrap faq-wrap">
     <div>
@@ -174,6 +142,6 @@
 
 <script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="site.js"></script>
-<script src="../../shared/service-game-25de6f675d.js"></script><script src="game.js"></script>
+
 <script src="../../shared/back.js" defer></script>
 </body></html>

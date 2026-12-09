@@ -31,7 +31,6 @@
     <p class="lede">Outboard and boat engine repair in <span data-biz="area"></span>. We flush after the trip, not after the breakdown.</p>
     <div class="cta-row">
       <a class="tag-btn big" href="book.html">Book a service</a>
-      <a class="under" href="#game">Start it yourself</a>
     </div>
   </div>
   <figure class="cover-photo">
@@ -70,57 +69,6 @@
   </table>
 </div></section>
 
-<section class="bench" id="game" aria-labelledby="game-h"><div class="wrap bench-grid">
-  <div class="bench-intro">
-    <h2 id="game-h" data-rv>Start it yourself</h2>
-    <p data-rv>Three steps, the same ones our techs run on a no-start call. About a minute. The failed part changes each play, so you have to test before you fix.</p>
-    <ol class="steps" id="steps" aria-label="Game steps">
-      <li class="now">Find the fault</li>
-      <li>Clean the salt</li>
-      <li>Start it</li>
-    </ol>
-    <p class="fine">Mouse, touch and keyboard all work. You can skip to the result at any point.</p>
-  </div>
-
-  <div class="rig" id="rig" data-stage="0" data-progress="0">
-    <div class="pane on" data-pane="0">
-      <div class="unit">
-        <img src="img/outboard.jpg" alt="Outboard motor, side view" width="800" height="600" draggable="false">
-        <button class="part" type="button" data-part="plug" style="left:46%;top:24%">Spark plug</button>
-        <button class="part" type="button" data-part="filter" style="left:60%;top:54%">Fuel filter</button>
-        <button class="part" type="button" data-part="impeller" style="left:34%;top:86%">Water pump</button>
-        <button class="part" type="button" data-part="throttle" style="left:82%;top:16%">Throttle</button>
-      </div>
-      <p class="hint" id="hint-find" role="status" aria-live="polite">It will not start. Tap the parts to test them and find the one that failed.</p>
-    </div>
-    <div class="pane" data-pane="1"><div id="service-game"></div></div>
-    <div class="pane" data-pane="2">
-      <div class="crankbox" id="crankbox">
-        <img src="img/outboard.jpg" alt="Outboard motor, ready to start" draggable="false">
-        <div class="stream" aria-hidden="true"><i></i><i></i><i></i></div>
-      </div>
-      <div class="crank-panel">
-        <p class="hint" id="crank-hint" role="status" aria-live="polite">Hold the button to crank the engine.</p>
-        <div class="crank-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Cranking"><span id="crank-fill"></span></div>
-        <div class="row" style="margin-top:14px">
-          <button class="btn crank" type="button" id="crank">Hold to crank</button>
-          <button class="btn ghost" type="button" id="start-now">Start it for me</button>
-        </div>
-      </div>
-    </div>
-    <div class="result" id="result" aria-live="polite">
-      <span class="stamp" aria-hidden="true">Running</span>
-      <h3>It caught, and the stream is strong. <span id="result-part">Spark plug</span> replaced.</h3>
-      <p>That is the visit in short. Want it done for real this week?</p>
-      <div class="row">
-        <a class="btn" href="book.html">Book a service</a>
-        <button class="btn ghost" type="button" id="again">Play again</button>
-      </div>
-    </div>
-    <button type="button" class="skip-game" id="skip">Skip to the result</button>
-  </div>
-</div></section>
-
 <section class="yard" aria-labelledby="yard-h"><div class="wrap">
   <h2 id="yard-h" data-rv>At the dock, or on the bench?</h2>
   <div class="yard-split">
@@ -153,7 +101,6 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script>
 <script src="site.js"></script>
-<script src="game.js"></script>
+<script src="tag.js"></script>
 </body></html>

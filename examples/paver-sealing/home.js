@@ -1,4 +1,4 @@
-/* Home page: headline split, reveals (GSAP + Lenis from vendor/), the swatch flips, the matte / wet-look slider and the patio game. */
+/* Home page: headline split, reveals (GSAP + Lenis from vendor/), the swatch flips, and the matte / wet-look slider. */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   gsap.registerPlugin(ScrollTrigger);
@@ -45,29 +45,5 @@
   const sync = () => { cmp.style.setProperty('--p', rng.value + '%'); rng.setAttribute('aria-valuetext', rng.value < 50 ? 'more matte' : rng.value > 50 ? 'more wet look' : 'halfway'); };
   rng.addEventListener('input', sync); sync();
 
-  /* ===== the patio game: starts when it scrolls near, so the page stays light until then ===== */
-  const host = document.getElementById('service-game'), done = document.getElementById('done'), again = document.getElementById('again');
-  let game = null, started = false;
-  const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
-  function start() {
-    if (started) return; started = true; host.innerHTML = '';
-    Promise.all(['img/paver-game.jpg', 'img/paver-wet.jpg', 'img/paver-mask.png'].map(load))
-      .then(([photo, dirt, mask]) => {
-        const sealed = sealedCopy(photo, 800, 600);
-        game = ServiceGame({ root: host, label: 'Patio: clean the grime, then seal', W: 800, H: 600, reduce, keyBoost: 2.6,
-          drawBase: c => { c.filter = 'saturate(.3) brightness(1.08) contrast(.82)'; c.drawImage(photo, 0, 0, c.canvas.width, c.canvas.height); c.filter = 'none'; }, // the dull, faded patio
-          drawMask: imageMask(mask),
-          stages: pavingStages(dirt, sealed),
-          doneText: 'Sealed. The colour is back, with a wet-look shine.',
-          onDone: () => { done.hidden = false; if (!reduce) gsap.from(done, { opacity: 0, y: 20, duration: .6, ease: 'power3.out' }); done.querySelector('.btn').focus({ preventScroll: true }); } });
-        const stageEl = host.querySelector('.sg-stage');
-        stageEl.setAttribute('aria-describedby', 'play-h');
-        host.querySelector('.sg-do').addEventListener('click', () => { done.hidden = true; });
-        ScrollTrigger.refresh();
-      }).catch(e => { console.error(e); host.innerHTML = '<p>The game could not load. Refresh the page to try again.</p>'; });
-  }
-  again.addEventListener('click', () => { done.hidden = true; if (game) game.restart(); });
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: '300px 0px' });
-  io.observe(host);
   addEventListener('load', () => ScrollTrigger.refresh());
 })();

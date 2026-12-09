@@ -33,7 +33,6 @@
       <p class="lead-chalk" data-reveal>Cafecito, cortaditos, pastelitos and Cuban sandwiches, handed through the window in <span data-biz="area">Ybor City, Tampa</span>. Spanish and English at the counter.</p>
       <div class="acts" data-reveal>
         <a class="btn" href="visit.html#call">Pedir ahora</a><span class="said">Order now</span>
-        <a class="btn ghost" href="#play">Pour one yourself</a>
       </div>
       <ul class="chalk-menu" aria-label="Chalked on the board" data-reveal>
         <li><span>Cafecito</span><i aria-hidden="true"></i><b>Ask at the window</b></li>
@@ -99,58 +98,6 @@
   </div>
 </section>
 
-<section class="counter" id="play" aria-labelledby="play-h">
-  <div class="wrap">
-    <div class="counter-head">
-      <h2 id="play-h">Pour the cafecito</h2>
-      <p>Two steps at the window: pour the cup to the line, then take the order. About a minute. Hold, drag, tap or use the keyboard.</p>
-    </div>
-    <ol class="rail" aria-label="Game steps" style="list-style:none">
-      <li class="now">Pour the cafecito</li>
-      <li>Take the order</li>
-    </ol>
-    <div class="fx" id="fix" data-stage="0" data-progress="0">
-      <section class="pane on" data-pane="0" aria-label="Step: pour">
-        <div class="bench">
-          <div class="pour-wrap">
-            <div class="pour" id="pour" role="button" tabindex="0" aria-label="Hold to pour. Let go when the coffee reaches the line.">
-              <img src="img/cafecito-cup.jpg" alt="Small white espresso cup on a saucer" width="800" height="600" draggable="false">
-              <canvas id="pour-fx" width="800" height="600" aria-hidden="true"></canvas>
-            </div>
-          </div>
-          <div class="side">
-            <p class="hint" role="status" aria-live="polite" data-hint="0">Hold the cup, or hold Space or Enter, to pour. Let go when the coffee is on the line.</p>
-            <button type="button" class="pill" id="pour-auto">Do this step for me</button>
-          </div>
-        </div>
-      </section>
-      <section class="pane" data-pane="1" aria-label="Step: take the order">
-        <div class="bench">
-          <div class="ticket" aria-label="Order ticket">
-            <p class="tk-head">Ticket <span id="tk-no">042</span></p>
-            <ul id="tk-lines"></ul>
-            <p class="tk-foot">Drop each pastry on the ticket.</p>
-          </div>
-          <div class="tray-wrap">
-            <div class="tray" id="tray" aria-label="Pastries on the tray"></div>
-            <p class="hint" role="status" aria-live="polite" data-hint="1">Drag each pastry onto the ticket, or select it to add it.</p>
-            <button type="button" class="pill" id="order-auto">Do this step for me</button>
-          </div>
-        </div>
-      </section>
-      <div class="fx-done" hidden>
-        <h3>Cafecito poured. Order on the ticket.</h3>
-        <p>That is the window. Want it ready for pickup today?</p>
-        <div class="row">
-          <a class="btn" href="visit.html#call">Pedir ahora</a><span class="order-now">Order now</span>
-          <button class="pill" type="button" id="again">Play again</button>
-        </div>
-      </div>
-      <button type="button" class="fx-skip">Skip to the result</button>
-    </div>
-  </div>
-</section>
-
 <section class="window-story" id="story" aria-labelledby="story-h">
   <div class="wrap story-grid">
     <figure class="print" data-reveal>
@@ -205,5 +152,4 @@
 <script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
 <script src="motion.js"></script>
-<script src="game.js"></script>
 </body></html>

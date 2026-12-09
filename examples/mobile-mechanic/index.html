@@ -101,49 +101,6 @@
  </div>
 </section>
 
-<section class="bay" id="play" aria-labelledby="h-play">
- <div class="bay-in">
-  <header class="bay-head">
-   <h2 id="h-play">Check the engine bay yourself</h2>
-   <p>The three steps a tech runs on a no-start call: find the fault, clean the part, start it up. It takes about a minute.</p>
-  </header>
-  <ol class="bay-steps" aria-label="Game steps"><li class="now">Find the fault</li><li>Clean the part</li><li>Start it up</li></ol>
-  <div class="bay-box" id="fix" data-stage="0" data-progress="0">
-   <button type="button" class="bay-skip">Skip to the result</button>
-   <section class="bay-pane on" data-pane="0" aria-label="Find the fault">
-    <div class="bay-unit">
-     <img src="img/engine.jpg" width="800" height="600" draggable="false" alt="Engine bay with the hood open">
-     <button class="bay-hot" type="button" data-spot="coolant" style="left:46.25%;top:57.8%" aria-label="Coolant reservoir cap"></button>
-     <button class="bay-hot" type="button" data-spot="airbox" style="left:65%;top:41.7%" aria-label="Air filter box"></button>
-     <button class="bay-hot" type="button" data-spot="battery" style="left:62.5%;top:60%" aria-label="Battery terminals"></button>
-    </div>
-    <p class="bay-hint" role="status" aria-live="polite">Symptom: the car clicks when you turn the key. Tap each marked spot to check it.</p>
-   </section>
-   <section class="bay-pane" data-pane="1" aria-label="Clean the part"><div id="service-game"></div></section>
-   <section class="bay-pane" data-pane="2" aria-label="Start it up">
-    <div class="bay-dial">
-     <img src="img/mechanic.jpg" width="1400" height="933" draggable="false" alt="Mechanic working at an open car hood">
-     <div class="bay-gauge">
-      <small>Turn it over</small>
-      <output id="volts" aria-live="off">11.8</output><span>volts</span>
-      <div class="meter" role="progressbar" aria-label="Engine cranking" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-      <p class="bay-hint" id="crank-hint" role="status" aria-live="polite">Hold the button until the engine catches.</p>
-      <div class="bay-row">
-       <button type="button" class="btn-red" id="crank">Hold to crank</button>
-       <button type="button" class="btn-ghost" id="crank-auto">Crank for me</button>
-      </div>
-     </div>
-    </div>
-   </section>
-   <div class="bay-done" hidden>
-    <h3 id="tdone">Running.</h3>
-    <p id="tline">That is the visit. Want it done for real?</p>
-    <div class="bay-row"><a class="btn-red" href="book.html">Book a visit</a><button class="btn-ghost" type="button" id="again">Play again</button></div>
-   </div>
-  </div>
- </div>
-</section>
-
 <section class="prices" id="prices" aria-labelledby="h-prices">
  <div class="prices-in">
   <div>
@@ -185,5 +142,5 @@
 
 <script src="site.js"></script>
 <script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/lenis.min.js"></script>
-<script src="service-game.js"></script><script src="bay-game.js"></script>
+
 </body></html>

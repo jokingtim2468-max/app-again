@@ -5,8 +5,8 @@
 @font-face { font-family: "Plex Mono"; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
 
 :root {
-  --bp: #12355b;        /* blueprint navy: hero, game, closing */
-  --bp-deep: #0c2640;   /* top bar, rail, footer, game panel */
+  --bp: #12355b;        /* blueprint navy: hero, closing */
+  --bp-deep: #0c2640;   /* top bar, rail, footer */
   --white: #ffffff;
   --mist: #c6d7e6;      /* muted text on navy (about 8:1) */
   --paper: #f1f4f6;     /* drawing sheet */
@@ -29,7 +29,7 @@ p { margin: 0 0 14px; }
 p:last-child { margin-bottom: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--bp); outline-offset: 3px; }
-.dark :focus-visible, .cover :focus-visible, .bar :focus-visible, .closing :focus-visible, .foot :focus-visible, .rig-sec :focus-visible { outline-color: var(--hot); }
+.dark :focus-visible, .cover :focus-visible, .bar :focus-visible, .closing :focus-visible, .foot :focus-visible { outline-color: var(--hot); }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
 .sec { padding: 72px 0; }
 
@@ -37,7 +37,7 @@ p:last-child { margin-bottom: 0; }
 .label { font: 500 14px/1.4 var(--mono); color: var(--gray); margin: 0 0 14px; }
 .label.on-dark { color: var(--mist); }
 .lede { font-size: 1.1rem; max-width: 56ch; color: #33404a; }
-.rig-sec .lede, .closing .lede, .cover .lede { color: var(--mist); }
+.closing .lede, .cover .lede { color: var(--mist); }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.75rem); margin-bottom: 16px; max-width: 22ch; }
 .grid-paper { background-image: linear-gradient(rgba(255,255,255,.075) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.075) 1px, transparent 1px); background-size: 32px 32px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; font: 500 16px/1.2 var(--sans); text-decoration: none; border: 2px solid transparent; border-radius: 0; cursor: pointer; background: var(--hot); color: var(--bp-deep); text-align: center; }
@@ -108,42 +108,6 @@ h2 { font-size: clamp(1.8rem, 3.6vw, 2.75rem); margin-bottom: 16px; max-width: 2
 .types-table tbody th .swatch { display: inline-block; vertical-align: middle; width: 44px; height: 44px; margin-right: 10px; }
 .swatch { display: inline-block; }
 
-/* ---------- the game: navy panel, white stage, paper result card ---------- */
-.rig-sec { background-color: var(--bp); color: var(--white); background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); background-size: 32px 32px; }
-.rig-sec h2 { color: var(--white); }
-.rig-steps { display: grid; gap: 0; list-style: none; padding: 0; margin: 28px 0 22px; border: 1px solid rgba(255,255,255,.3); background: var(--bp-deep); }
-.rig-steps li { position: relative; padding: 12px 14px 12px 40px; font: 500 15px/1.35 var(--mono); color: var(--mist); border-bottom: 1px solid rgba(255,255,255,.14); }
-.rig-steps li:last-child { border-bottom: 0; }
-.rig-steps li::before { content: ""; position: absolute; left: 14px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border: 2px solid var(--mist); }
-.rig-steps li.now { color: var(--white); }
-.rig-steps li.now::before { background: var(--hot); border-color: var(--hot); }
-.rig-steps li.done { color: var(--white); }
-.rig-steps li.done::before { background: var(--white); border-color: var(--white); }
-.rig { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--bp-deep); border: 1px solid rgba(255,255,255,.22); padding: 16px; }
-.rig canvas { -webkit-user-drag: none; }
-.rig-pane { display: none; }
-.rig-pane.on { display: block; }
-.rig .sg-stage { margin: 0 auto; width: 100%; }
-.rig .sg-stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.rig .sg-tool { position: absolute; left: 0; top: 0; display: grid; place-items: center; border: 2px dashed var(--white); border-radius: 50%; background: rgba(255,255,255,.1); color: var(--white); font-size: 18px; pointer-events: none; opacity: 0; box-shadow: 0 0 0 1px rgba(12,38,64,.5); }
-.rig .sg-steps, .rig .sg-skip { display: none; }                  /* the step list above is the one shown; one skip button (below) jumps to the result */
-.rig .sg-ui, .rig-spline { display: grid; gap: 12px; margin-top: 14px; }
-.rig .sg-hint, .rig-hint { font: 400 15px/1.5 var(--sans); color: var(--white); margin: 0; min-height: 3em; }
-.rig .sg-bar, .rig-spline .sg-bar { height: 10px; background: rgba(255,255,255,.2); position: relative; overflow: hidden; }
-.rig .sg-bar span, .rig-spline .sg-bar span { display: block; height: 100%; width: 0; background: var(--hot); transition: width .25s ease; }
-.rig .sg-do, .spline-do { justify-self: start; }
-.rig .sg-skip { justify-self: start; background: none; border: 0; padding: 8px 0; color: var(--white); font: 500 15px var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; min-height: 44px; }
-.spline-wrap { position: relative; max-width: 800px; margin: 0 auto; }
-#spline { width: 100%; height: auto; aspect-ratio: 800 / 600; touch-action: none; cursor: crosshair; background: #000; }
-.rig-skip { display: block; margin: 14px 0 0; background: none; border: 0; padding: 8px 0; color: var(--white); font: 500 15px var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; min-height: 44px; }
-.rig-done { margin-top: 16px; background: var(--paper); color: var(--ink); padding: 22px; border-left: 6px solid var(--hot); }
-.rig-done h3 { font-size: 1.35rem; margin-bottom: 8px; }
-.rig-done .btn.navy, .rig-done .btn.line-navy { min-height: 48px; }
-.cmp { position: relative; width: 100%; max-width: 800px; margin: 0 auto; aspect-ratio: 800 / 600; background: #000; }
-.cmp canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cmp canvas.old { clip-path: inset(0 50% 0 0); }
-.cmp-label { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin-top: 14px; font: 500 14px var(--mono); color: var(--white); }
-.cmp-label input { width: 100%; min-height: 44px; accent-color: var(--hot); }
 
 /* ---------- measurements FAQ: plain paper, accordion with rules ---------- */
 .faq-wrap { display: grid; gap: 34px; }
@@ -295,7 +259,7 @@ h2 { font-size: clamp(1.8rem, 3.6vw, 2.75rem); margin-bottom: 16px; max-width: 2
 
 /* ---------- reduced motion: nothing moves, the drawing is shown finished ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .js .draw .ln, .js .draw .fade, .run::before, .rig .sg-bar span { transition: none !important; }
+  .js .draw .ln, .js .draw .fade, .run::before { transition: none !important; }
   .js .draw .ln { stroke-dashoffset: 0; }
   .js .rv { opacity: 1; transform: none; transition: none; }
   .js .draw .fade { opacity: 1; }

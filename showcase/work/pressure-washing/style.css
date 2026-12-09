@@ -66,33 +66,6 @@ p{margin:0}
 .split-copy .lede{color:#d4d6d7}
 .drag-hint{margin-top:16px;font-size:.98rem;color:#c4c6c7;border-left:4px solid var(--orange);padding-left:12px}
 
-/* ---- game ---- */
-.arena{background:var(--wet);padding:clamp(72px,9vw,120px) 0;border-top:1px solid var(--wet-line)}
-.arena-head{display:grid;gap:16px;max-width:760px}
-.arena-head p{font-size:1.15rem;color:#c4c6c7}
-.arena-game{margin-top:40px}
-.game-load{padding:60px 0;color:#c4c6c7}
-.sg-stage{position:relative;margin:0 auto;user-select:none;-webkit-user-select:none;background:var(--concrete);outline:0;border:1px solid var(--wet-line)}
-.sg-stage:focus-visible{outline:3px solid #fff;outline-offset:4px}
-.sg-base,.sg-layer,.sg-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sg-tool{position:absolute;left:0;top:0;display:grid;place-items:center;border:2px solid var(--orange);border-radius:50%;background:rgba(255,106,19,.14);pointer-events:none;opacity:0;font-size:.9rem;transition:opacity .15s}
-.sg-ui{display:grid;gap:16px;margin-top:22px;max-width:800px;margin-left:auto;margin-right:auto}
-.sg-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.sg-steps li{font:600 1rem/1.25 var(--text);color:#8a8d8f;border-top:4px solid var(--wet-line);padding-top:12px}
-.sg-steps li.now{color:#fff;border-top-color:var(--orange)}
-.sg-steps li.done{color:#fff;border-top-color:#fff}
-.sg-bar{height:10px;background:var(--wet-line)}
-.sg-bar span{display:block;height:100%;width:0;background:var(--orange);transition:width .25s}
-.sg-hint{min-height:3.2em;margin:0;font-size:1.1rem;color:#fff}
-.sg-do{justify-self:start}
-.sg-skip{justify-self:start;min-height:44px;padding:0 4px;background:none;border:0;color:#d4d6d7;font:600 1rem var(--text);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.payoff{margin:64px auto 0;max-width:800px;padding-top:40px;border-top:1px solid var(--wet-line)}
-.payoff p{color:#c4c6c7;margin-top:10px}
-.ba{position:relative;aspect-ratio:4/3;margin-top:26px;overflow:hidden;touch-action:none;cursor:ew-resize;background:var(--concrete)}
-.ba img,.ba-before{position:absolute;inset:0;width:100%;height:100%}
-.ba-before canvas{width:100%;height:100%;display:block}
-.ba-handle{position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--orange);pointer-events:none}
-.ba-handle::after{content:"";position:absolute;top:50%;left:50%;width:46px;height:46px;margin:-23px 0 0 -23px;background:var(--orange);box-shadow:0 0 0 4px var(--wet)}
 
 /* ---- price by surface: a ledger table, stacked on phones ---- */
 .ledger{background:var(--concrete);color:var(--wet);padding:clamp(72px,9vw,120px) 0}
@@ -221,5 +194,4 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .js .rv{opacity:1;transform:none;transition:none}
-  .sg-tool,.sg-bar span{transition:none}
 }

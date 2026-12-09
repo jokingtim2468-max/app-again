@@ -18,7 +18,7 @@ h2{font-size:clamp(38px,5.2vw,64px)}
 p{margin:0 0 1em}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.dark :focus-visible,.bay :focus-visible,.ask :focus-visible,.open :focus-visible,.tb :focus-visible,.dock :focus-visible{outline-color:var(--paper)}
+.dark :focus-visible,.ask :focus-visible,.open :focus-visible,.tb :focus-visible,.dock :focus-visible{outline-color:var(--paper)}
 .skip-link{position:absolute;left:-999px;top:8px;background:var(--paper);color:var(--ink);padding:10px 14px;z-index:99;font-weight:700}
 .skip-link:focus{left:8px}
 [hidden]{display:none!important}
@@ -103,58 +103,10 @@ a{color:inherit}
 .sheet-out h3{font-size:26px;margin-bottom:8px;color:var(--paper)}
 .sheet-out p{margin:0;color:#d6d6d6;font-size:16px}
 
-/* ---------- the game: its own dark bay ---------- */
-.bay{background:var(--asph-2);color:var(--paper);padding:100px 20px 96px}
-.bay-in{max-width:1200px;margin:0 auto}
-.bay-head{display:grid;gap:14px;margin-bottom:30px}
-.bay-head p{color:#d2d2d2;max-width:56ch;margin:0;font-size:18px}
-.bay-steps{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.bay-steps li{background:var(--asph-3);color:#c4c4c4;font:700 18px/1.1 var(--cond);text-transform:uppercase;padding:14px 14px;border-radius:3px;text-align:center;transition:background .3s ease}
-.bay-steps li.now{background:var(--red);color:var(--paper)}
-.bay-steps li.done{background:#4b4b4b;color:var(--paper)}
-.bay-steps li.done::before{content:"\2713\00a0";}
-.bay-box{background:#1f1f1f;border:1px solid #4a4a4a;border-radius:4px;padding:18px;position:relative}
-.bay-pane{display:none}
-.bay-pane.on{display:block}
-.bay-unit{position:relative;max-width:800px;margin:0 auto}
-.bay-unit>img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
-.bay-hot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid var(--paper);background:rgba(38,38,38,.4);box-shadow:0 0 0 5px rgba(38,38,38,.35);cursor:pointer;padding:0;transition:background .2s ease}
-.bay-hot:hover{background:rgba(242,242,242,.35)}
-.bay-hot.ok{background:rgba(242,242,242,.55);border-color:#fff}
-.bay-hot.bad{background:var(--red);border-color:#fff}
-.bay-hint{margin:16px 0 0;min-height:3.2em;font-size:17px;color:#e6e6e6;max-width:70ch}
-.bay-dial{display:grid;gap:18px;align-items:center}
 @media (min-width:760px){.bay-dial{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.bay-dial img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:3px}
-.bay-gauge small{display:block;font:700 16px var(--body);text-transform:uppercase;color:#cfcfcf;letter-spacing:.02em}
-.bay-gauge output{display:block;font:800 clamp(72px,11vw,112px)/.9 var(--cond);color:var(--paper);margin:6px 0 4px}
-.bay-gauge>span{font:700 22px var(--cond);color:#cfcfcf}
 .meter{height:14px;background:#3a3a3a;border-radius:2px;overflow:hidden;margin:18px 0 10px}
 .meter i{display:block;height:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0)}
-.bay-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
-.bay-row .btn-red{min-width:180px}
-.bay-row .btn-ghost{min-width:160px}
-.bay-done{margin-top:20px;background:var(--paper);color:var(--ink);padding:24px;border-radius:3px;border-left:8px solid var(--red)}
-.bay-done h3{font-size:34px;margin-bottom:8px}
-.bay-done p{margin:0 0 16px}
-.bay-done .btn-red{min-width:180px}
-.bay-done .btn-ghost{color:var(--ink);border-color:var(--ink);min-width:160px}
-.bay-skip,.sg-skip{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;margin-top:12px;background:none;border:0;color:var(--paper);text-decoration:underline;text-underline-offset:4px;font:600 16px var(--body);cursor:pointer}
-.bay-skip{display:block;margin:0 0 8px auto}
 
-/* the service-game engine markup (service-game.js) */
-.sg-stage{border:1px solid #4a4a4a;background:#111;max-width:800px;margin:0 auto}
-.sg-ui{max-width:800px;margin:16px auto 0}
-.sg-steps{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.sg-steps li{background:var(--asph-3);padding:8px 12px;font:700 16px var(--body);color:#c4c4c4;border-radius:3px}
-.sg-steps li.now{background:var(--red);color:var(--paper)}
-.sg-steps li.done{background:#4b4b4b;color:var(--paper)}
-.sg-bar{height:12px;background:#3a3a3a;border-radius:2px;overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--paper);transition:width .25s ease}
-.sg-hint{margin:12px 0;font-size:17px;color:#e6e6e6;min-height:1.6em}
-.sg-do{display:inline-flex;align-items:center;min-height:50px;padding:0 20px;background:var(--paper);color:var(--ink);border:0;border-radius:3px;font:700 17px var(--body);cursor:pointer}
-.sg-do:hover{background:#fff}
-.bay-pane[data-pane="1"] .sg-stage{width:100%}
 
 /* ---------- prices: a till receipt ---------- */
 .prices{padding:104px 20px 96px;background:var(--paper)}
@@ -305,11 +257,6 @@ a{color:inherit}
 .choice input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
 .choice label:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 
-/* the service-game engine stacks its layers on one stage (service-game.js) */
-.sg-stage{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;background:#111}
-.sg-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.sg-tool{position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;border:3px solid var(--paper);background:rgba(242,242,242,.18);box-shadow:0 0 0 2px rgba(0,0,0,.35);pointer-events:none;opacity:0;display:grid;place-items:center;font-size:18px;line-height:1}
-.sg-stage:focus-visible{outline:3px solid var(--paper);outline-offset:4px}
 @media (min-width:960px){.route{max-width:400px;width:100%;justify-self:end}}
 @media (min-width:1040px){.tb-tel{margin-left:14px}}
 @media (max-width:959px){.jobs-photo img{aspect-ratio:16/10}}

@@ -113,7 +113,7 @@ const BIZ = {
 
   /* reveal for the blocks below the fold */
   if (hasGsap && !reduce) {
-    ScrollTrigger.batch(".crew-text > *, .season-head, .ticket, .reel-head", { start: "top 90%", once: true,
+    ScrollTrigger.batch(".crew-text > *, .season-head, .ticket", { start: "top 90%", once: true,
       onEnter: els => gsap.fromTo(els, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: .9, ease: "power3.out", stagger: .08 }) });
   }
   addEventListener("load", () => hasGsap && ScrollTrigger.refresh());

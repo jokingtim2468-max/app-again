@@ -13,7 +13,6 @@
     <h1 data-split>Lift the boat clear of the tide.</h1>
     <p class="lead" data-reveal>Boat lift installation and repair across <span data-biz="area"></span>. Motor covers, cables, guide posts and bunks are checked, and the bunks are set so the hull stays dry at high water.</p>
     <div class="row" data-reveal>
-      <a class="btn" href="#play">Check a lift yourself</a>
       <a class="btn ghost" href="book.html">Book a lift check</a>
     </div>
     
@@ -60,75 +59,6 @@
         <tr><td scope="row">Hoist repair<span class="kind-tag">Your frame stays</span></td><td data-l="Usually suits">A lift frame already in place that needs a motor or cable</td><td data-l="What we check first">Motor cover, electrical, the cable on the drum</td></tr>
       </tbody>
     </table>
-  </div>
-</section>
-
-<section class="playbox" id="play" aria-labelledby="play-h">
-  <div class="wrap">
-    <div class="playbox-head">
-      <h2 id="play-h" data-reveal>Check the lift yourself</h2>
-      <p data-reveal>Three steps from a real lift check: find the worn part, set the bunks above the tide, then run the hoist. It takes about a minute.</p>
-    </div>
-
-    <div class="lift-game" id="lift-game" data-stage="0" data-progress="0" data-reveal>
-      <div class="fx-top">
-        <strong>Lift check</strong>
-        <button class="fx-skip" type="button">Skip to the result</button>
-      </div>
-      <ol class="fx-track" aria-label="Game steps">
-        <li class="now">Find the worn part</li><li>Set the bunks for the tide</li><li>Run the lift</li>
-      </ol>
-
-      <section class="fx-pane on" data-pane="0" aria-label="Step 1">
-        <div class="stage">
-          <img src="img/game-lift.jpg" alt="Boat on a dock lift with the motor covers, guide post and bunk marked" width="800" height="600" draggable="false">
-          <button class="hs" type="button" data-part="motor" style="left:16.5%;top:49.2%" aria-label="Check the left motor cover">+</button>
-          <button class="hs" type="button" data-part="motor" style="left:82.3%;top:48.4%" aria-label="Check the right motor cover">+</button>
-          <button class="hs" type="button" data-part="guide" style="left:29.5%;top:70%" aria-label="Check the guide post and cable">+</button>
-          <button class="hs" type="button" data-part="bunk" style="left:50.5%;top:80.9%" aria-label="Check the bunk">+</button>
-        </div>
-        <p class="fx-hint" role="status" aria-live="polite">Tap the parts to check them. One of them has worn out.</p>
-        <div class="fx-row"><button class="btn ghost" type="button" id="find-auto">Find it for me</button></div>
-      </section>
-
-      <section class="fx-pane" data-pane="1" aria-label="Step 2">
-        <div class="stage">
-          <img src="img/game-lift.jpg" alt="Boat on a dock lift with the water line marked" width="800" height="600" draggable="false">
-          <div class="water" id="water" style="top:50%"></div>
-          <span class="tag" id="tide-label" style="top:50%">Tide line</span>
-          <div class="keel" id="keel" style="top:92%"></div>
-          <span class="keel-tag" id="keel-label" style="top:92%">Bunk height</span>
-        </div>
-        <div class="slide">
-          <label for="lift-h">Lift height <output id="lift-hout">0%</output></label>
-          <input type="range" id="lift-h" min="0" max="100" value="0" aria-describedby="tide-hint">
-        </div>
-        <p class="fx-hint" id="tide-hint" role="status" aria-live="polite">The bunks are under the tide line. Raise the lift until the keel clears the water.</p>
-        <div class="fx-row"><button class="btn ghost" type="button" id="tide-auto">Set it for me</button></div>
-      </section>
-
-      <section class="fx-pane" data-pane="2" aria-label="Step 3">
-        <div class="stage">
-          <img src="img/game-lift.jpg" alt="Boat on a dock lift ready to run" width="800" height="600" draggable="false">
-        </div>
-        <div class="gauge">
-          <small><span>Hoist load</span><output id="gauge-out">0%</output></small>
-          <div class="track-bar"><i id="gauge-bar"></i></div>
-        </div>
-        <div class="fx-row" style="margin-top:14px">
-          <button class="btn hold" type="button" id="hold" aria-label="Hold to run the lift">Hold to run the lift</button>
-        </div>
-        <div class="fx-row" style="margin-top:12px"><button class="btn ghost" type="button" id="run-auto">Run it for me</button></div>
-        <p class="fx-hint" role="status" aria-live="polite"></p>
-      </section>
-
-      <div class="fx-done" hidden>
-        <h3>Boat dry, lift run to the top.</h3>
-        <p class="fx-result" role="status"></p>
-        <p>Want a lift check at your own dock?</p>
-        <div class="row"><a class="btn" href="book.html">Book a lift check</a><button class="btn ghost" type="button" id="again">Play again</button></div>
-      </div>
-    </div>
   </div>
 </section>
 

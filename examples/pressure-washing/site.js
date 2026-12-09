@@ -30,7 +30,7 @@ document.querySelectorAll("[data-tel]").forEach(e => e.href = telHref);
 document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
 document.title = document.title.replace("{biz}", BIZ.name);
 
-/* no native image or text drag: a drag across the photo must reach the seam and the game, not start a browser drag */
+/* no native image or text drag: a drag across the photo must reach the seam, not start a browser drag */
 document.addEventListener("dragstart", e => e.preventDefault());
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -100,7 +100,7 @@ function heroSeam() {
     else if (e.key === "End") { set(100); e.preventDefault(); } });
 
   /* the dirty side: the same photo with real grime and rust laid on the slab, lit by its own light.
-     The slab mask was drawn for the 800x600 game crop. hero-driveway.jpg is the same 4:3 frame cut from
+     The slab mask was drawn for the 800x600 crop. hero-driveway.jpg is the same 4:3 frame cut from
      the card photo, so the mask scales straight onto it. */
   if (!canvas) return;
   const W = 1244, H = 933;
@@ -121,55 +121,6 @@ function heroSeam() {
     }).catch(() => { /* no dirty side: the clean photo stays on both halves */ });
 }
 heroSeam();
-
-/* ===== Wash the slab: the game, its payoff and the before/after slider ===== */
-function washGame() {
-  const game = document.getElementById("play"), root = document.getElementById("service-game"), payoff = document.getElementById("payoff");
-  if (!game || !root || typeof ServiceGame !== "function") return;
-  const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
-  const assets = Promise.all(["img/driveway-game.jpg", "img/driveway-mask.png", "img/grime-oil.webp", "img/rust-stain.webp"].map(load))
-    .then(([base, mask, grime, rust]) => ({ base, mask, grime, rust }));
-  let started = false, snap = null;
-
-  /* a tinted copy of the grime photo, used for the mildew along the curb */
-  const mildewTexture = img => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d");
-    g.drawImage(img, 0, 0); g.globalCompositeOperation = "multiply"; g.fillStyle = "rgb(168,172,160)"; g.fillRect(0, 0, c.width, c.height); return c; };
-
-  /* the "before" picture for the slider: base + every grime layer as it was at the start of this play */
-  const takeSnapshot = () => { snap = document.createElement("canvas"); snap.width = 800; snap.height = 600;
-    const g = snap.getContext("2d"); root.querySelectorAll(".sg-base, .sg-layer").forEach(c => g.drawImage(c, 0, 0)); };
-
-  const showPayoff = () => {
-    const box = payoff.querySelector(".ba"), before = payoff.querySelector(".ba-before"), handle = payoff.querySelector(".ba-handle");
-    before.replaceChildren(); if (snap) { const c = snap.cloneNode(); c.getContext("2d").drawImage(snap, 0, 0); before.appendChild(c); }
-    let p = 50; const set = v => { p = Math.max(0, Math.min(100, v)); before.style.clipPath = `inset(0 ${100 - p}% 0 0)`; handle.style.left = p + "%"; box.setAttribute("aria-valuenow", Math.round(p)); };
-    set(50);
-    box.onpointerdown = e => { box.setPointerCapture(e.pointerId); const mv = ev => { const r = box.getBoundingClientRect(); set((ev.clientX - r.left) / r.width * 100); };
-      mv(e); box.onpointermove = mv; box.onpointerup = box.onpointercancel = () => { box.onpointermove = null; }; };
-    box.onkeydown = e => { if (e.key === "ArrowLeft") { set(p - 5); e.preventDefault(); } if (e.key === "ArrowRight") { set(p + 5); e.preventDefault(); } };
-    payoff.hidden = false; if (hasGsap && !reduce) gsap.from(payoff, { opacity: 0, y: 20, duration: .6, ease: "power3.out" });
-  };
-
-  const start = () => {
-    if (started) return; started = true;
-    assets.then(a => {
-      const mildewTex = mildewTexture(a.grime);
-      ServiceGame({ root, label: "Driveway: wand the grime, rust and mildew off the slab", W: 800, H: 600, reduce,
-        drawBase: photoBase(a.base), drawMask: imageMask(a.mask),
-        stages: drivewayStages({ grime: [a.grime], rust: [a.rust], mildewTex }),
-        doneText: "Clean to the concrete. Drag the slider to compare.",
-        onDone: () => showPayoff() });
-      takeSnapshot();                       // the layers exist now, before any stroke
-      /* "Play again" restarts the engine with new random grime: take a new "before" and hide the payoff */
-      root.querySelector(".sg-do").addEventListener("click", () => {
-        if (root.querySelector(".sg-stage").dataset.stage === "0") { takeSnapshot(); payoff.hidden = true; } });
-      if (hasGsap) ScrollTrigger.refresh();
-    }).catch(e => { console.error(e); root.innerHTML = '<p class="game-load">The driveway game could not load. Use the quote button below instead.</p>'; });
-  };
-  /* lazy start: when the game is on screen */
-  new IntersectionObserver((es, io) => es.forEach(e => { if (e.isIntersecting) { io.disconnect(); start(); } }), { rootMargin: "0px 0px 40% 0px" }).observe(root);
-}
-washGame();
 
 /* ===== booking form: checked in the page; the demo never sends ===== */
 { const form = document.getElementById("req");

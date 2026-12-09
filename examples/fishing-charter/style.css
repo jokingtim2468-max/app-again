@@ -1,4 +1,4 @@
-/* Keelhaul logbook. Paper, a ruled log, sun-arc hours, a teal game stage. Fonts are self-hosted in fonts/. */
+/* Keelhaul logbook. Paper, a ruled log, sun-arc hours, a teal stage. Fonts are self-hosted in fonts/. */
 @font-face{font-family:"Playfair Display";src:url("fonts/playfair-display-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Playfair Display";src:url("fonts/playfair-display-400-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:"Karla";src:url("fonts/karla-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
@@ -97,70 +97,6 @@ button{font:inherit}
 .motion .hours{display:flex;flex-direction:column}
 .motion .hours li{opacity:.26}
 .motion .hours li.on{opacity:1}
-
-/* ---------- home: the game, on a teal stage ---------- */
-.reel{background:var(--teal);color:#e8f3f2;padding:clamp(64px,9vw,120px) var(--gut)}
-.reel-head,.reel-steps,.reel-game{max-width:900px;margin-inline:auto}
-.reel h2{font-style:italic;color:#fff}
-.reel-head p{margin-top:14px;color:#c8e0de;max-width:56ch}
-.reel-steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px 26px;margin:28px auto 22px;padding:0;font-weight:700}
-.reel-steps li{opacity:.55}
-.reel-steps li.now{opacity:1;color:#fff;box-shadow:inset 0 -3px 0 var(--coral)}
-.reel-steps li.done{opacity:1;color:var(--coral)}
-.reel-game{position:relative}
-.reel-pane{display:none}
-.reel-pane.on{display:block}
-.reel-scene{position:relative;overflow:hidden;border-radius:6px;background:#082f35;user-select:none;touch-action:none;box-shadow:0 20px 44px #04242a66}
-.reel-scene>img{display:block;width:100%;height:auto;transition:filter .9s ease;-webkit-user-drag:none}
-/* the dock starts grey; each finished step brings back colour and the result is full colour */
-.reel-game[data-stage="0"] .reel-scene>img{filter:grayscale(1) brightness(.82) contrast(.9)}
-.reel-game[data-stage="1"] .reel-scene>img{filter:saturate(.5) brightness(.9)}
-.reel-game[data-stage="2"] .reel-scene>img{filter:saturate(.85)}
-.reel-game[data-stage="3"] .reel-scene>img{filter:none}
-.rig-side{min-width:0}
-.reel-pane.rig.on{display:block}
-@media (min-width:861px){.reel-pane.rig.on{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px;align-items:start}.rig-side .reel-clue{margin-top:0}}
-.hookspot{position:absolute;left:33%;top:65%;width:46px;height:46px;transform:translate(-50%,-50%);border-radius:50%;border:3px dashed #fff;background:#ffffff1f;animation:ping 1.6s ease-out infinite;pointer-events:none}
-.hookspot.sticks{border:3px solid var(--coral);animation:none;background:#f2795a66;box-shadow:0 0 22px var(--coral)}
-@keyframes ping{0%{box-shadow:0 0 0 0 #f2795a88}100%{box-shadow:0 0 0 18px #f2795a00}}
-.reel-clue{font-weight:700;font-size:1.18rem;line-height:1.4;margin:18px 0 12px;min-height:2.8em;color:#fff}
-.tray{display:flex;flex-wrap:wrap;gap:12px}
-.bait{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 14px 8px 8px;border:2px solid var(--paper);border-radius:6px;background:var(--paper);color:var(--ink);font:700 1rem/1.2 var(--sans);text-align:left;cursor:grab;touch-action:none;transition:transform .2s,box-shadow .2s,opacity .3s;user-select:none}
-.bait img{width:auto;height:52px;max-width:60px;object-fit:contain;background:#e4dccb;border-radius:4px;padding:4px;pointer-events:none}
-.bait small{display:block;font-weight:400;color:var(--mute);font-size:.92rem}
-.bait:hover{box-shadow:0 10px 22px #04242a44}
-.bait.dragging{cursor:grabbing;z-index:2}
-.bait.bad{animation:shake .4s;border-color:#c0392b}
-.bait.on-hook{opacity:.55;cursor:default;border-color:var(--coral)}
-@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-.reel-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
-.reel .btn.line{color:var(--paper)}
-.reel .reel-row .btn{min-height:48px}
-.reel-hint{margin-top:12px;color:#c8e0de;font-weight:700}
-.cast-pad,.fight-pad{outline:none}
-.cast-pad:focus-visible,.fight-pad:focus-visible{box-shadow:0 0 0 4px var(--coral)}
-.cast-pad[data-holding]{box-shadow:0 0 0 4px var(--teal-l)}
-.meter{position:absolute;left:16px;right:16px;bottom:16px;height:14px;border-radius:99px;background:#0a2e35d0;overflow:hidden}
-.meter i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,var(--teal-l),var(--coral));transform-origin:left;transform:scaleX(0)}
-.meter b{position:absolute;top:0;bottom:0;background:#ffffff66}
-.tension{position:absolute;right:16px;top:96px;bottom:16px;width:22px;border-radius:99px;background:#0a2e35d0;overflow:hidden}
-.tension i{position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(0deg,var(--teal-l),var(--coral));transform-origin:bottom;transform:scaleY(.5)}
-.tension b{position:absolute;left:0;right:0;background:#ffffff66}
-.prog{position:absolute;left:16px;right:16px;top:16px;height:10px;border-radius:99px;background:#0a2e35d0;overflow:hidden}
-.prog i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--coral);transform-origin:left;transform:scaleX(0)}
-.in-scene{position:absolute;left:16px;top:40px;right:60px;margin:0;padding:10px 14px;border-radius:6px;background:#fffffff0;color:var(--ink);font-size:.98rem}
-.cast-pad .in-scene{top:auto;bottom:44px}
-.reel-done{margin-top:22px;background:var(--paper);color:var(--ink);border-radius:6px;overflow:hidden;box-shadow:0 20px 44px #04242a66}
-.reel-done>img{width:100%;height:auto}
-.reel-log{padding:24px 26px 28px}
-.reel-log h3{font-style:italic;margin-bottom:14px}
-.reel-log dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
-.reel-log dl div{border-bottom:1px solid var(--rule);padding:8px 0}
-.reel-log dt{font:italic .95rem var(--serif);color:var(--teal)}
-.reel-log dd{margin:2px 0 0;font-weight:700}
-.reel-log p{color:var(--mute)}
-.reel-skip{margin-top:16px;min-height:44px;padding:6px 0;background:none;border:0;color:#d8ebe9;text-decoration:underline;cursor:pointer;font-weight:700}
-.reel .reel-done .btn.coral{color:var(--ink)}
 
 /* ---------- home: species by month ---------- */
 .season{background:var(--paper-2);padding:clamp(64px,9vw,120px) var(--gut)}
@@ -289,7 +225,7 @@ textarea{min-height:110px;resize:vertical;background-image:repeating-linear-grad
   .chapters{margin-left:0}
 }
 @media (max-width:600px){
-  .facts,.reel-log dl{grid-template-columns:minmax(0,1fr)}
+  .facts{grid-template-columns:minmax(0,1fr)}
   .hours li{grid-template-columns:76px minmax(0,1fr)}
   .dawn-acts .btn{flex:1 1 auto}
 }

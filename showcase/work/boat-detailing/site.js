@@ -1,4 +1,4 @@
-/* Saltline Hull Co. shell and page motion. The game is in hull-game.js. */
+/* Saltline Hull Co. shell and page motion. */
 
 /* ===== Per-client config: the only block the builder agent edits ===== */
 const BIZ = {
