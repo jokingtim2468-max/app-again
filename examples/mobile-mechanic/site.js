@@ -5,7 +5,7 @@ const BIZ = {
   city: "Gainesville",
   area: "Gainesville, Alachua County and Ocala",
   phone: "(555) 555-0135",
-  hours: "[hours to confirm]",
+  hours: "Call for today's hours.",
   demoNote: "Example site for a fictional business. Photos: Pexels (see img/CREDITS.md). The route map is an illustration, not a live location."
 };
 

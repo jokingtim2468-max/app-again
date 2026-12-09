@@ -6,7 +6,7 @@ const BIZ = {
   city: "Sarasota",
   area: "Sarasota, Siesta Key, Lakewood Ranch and Venice",
   phone: "(555) 555-0109",
-  hours: "Mon to Sat, 7 am to 5 pm. [Confirm service hours with the owner.]",
+  hours: "Call for today's hours.",
   demoNote: "Example site for a fictional business. Photos: Pexels and Unsplash (see img/CREDITS.md)."
 };
 
@@ -27,7 +27,7 @@ const BIZ = {
   </div></nav>`);
   document.body.insertAdjacentHTML("beforeend", `
   <footer class="foot"><div class="wrap">
-    <div><b data-biz="name"></b><p>Soft-wash roof cleaning for <span data-biz="area"></span>.</p><p>Licence and insurance: [to be added by the owner].</p><p class="fine" data-biz="demoNote"></p></div>
+    <div><b data-biz="name"></b><p>Soft-wash roof cleaning for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
     <div><p>Call <a href="tel:${tel}" data-biz="phone"></a></p><p data-biz="hours"></p></div>
   </div></footer>
   <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
