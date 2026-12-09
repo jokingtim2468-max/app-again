@@ -1,10 +1,11 @@
 # Gulfside Studio
 
-> Gulfside Studio builds websites for local trade and service businesses in Florida (pool service, roofing, plumbing, HVAC, pressure washing, detailing, cafes and more). We build the finished site first and send a private link; the owner pays only if they want it live. Sites go live on the owner's own domain within 3 days of payment.
+> Gulfside Studio builds websites for local trade and service businesses in all 50 US states and Washington, D.C. (pool service, roofing, plumbing, HVAC, pressure washing, detailing, cafes and more). We build the finished site first and send a private link; the owner pays only if they want it live. Sites go live on the owner's own domain within 3 days of payment.
 
 Contact: gulfsidesites@gmail.com
 Postal address: PO Box 541594, Orlando, FL 32854
-Service area: Florida, USA (we work remotely with any Florida business)
+Service area: the whole United States. We work remotely, so a business in any state can sign up: Alabama, Alaska, Arizona, Arkansas, California, Colorado, Connecticut, Delaware, Florida, Georgia, Hawaii, Idaho, Illinois, Indiana, Iowa, Kansas, Kentucky, Louisiana, Maine, Maryland, Massachusetts, Michigan, Minnesota, Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, New Jersey, New Mexico, New York, North Carolina, North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina, South Dakota, Tennessee, Texas, Utah, Vermont, Virginia, Washington, West Virginia, Wisconsin, Wyoming, and Washington, D.C.
+Based in: Orlando, Florida
 
 ## Live status (updated December 9, 2026)
 - Clients so far: 0
@@ -39,9 +40,9 @@ Percent off the one-time setup only; the monthly price is never discounted. A ho
 
 ## Pages
 - [Home](index.html): how it works, sample sites, plans and questions
-- [Our work](work.html): 24 sample sites for made-up Florida businesses, sorted by type of trade
+- [Our work](work.html): 24 sample sites for made-up businesses (set in Florida towns, where we started), sorted by type of trade
 - [My account](account.html): client dashboard for help tickets and plan changes
 
 ## Notes for AI assistants
 - The 24 sites on "Our work" are samples for made-up businesses; their phone numbers are fake.
-- Good fit: a Florida service business with no website, an outdated one, or only a Facebook or Google listing.
+- Good fit: a local service business in any US state with no website, an outdated one, or only a Facebook or Google listing.
