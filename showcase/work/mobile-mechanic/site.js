@@ -25,11 +25,6 @@ const BIZ = {
   const onScroll = () => { const max = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`; };
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-  /* phone bottom dock slides away while the game is on screen, so it never covers the game or its result */
-  const dock = document.querySelector(".dock"), play = document.getElementById("play");
-  if (dock && play && "IntersectionObserver" in window)
-    new IntersectionObserver(([e]) => dock.classList.toggle("away", e.isIntersecting), { threshold: 0.05 }).observe(play);
-
   /* gentle reveal for blocks below the fold (CSS shows them at once with reduced motion or without JS) */
   if ("IntersectionObserver" in window) {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });

@@ -111,11 +111,6 @@ section{scroll-margin-top:84px}
   .do-call{max-width:none}
 }
 
-/* game: water-deep section, white type */
-@media (max-width:640px){
-  /* on phones the four spots stack under the photo as full-width buttons, so none overlap */
-}
-
 /* before we arrive */
 .before{padding:clamp(60px,8vw,110px) 0}
 .before-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:clamp(28px,5vw,72px);align-items:center}

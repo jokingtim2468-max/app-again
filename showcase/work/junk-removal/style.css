@@ -235,7 +235,6 @@ footer .fine{color:#9b9686;font-size:14px}
 @media (max-width:760px){
   .callbar{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:50;transition:transform .35s ease}
   .callbar .btn{width:100%;background:var(--ink);color:#fff;box-shadow:0 8px 20px #0007}
-  body.in-game .callbar{transform:translateY(200%)}
   body{padding-bottom:84px}
 }
 
