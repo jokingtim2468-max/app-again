@@ -17,7 +17,7 @@ assert.ok(await verifyStripeSig(body, `t=${t},v1=${v1}`, "whsec", t * 1000));
 assert.ok(!await verifyStripeSig(body + " ", `t=${t},v1=${v1}`, "whsec", t * 1000));
 assert.ok(!await verifyStripeSig(body, `t=${t},v1=${v1}`, "whsec", (t + 1000) * 1000), "old replay rejected");
 // sign-in: same answer for known/unknown email, no enumeration; only hashed link stored
-const env = { DB: mem(), SITE_ORIGIN: "https://x.test", SESSION_PEPPER: "p", MAILER: { sent: [], send(e, l) { this.sent.push(l); } } };
+const env = { DB: mem(), SITE_ORIGIN: "https://x.test", SESSION_PEPPER: "p".repeat(40), MAILER: { sent: [], send(e, l) { this.sent.push(l); } } };
 await env.DB.put(`client:${await sha256("a@b.co")}`, JSON.stringify({ business: "Biz", plan: "plus" }));
 const post = (p, b, ip = "9.9.9.9", h = {}) => w.fetch(new Request("https://x.test/api/" + p, { method: "POST", body: JSON.stringify(b), headers: { origin: "https://x.test", "cf-connecting-ip": ip, ...h } }), env);
 const a1 = await (await post("sign-in", { email: "a@b.co" })).json(), a2 = await (await post("sign-in", { email: "nobody@b.co" })).json();
@@ -31,4 +31,18 @@ const me = await w.fetch(new Request("https://x.test/api/me", { headers: { cooki
 assert.deepEqual(await me.json(), { business: "Biz", plan: "plus", tickets: [] });
 assert.equal((await w.fetch(new Request("https://x.test/api/me"), env)).status, 401);
 assert.equal((await post("sign-in", {}, "1.1.1.1", { origin: "https://evil.test" })).status, 403, "cross-site blocked");
+// contact: honeypot, validation, size cap
+assert.equal((await post("contact", { name: "A", phone: "12" }, "2.2.2.2")).status, 400);
+assert.equal((await post("contact", { name: "A", phone: "(239) 555-0100", message: "hi" }, "2.2.2.2")).status, 200);
+const before = env.DB.m.size; await post("contact", { name: "bot", phone: "2395550100", website: "x" }, "2.2.2.3");
+assert.equal(env.DB.m.size - before, 1, "honeypot stores nothing (only the rate-limit counter)");
+assert.equal((await post("contact", { message: "x".repeat(20000) }, "2.2.2.4", { "content-length": "20000" })).status, 413);
+// contact rate limit: 6th in an hour blocked
+let last; for (let i = 0; i < 6; i++) last = await post("contact", { name: "A", phone: "2395550100" }, "3.3.3.3");
+assert.equal(last.status, 429);
+// sign-out kills the session
+await post("sign-out", {}, "4.4.4.4", { cookie: cookie.split(";")[0] });
+assert.equal((await w.fetch(new Request("https://x.test/api/me", { headers: { cookie: cookie.split(";")[0] } }), env)).status, 401);
+// missing pepper refuses to run
+assert.equal((await w.fetch(new Request("https://x.test/api/me"), { ...env, SESSION_PEPPER: "" })).status, 500);
 console.log("all security tests pass");

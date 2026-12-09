@@ -99,3 +99,7 @@ Fail, with the fix, if:
 6. Client text is inserted as HTML instead of textContent.
 7. Payment is treated as done because the browser said so, not by Stripe's signed webhook.
 The reference server is api/worker.js; its tests are api/worker.test.mjs.
+8. Inline scripts other than `document.documentElement.classList.add('js')`, or inline event handlers (onclick=…). They break the security headers in templates/deploy/_headers; move them into .js files.
+9. URL parameters used inside a CSS selector, HTML or a link without checking them against a fixed list.
+10. Old unused scripts left in the published folder.
+Run the attack test: fill every form field with `"><img src=x onerror=alert(1)>` and add the same to every URL parameter; nothing may run, and no page error may appear.

@@ -54,6 +54,8 @@ async function session(req, env) {
 
 export default {
   async fetch(req, env) {
+    if (!env.SESSION_PEPPER || env.SESSION_PEPPER.length < 32) return json({ error: "Server not set up." }, 500);
+    if (+(req.headers.get("content-length") || 0) > 16384) return json({ error: "That message is too long." }, 413);
     const url = new URL(req.url), ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
     const route = url.pathname.replace(/^\/api\//, "");
     if (req.method !== "POST" && route !== "me") return json({ error: "Not allowed." }, 405);
@@ -65,12 +67,15 @@ export default {
     if (route === "sign-in") {
       const { email } = await req.json().catch(() => ({}));
       const e = String(email || "").trim().toLowerCase();
-      if (EMAIL.test(e) && await env.DB.get(`client:${await sha256(e)}`)) {
+      const known = EMAIL.test(e) && await env.DB.get(`client:${await sha256(e)}`);
+      const t0 = Date.now();
+      if (known) {
         const t = randomToken();
         await env.DB.put(`link:${await sha256(t)}`, e, { expirationTtl: 900 }); // only the hash is stored
         await env.MAILER?.send?.(e, `${env.SITE_ORIGIN}/account.html#t=${t}`);
       }
-      // Same answer whether or not the email exists, so nobody can test who is a client.
+      // Same answer and similar timing whether or not the email exists, so nobody can test who is a client.
+      await new Promise(r => setTimeout(r, Math.max(0, 400 - (Date.now() - t0))));
       return json({ message: "If that email is on file, a sign-in link is on its way. It works for 15 minutes." });
     }
     if (route === "verify") {
@@ -87,7 +92,22 @@ export default {
       const s = await session(req, env);
       if (!s) return json({ error: "Please sign in." }, 401);
       const c = await env.DB.get(`client:${await sha256(s.email)}`, "json");
+      if (!c) return json({ error: "Please sign in." }, 401);
       return json({ business: c.business, plan: c.plan, tickets: c.tickets || [] }); // only this client's own data
+    }
+    if (route === "sign-out") {
+      const m = /(?:^|;\s*)gs_s=([a-f0-9]{64})/.exec(req.headers.get("cookie") || "");
+      if (m) await env.DB.delete(`sess:${await sha256(m[1] + env.SESSION_PEPPER)}`);
+      return json({ ok: true }, 200, { "set-cookie": "gs_s=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0" });
+    }
+    if (route === "contact") {
+      const b = await req.json().catch(() => ({}));
+      if (b.website) return json({ message: "Thanks. We'll be in touch." }); // honeypot: bots fill the hidden field
+      const name = String(b.name || "").trim().slice(0, 80), phone = String(b.phone || "").replace(/\D/g, "");
+      const msg = String(b.message || "").trim().slice(0, 2000);
+      if (!name || phone.length < 10 || phone.length > 11) return json({ error: "Please add your name and a 10-digit phone number." }, 400);
+      await env.DB.put(`msg:${Date.now()}:${randomToken(6)}`, JSON.stringify({ site: b.site ? String(b.site).slice(0, 60) : "", name, phone, msg, at: Date.now() }), { expirationTtl: 90 * 86400 });
+      return json({ message: "Thanks. We'll be in touch." });
     }
     if (route === "stripe-webhook") return stripeWebhook(req, env);
     return json({ error: "Not found." }, 404);
