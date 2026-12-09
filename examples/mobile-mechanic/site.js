@@ -49,23 +49,21 @@ const BIZ = {
       done.style.strokeDashoffset = (L * (1 - p)).toFixed(1);
       stops.forEach(li => li.classList.toggle("hit", p >= +li.dataset.at - 0.001));
     };
-    /* The drive plays once, while the route is on screen: it starts when most of the map is visible,
-       pauses if the map scrolls away, and always finishes where the visitor can see it. */
-    let p = 0, playing = false, last = 0, seen = false;
-    const DUR = 2600, ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-    let t = 0;
+    /* An animation, not tied to scrolling: the van drives to the driveway, waits, and starts again.
+       It only runs while the map is on screen, to save battery. */
+    const DRIVE = 2600, HOLD = 1800, LOOP = DRIVE + HOLD;
+    const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    let on = false, start = 0, raf = 0;
     const tick = now => {
-      if (!playing) return;
-      t = Math.min(1, t + (now - last) / DUR); last = now; at(ease(t));
-      if (t < 1) requestAnimationFrame(tick); else playing = false;
+      const k = ((now - start) % LOOP) / DRIVE;
+      at(k >= 1 ? 1 : ease(k));
+      if (on) raf = requestAnimationFrame(tick);
     };
-    at(0);
     if (reduce || !("IntersectionObserver" in window)) at(1);
-    else new IntersectionObserver(([e]) => {
-      seen = e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height * .55, innerHeight * .5);
-      if (seen && t < 1 && !playing) { playing = true; last = performance.now(); requestAnimationFrame(tick); }
-      else if (!seen) playing = false;
-    }, { threshold: [0, .1, .2, .3, .4, .5, .55, .6, .7, .8, .9, 1] }).observe(route);
+    else { at(0); new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !on) { on = true; start = performance.now(); raf = requestAnimationFrame(tick); }
+      else if (!e.isIntersecting) { on = false; cancelAnimationFrame(raf); }
+    }).observe(route); }
   }
 
   /* booking form: validated in the page; the demo never sends anything */
