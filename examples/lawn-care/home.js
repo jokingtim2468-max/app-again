@@ -70,7 +70,7 @@
     if (!d) return; e.preventDefault(); const n = (i + d + 12) % 12; select(n); moBtns[n].focus();
   }
 
-  /* drag the ring to spin it, then it snaps to the nearest month */
+  /* drag the ring to turn it, then it snaps to the nearest month */
   let drag = null;
   const angleOf = e => { const r = dial.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); return Math.atan2(dx, -dy) * 180 / Math.PI; };
   ring.addEventListener("pointerdown", e => {   // capture only once a real drag starts, so plain taps still click the months
