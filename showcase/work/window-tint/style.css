@@ -86,11 +86,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:.98;margin:0;lette
 .ruler h2{font-size:clamp(2.8rem,6.4vw,5.4rem);max-width:12em}
 .ruler .lede{margin-top:20px}
 .scale{position:relative;margin:104px 0 0;padding:0 0 64px}
-.scale-track{position:relative;height:44px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
-.zone{position:absolute;top:0;bottom:0}
-.zone-0{left:0;width:15%;background:#E4CBC0;background-image:repeating-linear-gradient(-45deg,transparent 0 7px,rgba(154,59,38,.28) 7px 8px)}
-.zone-1{left:15%;width:13%;background:#C6DFD9}
-.zone-2{left:28%;width:72%;background:var(--teal)}
+.scale-track{position:relative;height:44px;background:linear-gradient(90deg,#1d2422,#4a5a56 35%,#a9bab5 70%,var(--paper));box-shadow:inset 0 0 0 1px var(--ink)}
 .scale-cap{position:absolute;font-size:1rem;font-weight:600;white-space:nowrap;line-height:1.2}
 .cap-top{top:0;transform:translateY(-100%);padding-bottom:10px}
 .cap-bot{bottom:0;transform:translateY(100%);padding-top:10px}
@@ -133,15 +129,15 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:.98;margin:0;lette
 .page-head .lede+.lede{margin-top:12px}
 
 /* services */
-.law{padding:88px 0 96px}
-.law h2{font-size:clamp(2.4rem,5vw,4.2rem)}
+.panel{padding:88px 0 96px}
+.panel h2{font-size:clamp(2.4rem,5vw,4.2rem)}
 .limits{width:100%;border-collapse:collapse;margin-top:40px}
 .limits th,.limits td{text-align:left;vertical-align:top;padding:20px 16px 20px 0;border-bottom:1px solid var(--rule)}
 .limits thead th{font-size:.9rem;color:var(--smoke);border-bottom:1.5px solid var(--ink);padding-top:0}
 .limits tbody th{font-weight:700;width:220px}
 .limits .big{font-family:var(--serif);font-size:2.4rem;line-height:1;color:var(--teal);white-space:nowrap}
 .limits td:last-child{color:var(--smoke)}
-.law-note{margin-top:28px;max-width:50em;padding-left:18px;border-left:3px solid var(--brick)}
+.shade-note{margin-top:28px;max-width:50em;padding-left:18px;border-left:3px solid var(--brick)}
 .kinds{background:var(--paper-2);padding:96px 0;border-top:1px solid var(--ink)}
 .kinds h2{font-size:clamp(2.4rem,5vw,4.2rem)}
 .kind{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);padding:30px 0;border-top:1px solid var(--rule);align-items:start}

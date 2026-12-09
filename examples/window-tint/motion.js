@@ -19,16 +19,15 @@
     gsap.to('.intro-photo img', { yPercent: 6, ease: 'none', scrollTrigger: { trigger: '.intro-photo', start: 'top bottom', end: 'bottom top', scrub: true } });
   }
 
-  /* the light ruler: one sample film's marker slides from 12% to 35% as the section scrolls past */
+  /* the light ruler: one sample film's marker slides from 5% to 70% as the section scrolls past */
   const setMarker = v => {
     v = Math.round(v); mk.style.left = v + '%'; val.textContent = v + '% light in';
-    readout.textContent = v < 15 ? `Sample film: ${v}% light in. Too dark for either side window.`
-      : v < 28 ? `Sample film: ${v}% light in. Fine for rear side windows, too dark for front side windows.`
-      : `Sample film: ${v}% light in. Legal for front and rear side windows.`;
+    readout.textContent = `Sample film: ${v}% light in. ` + (v < 12 ? 'Very dark, for privacy.'
+      : v < 28 ? 'Dark.' : v < 43 ? 'Medium.' : v < 60 ? 'Light.' : 'Light, cuts heat and glare.');
   };
-  if (reduce) setMarker(35);
+  if (reduce) setMarker(70);
   else ScrollTrigger.create({ trigger: '#scale', start: 'top 70%', end: 'bottom 35%', scrub: true,
-    onUpdate: self => setMarker(12 + 23 * self.progress) });
+    onUpdate: self => setMarker(5 + 65 * self.progress) });
 
   addEventListener('load', () => ScrollTrigger.refresh());
 })();
