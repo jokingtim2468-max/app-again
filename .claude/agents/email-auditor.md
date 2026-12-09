@@ -10,7 +10,7 @@ Check and report PASS or FAIL for each:
 1. Recipient is not in `data/suppression.csv`, and the address came from the business's own public listing.
 2. Every fact (name, city, rating, reviews, services) matches the lead row. No invented reviews, licences, years, awards or results.
 3. Only this client's own price, or no price. Never another client's.
-4. Footer has the studio's postal address and a plain opt-out line ("Reply 'no thanks' and I won't email again."). Subject line is honest (CAN-SPAM).
+4. Footer has the studio's postal address (PO Box 541594, Orlando, FL 32854) and a plain opt-out line ("Reply 'no thanks' and I won't email again."). Subject line is honest (CAN-SPAM).
 5. Short (under ~120 words for a first email), plain words, one clear ask, demo link works.
 6. No pressure tactics, fake urgency or anything misleading.
 

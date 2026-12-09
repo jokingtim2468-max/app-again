@@ -61,3 +61,12 @@ All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up f
 | Starter to Plus | $200 | $100 |
 | Plus to Pro | $150 | $75 |
 | Starter to Pro | $350 | $175 |
+
+## Refunds (set 2026-12-09)
+- Days 0–3 after paying: 100% of setup refunded.
+- Days 4–7: 50% refunded.
+- After 7 days: no refund. Refunds need the owner's OK.
+
+## Studio contact
+- Sender: Gulfside Studio <gulfsidesites@gmail.com>
+- CAN-SPAM postal address: PO Box 541594, Orlando, FL 32854
