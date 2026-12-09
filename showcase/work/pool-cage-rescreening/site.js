@@ -4,7 +4,7 @@ const BIZ = {
   city: "Tampa",
   area: "Tampa, Brandon, Riverview, Wesley Chapel and Lutz",
   phone: "(555) 555-0143",
-  hours: "Mon to Sat, 7 am to 6 pm. Storm-damage line: call the main number.",
+  hours: "Call for today's hours. Storm-damage line: call the main number.",
   demoNote: "Example site for a fictional business. Photos: Unsplash (see ../../shared/CREDITS.md)."
 };
 

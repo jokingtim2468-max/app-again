@@ -4,7 +4,7 @@ const BIZ = {
   city: "Naples",
   area: "Naples, Bonita Springs, Marco Island and Estero",
   phone: "(555) 555-0113",
-  hours: "Mon to Sat, 8 am to 6 pm. Storm line: call the main number.",
+  hours: "Call for today's hours. Storm line: call the main number.",
   demoNote: "Example site for a fictional business. Photos: Unsplash, credited in ../../shared/CREDITS.md."
 };
 

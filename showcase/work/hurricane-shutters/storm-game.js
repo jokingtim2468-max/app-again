@@ -20,7 +20,7 @@
     { label: 'lower right window', box: [512, 388, 595, 555] }
   ];
   const STORMS = ['Light', 'Strong', 'Severe'];
-  const CTAS = ['Get a shutter quote', 'Book a storm-prep visit', 'Get my free shutter quote'];
+  const CTAS = ['Get a shutter quote', 'Book a storm-prep visit', 'Get my shutter quote'];
   const LATCH_NAMES = ['Upper left', 'Upper middle', 'Upper right', 'Lower right'];
 
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
