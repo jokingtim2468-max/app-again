@@ -57,3 +57,6 @@ Judge every page against these. Each is a pattern people already know from apps 
 12. **Plain words**. Buttons say what they do ("Book a visit", not "Submit"). No jargon, no filler slogans.
 13. **Nothing broken or fake**. Every link, button and form works; no placeholder text, dead ends or made-up reviews, badges or numbers.
 The auditor tests each rule by using the site as a customer on a phone (375px) and a desktop (1280px), and reports each failure with the exact fix.
+
+## Security
+All checks run on the server (see api/worker.js): rate limits, sign-in, payment confirmation. The browser holds nothing about other users and no passwords, tokens or keys. Show user text with textContent. Generic error messages that never reveal whether an account exists.

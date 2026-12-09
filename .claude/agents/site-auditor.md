@@ -88,3 +88,14 @@ Judge every page against these. Each is a pattern people already know from apps 
 12. **Plain words**. Buttons say what they do ("Book a visit", not "Submit"). No jargon, no filler slogans.
 13. **Nothing broken or fake**. Every link, button and form works; no placeholder text, dead ends or made-up reviews, badges or numbers.
 The auditor tests each rule by using the site as a customer on a phone (375px) and a desktop (1280px), and reports each failure with the exact fix.
+
+## Security (any site or page with forms, sign-in or payments)
+Fail, with the fix, if:
+1. A check that matters (sign-in, payment confirmed, prices, who can see what) happens only in the browser. It must happen on the server.
+2. Anything about another user, a token, a password or a secret key is in the page, its scripts, localStorage, URLs (except a one-time sign-in link) or API answers.
+3. A password is stored or logged in plain text, sent back in any answer, or compared with plain ==. Only salted slow hashes (PBKDF2/bcrypt/argon2), compared in constant time.
+4. Sign-in, contact and booking endpoints have no rate limit, or errors say whether an email is on file.
+5. Session cookies lack HttpOnly, Secure and SameSite; POSTs accept other sites' origins.
+6. Client text is inserted as HTML instead of textContent.
+7. Payment is treated as done because the browser said so, not by Stripe's signed webhook.
+The reference server is api/worker.js; its tests are api/worker.test.mjs.
