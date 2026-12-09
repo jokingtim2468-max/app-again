@@ -113,35 +113,7 @@ ol,ul{margin:0}
 .stop h3{margin:4px 0 6px}
 .stop p{font-size:14px;color:var(--mute);line-height:1.45}
 
-/* ---- the game: "Turn the unit" ---- */
-.try{background:var(--deep);color:#e4f1ee;padding:clamp(64px,9vw,112px) 0}
-.try h2{color:#fff}
-.try-grid{display:grid;gap:48px}
-.try-intro p{color:#c3e0da;margin-top:18px;max-width:46ch}
-.try-intro .note{color:#a9cbc5}
-@media (min-width:980px){.try-grid{grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:60px;align-items:start}}
-.run-steps{list-style:none;padding:0;margin:30px 0 0;border-top:1px solid rgba(255,255,255,.2)}
-.run-steps li{position:relative;padding:14px 0 14px 34px;border-bottom:1px solid rgba(255,255,255,.2);font-weight:600;color:#a9cbc5}
-.run-steps li::before{content:"";position:absolute;left:4px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;border:2px solid #6fb8ae}
-.run-steps li.done{color:#fff}
-.run-steps li.done::before{background:#6fb8ae}
-.run-steps li.now{color:#fff}
-.run-steps li.now::before{background:var(--coral);border-color:var(--coral)}
-.try-intro .note{font-size:15px;margin-top:24px}
 
-.run{position:relative;min-width:0;background:var(--linen);color:var(--ink);border-radius:14px;padding:clamp(14px,2.2vw,24px)}
-.run-pane{display:none}
-.run-pane.on{display:block}
-.sg-stage{border-radius:10px;overflow:hidden;background:#dde5e2;touch-action:none}
-.sg-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.sg-tool{position:absolute;left:0;top:0;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(15,118,110,.14);box-shadow:0 0 0 1px rgba(29,38,36,.25);pointer-events:none;opacity:0}
-.sg-ui{margin-top:14px;display:grid;gap:12px;justify-items:start}
-.sg-steps{display:none}
-.sg-skip{display:none}
-.sg-bar{width:100%;height:10px;background:var(--tray);border-radius:99px;overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--teal);transition:width .25s ease}
-.sg-hint{font-weight:600;min-height:3em;color:var(--ink);width:100%}
-.sg-do{min-height:50px}
 
 .ck{display:grid;gap:14px}
 .ck-room{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:#cfd6d3}
@@ -153,14 +125,7 @@ ol,ul{margin:0}
 .ck-chip{min-height:46px;padding:0 18px;border-radius:999px;background:#fff;border:2px solid var(--ink);color:var(--ink);font:700 15px/1 "Manrope",sans-serif;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
 .ck-chip.sel{background:var(--coral);border-color:var(--ink)}
 .ck-chip.placed{opacity:.4;cursor:default}
-.run-hint{font-weight:600;margin:14px 0 12px;min-height:3em}
-.run-done{margin-top:18px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,2.6vw,26px)}
 .done-tag{display:inline-block;background:var(--coral);color:var(--on-coral);font-weight:800;font-size:14px;padding:6px 10px;border-radius:6px}
-.run-done h3{font-size:clamp(26px,3vw,34px);margin:14px 0 8px}
-.run-done p{color:var(--mute)}
-.run-foot{margin-top:14px;display:flex;justify-content:flex-end}
-.run-skip{min-height:44px;padding:0 16px;border-radius:8px;background:transparent;border:2px solid var(--ink);color:var(--ink);font:700 15px "Manrope",sans-serif;cursor:pointer}
-.run-skip:hover{background:var(--ink);color:#fff}
 
 /* ---- sample photo report ---- */
 .proof{padding:clamp(64px,9vw,112px) 0;background:var(--linen)}
@@ -314,9 +279,6 @@ ol,ul{margin:0}
   .stop .card{position:static;width:auto;left:auto;right:auto;bottom:auto;top:auto}
   .stop.start .card,.stop.mid .card,.stop.end .card{left:auto;right:auto}
   .hours,.head{display:none}
-  .sg-stage{max-width:100%}
-  .run-foot{justify-content:stretch}
-  .run-skip{width:100%}
   .window{grid-template-columns:repeat(3,minmax(0,1fr))}
   .window div{padding:0 12px}
   .window div:first-child{padding-left:0}

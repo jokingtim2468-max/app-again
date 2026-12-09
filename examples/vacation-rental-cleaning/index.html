@@ -39,7 +39,6 @@
       <p class="lede">Sand out, linens changed, the kitchen reset, and a checklist the host can read before they land. We work from checkout to check-in.</p>
       <div class="actions">
         <a class="btn" href="book.html">Book a turnover</a>
-        <a class="btn-text" href="#try">Turn a unit yourself</a>
       </div>
       <dl class="window">
         <div><dt>Checkout</dt><dd>10:00 AM</dd></div>
@@ -92,52 +91,6 @@
       </ol>
       <div class="hours" aria-hidden="true"><span style="--x:0">10 AM</span><span style="--x:33.33">12 PM</span><span style="--x:66.67">2 PM</span><span style="--x:100">4 PM</span></div>
       <span class="head" data-head aria-hidden="true"></span>
-    </div>
-  </div>
-</section>
-
-<section class="try" id="try" aria-labelledby="h-try">
-  <div class="wrap try-grid">
-    <div class="try-intro rv">
-      <h2 id="h-try">Turn the unit yourself.</h2>
-      <p>Four jobs from the turnover checklist, in the order a crew runs them. Sweep, wipe, make, reset. It takes about a minute.</p>
-      <ol class="run-steps" aria-label="The four jobs">
-        <li class="now">Sweep the sand off the tile</li>
-        <li>Wipe the coffee off the counter</li>
-        <li>Make the bed with fresh linen</li>
-        <li>Put the remote, pillows and keys back</li>
-      </ol>
-      <p class="note">The unit is a demo. Real turnovers follow the owner's own checklist.</p>
-    </div>
-
-    <div class="run rv" id="run" data-stage="0" data-progress="0">
-      <section class="run-pane on" data-pane="0" aria-label="Step 1: sweep the sand"><div id="g-sand"></div></section>
-      <section class="run-pane" data-pane="1" aria-label="Step 2: wipe the counter"><div id="g-spill"></div></section>
-      <section class="run-pane" data-pane="2" aria-label="Step 3: make the bed"><div id="g-linen"></div></section>
-      <section class="run-pane" data-pane="3" aria-label="Step 4: reset the checklist">
-        <div class="ck">
-          <div class="ck-room" id="ck-room">
-            <img src="img/bedroom.jpg" alt="A bedroom after a guest has left" width="800" height="1200" loading="lazy" draggable="false">
-          </div>
-          <div class="ck-pool" id="ck-pool" aria-label="Items to put back">
-            <button type="button" class="ck-chip" data-item="Remote">Remote</button>
-            <button type="button" class="ck-chip" data-item="Pillows">Pillows</button>
-            <button type="button" class="ck-chip" data-item="Keys">Keys</button>
-          </div>
-        </div>
-        <p class="run-hint" id="ck-hint" role="status" aria-live="polite">Put each item back in a spot. Drag it, or press it and use the arrow keys, then Enter.</p>
-        <button type="button" class="btn btn-line" id="ck-do">Do this step for me</button>
-      </section>
-      <div class="run-done" hidden>
-        <p class="done-tag">Ready for check-in</p>
-        <h3>The unit is turned.</h3>
-        <p>Checklist ticked and the photo report is ready for the host. Want this done for your rental?</p>
-        <div class="row">
-          <a class="btn" href="book.html">Book a turnover</a>
-          <button type="button" class="btn btn-line" id="again">Play again</button>
-        </div>
-      </div>
-      <div class="run-foot"><button type="button" class="run-skip">Skip to the result</button></div>
     </div>
   </div>
 </section>
@@ -228,7 +181,5 @@
 <script src="vendor/lenis.min.js"></script>
 <script src="site.js"></script>
 <script src="board.js"></script>
-<script src="service-game.js"></script>
-<script src="game.js"></script>
 </body>
 </html>

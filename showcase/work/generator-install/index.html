@@ -16,7 +16,6 @@
       <p class="lead">Standby and portable generators, transfer switches and gas or propane feeds for homes across <span data-biz="area"></span>. We size from a load list and test the switch before we leave.</p>
       <div class="actions">
         <a class="btn" href="#calc">Size my generator</a>
-        <a class="btn line" href="#game">Run the power test</a>
       </div>
       <p class="season"><span>Hurricane season <b>June 1 to November 30</b></span></p>
     </div>
@@ -74,61 +73,6 @@
   </div>
 </section>
 
-<section class="bench" id="game" aria-labelledby="h-game">
-  <div class="wrap">
-    <div class="bench-head">
-      <div>
-        <h2 id="h-game">Power the house</h2>
-        <p class="lede">The three steps from every install, in about a minute. Drag, or use the arrow keys and Enter.</p>
-      </div>
-    </div>
-    <ol class="fx-steps" aria-label="Game steps"><li class="now">Place the generator</li><li>Connect the transfer switch</li><li>Test the switch</li></ol>
-    <div class="fx" id="gen-game" data-stage="0" data-progress="0" data-overlap-ok>
-      <section class="fx-pane on" data-pane="0" aria-label="Step: place the generator">
-        <div class="gscene" id="scene">
-          <img src="img/house-side-yard.jpg" alt="" width="1400" height="933" draggable="false">
-          <div class="zone" data-zone style="left:44%;top:26%;width:52%;height:28%"><span>Doors and windows: keep clear</span></div>
-          <div class="zone" data-zone style="left:56%;top:52%;width:28%;height:18%"><span>AC units: keep clear</span></div>
-          <div class="pad" id="pad"><span>Pad</span></div>
-          <button class="gen" id="gen" type="button" aria-label="Generator. Drag it, or use the arrow keys and then Enter to set it down.">Generator<small>unit</small></button>
-        </div>
-        <p class="fx-hint" role="status" aria-live="polite" id="h0"></p>
-        <button class="btn line small do" type="button" data-do="0">Do this step for me</button>
-      </section>
-      <section class="fx-pane" data-pane="1" aria-label="Step: connect the transfer switch">
-        <div class="tsw">
-          <div class="chips" id="chips">
-            <button class="chip-item" type="button" data-item="gas" aria-pressed="false">Gas line</button>
-            <button class="chip-item" type="button" data-item="cable" aria-pressed="false">Generator cable</button>
-          </div>
-          <div class="tbox" id="ports">
-            <span class="tlbl">Transfer switch</span>
-            <button class="port" type="button" data-port="gas">Gas port</button>
-            <button class="port" type="button" data-port="cable">Generator port</button>
-          </div>
-        </div>
-        <p class="fx-hint" role="status" aria-live="polite" id="h1"></p>
-        <button class="btn line small do" type="button" data-do="1">Do this step for me</button>
-      </section>
-      <section class="fx-pane" data-pane="2" aria-label="Step: test the switch">
-        <div class="tsw2">
-          <p class="tlbl">Grid power is out</p>
-          <div class="rooms" id="rooms"></div>
-          <button class="lever" id="lever" type="button" aria-pressed="false">Switch: Grid</button>
-        </div>
-        <p class="fx-hint" role="status" aria-live="polite" id="h2"></p>
-        <button class="btn line small do" type="button" data-do="2">Do this step for me</button>
-      </section>
-      <div class="fx-done" hidden>
-        <h3>Power is back on, and the lights are on in every room.</h3>
-        <p>That is the install. Want a quote for your house?</p>
-        <div class="actions"><a class="btn" href="book.html">Book a generator install</a><button class="btn line" type="button" id="again">Play again</button></div>
-      </div>
-      <button type="button" class="btn line small fx-skip" id="skip">Skip to the result</button>
-    </div>
-  </div>
-</section>
-
 <section class="log" id="install" aria-labelledby="h-install">
   <div class="wrap">
     <h2 id="h-install">What the install looks like</h2>
@@ -160,7 +104,6 @@
 </main>
 
 <script src="site.js"></script>
-<script src="game.js"></script>
 <script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
 <script src="motion.js"></script>
 <script src="../../shared/back.js" defer></script>

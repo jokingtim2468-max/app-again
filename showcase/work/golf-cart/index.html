@@ -35,7 +35,7 @@
   <div class="floor-copy">
     <p class="place" data-biz="area">Ocala, Belleview and The Villages area</p>
     <h1 id="h-build" data-split>Build your cart before you buy it.</h1>
-    <p class="lead">Clean the sand off, pick the seat colour, then fit the add-ons. It takes about a minute. The real build starts with a written quote.</p>
+    <p class="lead">The real build starts with a written quote.</p>
     <div class="palette" aria-hidden="true"><span>Seat colours</span><i style="background:#1F6F43"></i><i style="background:#C8102E"></i><i style="background:#1d1f1e"></i><i style="background:#eceff1"></i></div>
     <ul class="promise">
       <li>Written quote before any work</li>
@@ -44,33 +44,6 @@
     <div class="row"><a class="btn btn-ghost" href="book.html">Book a visit</a></div>
   </div>
 
-  <div class="bay" id="build">
-    <ol class="runway" aria-label="Game steps"><li class="now">Clean the sand</li><li>Dress the seats</li><li>Fit the add&#8209;ons</li></ol>
-    <div class="fx" id="fx" data-stage="0" data-progress="0">
-      <section class="fx-pane on" data-pane="0" aria-label="Clean the sand">
-        <div id="service-game"><p class="pending">Loading the sand step. Brush the sand off the cart once it loads, or use Skip to the result.</p></div>
-      </section>
-      <section class="fx-pane" data-pane="1" aria-label="Dress the seats">
-        <div class="seat-wrap"><img src="img/cart.jpg" alt="Yellow golf cart with tan seats" width="800" height="600" draggable="false"><div class="seat-hue" id="seat-hue"></div></div>
-        <p class="order">Order sheet: <b id="seat-target"></b></p>
-        <p class="fx-hint" id="hint-seat" role="status" aria-live="polite">Pick the seat colour on the order sheet.</p>
-        <ul class="swatches" id="swatches" aria-label="Seat colours"></ul>
-        <button type="button" class="btn btn-ghost fx-do" data-do="seat">Do this step for me</button>
-      </section>
-      <section class="fx-pane" data-pane="2" aria-label="Fit the add-ons">
-        <div class="fx-cart"><img src="img/cart.jpg" alt="Yellow golf cart with three add-on spots marked on it" width="800" height="600" draggable="false"><div class="spots" id="spots"></div></div>
-        <p class="fx-hint" id="hint-add" role="status" aria-live="polite">Pick an add-on, then tap its spot on the cart.</p>
-        <ul class="addons" id="addons" aria-label="Add-ons"></ul>
-        <button type="button" class="btn btn-ghost fx-do" data-do="add">Do this step for me</button>
-      </section>
-      <div class="fx-done" hidden>
-        <h2>Your cart is built.</h2>
-        <p>Seats in <span id="tdone"></span>. Add-ons: <span id="adone"></span>. The written quote lists each price per item.</p>
-        <div class="row"><a class="btn btn-sun" href="book.html">Book a visit to build it</a><button class="btn btn-line" type="button" id="again">Play again</button></div>
-      </div>
-    </div>
-    <button type="button" class="fx-skip">Skip to the result</button>
-  </div>
 </section>
 
 <section class="money" aria-labelledby="h-money"><div class="wrap split">
@@ -132,8 +105,6 @@
 </div></footer>
 
 <script src="../../shared/gsap.min-47da594cbe.js"></script><script src="../../shared/ScrollTrigger.min-ba1fa78eb4.js"></script><script src="../../shared/lenis.min-79e3a0644d.js"></script>
-<script src="../../shared/service-game-ea598af9fb.js"></script>
 <script src="site.js"></script>
-<script src="game.js"></script>
 <script src="../../shared/back.js" defer></script>
 </body></html>

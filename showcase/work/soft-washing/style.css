@@ -48,7 +48,7 @@ p{margin:0}
 .pill:active{transform:translateY(1px)}
 .pill.quiet{background:transparent;color:var(--slate);box-shadow:inset 0 0 0 2px var(--slate)}
 .pill.quiet:hover{background:#ffffff66}
-.pill:focus-visible,.top-links a:focus-visible,.top-tel:focus-visible,.top-menu:focus-visible,.finder-tabs button:focus-visible,.sg-stage:focus-visible{outline:3px solid var(--mint-dk);outline-offset:3px}
+.pill:focus-visible,.top-links a:focus-visible,.top-tel:focus-visible,.top-menu:focus-visible,.finder-tabs button:focus-visible{outline:3px solid var(--mint-dk);outline-offset:3px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 
 /* ---------- home: hero (an arch of the house, with mist) ---------- */
@@ -83,34 +83,6 @@ p{margin:0}
 .pair .hard{color:#4b5559}
 .pair .soft{color:#183d33}
 
-/* ---------- the wash game ---------- */
-.wash-sec{background:var(--mint-lt);padding:clamp(60px,8vw,110px) 0}
-.wash-head{max-width:700px}
-.wash-head p{margin-top:14px;color:var(--mute);font-size:1.12rem}
-.wash-steps{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:30px 0 24px}
-.wash-steps li{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:999px;font-weight:800;font-family:var(--disp);color:var(--mint-dk);box-shadow:inset 0 0 0 2px #8cc8b2}
-.wash-steps li.done{background:var(--mint);color:var(--ink);box-shadow:none}
-.wash-steps li.now{background:var(--slate);color:#fff;box-shadow:none}
-.wash{background:var(--slate);border-radius:40px;padding:clamp(12px,2.4vw,26px);box-shadow:0 30px 60px #3a4a5240}
-.sg-stage{position:relative;border-radius:26px;overflow:hidden;background:#2c383e}
-.sg-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.sg-tool{position:absolute;left:0;top:0;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.14);pointer-events:none;transition:opacity .2s}
-.sg-ui{display:grid;gap:12px;justify-items:center;margin-top:18px;color:#eef5f2}
-.sg-steps{display:none}
-.sg-bar{width:100%;height:10px;border-radius:999px;background:#ffffff24;overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--mint);transition:width .35s ease}
-.sg-hint{margin:0;min-height:1.6em;text-align:center;font-size:1.02rem}
-.sg-do{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border:0;border-radius:999px;background:var(--mint);color:var(--ink);font:800 1rem/1 var(--disp);cursor:pointer}
-.sg-do:hover{background:#8ccfb7}
-.sg-do:focus-visible,.fx-skip:focus-visible,.sg-stage:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
-.sg-skip{display:none!important}
-.wash-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:4px}
-.fx-skip{min-height:44px;padding:0 18px;border-radius:999px;background:transparent;border:0;box-shadow:inset 0 0 0 2px #eef5f2aa;color:#eef5f2;font:700 1rem/1 var(--body);cursor:pointer}
-.fx-skip:hover{background:#ffffff1a}
-.wash-done{margin-top:18px;background:var(--paper);color:var(--ink);border-radius:28px;padding:clamp(22px,3vw,30px);text-align:center;display:grid;gap:10px;justify-items:center}
-.wash-done p{color:var(--mute)}
-.wash-done .row{justify-content:center;margin-top:8px}
-.wash-done .quiet{color:var(--slate)}
 
 /* ---------- surfaces ---------- */
 .surfaces{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(26px,5vw,80px);padding-block:clamp(64px,8vw,120px)}

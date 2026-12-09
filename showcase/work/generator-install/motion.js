@@ -1,5 +1,5 @@
 /* Motion layer (GSAP + ScrollTrigger + Lenis, bundled in vendor/). Everything here is optional:
-   the page, the sizer and the game all work without it. Reduced motion turns off smooth scroll and tweens. */
+   the page and the sizer all work without it. Reduced motion turns off smooth scroll and tweens. */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!window.gsap || !window.ScrollTrigger) return;

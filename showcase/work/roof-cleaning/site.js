@@ -37,7 +37,7 @@ const BIZ = {
   document.querySelectorAll("[data-call]").forEach(e => e.textContent = "Call " + BIZ.phone);
   document.title = document.title.replace("{biz}", BIZ.name);
 
-  /* photos used by drags or the game are not draggable */
+  /* photos used by drags are not draggable */
   document.querySelectorAll("img").forEach(i => i.draggable = false);
   document.addEventListener("dragstart", e => { if (e.target.tagName === "IMG") e.preventDefault(); });
 
