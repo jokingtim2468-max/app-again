@@ -348,3 +348,27 @@ button.trow{cursor:pointer}button.trow:hover{border-color:var(--or)}
 [data-theme=dark] .ok{color:#7BD69B}
 [data-theme=dark] .plan.pro{box-shadow:0 0 0 6px #4e9eea1f}
 [data-theme=dark] .nav{border-bottom-color:var(--line);box-shadow:none}
+/* ---------- fit each section on one tablet screen (2026-12-09) ---------- */
+.band{padding:clamp(40px,5vw,72px) 0}
+.hero{padding:96px 0 clamp(40px,5vw,72px)}
+#switch .switch{margin-top:0;padding-top:0;border-top:0}
+.plans{gap:14px}
+.plan{padding:20px 18px}
+.plan ul{gap:7px;margin-bottom:18px;padding-top:12px}
+.plan-price b{font-size:2.1rem}
+.price-head{margin-bottom:22px}
+@media (max-width:900px){.plans{grid-template-columns:repeat(3,minmax(0,1fr))}.plan li{font-size:.92rem}}
+@media (max-width:700px){.plans{grid-template-columns:1fr}}
+@media (max-width:1100px){.links{gap:2px}.links a{padding:8px 9px;font-size:.95rem;white-space:nowrap}.links a[href="#faq"]{display:none}}
+@media (max-width:960px){.hero .wrap{gap:18px}.deck{margin-top:0}}
+.gallery{margin-top:24px;max-width:1000px}
+.gallery figure.big{display:flex;flex-direction:column}
+.gallery figure.big img{flex:1;aspect-ratio:auto;min-height:0}
+@media (max-height:900px) and (min-width:900px){.plan li{font-size:.92rem;line-height:1.35}.plan ul{gap:5px}.price-head .lede{margin-bottom:0}.plan-mo{margin-bottom:10px}}
+.pay2,.acct{padding-top:92px}
+.wk-hero{padding-top:96px!important;padding-bottom:36px!important}
+@media (max-height:900px) and (min-width:900px){
+  .gallery{grid-template-rows:repeat(2,minmax(0,1fr));height:min(520px,60vh)}
+  .gallery figure:not(.big){display:flex;flex-direction:column}.gallery figure:not(.big) img{flex:1;aspect-ratio:auto;min-height:0}
+  .plan{padding:16px 16px}.price-head{margin-bottom:14px}.founding{padding:12px 16px}}
+@media (max-height:900px) and (min-width:900px){.band{padding:44px 0}}

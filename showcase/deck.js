@@ -1,4 +1,4 @@
-/* Hero deck: sample sites turn like pages, in a random order. The turned page and the next page peek out at the sides; hover either edge to flip.
+/* Hero deck: sample sites turn like pages, in a random order. The turned page and the next page peek out at the sides; click either edge to flip.
    Pauses while the pointer or keyboard focus is on it, or the tab is hidden. Clicking the front card opens that site. */
 (function () {
   var deck = document.querySelector(".deck"); if (!deck || typeof SITES === "undefined") return;
@@ -22,16 +22,6 @@
     });
   }
   function go(step) { i = (i + step + n) % n; place(); }
-  // Hovering an edge turns the page. To turn again, move back onto the front page (or off the deck) and onto an edge,
-  // so a page that slides in under the pointer does not keep turning by itself.
-  var armed = true;
-  deck.addEventListener("pointermove", function (e) {
-    if (e.pointerType === "touch") return;
-    var c = e.target.closest("a"); if (!c) return; var p = c.dataset.pos;
-    if (p === "0") { armed = true; return; }
-    if (armed && (p === "next" || p === "prev")) { armed = false; go(p === "next" ? 1 : -1); }
-  });
-  deck.addEventListener("mouseleave", function () { armed = true; });
   deck.addEventListener("click", function (e) {
     var c = e.target.closest("a"); if (!c) return; var p = c.dataset.pos;
     if (p === "next") { e.preventDefault(); go(1); } else if (p === "prev") { e.preventDefault(); go(-1); }

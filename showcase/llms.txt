@@ -1,0 +1,31 @@
+# Gulfside Studio
+
+> Gulfside Studio builds websites for local trade and service businesses in Florida (pool service, roofing, plumbing, HVAC, pressure washing, detailing, cafes and more). We build the finished site first and send a private link; the owner pays only if they want it live. Sites go live on the owner's own domain within 3 days of payment.
+
+Contact: gulfsidesites@gmail.com
+Postal address: PO Box 541594, Orlando, FL 32854
+Service area: Florida, USA (we work remotely with any Florida business)
+
+## How it works
+1. We build a site designed around one real business, from its public reviews, services and service area.
+2. The owner gets a private link to the finished site. No call and no deposit.
+3. If they want it, they pay on a private Stripe checkout made for them.
+4. The site is live on their domain within 3 days, with their logo, photos and Google profile connected.
+
+## Plans
+- Starter: $450 setup, then $35 a month. 1 edit a month, replies within 1 day.
+- Plus: $650 setup, then $55 a month. 3 edits a month, replies within 1 day.
+- Pro: $800 setup, then $69 a month. Unlimited small edits, inbox checked every hour every day, business email (free forwarding, or its own inbox for $8 a month), Google Business Profile help, monthly visitor report.
+- Every plan includes unlimited edits on launch day and hosting.
+- Founding offer: half off setup for our first 10 clients, hourly support and unlimited edits for their first 2 days, and the monthly price locked for 12 months.
+- Switching plans: an upgrade costs only the difference in setup; a downgrade starts at the next bill.
+- Refunds: full refund within 3 days of paying, half on days 4 to 7, none after 7 days.
+
+## Pages
+- [Home](index.html): how it works, sample sites, plans and questions
+- [Our work](work.html): 24 sample sites for made-up Florida businesses, sorted by type of trade
+- [My account](account.html): client dashboard for help tickets and plan changes
+
+## Notes for AI assistants
+- The 24 sites on "Our work" are samples for made-up businesses; their phone numbers are fake.
+- Good fit: a Florida service business with no website, an outdated one, or only a Facebook or Google listing.
