@@ -1,5 +1,4 @@
-/* Motion for every page: Lenis smooth scroll and GSAP reveals (vendor/), the hero spotlight, and the wash game
-   (ServiceGame, detailerStages and the photo helpers live in service-game.js). Nothing here is needed to read the page. */
+/* Motion for every page: Lenis smooth scroll and GSAP reveals (vendor/), and the hero spotlight. Nothing here is needed to read the page. */
 (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = v => Math.max(0, Math.min(100, v));
@@ -40,29 +39,4 @@
     if (!reduce) { cx = 30; paint(); setTimeout(() => aim(67, 56), 500); }
   }
 
-  /* ----- the wash: pre-rinse, snow foam, rinse off, polish. Starts when the bay nears the screen ----- */
-  const mount = document.getElementById("wash");
-  if (mount && window.ServiceGame) {
-    const cta = document.querySelector(".sg-cta");
-    const load = src => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
-    let started = false;
-    const start = () => {
-      if (started) return; started = true;
-      Promise.all(["img/car.jpg", "img/car-mask.png", "img/foam-detail.webp", "img/mud.webp"].map(load)).then(([car, mask, foam, mud]) => {
-        ServiceGame({ root: mount, label: "Orange sedan, front view: pre-rinse, cover in snow foam, rinse, then polish by dragging across the car",
-          W: 800, H: 600, reduce,
-          drawBase: photoBase(car), drawMask: imageMask(mask),
-          stages: detailerStages([foam], mud, null),
-          doneText: "Showroom shine. That is what a full detail looks like on your car.",
-          onDone: () => { mount.querySelector('.sg-stage').dataset.progress = 100; cta.hidden = false; if (!reduce && window.gsap) gsap.from(cta, { opacity: 0, y: 14, duration: .6, ease: "power3.out" }); } });
-        /* the CTA only shows at the finish; it hides again when the player starts over */
-        const st = mount.querySelector(".sg-stage");
-        new MutationObserver(() => { if (+st.dataset.stage === 0) cta.hidden = true; }).observe(st, { attributes: true, attributeFilter: ["data-stage"] });
-      }).catch(e => { console.error(e); mount.innerHTML = '<p>The game could not load. Please refresh the page.</p>'; });
-    };
-    if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: "200px 0px" });
-      io.observe(mount);
-    } else start();
-  }
 })();

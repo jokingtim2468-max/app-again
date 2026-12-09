@@ -81,40 +81,6 @@ h3{font-size:clamp(22px,2.6vw,30px);line-height:1}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 .spot:focus-visible{outline:3px solid var(--red2);outline-offset:-6px}
 
-/* ---- the game: a bay with a rule on top and the four steps in a row ---- */
-.bay{padding:104px 0 96px;border-top:1px solid var(--line);background:var(--panel)}
-.bay-head{display:grid;gap:18px;margin-bottom:38px}
-.bay-head p{max-width:50ch;margin:0;color:#cfcfc9}
-@media (min-width:900px){.bay-head{grid-template-columns:1fr 1fr;align-items:end;gap:48px}}
-.wash{display:grid;gap:26px}
-@media (min-width:960px){
-  .wash #wash{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:30px;align-items:start}
-  .wash .sg-ui{flex-direction:column;align-items:stretch;margin-top:0;gap:14px}
-  .wash .sg-steps{grid-template-columns:1fr;gap:0}
-  .wash .sg-steps li{border-top:0;border-left:3px solid var(--line);padding:10px 0 10px 14px}
-  .wash .sg-steps .now{border-left-color:var(--red)}
-  .wash .sg-steps .done{border-left-color:var(--text)}
-}
-.wash .sg-stage{position:relative;width:100%;border-radius:4px;overflow:hidden;cursor:none;background:#1a1a1f;box-shadow:0 0 0 1px var(--line),0 30px 80px rgba(0,0,0,.5)}
-.sg-stage canvas{position:absolute;inset:0;width:100%;height:100%}
-.sg-stage:focus-visible{outline:3px solid var(--red2);outline-offset:4px}
-.sg-tool{position:absolute;left:0;top:0;border-radius:50%;border:2px dashed rgba(255,255,255,.7);display:grid;place-items:center;font-size:1.4rem;pointer-events:none;opacity:0}
-.sg-ui{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:18px}
-.sg-steps{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;list-style:none;margin:0;padding:0;font-weight:600;color:var(--mute);font-size:15px}
-.sg-steps li{border-top:3px solid var(--line);padding-top:10px}
-.sg-steps .now{color:var(--text);border-color:var(--red)}
-.sg-steps .done{color:var(--text);border-color:var(--text)}
-.sg-steps .done::after{content:" (done)";font-weight:400;color:var(--mute)}
-.sg-bar{flex:1 1 100%;height:6px;background:var(--line);overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
-.sg-hint{flex:1 1 100%;margin:0;font-weight:600;min-height:1.6em}
-.sg-do,.sg-skip{min-height:44px;font:inherit;cursor:pointer}
-.sg-do{padding:0 18px;border:1px solid var(--text);border-radius:3px;background:transparent;color:var(--text);font-weight:700}
-.sg-do:hover{background:var(--text);color:var(--ink)}
-.sg-skip{background:none;border:0;color:var(--mute);text-decoration:underline;padding:0 6px}
-.sg-cta{margin-top:24px}
-@media (hover:none){.sg-stage{cursor:auto}.sg-tool{display:none}}
-@media (max-width:560px){.sg-steps{grid-template-columns:repeat(2,1fr)}}
 
 /* ---- packages: a spec sheet, one row per thing that is or is not in the visit ---- */
 .sheet{padding:104px 0;border-top:1px solid var(--line)}
