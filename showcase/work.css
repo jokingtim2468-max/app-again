@@ -3,7 +3,7 @@
 .wk-hero{padding:clamp(120px,14vw,170px) 0 clamp(48px,6vw,80px)}
 .wk-hero .kicker{font:500 .95rem var(--m);color:var(--or);margin-bottom:14px}
 .wk-hero h1{max-width:18ch}
-.wk-hero .lede{max-width:62ch;margin-top:18px;color:#C9C6C0;font-size:1.1rem}
+.wk-hero .lede{max-width:62ch;margin-top:18px;color:var(--mute);font-size:1.1rem}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
 .chips button{font:600 .95rem var(--d);padding:10px 18px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:background .2s,border-color .2s}
 .chips button:hover{border-color:var(--ink)}
@@ -15,7 +15,7 @@
 .card a:focus-visible{outline:3px solid var(--or);outline-offset:3px}
 .shot{background:var(--con);border-bottom:1px solid var(--line)}
 .shot .bar{display:flex;gap:6px;padding:9px 12px}
-.shot .bar i{width:9px;height:9px;border-radius:50%;background:#C4C0B9}
+.shot .bar i{width:9px;height:9px;border-radius:50%;background:#B9CBDD}
 .shot img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top}
 .meta{padding:18px 20px 20px;display:flex;flex-direction:column;gap:4px;flex:1}
 .meta small{font:500 .85rem var(--m);color:var(--or-d)}
@@ -25,7 +25,7 @@
 .open{margin-top:auto;padding-top:14px;font-weight:800;color:var(--ink)}
 .card a:hover .open{color:var(--or-d)}
 .wk-note{margin-top:34px;color:var(--mute);max-width:70ch}
-.cta-band{text-align:center}.cta-band p{margin:12px 0 26px;color:#C9C6C0}
+.cta-band{text-align:center}.cta-band p{margin:12px 0 26px;color:var(--mute)}
 .cta-band .row{justify-content:center}
 @media (prefers-reduced-motion:reduce){.card a{transition:none}.card a:hover{transform:none}}
 .card:first-child{grid-column:span 2}.card:first-child a{box-shadow:var(--e2)}
