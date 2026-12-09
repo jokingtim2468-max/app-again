@@ -7,7 +7,7 @@
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
 .chips button{font:600 .95rem var(--d);padding:10px 18px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:background .2s,border-color .2s}
 .chips button:hover{border-color:var(--ink)}
-.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--or);color:#111;border-color:var(--or)}
 .chips button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:26px}
 .card a{display:flex;flex-direction:column;height:100%;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:4px;overflow:hidden;transition:transform .25s,box-shadow .25s}
