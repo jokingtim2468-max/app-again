@@ -70,3 +70,14 @@ All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up f
 ## Studio contact
 - Sender: Gulfside Studio <gulfsidesites@gmail.com>
 - CAN-SPAM postal address: PO Box 541594, Orlando, FL 32854
+
+## Stripe TEST-mode catalog (acct_1SQZ8rLqDKcqXpTf, created 2026-12-09)
+| Item | Product | Monthly price | Setup | Setup (founding) |
+|---|---|---|---|---|
+| Starter | prod_VmLQKX3PeeWmSG | price_1UkmjNLqDKcqXpTfjPQrTM0r ($35) | starter_setup ($450) | starter_setup_founding ($225) |
+| Plus | prod_VmLQTgq4WP7EOv | price_1UkmjPLqDKcqXpTfIJvga4Cx ($55) | plus_setup ($650) | plus_setup_founding ($325) |
+| Pro | prod_VmLQRkHkSRHQSG | price_1UkmjSLqDKcqXpTfPDsq6X6F ($69) | pro_setup ($800) | pro_setup_founding ($400) |
+| Game add-on | prod_VmLQOwSwoo6sqK | — | price_1Ukmk5LqDKcqXpTfEN9xQxeF ($149 one-time) | — |
+| Separate inbox | prod_VmLRHfWw90u7h1 | price_1Ukmk8LqDKcqXpTfa4QsXAxG ($8/mo) | — | — |
+- Setup prices are found by lookup_key. Upgrade = setup(new) − setup(old) charged as one-time price_data at checkout; monthly swapped with proration.
+- Live mode: recreate the same catalog only after the owner's OK.
