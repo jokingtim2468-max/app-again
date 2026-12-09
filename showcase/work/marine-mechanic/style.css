@@ -178,7 +178,7 @@ p{margin:0 0 1em}
   .cover-photo figcaption{display:none}
   .tag{position:relative;left:auto;bottom:auto;width:min(340px,calc(100% - 2*var(--pad)));margin:-86px 0 0 auto;transform:rotate(-1.5deg)}
   .cover{padding-bottom:40px}
-  .stamp{top:-18px;right:10px;font-size:1.4rem}
+  .stamp{top:16px;right:12px;font-size:1.15rem}
   .faults-head,.yard-split,.book-grid,.live-grid,.log-wrap{grid-template-columns:1fr}
   .symptoms thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .symptoms,.symptoms tbody{display:block}

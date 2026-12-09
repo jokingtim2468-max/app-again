@@ -106,3 +106,4 @@ Run the attack test: fill every form field with `"><img src=x onerror=alert(1)>`
 
 ## No inferred claims
 Fail any statement the business didn't give us and we can't show from its Google profile: laws, statutes, legal limits, licences, certifications, warranties, permits, safety or health claims, performance numbers. Don't flag these for the owner to confirm; remove them and reword the section around what the customer chooses or sees.
+11. Badges, stamps, ribbons or labels that stick out past their box get clipped by overflow or clip-path. Screenshot every decorative overlay at 375, 820 (iPad portrait) and 1280 wide and check it is fully visible and doesn't cover text.
