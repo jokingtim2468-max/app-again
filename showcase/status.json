@@ -1,0 +1,52 @@
+{
+  "updated": "2026-12-09",
+  "clients_so_far": 0,
+  "founding_spots_total": 10,
+  "founding_spots_left": 10,
+  "founding_offer_open": true,
+  "active_deal": null,
+  "upcoming_deals": [
+    {
+      "name": "New Year",
+      "start": "2026-12-26",
+      "end": "2027-01-05",
+      "percent_off_setup": 15
+    },
+    {
+      "name": "Presidents' Day",
+      "start": "2027-02-12",
+      "end": "2027-02-16",
+      "percent_off_setup": 10
+    },
+    {
+      "name": "Spring start (before storm season)",
+      "start": "2027-03-19",
+      "end": "2027-03-23",
+      "percent_off_setup": 10
+    },
+    {
+      "name": "Memorial Day",
+      "start": "2027-05-28",
+      "end": "2027-05-31",
+      "percent_off_setup": 15
+    },
+    {
+      "name": "Fourth of July",
+      "start": "2027-07-01",
+      "end": "2027-07-05",
+      "percent_off_setup": 10
+    },
+    {
+      "name": "Labor Day",
+      "start": "2027-09-03",
+      "end": "2027-09-06",
+      "percent_off_setup": 15
+    },
+    {
+      "name": "Black Friday to Cyber Monday",
+      "start": "2027-11-26",
+      "end": "2027-11-29",
+      "percent_off_setup": 20
+    }
+  ]
+}

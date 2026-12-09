@@ -372,3 +372,4 @@ button.trow{cursor:pointer}button.trow:hover{border-color:var(--or)}
   .gallery figure:not(.big){display:flex;flex-direction:column}.gallery figure:not(.big) img{flex:1;aspect-ratio:auto;min-height:0}
   .plan{padding:16px 16px}.price-head{margin-bottom:14px}.founding{padding:12px 16px}}
 @media (max-height:900px) and (min-width:900px){.band{padding:44px 0}}
+.deal-now{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--or);color:#fff;font-weight:600}

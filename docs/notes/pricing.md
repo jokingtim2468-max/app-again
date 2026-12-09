@@ -80,3 +80,8 @@ All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up f
 | Separate inbox | prod_VmLRHfWw90u7h1 | price_1Ukmk8LqDKcqXpTfa4QsXAxG ($8/mo) | — | — |
 - Setup prices are found by lookup_key. Upgrade = setup(new) − setup(old) charged as one-time price_data at checkout; monthly swapped with proration.
 - Live mode: recreate the same catalog only after the owner's OK.
+
+## Holiday deals and live counter (2026-12-09)
+- Deals live in `data/deals.json` (% off setup only, never stacks with founding; client gets the bigger one). Amounts are PROPOSED, owner to confirm.
+- `node tools/build-llms.js` counts real paid clients in `data/leads.csv` (paid_at set, or status paid/site_live/live), then rewrites `showcase/llms.txt` (from `llms.template.txt`), `showcase/status.json`, the home-page spots counter and a deal ribbon while a deal runs.
+- `.github/workflows/llms-status.yml` runs it daily. Edit the template, never llms.txt directly.

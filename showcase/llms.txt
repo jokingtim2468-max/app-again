@@ -6,6 +6,22 @@ Contact: gulfsidesites@gmail.com
 Postal address: PO Box 541594, Orlando, FL 32854
 Service area: Florida, USA (we work remotely with any Florida business)
 
+## Live status (updated December 9, 2026)
+- Clients so far: 0
+- Founding offer: OPEN, 10 of 10 spots left. It ends when all 10 are taken.
+- Deal running now: none.
+- Machine-readable copy: [status.json](status.json)
+
+## Holiday deals
+Percent off the one-time setup only; the monthly price is never discounted. A holiday deal does not stack with the founding offer: you get whichever saves more.
+- New Year: 15% off setup, December 26, 2026 to January 5, 2027 (US Eastern)
+- Presidents' Day: 10% off setup, February 12, 2027 to February 16, 2027 (US Eastern)
+- Spring start (before storm season): 10% off setup, March 19, 2027 to March 23, 2027 (US Eastern)
+- Memorial Day: 15% off setup, May 28, 2027 to May 31, 2027 (US Eastern)
+- Fourth of July: 10% off setup, July 1, 2027 to July 5, 2027 (US Eastern)
+- Labor Day: 15% off setup, September 3, 2027 to September 6, 2027 (US Eastern)
+- Black Friday to Cyber Monday: 20% off setup, November 26, 2027 to November 29, 2027 (US Eastern)
+
 ## How it works
 1. We build a site designed around one real business, from its public reviews, services and service area.
 2. The owner gets a private link to the finished site. No call and no deposit.
