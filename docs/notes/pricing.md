@@ -10,9 +10,9 @@ Sites start with NO game. A game is an add-on.
 
 | | Starter | Plus (decoy) | Pro |
 |---|---|---|---|
-| Setup, regular | $299 | $549 | $649 |
-| Setup, founding (50% off) | $149 | $275 | $325 |
-| Monthly | $29 | $49 | $59 |
+| Setup, regular | $450 | $650 | $800 |
+| Setup, founding (50% off) | $225 | $325 | $400 |
+| Monthly | $35 | $55 | $69 |
 | Custom site, hosting, web address | yes | yes | yes |
 | Unlimited edits, first day after launch | yes | yes | yes |
 | Edits after that | 1 a month | 3 a month | unlimited small edits |
@@ -38,3 +38,14 @@ Pro email:
 - Every reply goes through email-auditor; money or refund questions wait for the owner's OK.
 - Hosting: Cloudflare Pages (free, business use allowed). Oracle Always Free skipped: card + ID, capacity and upkeep risk.
 - Stripe fees about 2.9% + 30c per card payment.
+
+## Revenue per client (after Stripe 2.9% + 30c, web address about $11/yr)
+| | Starter | Plus | Pro |
+|---|---|---|---|
+| Founding setup, kept | $218 | $315 | $388 |
+| Regular setup, kept | $437 | $631 | $777 |
+| Monthly, kept | $33.69 | $53.10 | $66.70 |
+| First year, founding | $611 | $942 | $1,177 |
+| First year, regular | $830 | $1,257 | $1,566 |
+
+All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up front, $554/month, $9,841 first year.
