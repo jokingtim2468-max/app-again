@@ -1,4 +1,4 @@
-/* Palmetto Ridge Lawn Co. (demo). Seasonal almanac: paper, rules, a month dial, lawn-green game band. */
+/* Palmetto Ridge Lawn Co. (demo). Seasonal almanac: paper, rules, a month dial. */
 @font-face{font-family:"Bricolage Lawn";src:url(../../shared/bricolage-grotesque-latin-700-normal-48e4b00b03.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Bricolage Lawn";src:url(../../shared/bricolage-grotesque-latin-800-normal-5beb2f653e.woff2) format("woff2");font-weight:800;font-display:swap}
 @font-face{font-family:"Source Lawn";src:url(../../shared/source-sans-3-latin-400-normal-27ab01c4cb.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -7,7 +7,7 @@
 
 :root{
   --st:#3f7d3a;      /* St. Augustine green */
-  --st-deep:#2c5e29; /* text green and the game band */
+  --st-deep:#2c5e29; /* text green */
   --soil:#5b4332;
   --sun:#f2c14e;
   --paper:#f6f3e8;
@@ -94,36 +94,6 @@ h2+.lede{margin-top:16px}
 .dial-hub span{font-size:.9rem;color:var(--mute);margin-top:4px}
 .dial-pointer{position:absolute;left:50%;top:-18px;translate:-50%;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:24px solid var(--ink);z-index:4;pointer-events:none}
 .dial-note{text-align:center;color:var(--mute);font-size:.95rem;margin:18px 0 0}
-
-/* ---------- game band ---------- */
-.field{background:var(--st-deep);color:#f4f0e0;padding:clamp(56px,7vw,96px) 0}
-.field h2{color:#fff}
-.field .lede{color:#d8e6cf}
-.field-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(26px,4vw,56px);align-items:start}
-.field-steps{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:10px;counter-reset:none}
-.field-steps li{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.08);color:#e9f1e2;font-weight:600;transition:background .3s ease}
-.field-steps li i{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #cfe2c4}
-.field-steps li.now{background:var(--sun);color:var(--ink)}
-.field-steps li.now i{border-color:var(--ink);background:var(--ink)}
-.field-steps li.done{color:#bfd6b5}
-.field-steps li.done i{background:#cfe2c4}
-.field-game{background:#1e3f1d;border-radius:16px;padding:14px;border:1px solid rgba(255,255,255,.12)}
-.field-game .sg-stage{border-radius:10px;overflow:hidden;background:#000}
-.sg-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%}
-.sg-tool{position:absolute;left:0;top:0;border:3px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(0,0,0,.25)}
-.sg-steps{display:none}
-.sg-ui{margin-top:14px;display:grid;gap:10px}
-.sg-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
-.sg-bar span{display:block;height:100%;width:0;background:var(--sun);transition:width .25s ease}
-.sg-hint{margin:0;min-height:1.5em;color:#f4f0e0;font-weight:600}
-.sg-ui .btn{justify-self:start}
-.sg-do{background:var(--sun);color:var(--ink)}
-.sg-do:hover{background:#e9b53c}
-.sg-skip{justify-self:start;background:none;border:0;color:#d8e6cf;text-decoration:underline;text-underline-offset:4px;font:600 1rem "Source Lawn",sans-serif;min-height:44px;padding:0 4px;cursor:pointer}
-.sg-skip[hidden]{display:none}
-.field-cta{margin-top:20px;background:var(--paper);color:var(--ink);border-radius:14px;padding:22px 24px;display:grid;gap:12px}
-.field-cta[hidden]{display:none}
-.field-cta h3{font-size:1.5rem}
 
 /* ---------- season table ---------- */
 .seasons{padding:clamp(56px,7vw,96px) 0}
@@ -261,7 +231,7 @@ footer .fine{color:#aca792}
   .menu-btn{display:inline-flex;align-items:center}
   .topbar.open .sheet{display:grid;position:absolute;left:0;right:0;top:100%;background:var(--paper);border-bottom:1px solid var(--rule);padding:8px var(--pad) 18px;gap:4px;box-shadow:0 18px 30px -20px rgba(31,42,28,.5)}
   .sheet a{display:flex;align-items:center;min-height:48px;font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
-  .now-grid,.field-grid,.ledger,.book{grid-template-columns:1fr}
+  .now-grid,.ledger,.book{grid-template-columns:1fr}
   .seasons-head,.signoff .wrap{grid-template-columns:1fr}
   .plans>li{grid-template-columns:1fr auto}
   .plans>li>ul{grid-column:1/-1}

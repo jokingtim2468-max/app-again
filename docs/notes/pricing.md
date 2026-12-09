@@ -6,7 +6,7 @@ status: draft, prices not yet researched against the local market
 
 # Gulfside Studio packages (decided 2026-12-09)
 
-No games on any site (removed 2026-12-09 at the owner's request).
+No games on any site by default, and games are not advertised (owner, 2026-12-09). If a client asks for one, build it as a custom extra, quoted on request with the owner's OK on the price.
 
 | | Starter | Plus (decoy) | Pro |
 |---|---|---|---|

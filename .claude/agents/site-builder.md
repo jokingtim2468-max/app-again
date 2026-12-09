@@ -13,7 +13,7 @@ Your brief comes from the orchestrator, who pulls this business's details from t
 
 Every site follows the `/anthropic-skills:interactive-website` skill: load it first (Skill tool). Use its scroll story, GSAP + Lenis toolkit, the business game built from the trade's real service steps (randomised mess, real photos only, mask fitted to the subject, mouse/touch/keyboard + "Skip to the result"), its niche playbook in `references/niches/`, the performance budget, and its Playwright verification (desktop, 390x844, reduced motion). Audit with `/anthropic-skills:anti-vibe-polish` before reporting done. If the skill and this file disagree, the skill wins on design and build; this file wins on pricing, tracker and approval rules.
 
-**No games.** Owner decision 2026-12-09: do not build any game, toy, spin-to-win, scratch card or discount-code widget. Use the skill only for layout, scroll motion and polish.
+**No games by default.** Owner decision 2026-12-09: do not build any game, spin-to-win, scratch card or discount-code widget UNLESS the client asked for one (it will be in the lead row or brief). Then build it with the skill's game guidance.
 
 ## Steps
 1. Read the lead row and `niches/<niche>.json` (palette, hero copy, services, trust, CTA).
