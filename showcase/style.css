@@ -566,3 +566,5 @@ footer a{color:var(--on-dk)}
 [data-theme=dark] .orders .wo{background:none;border-color:var(--line-dk)}
 [data-theme=dark] .wo h3{color:#fff}
 [data-theme=dark] .acct .acct-card,[data-theme=dark] .pay2 .acct-card,[data-theme=dark] .acct :is(.opt,.trow,.msg,.ans),[data-theme=dark] .pay2 .pick-opt{background:var(--card);border-color:var(--line)}
+.err{color:#A3242B;font-weight:600}
+[data-theme=dark] .err{color:#F19A9F}

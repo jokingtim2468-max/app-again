@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /account.html
+Disallow: /pay.html
+Disallow: /api/
+
+Sitemap: {{ORIGIN}}/sitemap.xml

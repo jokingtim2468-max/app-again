@@ -45,4 +45,70 @@ await post("sign-out", {}, "4.4.4.4", { cookie: cookie.split(";")[0] });
 assert.equal((await w.fetch(new Request("https://x.test/api/me", { headers: { cookie: cookie.split(";")[0] } }), env)).status, 401);
 // missing pepper refuses to run
 assert.equal((await w.fetch(new Request("https://x.test/api/me"), { ...env, SESSION_PEPPER: "" })).status, 500);
+
+// ---------- checkout + offers (Stripe mocked; nothing leaves this machine) ----------
+const calls = []; const realFetch = globalThis.fetch;
+globalThis.fetch = async (u, init) => { calls.push({ u: String(u), init }); return new Response(JSON.stringify({ id: "cs_test_1", url: "https://checkout.stripe.com/c/pay/cs_test_1" }), { status: 200 }); };
+const ADMIN = "a".repeat(40);
+const env2 = { DB: mem(), SITE_ORIGIN: "https://x.test", SESSION_PEPPER: "p".repeat(40), ADMIN_TOKEN: ADMIN, STRIPE_SECRET_KEY: "sk_test_123", STRIPE_WEBHOOK_SECRET: "whsec_t" };
+const post2 = (p, b, ip = "8.8.8.8", h = {}, e = env2) => w.fetch(new Request("https://x.test/api/" + p, { method: "POST", body: JSON.stringify(b), headers: { origin: "https://x.test", "cf-connecting-ip": ip, ...h } }), e);
+// admin guard
+assert.equal((await post2("offer", { lead_id: "L1", email: "c@d.co", plan: "pro" })).status, 401, "no admin token");
+assert.equal((await post2("offer", { lead_id: "L1", email: "c@d.co", plan: "pro" }, "8.8.8.8", { authorization: "Bearer " + "b".repeat(40) })).status, 401, "wrong admin token");
+assert.equal((await post2("offer", { lead_id: "L1", email: "c@d.co", plan: "pro" }, "8.8.8.8", { authorization: "Bearer " + ADMIN }, { ...env2, ADMIN_TOKEN: "" })).status, 401, "unset admin token refuses");
+assert.equal((await post2("offer", { lead_id: "L1", email: "c@d.co", plan: "gold" }, "8.8.8.8", { authorization: "Bearer " + ADMIN })).status, 400, "bad plan");
+const or = await post2("offer", { lead_id: "L1", email: "c@d.co", plan: "pro", founding: true }, "8.8.8.8", { authorization: "Bearer " + ADMIN });
+assert.equal(or.status, 200); const { token: otok } = await or.json();
+assert.ok(![...env2.DB.m.keys()].some(k => k.includes(otok)), "raw offer token not stored");
+// price comes from the server table, never from the client
+const cr = await post2("checkout", { token: otok, price: 1, amount: 1, unit_amount: 1, plan: "starter" }, "7.7.7.7");
+assert.equal(cr.status, 200); const cj = await cr.json();
+assert.equal(cj.url, "https://checkout.stripe.com/c/pay/cs_test_1"); assert.equal(cj.test, true, "test mode flagged");
+assert.equal(calls.length, 1); assert.equal(calls[0].u, "https://api.stripe.com/v1/checkout/sessions");
+assert.equal(calls[0].init.headers.authorization, "Bearer sk_test_123");
+const f = new URLSearchParams(calls[0].init.body);
+assert.equal(f.get("mode"), "subscription");
+assert.equal(f.get("line_items[0][price_data][unit_amount]"), "6900"); assert.equal(f.get("line_items[0][price_data][recurring][interval]"), "month");
+assert.equal(f.get("line_items[1][price_data][unit_amount]"), "40000"); assert.equal(f.get("line_items[1][price_data][recurring][interval]"), null);
+assert.equal(f.get("customer_email"), "c@d.co"); assert.equal(f.get("metadata[lead_id]"), "L1"); assert.equal(f.get("client_reference_id"), "L1");
+assert.equal(f.get("success_url"), "https://x.test/account.html?paid=1"); assert.equal(f.get("cancel_url"), "https://x.test/pay.html?t=" + otok);
+assert.ok(+f.get("expires_at") <= Date.now() / 1000 + 86400 + 1, "session expires within 24h");
+// live key: no test flag
+calls.length = 0;
+const lj = await (await post2("checkout", { token: otok }, "7.7.7.8", {}, { ...env2, STRIPE_SECRET_KEY: "sk_live_x" })).json();
+assert.equal(lj.test, undefined);
+// regular (non-founding) price
+await env2.DB.put(`offer:${await sha256("s".repeat(40))}`, JSON.stringify({ lead_id: "L2", plan: "starter", founding: false, email: "e@f.co", expires: Date.now() + 864e5 }));
+calls.length = 0; await post2("checkout", { token: "s".repeat(40) }, "7.7.7.9");
+const f2 = new URLSearchParams(calls[0].init.body);
+assert.equal(f2.get("line_items[1][price_data][unit_amount]"), "45000"); assert.equal(f2.get("line_items[0][price_data][unit_amount]"), "3500");
+// expired / missing offer -> 404, Stripe not called
+await env2.DB.put(`offer:${await sha256("e".repeat(40))}`, JSON.stringify({ lead_id: "L3", plan: "plus", founding: true, email: "g@h.co", expires: Date.now() - 1000 }));
+calls.length = 0;
+assert.equal((await post2("checkout", { token: "e".repeat(40) }, "6.6.6.1")).status, 404, "expired offer");
+assert.equal((await post2("checkout", { token: "n".repeat(40) }, "6.6.6.1")).status, 404, "unknown offer");
+assert.equal((await post2("checkout", {}, "6.6.6.1")).status, 404, "no token");
+assert.equal(calls.length, 0, "Stripe never called for a bad offer");
+// missing key -> 503
+const m5 = await post2("checkout", { token: otok }, "6.6.6.2", {}, { ...env2, STRIPE_SECRET_KEY: "" });
+assert.equal(m5.status, 503); assert.equal((await m5.json()).error, "Payments are not switched on yet.");
+// cross-site checkout blocked
+assert.equal((await post2("checkout", { token: otok }, "6.6.6.3", { origin: "https://evil.test" })).status, 403);
+// rate limit: 11th checkout in 15 min blocked
+let lc; for (let i = 0; i < 11; i++) lc = await post2("checkout", { token: "n".repeat(40) }, "5.5.5.5");
+assert.equal(lc.status, 429);
+// webhook: completed, payment failed, subscription deleted; bad signature still refused
+const hook = async ev => { const b = JSON.stringify(ev), ts = Math.floor(Date.now() / 1000);
+  const sig = createHmac("sha256", "whsec_t").update(`${ts}.${b}`).digest("hex");
+  return w.fetch(new Request("https://x.test/api/stripe-webhook", { method: "POST", body: b, headers: { "stripe-signature": `t=${ts},v1=${sig}` } }), env2); };
+const oh = f.get("metadata[offer]");
+assert.equal((await hook({ type: "checkout.session.completed", data: { object: { id: "cs_1", subscription: "sub_1", metadata: { lead_id: "L1", offer: oh } } } })).status, 200);
+assert.equal((await env2.DB.get("status:L1", "json")).status, "active");
+assert.equal(await env2.DB.get(`offer:${oh}`), null, "offer retired after payment");
+await hook({ id: "evt_2", type: "invoice.payment_failed", data: { object: { subscription: "sub_1" } } });
+assert.equal((await env2.DB.get("status:L1", "json")).status, "payment_failed");
+await hook({ id: "evt_3", type: "customer.subscription.deleted", data: { object: { id: "sub_1", metadata: {} } } });
+assert.equal((await env2.DB.get("status:L1", "json")).status, "canceled");
+assert.equal((await w.fetch(new Request("https://x.test/api/stripe-webhook", { method: "POST", body: "{}", headers: { "stripe-signature": "t=1,v1=00" } }), env2)).status, 400);
+globalThis.fetch = realFetch;
 console.log("all security tests pass");

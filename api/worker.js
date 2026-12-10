@@ -2,7 +2,8 @@
 // Rules: every check happens here on the server. The browser only gets an opaque session cookie.
 // Nothing about other users, tokens or passwords is ever sent back. Errors are generic.
 //
-// Bindings (wrangler.toml): KV namespace DB, secrets STRIPE_WEBHOOK_SECRET, SESSION_PEPPER, MAIL_FROM.
+// Bindings (wrangler.toml): KV namespace DB. Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SESSION_PEPPER,
+// ADMIN_TOKEN. Vars: SITE_ORIGIN. Optional MAILER binding.
 
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -30,7 +31,7 @@ export async function verifyPassword(pw, stored) {
 }
 
 // Fixed-window rate limit per key (IP + route). Store is KV-like: get/put with expirationTtl.
-export const LIMITS = { "sign-in": [5, 900], verify: [10, 900], contact: [5, 3600], ticket: [20, 3600], default: [60, 60] };
+export const LIMITS = { "sign-in": [5, 900], verify: [10, 900], contact: [5, 3600], ticket: [20, 3600], checkout: [10, 900], offer: [30, 900], default: [60, 60] };
 export async function rateLimit(store, route, ip, now = Date.now()) {
   const [max, win] = LIMITS[route] || LIMITS.default;
   const slot = Math.floor(now / 1000 / win);
@@ -59,7 +60,7 @@ export default {
     const url = new URL(req.url), ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
     const route = url.pathname.replace(/^\/api\//, "");
     if (req.method !== "POST" && route !== "me") return json({ error: "Not allowed." }, 405);
-    if (route !== "stripe-webhook" && req.method === "POST" &&
+    if (route !== "stripe-webhook" && route !== "offer" && req.method === "POST" &&
         req.headers.get("origin") !== env.SITE_ORIGIN) return json({ error: "Not allowed." }, 403);
     const rl = await rateLimit(env.DB, route, ip);
     if (!rl.ok) return json({ error: "Too many tries. Please wait a few minutes and try again." }, 429, { "retry-after": String(rl.retryAfter) });
@@ -109,10 +110,87 @@ export default {
       await env.DB.put(`msg:${Date.now()}:${randomToken(6)}`, JSON.stringify({ site: b.site ? String(b.site).slice(0, 60) : "", name, phone, msg, at: Date.now() }), { expirationTtl: 90 * 86400 });
       return json({ message: "Thanks. We'll be in touch." });
     }
+    if (route === "checkout") return checkout(req, env);
+    if (route === "offer") return createOffer(req, env);
     if (route === "stripe-webhook") return stripeWebhook(req, env);
     return json({ error: "Not found." }, 404);
   },
 };
+
+// Prices live only here, in cents (docs/notes/pricing.md). The browser never sends a price.
+export const PRICES = {
+  starter: { name: "Starter", setup: 45000, founding: 22500, monthly: 3500 },
+  plus: { name: "Plus", setup: 65000, founding: 32500, monthly: 5500 },
+  pro: { name: "Pro", setup: 80000, founding: 40000, monthly: 6900 },
+};
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
+
+// Builds the Stripe Checkout form body: monthly plan + one-time setup fee, mixed in subscription mode.
+export function checkoutForm(offer, token, origin, nowSec = Math.floor(Date.now() / 1000)) {
+  const p = PRICES[offer.plan];
+  const setup = offer.founding ? p.founding : p.setup;
+  const expires = Math.min(Math.floor(offer.expires / 1000), nowSec + 24 * 3600);
+  const f = new URLSearchParams({
+    mode: "subscription",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "usd",
+    "line_items[0][price_data][unit_amount]": String(p.monthly),
+    "line_items[0][price_data][recurring][interval]": "month",
+    "line_items[0][price_data][product_data][name]": `Gulfside Studio ${p.name} (monthly)`,
+    "line_items[1][quantity]": "1",
+    "line_items[1][price_data][currency]": "usd",
+    "line_items[1][price_data][unit_amount]": String(setup),
+    "line_items[1][price_data][product_data][name]": `${p.name} setup${offer.founding ? " (founding, 50% off)" : ""}`,
+    customer_email: offer.email,
+    client_reference_id: offer.lead_id,
+    "metadata[lead_id]": offer.lead_id,
+    "metadata[plan]": offer.plan,
+    "subscription_data[metadata][lead_id]": offer.lead_id,
+    expires_at: String(expires),
+    success_url: `${origin}/account.html?paid=1`,
+    cancel_url: `${origin}/pay.html?t=${encodeURIComponent(token)}`,
+  });
+  return { form: f, expires };
+}
+
+async function checkout(req, env) {
+  if (!env.STRIPE_SECRET_KEY) return json({ error: "Payments are not switched on yet." }, 503);
+  const { token } = await req.json().catch(() => ({}));
+  const t = String(token || "");
+  const hash = await sha256(t);
+  const offer = TOKEN_RE.test(t) && await env.DB.get(`offer:${hash}`, "json");
+  // Stripe needs expires_at at least 30 minutes ahead, so offers about to run out count as expired.
+  if (!offer || !PRICES[offer.plan] || !(offer.expires > Date.now() + 31 * 60e3))
+    return json({ error: "This payment link has expired or was already used. Reply to our email for a new one." }, 404);
+  const { form } = checkoutForm(offer, t, env.SITE_ORIGIN);
+  form.set("metadata[offer]", hash); // lets the webhook retire the offer once paid
+  const r = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST", body: form.toString(),
+    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded",
+      "idempotency-key": await sha256(`${t}:${Math.floor(Date.now() / 600000)}`) },
+  });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok || typeof s.url !== "string") return json({ error: "Payments are having trouble. Nothing was charged. Please try again soon." }, 502);
+  const out = { url: s.url };
+  if (env.STRIPE_SECRET_KEY.startsWith("sk_test_")) out.test = true;
+  return json(out);
+}
+
+// Admin only: create a checkout offer for a lead and get back the raw token (only its hash is stored).
+async function createOffer(req, env) {
+  const auth = req.headers.get("authorization") || "";
+  if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 32 || !safeEqual(auth, `Bearer ${env.ADMIN_TOKEN}`))
+    return json({ error: "Not allowed." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const email = String(b.email || "").trim().toLowerCase(), lead_id = String(b.lead_id || "").trim().slice(0, 64);
+  const days = Math.min(Math.max(+b.days || 7, 1), 30);
+  if (!PRICES[b.plan] || !EMAIL.test(email) || !/^[A-Za-z0-9_.:-]{1,64}$/.test(lead_id))
+    return json({ error: "Need lead_id, email and plan (starter, plus or pro)." }, 400);
+  const token = randomToken(24), expires = Date.now() + days * 864e5;
+  await env.DB.put(`offer:${await sha256(token)}`, JSON.stringify({ lead_id, plan: b.plan, founding: b.founding === true, email, expires }),
+    { expirationTtl: days * 86400 + 3600 });
+  return json({ token, url: `${env.SITE_ORIGIN}/pay.html?t=${token}&plan=${b.plan}`, expires });
+}
 
 // Payment is confirmed only here, by Stripe's signed webhook; never by the browser.
 export async function verifyStripeSig(body, header, secret, now = Date.now(), tolerance = 300) {
@@ -126,10 +204,21 @@ async function stripeWebhook(req, env) {
   const body = await req.text();
   if (!await verifyStripeSig(body, req.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET))
     return json({ error: "Bad signature." }, 400);
-  const ev = JSON.parse(body);
+  let ev; try { ev = JSON.parse(body); } catch { return json({ error: "Bad body." }, 400); }
+  const o = ev.data?.object || {};
   if (ev.type === "checkout.session.completed") {
-    const id = ev.data.object.metadata?.lead_id;
-    if (id) await env.DB.put(`paid:${id}`, JSON.stringify({ at: Date.now(), session: ev.data.object.id }));
+    const id = o.metadata?.lead_id;
+    if (id) {
+      await env.DB.put(`paid:${id}`, JSON.stringify({ at: Date.now(), session: o.id, customer: o.customer, subscription: o.subscription, live: ev.livemode === true }));
+      if (o.subscription) await env.DB.put(`sub:${o.subscription}`, id);
+      await env.DB.put(`status:${id}`, JSON.stringify({ status: "active", at: Date.now() }));
+      if (/^[a-f0-9]{64}$/.test(o.metadata?.offer || "")) await env.DB.delete(`offer:${o.metadata.offer}`); // pay once
+    }
+  } else if (ev.type === "customer.subscription.deleted" || ev.type === "invoice.payment_failed") {
+    const subId = ev.type === "invoice.payment_failed" ? (o.subscription || o.parent?.subscription_details?.subscription) : o.id;
+    const id = o.metadata?.lead_id || (subId && await env.DB.get(`sub:${subId}`));
+    if (id) await env.DB.put(`status:${id}`, JSON.stringify({
+      status: ev.type === "customer.subscription.deleted" ? "canceled" : "payment_failed", at: Date.now(), event: ev.id }));
   }
   return json({ received: true });
 }
