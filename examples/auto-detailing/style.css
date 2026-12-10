@@ -240,3 +240,5 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
 @media (min-width:960px){.call-m{display:none}}
 .spec tfoot td.price-note{font:600 16px/1.4 var(--body);text-align:left}
 .call-m{min-width:44px;justify-content:center}
+/* phone: logo gives way so Call, Book and Menu always fit */
+@media (max-width:420px){.top .wrap{gap:6px}.logo{min-width:0;flex:1 1 auto;white-space:normal;font-size:15px;line-height:1.1}.call-m,.top .btn,.menu{flex:none}.top .btn{padding:0 12px}.menu{padding:0 10px}}

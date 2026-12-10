@@ -87,7 +87,7 @@ p{margin:0 0 1em}
 .spec th{font:700 .88rem/1.2 var(--body);color:var(--mute);background:#ebe7de;border-bottom:2px solid var(--wood)}
 .spec td:first-child{font:700 1.2rem/1.2 var(--disp);color:var(--night);width:24%}
 .spec tr:last-child td{border-bottom:0}
-.spec .kind-tag{display:inline-block;margin-top:6px;font-size:.94rem;color:var(--water-d)}
+.spec .kind-tag{display:block;margin-top:6px;font-size:.94rem;color:var(--water-d)}
 
 /* ---------- upkeep: a timeline rail, not cards ---------- */
 .upkeep{padding:clamp(56px,8vw,96px) 0;background:var(--paper)}

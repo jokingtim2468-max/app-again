@@ -216,13 +216,13 @@ footer nav a{color:var(--mute);display:inline-flex;align-items:center;min-height
 /* ---------- responsive ---------- */
 @media (max-width:1020px){
   .links a{padding:10px 8px}
-  .tel{display:none}
+  .nav .tel{display:none}
 }
 @media (max-width:860px){
   .menu{display:inline-flex;align-items:center}
   .logo{font-size:1.05rem}
   .nav .wrap{gap:14px}
-  .links,.tel,.nav .btn{display:none}
+  .links,.nav .tel,.nav .btn{display:none}
   .nav.open .links{display:flex;position:absolute;top:60px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;background:var(--bar);border-bottom:1px solid var(--line);padding:8px max(5vw,18px) 16px;margin:0}
   .nav.open .links a{font-size:1.2rem;padding:14px 4px;border-bottom:1px solid var(--line);border-radius:0}
   .cover .wrap,.sizer-body,.two-col,.book,.book-cta .wrap,footer .wrap{grid-template-columns:minmax(0,1fr)}
@@ -236,7 +236,8 @@ footer nav a{color:var(--mute);display:inline-flex;align-items:center;min-height
   .spec tr{border-bottom:1px solid var(--line);padding:16px 0}
   .spec td{border:0;padding:4px 0}
   .spec td:first-child{min-width:0;margin-bottom:6px}
-  .spec td:nth-child(n+2)::before{content:attr(data-label) ": ";font-weight:600;color:var(--text)}
+  .spec td:nth-child(n+2)::before{content:attr(data-label) ": ";font-weight:600;color:var(--text);display:block;margin-bottom:2px}
+  .spec td{white-space:normal;overflow-wrap:anywhere}
 }
 @media (max-width:640px){
   .meter{grid-template-columns:minmax(0,1fr)}
@@ -256,3 +257,4 @@ footer nav a{color:var(--mute);display:inline-flex;align-items:center;min-height
 }
 
 footer nav a{min-width:44px}
+#res-peak{font-size:1.25rem;line-height:1.35}

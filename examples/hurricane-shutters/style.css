@@ -235,7 +235,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
   .run tbody td:first-of-type{width:100%}
   .months{grid-template-columns:repeat(6,minmax(0,1fr))}
   .two{grid-template-columns:minmax(0,1fr)}
-  .callbar{display:block}
+  .callbar.on{display:block}
+  body:not([data-page="book"]){padding-bottom:84px}
+  .sbs tbody th{width:100%}
+  .sbs tbody td:first-of-type{padding-left:0}
   .run thead{display:none}
   .run tr{padding:16px 0;border-top:2px solid var(--ink)}
   .run tbody th,.run td{display:block;width:100%;padding:4px 0}
@@ -257,3 +260,4 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
 /* phone: keep "Book a measure" on the first screen */
 @media (max-width:900px){.dial{order:0}}
 @media (max-width:760px){.hero{padding-top:calc(86px + 20px)}.hero h1{margin-bottom:14px}.hero-lede{margin-bottom:22px}}
+.months{grid-auto-rows:52px;align-items:stretch}.months li{min-height:0;height:52px}

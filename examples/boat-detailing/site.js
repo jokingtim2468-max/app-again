@@ -18,13 +18,13 @@ const BIZ = {
 
   /* top bar: monogram in the middle, two links either side, a menu on phones */
   const L = ([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`;
-  const ALL = [["index.html", "Home", "home"], ["work.html", "How a detail goes", "work"], ["services.html", "Packages and prices", "services"], ["book.html", "Book a detail", "book"], ["golive.html", "Go live", "golive"]];
+  const ALL = [["index.html", "Home", "home"], ["work.html", "How a detail goes", "work"], ["services.html", "Packages and prices", "services"], ["book.html", "Book a detail", "book"]];
   document.body.insertAdjacentHTML("afterbegin", `
   <nav class="top" aria-label="Main">
     <div class="top-in">
       <div class="links l">${L(ALL[1])}${L(ALL[2])}</div>
       <a class="mark" href="index.html" aria-label="${BIZ.name}, home"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="6" r="2.6"/><path d="M14 8.6V23M9 11.5h10M6.5 17.5c0 4.2 3.4 6.5 7.5 6.5s7.5-2.3 7.5-6.5M6.5 17.5l2.2-3.4M21.5 17.5l-2.2-3.4"/></svg><span data-biz="name"></span></a>
-      <div class="links r">${L(ALL[4])}<a class="btn-s" href="book.html"${page === "book" ? ' aria-current="page"' : ""}>Book a detail</a></div>
+      <div class="links r"><a class="btn-s" href="book.html"${page === "book" ? ' aria-current="page"' : ""}>Book a detail</a></div>
       <a class="call-m" href="tel:+1${tel}">Call</a>
       <button class="menu" type="button" aria-expanded="false" aria-controls="drop">Menu</button>
     </div>

@@ -39,9 +39,7 @@
     setv.textContent = set; paintReading();
   }
   function paintReading() {
-    const v = Math.round(BIZ.startTemp + (set - BIZ.startTemp) * prog);
-    out.textContent = v;
-    out.style.color = `rgb(${HOT.map((h, i) => Math.round(h + (COOL[i] - h) * prog)).join(',')})`;
+    out.style.color = '#fff';
   }
   const setSet = v => { v = Math.round(Math.min(MAX, Math.max(MIN, v))); if (v !== set) { set = v; paintDial(); } };
   const setP = p => { prog = Math.min(1, Math.max(0, p)); paintReading(); };
@@ -80,33 +78,18 @@
     addEventListener('scroll', onS, { passive: true }); onS();
   }
 
-  /* ===== symptom finder: what it is doing -> what to check first, and when to switch it off ===== */
+  /* ===== symptom picker: the visitor picks what the system is doing; the panel lists what to tell us when booking ===== */
   const SYM = [
     { label: 'Not cooling', hint: 'Runs, but the air is warm',
-      why: 'Usually a thermostat setting, a clogged filter, a tripped breaker, or a worn fan or compressor part a tech has to test.',
-      check: ['Thermostat on COOL, set a few degrees below the room.', 'Air filter: if you cannot see light through it, it needs changing.', 'Outdoor unit: is the fan turning? If it is still, do not open the box.'],
-      stop: 'You smell burning, see scorch marks, or hear a loud bang.',
-      call: 'the fan is still, or the filter is clean and the air is still warm.' },
+      tell: ['When it started.', 'What the thermostat is set to.', 'Whether the outdoor fan is turning.'] },
     { label: 'Short cycling', hint: 'Turns on and off every few minutes',
-      why: 'Often a dirty filter or coil that makes the system overheat and shut itself off, or a thermostat sitting in a bad spot.',
-      check: ['Air filter: change it if it is dirty.', 'Thermostat: keep it out of direct sun, away from lamps and supply vents.', 'Time it: note how long it runs and how long it rests.'],
-      stop: 'It shuts down and will not restart after you reset the thermostat.',
-      call: 'it keeps cycling after a clean filter.' },
+      tell: ['Roughly how long it runs and how long it rests.', 'Where the thermostat sits in the house.', 'When the filter was last changed.'] },
     { label: 'Ice on the line', hint: 'Frost or ice on the copper line or indoor coil',
-      why: 'Ice forms when airflow is low (a dirty filter or closed vents) or when the refrigerant charge is low.',
-      check: ['Set the system mode to OFF and the fan to ON. That thaws the ice.', 'Check the filter and that the supply vents are open.', 'Wait for the ice to melt fully. Do not chip it off.'],
-      stop: 'ice is on the coil or line right now. Do not run cooling until it has thawed.',
-      call: 'the ice comes back after it has thawed.' },
+      tell: ['Where you see the ice.', 'Whether it has happened before.', 'A photo, if you can take one.'] },
     { label: 'Water at the air handler', hint: 'Puddles or drips near the indoor unit',
-      why: 'Usually a clogged condensate drain, or a safety float switch that tripped and shut the system off.',
-      check: ['Turn the system off at the thermostat first.', 'Look at the drain line outside. Is water dripping from it while the system runs?', 'Mop up the water so nobody slips.'],
-      stop: 'water keeps coming from the indoor unit, or it is near the electrical box beside it.',
-      call: 'the water comes back after the drain is clear, or it comes from inside the unit.' },
+      tell: ['Where the water is.', 'How much, and since when.', 'A photo of the indoor unit.'] },
     { label: 'A new noise', hint: 'A buzz, squeal, grind or rattle that is new',
-      why: 'Loose panels, debris in the fan, or a motor or bearing that is wearing out. Only a tech can tell which.',
-      check: ['Name the sound: buzz, squeal, grind, click or rattle.', 'Note when it happens: starting up, running, or stopping.', 'Record a short video from a safe distance so the tech can hear it.'],
-      stop: 'grinding, a burning smell, or a bang.',
-      call: 'the noise is new, or it gets louder over a few days.' }
+      tell: ['What it sounds like: buzz, squeal, grind, click or rattle.', 'When it happens: starting up, running, or stopping.', 'A short video, so the tech can hear it.'] }
   ];
   const list = document.getElementById('sym-list'), panel = document.getElementById('sym-panel');
   if (list && panel) {
@@ -114,11 +97,9 @@
     const show = i => {
       list.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
       const s = SYM[i];
-      panel.innerHTML = `<h3>${s.label}</h3><p class="why">${s.why}</p>
-        <h4>Check these first</h4>
-        <ul class="checks">${s.check.map(c => `<li>${c}</li>`).join('')}</ul>
-        <div class="stop"><b>Switch it off at the thermostat first if</b>${s.stop}</div>
-        <p class="call-if">Call us if ${s.call}</p>
+      panel.innerHTML = `<h3>${s.label}</h3><p class="why">${s.hint}.</p>
+        <h4>Tell us when you book</h4>
+        <ul class="checks">${s.tell.map(c => `<li>${c}</li>`).join('')}</ul>
         <a class="btn" href="book.html">Book a visit for this</a>`;
     };
     list.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) show(+b.dataset.i); });

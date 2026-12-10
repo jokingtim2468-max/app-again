@@ -265,3 +265,4 @@ h3{font-size:1.5rem;line-height:1.1}
 }
 
 .hours-tag a,.hours-board dd a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
+@media (max-width:560px){.sticker.b{display:none}}

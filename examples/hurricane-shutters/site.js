@@ -4,7 +4,7 @@ const BIZ = {
   city: "Naples",
   area: "Naples, Bonita Springs, Marco Island and Estero",
   phone: "(555) 555-0113",
-  hours: "Call for today's hours. Storm line: call the main number.",
+  hours: "Call for today's hours.",
   demoNote: "Sample site made by Gulfside Studio."
 };
 
@@ -14,8 +14,7 @@ const BIZ = {
   const links = [
     ["index.html", "Home", "home"],
     ["services.html", "Shutter types", "services"],
-    ["work.html", "Install steps", "work"],
-    ["golive.html", "Make it live", "golive"]
+    ["work.html", "Install steps", "work"]
   ];
 
   /* top bar and footer are shared, so every page stays in sync */
@@ -32,7 +31,11 @@ const BIZ = {
     <div><p class="foot-name" data-biz="name"></p><p>Hurricane shutters for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
     <div><p>Call <span class="tel" data-biz="phone"></span></p><p data-biz="hours"></p></div>
   </div></footer>
-  <div class="callbar"><a class="btn" data-tel data-call></a></div>`);
+  ${page === "book" ? "" : '<div class="callbar"><a class="btn" data-tel data-call></a></div>'}`);
+
+  /* phone call bar: stays out of the way of the first screen, shows once the visitor scrolls on */
+  const bar = document.querySelector(".callbar");
+  if (bar) { const onS = () => bar.classList.toggle("on", scrollY > innerHeight * .8); addEventListener("scroll", onS, { passive: true }); onS(); }
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
   document.querySelectorAll("[data-tel]").forEach(e => e.href = "tel:" + tel);

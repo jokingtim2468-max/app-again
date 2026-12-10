@@ -27,7 +27,7 @@ const BIZ = {
   document.body.insertAdjacentHTML("beforeend", `
   <footer class="foot"><div class="foot-in">
     <div><b data-biz="name"></b><p>Half-day, full-day and Keys trips from <span data-biz="city"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <a class="tel" data-tel href="#" data-biz="phone"></a></p><p data-biz="hours"></p><p><a href="golive.html">Owner: make it live</a></p></div>
+    <div><p>Call <a class="tel" data-tel href="#" data-biz="phone"></a></p><p data-biz="hours"></p></div>
   </div></footer>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);
