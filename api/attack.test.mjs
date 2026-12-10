@@ -1,0 +1,115 @@
+// Attack tests for payment confirmation. Run: node api/attack.test.mjs (Stripe is mocked; nothing leaves this machine).
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import w, { sha256 } from "./worker.js";
+const mem = () => { const m = new Map(); return { get: async (k, t) => { const v = m.get(k); return v && t === "json" ? JSON.parse(v) : v ?? null; }, put: async (k, v) => m.set(k, v), delete: async k => m.delete(k), m }; };
+const SECRET = "whsec_attack", ADMIN = "a".repeat(40);
+const calls = []; globalThis.fetch = async (u, init) => { calls.push({ u: String(u), init }); return new Response(JSON.stringify({ id: "cs_x", url: "https://checkout.stripe.com/c/pay/cs_x" }), { status: 200 }); };
+const mkEnv = (key = "sk_test_1") => ({ DB: mem(), SITE_ORIGIN: "https://x.test", SESSION_PEPPER: "p".repeat(40), ADMIN_TOKEN: ADMIN, STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: SECRET });
+let ipn = 0; const ip = () => `10.0.${(ipn >> 8) & 255}.${ipn++ & 255}`;
+const post = (env, p, b, h = {}) => w.fetch(new Request("https://x.test/api/" + p, { method: "POST", body: JSON.stringify(b), headers: { origin: "https://x.test", "cf-connecting-ip": ip(), ...h } }), env);
+const sign = (b, ts = Math.floor(Date.now() / 1000), secret = SECRET) => `t=${ts},v1=${createHmac("sha256", secret).update(`${ts}.${b}`).digest("hex")}`;
+const send = (env, ev, header) => { const b = typeof ev === "string" ? ev : JSON.stringify(ev);
+  const h = header === undefined ? { "stripe-signature": sign(b) } : header === null ? {} : { "stripe-signature": header };
+  return w.fetch(new Request("https://x.test/api/stripe-webhook", { method: "POST", body: b, headers: h }), env); };
+async function setup(key) { // offer for lead L1, pro founding: 40000 + 6900 = 46900
+  const env = mkEnv(key);
+  const r = await post(env, "offer", { lead_id: "L1", email: "c@d.co", plan: "pro", founding: true }, { authorization: "Bearer " + ADMIN });
+  const { token } = await r.json(); return { env, token, hash: await sha256(token) };
+}
+let n = 0; const sess = (hash, over = {}, meta = {}) => ({ id: "cs_" + (++n), object: "checkout.session", mode: "subscription", payment_status: "paid", currency: "usd",
+  amount_total: 46900, client_reference_id: "L1", subscription: "sub_" + n, customer: "cus_1", metadata: { lead_id: "L1", offer: hash, ...meta }, ...over });
+const ev = (obj, over = {}) => ({ id: "evt_" + (++n), type: "checkout.session.completed", livemode: false, data: { object: obj }, ...over });
+const paid = env => env.DB.get("paid:L1");
+const results = [];
+async function test(name, fn) { try { await fn(); results.push(["PASS", name]); } catch (e) { results.push(["FAIL", name + ": " + e.message]); } }
+
+await test("forged signature blocked", async () => { const { env, hash } = await setup();
+  const r = await send(env, ev(sess(hash)), `t=${Math.floor(Date.now() / 1000)},v1=${"0".repeat(64)}`);
+  assert.equal(r.status, 400); assert.equal(await paid(env), null); });
+await test("signature with wrong secret blocked", async () => { const { env, hash } = await setup();
+  const b = JSON.stringify(ev(sess(hash))); assert.equal((await send(env, b, sign(b, undefined, "whsec_other"))).status, 400); assert.equal(await paid(env), null); });
+await test("missing signature header blocked", async () => { const { env, hash } = await setup();
+  assert.equal((await send(env, ev(sess(hash)), null)).status, 400); assert.equal(await paid(env), null); });
+await test("malformed signature headers blocked", async () => { const { env, hash } = await setup(); const b = JSON.stringify(ev(sess(hash)));
+  for (const h of ["garbage", "t=,v1=", "v1=" + "a".repeat(64), `t=${Math.floor(Date.now() / 1000)}`, sign(b).replace(/v1=/, "v0=")])
+    assert.equal((await send(env, b, h)).status, 400, h);
+  assert.equal(await paid(env), null); });
+await test("multiple v1 signatures: any match accepted", async () => { const { env, hash } = await setup(); const b = JSON.stringify(ev(sess(hash)));
+  const good = sign(b); const h = good.replace("v1=", `v1=${"f".repeat(64)},v1=`);
+  assert.equal((await send(env, b, h)).status, 200); assert.ok(await paid(env)); });
+await test("old timestamp replay blocked", async () => { const { env, hash } = await setup(); const b = JSON.stringify(ev(sess(hash)));
+  assert.equal((await send(env, b, sign(b, Math.floor(Date.now() / 1000) - 301))).status, 400); assert.equal(await paid(env), null); });
+await test("oversized body blocked", async () => { const { env } = await setup();
+  const b = JSON.stringify({ id: "evt_big", pad: "x".repeat(70000) }); assert.equal((await send(env, b, sign(b))).status, 413); });
+await test("duplicate event id replay ignored", async () => { const { env, hash } = await setup(); const e = ev(sess(hash));
+  assert.equal((await send(env, e)).status, 200); const first = await paid(env);
+  await env.DB.put("status:L1", JSON.stringify({ status: "canceled" }));
+  const r = await send(env, e); assert.equal(r.status, 200); assert.equal((await r.json()).duplicate, true);
+  assert.equal(await paid(env), first); assert.equal((await env.DB.get("status:L1", "json")).status, "canceled", "replay changed nothing"); });
+await test("test-mode event while live key set blocked", async () => { const { env, hash } = await setup("sk_live_1");
+  const e = ev(sess(hash)); assert.equal((await send(env, e)).status, 200); assert.equal(await paid(env), null);
+  assert.equal((await env.DB.get(`reject:${e.id}`, "json")).reason, "livemode_mismatch"); });
+await test("live event while test key set blocked", async () => { const { env, hash } = await setup();
+  assert.equal((await send(env, ev(sess(hash), { livemode: true }))).status, 200); assert.equal(await paid(env), null); });
+await test("unpaid (async) session not marked paid; pending stored", async () => { const { env, hash } = await setup();
+  assert.equal((await send(env, ev(sess(hash, { payment_status: "unpaid" })))).status, 200);
+  assert.equal(await paid(env), null); assert.ok(await env.DB.get("pending:L1")); assert.equal((await env.DB.get("status:L1", "json")).status, "pending"); });
+await test("no_payment_required session not marked paid", async () => { const { env, hash } = await setup();
+  await send(env, ev(sess(hash, { payment_status: "no_payment_required" }))); assert.equal(await paid(env), null); });
+await test("amount_total lower than expected blocked", async () => { const { env, hash } = await setup(); const e = ev(sess(hash, { amount_total: 100 }));
+  await send(env, e); assert.equal(await paid(env), null); assert.equal((await env.DB.get(`reject:${e.id}`, "json")).reason, "amount"); });
+await test("wrong currency blocked", async () => { const { env, hash } = await setup(); await send(env, ev(sess(hash, { currency: "eur" }))); assert.equal(await paid(env), null); });
+await test("wrong mode blocked", async () => { const { env, hash } = await setup(); await send(env, ev(sess(hash, { mode: "payment" }))); assert.equal(await paid(env), null); });
+await test("metadata.lead_id not matching offer blocked", async () => { const { env, hash } = await setup();
+  const e = ev(sess(hash, { client_reference_id: "L9" }, { lead_id: "L9" })); await send(env, e);
+  assert.equal(await env.DB.get("paid:L9"), null); assert.equal(await paid(env), null); assert.equal((await env.DB.get(`reject:${e.id}`, "json")).reason, "offer_lead_mismatch"); });
+await test("client_reference_id not matching metadata blocked", async () => { const { env, hash } = await setup();
+  await send(env, ev(sess(hash, { client_reference_id: "L2" }))); assert.equal(await paid(env), null); });
+await test("unknown offer hash blocked", async () => { const { env } = await setup(); const e = ev(sess("b".repeat(64)));
+  await send(env, e); assert.equal(await paid(env), null); assert.equal((await env.DB.get(`reject:${e.id}`, "json")).reason, "unknown_offer"); });
+await test("async success with same checks marks paid; async failure -> payment_failed", async () => { const { env, hash } = await setup();
+  const s = sess(hash, { payment_status: "unpaid" }); await send(env, ev(s));
+  await send(env, ev({ ...s, payment_status: "paid", amount_total: 1 }, { type: "checkout.session.async_payment_succeeded" }));
+  assert.equal(await paid(env), null, "bad amount on async success refused");
+  await send(env, ev({ ...s, payment_status: "paid" }, { type: "checkout.session.async_payment_succeeded" }));
+  assert.ok(await paid(env)); assert.equal((await env.DB.get("status:L1", "json")).status, "active");
+  const b = await setup(); const s2 = sess(b.hash, { payment_status: "unpaid" }); await send(b.env, ev(s2));
+  await send(b.env, ev(s2, { type: "checkout.session.async_payment_failed" }));
+  assert.equal(await paid(b.env), null); assert.equal((await b.env.DB.get("status:L1", "json")).status, "payment_failed"); });
+await test("subscription events for unknown sub ignored; livemode checked", async () => { const { env, hash } = await setup();
+  await send(env, ev(sess(hash))); const before = (await env.DB.get("status:L1", "json")).status;
+  await send(env, ev({ id: "sub_nope", metadata: { lead_id: "L1" } }, { type: "customer.subscription.deleted" }));
+  await send(env, ev({ subscription: "sub_nope" }, { type: "invoice.payment_failed" }));
+  const sub = JSON.parse(await paid(env)).subscription;
+  await send(env, ev({ id: sub }, { type: "customer.subscription.deleted", livemode: true }));
+  assert.equal((await env.DB.get("status:L1", "json")).status, before);
+  await send(env, ev({ id: sub }, { type: "customer.subscription.deleted" }));
+  assert.equal((await env.DB.get("status:L1", "json")).status, "canceled"); });
+await test("client price/amount/plan fields to /api/checkout ignored", async () => { const { env, token } = await setup(); calls.length = 0;
+  const r = await post(env, "checkout", { token, price: 1, amount: 1, amount_total: 1, unit_amount: 1, plan: "starter", founding: true, currency: "jpy", lead_id: "L9" });
+  assert.equal(r.status, 200); const f = new URLSearchParams(calls[0].init.body);
+  assert.equal(f.get("line_items[0][price_data][unit_amount]"), "6900"); assert.equal(f.get("line_items[1][price_data][unit_amount]"), "40000");
+  assert.equal(f.get("line_items[0][price_data][currency]"), "usd"); assert.equal(f.get("metadata[lead_id]"), "L1"); assert.equal(f.get("metadata[plan]"), "pro"); });
+await test("/api/me without session 401", async () => { const { env } = await setup();
+  assert.equal((await w.fetch(new Request("https://x.test/api/me"), env)).status, 401); });
+await test("forged gs_s cookie 401", async () => { const { env } = await setup();
+  for (const c of ["gs_s=" + "a".repeat(64), "gs_s=paid", "gs_s=" + "0".repeat(63)])
+    assert.equal((await w.fetch(new Request("https://x.test/api/me", { headers: { cookie: c } }), env)).status, 401, c); });
+await test("/api/me reports paid only from webhook-written KV", async () => { const { env, hash } = await setup();
+  await env.DB.put(`client:${await sha256("c@d.co")}`, JSON.stringify({ business: "B", plan: "pro", lead_id: "L1" }));
+  const s = "c".repeat(64); await env.DB.put(`sess:${await sha256(s + env.SESSION_PEPPER)}`, JSON.stringify({ email: "c@d.co", exp: Date.now() + 1e6 }));
+  const me = async () => (await w.fetch(new Request("https://x.test/api/me?paid=1&plan=starter", { headers: { cookie: "gs_s=" + s } }), env)).json();
+  let d = await me(); assert.equal(d.paid, false); assert.equal(d.status, null); assert.equal(d.paid_at, null); assert.equal(d.plan, "pro");
+  await send(env, ev(sess(hash))); d = await me(); assert.equal(d.paid, true); assert.equal(d.status, "active"); assert.ok(d.paid_at); });
+await test("POSITIVE: correct event marks paid exactly once", async () => { const { env, hash } = await setup(); const e = ev(sess(hash));
+  assert.equal((await send(env, e)).status, 200); const rec = JSON.parse(await paid(env));
+  assert.equal(rec.amount, 46900); assert.equal(rec.event, e.id); assert.equal(await env.DB.get(`offer:${hash}`), null); assert.ok(await env.DB.get(`paidoffer:${hash}`));
+  assert.equal(await env.DB.get(`reject:${e.id}`), null);
+  await send(env, e); assert.equal(JSON.parse(await paid(env)).at, rec.at, "second delivery did not rewrite");
+  // a second, different event for the already-used offer is still checked against the kept record
+  await send(env, ev(sess(hash, { amount_total: 5 }))); assert.equal(JSON.parse(await paid(env)).at, rec.at); });
+
+for (const [s, m] of results) console.log(s, m);
+const bad = results.filter(r => r[0] === "FAIL").length;
+console.log(`${results.length - bad}/${results.length} passed`); process.exit(bad ? 1 : 0);

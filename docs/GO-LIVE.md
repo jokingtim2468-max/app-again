@@ -7,7 +7,7 @@ Everything is built and tested in **test mode**. The only thing the owner has to
 1. **Get the live secret key.** In the Stripe dashboard, turn off **Test mode** (top right). Go to Developers, then API keys. Copy the **Secret key**. It starts with `sk_live_`.
 2. **Add the webhook.** Still in live mode, go to Developers, then Webhooks, then **Add endpoint**.
    - Endpoint URL: `https://<your domain>/api/stripe-webhook`
-   - Events to send: `checkout.session.completed`, `customer.subscription.deleted`, `invoice.payment_failed`
+   - Events to send: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.deleted`, `invoice.payment_failed`
    - Save, then click **Reveal** under Signing secret and copy it. It starts with `whsec_`.
 3. **Hand both over safely.** Either:
    - give them to Claude through the **secure credential form** Claude opens for you (never paste keys into chat or email), or

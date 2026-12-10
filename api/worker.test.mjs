@@ -28,7 +28,7 @@ const vr = await post("verify", { token: tok }); assert.equal(vr.status, 200);
 const cookie = vr.headers.get("set-cookie"); assert.match(cookie, /HttpOnly; Secure; SameSite=Strict/);
 assert.equal((await post("verify", { token: tok })).status, 400, "link single-use");
 const me = await w.fetch(new Request("https://x.test/api/me", { headers: { cookie: cookie.split(";")[0] } }), env);
-assert.deepEqual(await me.json(), { business: "Biz", plan: "plus", tickets: [] });
+assert.deepEqual(await me.json(), { business: "Biz", plan: "plus", tickets: [], paid: false, status: null, paid_at: null });
 assert.equal((await w.fetch(new Request("https://x.test/api/me"), env)).status, 401);
 assert.equal((await post("sign-in", {}, "1.1.1.1", { origin: "https://evil.test" })).status, 403, "cross-site blocked");
 // contact: honeypot, validation, size cap
@@ -102,9 +102,11 @@ const hook = async ev => { const b = JSON.stringify(ev), ts = Math.floor(Date.no
   const sig = createHmac("sha256", "whsec_t").update(`${ts}.${b}`).digest("hex");
   return w.fetch(new Request("https://x.test/api/stripe-webhook", { method: "POST", body: b, headers: { "stripe-signature": `t=${ts},v1=${sig}` } }), env2); };
 const oh = f.get("metadata[offer]");
-assert.equal((await hook({ type: "checkout.session.completed", data: { object: { id: "cs_1", subscription: "sub_1", metadata: { lead_id: "L1", offer: oh } } } })).status, 200);
+assert.equal((await hook({ id: "evt_1", livemode: false, type: "checkout.session.completed", data: { object: { id: "cs_1", object: "checkout.session", mode: "subscription", payment_status: "paid", currency: "usd", amount_total: 46900, client_reference_id: "L1", subscription: "sub_1", metadata: { lead_id: "L1", offer: oh } } } })).status, 200);
+assert.ok(await env2.DB.get("paid:L1"), "paid recorded");
 assert.equal((await env2.DB.get("status:L1", "json")).status, "active");
 assert.equal(await env2.DB.get(`offer:${oh}`), null, "offer retired after payment");
+assert.ok(await env2.DB.get(`paidoffer:${oh}`), "paid offer kept for verification");
 await hook({ id: "evt_2", type: "invoice.payment_failed", data: { object: { subscription: "sub_1" } } });
 assert.equal((await env2.DB.get("status:L1", "json")).status, "payment_failed");
 await hook({ id: "evt_3", type: "customer.subscription.deleted", data: { object: { id: "sub_1", metadata: {} } } });

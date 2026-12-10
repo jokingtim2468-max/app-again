@@ -12,6 +12,7 @@
 <main class="acct band"><div class="wrap">
   <p class="sample-note">Sample dashboard. This shows what clients see after signing in. Nothing here is sent or charged.</p>
 
+  <p id="paynote" class="ok" role="status" hidden></p>
   <section id="signin" class="acct-card signin">
     <h1>My account</h1>
     <p>Type the email you signed up with. We'll send a sign-in link, so there's no password to remember.</p>
@@ -35,6 +36,7 @@
 
     <div class="panes">
       <section data-pane="home">
+        <p id="paystate" class="fine" role="status" hidden></p>
         <div class="cards3">
           <div class="acct-card"><p class="eyebrow">Your site</p><h2 class="domain">baysidelawnco.com</h2><p>Live since Dec 9, 2026.</p></div>
           <div class="acct-card"><p class="eyebrow">Your plan</p><h2 class="pname">Starter</h2><p><b class="pmo">$35</b> a month. Next bill Jan 9, 2027.</p></div>
@@ -70,7 +72,7 @@
           <p class="eyebrow">Your plan</p>
           <h2 class="pname">Starter</h2>
           <p class="acct-big"><b class="pmo">$35</b> a month <span class="pill">Founding client, price locked to Dec 2027</span></p>
-          <p>Setup paid: <b id="ppaid">$225</b>.</p>
+          <p id="ppaidline"><span id="ppaidlabel">Setup paid (sample):</span> <b id="ppaid">$225</b>.</p>
           <div id="opts" class="opts"></div>
           <div id="confirm" class="confirm" hidden>
             <p id="ctext"></p>

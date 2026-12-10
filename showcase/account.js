@@ -22,6 +22,8 @@ function load(){try{const t=JSON.parse(localStorage.getItem(KEY));if(Array.isArr
     {id:newId('Cypress Line Plumbing'),biz:'Cypress Line Plumbing',plan:'plus',at:now-5*h,status:'Open',subject:'Add something new: Home page',ans:[],thread:[]},
     {id:newId('Cypress Line Plumbing'),biz:'Cypress Line Plumbing',plan:'plus',at:now-2*24*h,status:'Closed',subject:'Billing or plan',ans:[],thread:[]},
     {id:newId('Gulf Glaze Coatings'),biz:'Gulf Glaze Coatings',plan:'pro',at:now-50*60e3,status:'Open',subject:'Change words or photos: Home page',ans:[],thread:[]}];}
+/* Real mode never reads localStorage: only the sample does. */
+let REAL=false;
 let T=load();let save=function(){try{localStorage.setItem(KEY,JSON.stringify(T));}catch(e){}}
 
 /* ---------- plan-dependent text ---------- */
@@ -106,6 +108,24 @@ $('cyes').onclick=()=>{const up=PLANS[pick].s>PLANS[plan].s;$('done').textConten
 $('sf').onsubmit=e=>{e.preventDefault();$('sent').hidden=false;$('who').textContent=$('em').value;setTimeout(()=>{$('signin').hidden=true;$('dash').hidden=false;drawPlan();tab('home');list();tab('home');},700);};
 $('out').onclick=e=>{e.preventDefault();$('dash').hidden=true;$('signin').hidden=false;$('sent').hidden=true;};
 
+/* ---------- payment notice: ?paid=1 only means "you came back from Stripe", never "paid" ---------- */
+if(new URLSearchParams(location.search).get('paid')==='1'){const n=$('paynote');
+  n.textContent="Thanks. We're confirming your payment with Stripe; this page updates once it's confirmed.";n.hidden=false;}
+
+/* ---------- payment state: shown only from the server's /api/me answer ---------- */
+function drawPay(d){const st=$('paystate');
+  const paid=d.paid===true,status=typeof d.status==='string'?d.status:null;
+  let txt;
+  if(paid&&status==='active')txt='Payment confirmed'+(d.paid_at?' on '+new Date(d.paid_at).toLocaleDateString():'')+'. Your plan is active.';
+  else if(paid&&status==='canceled')txt='Your plan was canceled.';
+  else if(paid&&status==='payment_failed')txt='Your last payment did not go through. Please update your card.';
+  else if(status==='payment_failed')txt='Your payment did not go through. Nothing is active yet.';
+  else if(status==='pending')txt="Your payment is still processing with your bank. This page updates once it's confirmed.";
+  else txt='No payment confirmed yet.';
+  st.textContent=txt;st.hidden=false;st.className=paid&&status==='active'?'ok':'fine';st.dataset.paid=String(paid&&status==='active');
+  $('ppaidlabel').textContent=paid?'Setup paid:':'Setup: not paid yet.';$('ppaid').hidden=!paid;
+  if(paid&&status==='active'){const n=$('paynote');n.hidden=true;}}
+
 /* ---------- real mode: a signed-in client gets their own data from /api/me; otherwise the sample stays ---------- */
 (async()=>{
   if(location.protocol==='file:')return;
@@ -116,9 +136,10 @@ $('out').onclick=e=>{e.preventDefault();$('dash').hidden=true;$('signin').hidden
     if(!d||typeof d!=='object'||!PLANS[d.plan])return;
     ['.sample-note','.viewas','.studio-tab'].forEach(s=>{const e=document.querySelector(s);if(e)e.hidden=true;});
     $('signin').hidden=true;$('dash').hidden=false;
+    REAL=true;T=[];save=()=>{};
     plan=d.plan;$$('.biz').forEach(e=>e.textContent=String(d.business||''));
     if(Array.isArray(d.tickets)){T=d.tickets.filter(t=>t&&t.id).map(t=>({id:String(t.id),biz:BIZ,plan,at:+t.at||Date.now(),status:t.status==='Closed'?'Closed':'Open',subject:String(t.subject||''),ans:[],thread:[]}));save=()=>{};}
-    drawPlan();tab('home');list();tab('home');
+    drawPlan();drawPay(d);tab('home');list();tab('home');
     $('out').onclick=async e=>{e.preventDefault();await fetch('/api/sign-out',{method:'POST',credentials:'same-origin'}).catch(()=>{});location.reload();};
   }catch(e){/* offline or preview: keep the sample */}
 })();

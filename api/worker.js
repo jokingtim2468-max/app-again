@@ -56,7 +56,8 @@ async function session(req, env) {
 export default {
   async fetch(req, env) {
     if (!env.SESSION_PEPPER || env.SESSION_PEPPER.length < 32) return json({ error: "Server not set up." }, 500);
-    if (+(req.headers.get("content-length") || 0) > 16384) return json({ error: "That message is too long." }, 413);
+    const isHook = new URL(req.url).pathname === "/api/stripe-webhook";
+    if (+(req.headers.get("content-length") || 0) > (isHook ? WEBHOOK_MAX : 16384)) return json({ error: "That message is too long." }, 413);
     const url = new URL(req.url), ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
     const route = url.pathname.replace(/^\/api\//, "");
     if (req.method !== "POST" && route !== "me") return json({ error: "Not allowed." }, 405);
@@ -94,7 +95,12 @@ export default {
       if (!s) return json({ error: "Please sign in." }, 401);
       const c = await env.DB.get(`client:${await sha256(s.email)}`, "json");
       if (!c) return json({ error: "Please sign in." }, 401);
-      return json({ business: c.business, plan: c.plan, tickets: c.tickets || [] }); // only this client's own data
+      // Payment state comes only from KV records the signed Stripe webhook wrote. The browser never decides it.
+      const lead = typeof c.lead_id === "string" ? c.lead_id : "";
+      const paid = lead ? await env.DB.get(`paid:${lead}`, "json") : null;
+      const st = lead ? await env.DB.get(`status:${lead}`, "json") : null;
+      return json({ business: c.business, plan: c.plan, tickets: c.tickets || [], // only this client's own data
+        paid: !!paid, status: typeof st?.status === "string" ? st.status : null, paid_at: paid && +paid.at ? new Date(+paid.at).toISOString() : null });
     }
     if (route === "sign-out") {
       const m = /(?:^|;\s*)gs_s=([a-f0-9]{64})/.exec(req.headers.get("cookie") || "");
@@ -187,37 +193,114 @@ async function createOffer(req, env) {
   if (!PRICES[b.plan] || !EMAIL.test(email) || !/^[A-Za-z0-9_.:-]{1,64}$/.test(lead_id))
     return json({ error: "Need lead_id, email and plan (starter, plus or pro)." }, 400);
   const token = randomToken(24), expires = Date.now() + days * 864e5;
-  await env.DB.put(`offer:${await sha256(token)}`, JSON.stringify({ lead_id, plan: b.plan, founding: b.founding === true, email, expires }),
+  const founding = b.founding === true, amt = expectedAmounts({ plan: b.plan, founding });
+  await env.DB.put(`offer:${await sha256(token)}`, JSON.stringify({ lead_id, plan: b.plan, founding, email, expires, ...amt }),
     { expirationTtl: days * 86400 + 3600 });
   return json({ token, url: `${env.SITE_ORIGIN}/pay.html?t=${token}&plan=${b.plan}`, expires });
 }
 
+// Expected charge for an offer, always from the server price table (never from the offer's stored numbers alone).
+export function expectedAmounts(offer) {
+  const p = PRICES[offer?.plan]; if (!p) return null;
+  return { setup_cents: offer.founding ? p.founding : p.setup, monthly_cents: p.monthly, currency: "usd" };
+}
+
 // Payment is confirmed only here, by Stripe's signed webhook; never by the browser.
+const WEBHOOK_MAX = 65536;
+export function parseSigHeader(header) {
+  if (typeof header !== "string" || !header || header.length > 2048) return null;
+  let t = null; const v1 = [];
+  for (const part of header.split(",")) {
+    const i = part.indexOf("="); if (i < 1) return null;
+    const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+    if (k === "t") { if (t !== null || !/^\d{1,12}$/.test(v)) return null; t = +v; }
+    else if (k === "v1") { if (/^[a-f0-9]{64}$/.test(v)) v1.push(v); }
+  }
+  return t && v1.length ? { t, v1 } : null;
+}
 export async function verifyStripeSig(body, header, secret, now = Date.now(), tolerance = 300) {
-  const parts = Object.fromEntries(String(header || "").split(",").map(p => p.split("=")));
-  const t = +parts.t; if (!t || Math.abs(now / 1000 - t) > tolerance) return false;
+  if (!secret || typeof body !== "string") return false;
+  const h = parseSigHeader(header); if (!h || Math.abs(now / 1000 - h.t) > tolerance) return false;
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = hex(await crypto.subtle.sign("HMAC", key, enc.encode(`${t}.${body}`)));
-  return safeEqual(sig, parts.v1 || "");
+  const sig = hex(await crypto.subtle.sign("HMAC", key, enc.encode(`${h.t}.${body}`)));
+  let ok = false; for (const v of h.v1) ok = safeEqual(sig, v) || ok; // check every v1 (secret rotation); any match is enough
+  return ok;
+}
+const OFFER_RE = /^[a-f0-9]{64}$/, LEAD_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+async function findOffer(env, hash, lead) {
+  if (!OFFER_RE.test(hash || "")) return null;
+  const live = await env.DB.get(`offer:${hash}`, "json") || await env.DB.get(`paidoffer:${hash}`, "json");
+  if (live) return live;
+  const p = LEAD_RE.test(lead || "") && await env.DB.get(`pending:${lead}`, "json");
+  return p && p.offer_hash === hash ? p.offer : null;
+}
+// Returns a reason string if the session must NOT count as paid, or null if every check passes.
+async function checkSession(o, ev, env, needPaid) {
+  if (o.object !== undefined && o.object !== "checkout.session") return "not_a_checkout_session";
+  if (o.mode !== "subscription") return "mode";
+  if (o.currency !== "usd") return "currency";
+  const meta = o.metadata || {}, lead = meta.lead_id;
+  if (!LEAD_RE.test(lead || "") || lead !== o.client_reference_id) return "lead_mismatch";
+  const offer = await findOffer(env, meta.offer, lead);
+  if (!offer) return "unknown_offer";
+  if (offer.lead_id !== lead) return "offer_lead_mismatch";
+  const exp = expectedAmounts(offer); if (!exp) return "offer_plan";
+  if (offer.setup_cents !== undefined && (offer.setup_cents !== exp.setup_cents || offer.monthly_cents !== exp.monthly_cents)) return "offer_amount_tampered";
+  if (o.amount_total !== exp.setup_cents + exp.monthly_cents) return "amount";
+  if (needPaid && o.payment_status !== "paid") return "payment_status";
+  return null;
+}
+async function markPaid(o, ev, env) {
+  const id = o.metadata.lead_id, hash = o.metadata.offer, now = Date.now();
+  const offer = await findOffer(env, hash, id);
+  await env.DB.put(`paid:${id}`, JSON.stringify({ at: now, session: o.id, customer: o.customer, subscription: o.subscription,
+    amount: o.amount_total, currency: o.currency, event: ev.id, live: ev.livemode === true }));
+  if (typeof o.subscription === "string" && o.subscription) await env.DB.put(`sub:${o.subscription}`, id);
+  await env.DB.put(`status:${id}`, JSON.stringify({ status: "active", at: now, event: ev.id }));
+  // Pay once: the spendable offer goes away, a record stays so later events for this session can still be verified.
+  await env.DB.put(`paidoffer:${hash}`, JSON.stringify({ ...offer, paid_at: now, session: o.id }));
+  await env.DB.delete(`offer:${hash}`);
+  await env.DB.delete(`pending:${id}`);
 }
 async function stripeWebhook(req, env) {
   const body = await req.text();
+  if (enc.encode(body).length > WEBHOOK_MAX) return json({ error: "Too large." }, 413);
   if (!await verifyStripeSig(body, req.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET))
     return json({ error: "Bad signature." }, 400);
   let ev; try { ev = JSON.parse(body); } catch { return json({ error: "Bad body." }, 400); }
+  if (!ev || typeof ev.id !== "string" || !/^evt_[A-Za-z0-9_]{1,200}$/.test(ev.id) || typeof ev.type !== "string")
+    return json({ error: "Bad body." }, 400);
+  const evtKey = `evt:${ev.id}`;
+  if (await env.DB.get(evtKey)) return json({ received: true, duplicate: true }); // replay of an event already handled
+  await env.DB.put(evtKey, "1", { expirationTtl: 30 * 86400 });
+  const reject = async reason => {
+    await env.DB.put(`reject:${ev.id}`, JSON.stringify({ reason, type: ev.type, at: Date.now() }), { expirationTtl: 90 * 86400 });
+    return json({ received: true }); // 200 so Stripe doesn't retry a payment we refuse to trust
+  };
+  const liveKey = String(env.STRIPE_SECRET_KEY || "").startsWith("sk_live_");
+  if ((ev.livemode === true) !== liveKey) return reject("livemode_mismatch");
   const o = ev.data?.object || {};
   if (ev.type === "checkout.session.completed") {
-    const id = o.metadata?.lead_id;
-    if (id) {
-      await env.DB.put(`paid:${id}`, JSON.stringify({ at: Date.now(), session: o.id, customer: o.customer, subscription: o.subscription, live: ev.livemode === true }));
-      if (o.subscription) await env.DB.put(`sub:${o.subscription}`, id);
-      await env.DB.put(`status:${id}`, JSON.stringify({ status: "active", at: Date.now() }));
-      if (/^[a-f0-9]{64}$/.test(o.metadata?.offer || "")) await env.DB.delete(`offer:${o.metadata.offer}`); // pay once
+    if (o.payment_status === "unpaid") { // delayed payment method: wait for async_payment_succeeded
+      const why = await checkSession(o, ev, env, false); if (why) return reject(why);
+      const offer = await findOffer(env, o.metadata.offer, o.metadata.lead_id);
+      await env.DB.put(`pending:${o.metadata.lead_id}`, JSON.stringify({ at: Date.now(), session: o.id, offer_hash: o.metadata.offer, offer }), { expirationTtl: 30 * 86400 });
+      await env.DB.put(`status:${o.metadata.lead_id}`, JSON.stringify({ status: "pending", at: Date.now(), event: ev.id }));
+      return json({ received: true });
     }
+    const why = await checkSession(o, ev, env, true); if (why) return reject(why);
+    await markPaid(o, ev, env);
+  } else if (ev.type === "checkout.session.async_payment_succeeded") {
+    const why = await checkSession(o, ev, env, true); if (why) return reject(why);
+    await markPaid(o, ev, env);
+  } else if (ev.type === "checkout.session.async_payment_failed") {
+    const why = await checkSession(o, ev, env, false); if (why) return reject(why);
+    await env.DB.put(`status:${o.metadata.lead_id}`, JSON.stringify({ status: "payment_failed", at: Date.now(), event: ev.id }));
   } else if (ev.type === "customer.subscription.deleted" || ev.type === "invoice.payment_failed") {
     const subId = ev.type === "invoice.payment_failed" ? (o.subscription || o.parent?.subscription_details?.subscription) : o.id;
-    const id = o.metadata?.lead_id || (subId && await env.DB.get(`sub:${subId}`));
-    if (id) await env.DB.put(`status:${id}`, JSON.stringify({
+    const id = typeof subId === "string" && /^sub_[A-Za-z0-9_]{1,200}$/.test(subId) ? await env.DB.get(`sub:${subId}`) : null;
+    if (!id) return reject("unknown_subscription"); // metadata alone is never trusted to pick the lead
+    await env.DB.put(`status:${id}`, JSON.stringify({
       status: ev.type === "customer.subscription.deleted" ? "canceled" : "payment_failed", at: Date.now(), event: ev.id }));
   }
   return json({ received: true });
