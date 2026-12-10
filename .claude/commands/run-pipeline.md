@@ -25,5 +25,10 @@ Standing permissions (owner, 2026-12-07): Claude runs the studio, sends outreach
 3. Payment is confirmed only by the `checkout.session.completed` webhook (signature verified). Then set `paid_at`, status `paid`.
 4. Do not build the full site or go live until status is `paid`. Never show a client any price but their own.
 
+## Hosting and go-live (owner's rule, 2026-12-10)
+1. Demos and unpaid sites run on the free Vercel plan at a `*.vercel.app` address. Buy no domain before payment.
+2. Only after the client's status is `paid` (confirmed by the webhook): get the owner's OK for the purchase, buy the client's domain through Vercel, attach it to the project, set the DNS, and check that HTTPS works.
+3. Send the client a short, warm email (not robotic) that says: congrats, your site is ready, here's the link, and let me know if you want any changes. It still needs the email-auditor pass, the PO Box and the opt-out line.
+
 ## Site build standard
 Builders must load `/anthropic-skills:interactive-website` and `/anthropic-skills:anti-vibe-polish` for every demo site, pass a **site-auditor** review, and pass its verification, `tools/audit-site.js` with zero FAILs, and the anti-vibe-polish audit before the screenshot/approval step.
