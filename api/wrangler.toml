@@ -15,4 +15,6 @@ id = "REPLACE_WITH_KV_NAMESPACE_ID" # npx wrangler kv namespace create DB
 SITE_ORIGIN = "https://REPLACE_WITH_DOMAIN" # no trailing slash
 
 # Secrets are never written here. Set each with `npx wrangler secret put <NAME>`:
-#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SESSION_PEPPER, ADMIN_TOKEN
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SESSION_PEPPER, ADMIN_TOKEN, MAILER_KEY
+# ADMIN_EMAIL (the owner's email) and MAILER (mail-sending URL) are also set with `wrangler secret put`,
+# so the owner's address never sits in this repo.

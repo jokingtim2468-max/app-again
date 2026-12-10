@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+<meta name="robots" content="noindex, nofollow"><title>Gulfside Studio | Admin desk</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' aria-hidden='true'><rect width='96' height='96' rx='14' fill='%231C5FA8'/><path d='M26 49a22 22 0 0 1 44 0z' fill='%239FD0F5'/><rect x='16' y='49' width='64' height='5' rx='2.25' fill='%23FFFFFF'/><rect x='22' y='59' width='48' height='4.5' rx='2.25' fill='%23FFFFFF' fill-opacity='.8'/><rect x='30' y='69' width='32' height='4.5' rx='2.25' fill='%23FFFFFF' fill-opacity='.6'/><rect x='38' y='79' width='16' height='4.5' rx='2.25' fill='%23FFFFFF' fill-opacity='.4'/><rect x='42' y='59' width='12' height='4.5' rx='2.25' fill='%239FD0F5'/><rect x='45' y='69' width='6' height='4.5' rx='2.25' fill='%239FD0F5'/></svg>"></head>
+<body class="adm">
+<nav class="nav" aria-label="Main"><div class="wrap">
+  <a class="logo" href="index.html" aria-label="Gulfside Studio, home"><svg class="mk" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="14" fill="#1C5FA8"/><path d="M26 49a22 22 0 0 1 44 0z" fill="#9FD0F5"/><rect x="16" y="49" width="64" height="5" rx="2.25" fill="#FFFFFF"/><rect x="22" y="59" width="48" height="4.5" rx="2.25" fill="#FFFFFF" fill-opacity=".8"/><rect x="30" y="69" width="32" height="4.5" rx="2.25" fill="#FFFFFF" fill-opacity=".6"/><rect x="38" y="79" width="16" height="4.5" rx="2.25" fill="#FFFFFF" fill-opacity=".4"/><rect x="42" y="59" width="12" height="4.5" rx="2.25" fill="#9FD0F5"/><rect x="45" y="69" width="6" height="4.5" rx="2.25" fill="#9FD0F5"/></svg><span class="wm">Gulfside <em>studio</em></span></a>
+  <div class="links"><a href="index.html#how">How it works</a><a href="work.html">Our work</a><a href="index.html#pricing">Pricing</a><a href="index.html#faq">Questions</a><a href="account.html">My account</a></div>
+  <a class="btn" href="index.html">Back to site</a>
+</div></nav>
+<main class="acct band"><div class="wrap">
+  <p id="demo-note" class="sample-note" hidden>Sample admin desk, made-up data. Nothing here is real, sent or saved.</p>
+
+  <section id="v-signin" class="acct-card signin adm-auth" hidden>
+    <h1>Studio sign-in</h1>
+    <p>For the studio owner only. You need your password, the 6-digit code from your authenticator app, and then a code we email you.</p>
+    <form id="f-signin" novalidate>
+      <label for="si-email">Email</label><input id="si-email" type="email" autocomplete="username" required>
+      <label for="si-pw">Password</label><input id="si-pw" type="password" autocomplete="current-password" required>
+      <label for="si-code">6-digit code from your authenticator app</label><input id="si-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+    <p class="err" id="si-err" role="alert" hidden></p>
+    <button type="button" class="link" data-go="v-forgot">Forgot password or first time here?</button>
+  </section>
+
+  <section id="v-mailcode" class="acct-card signin adm-auth" hidden>
+    <h1>Check your email</h1>
+    <p>We sent a 6-digit code to the studio email. It works once, for 10 minutes.</p>
+    <form id="f-mailcode" novalidate>
+      <label for="mc-code">Code from the email</label><input id="mc-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+      <button class="btn" type="submit">Finish signing in</button>
+    </form>
+    <p class="err" id="mc-err" role="alert" hidden></p>
+    <button type="button" class="link" data-go="v-signin">Start over</button>
+  </section>
+
+  <section id="v-forgot" class="acct-card signin adm-auth" hidden>
+    <h1>Set or reset your password</h1>
+    <p>Type the studio email. If it's the right one, we'll send a link to set a new password. The link works once, for 24 hours.</p>
+    <form id="f-forgot" novalidate>
+      <label for="fg-email">Email</label><input id="fg-email" type="email" autocomplete="username" required>
+      <button class="btn" type="submit">Send the link</button>
+    </form>
+    <p class="ok" id="fg-ok" role="status" hidden></p>
+    <button type="button" class="link" data-go="v-signin">Back to sign-in</button>
+  </section>
+
+  <section id="v-set" class="acct-card signin adm-auth" hidden>
+    <h1>Choose your password</h1>
+    <p>At least 12 characters. A short sentence you'll remember is stronger than a jumble.</p>
+    <form id="f-set" novalidate>
+      <label for="sp-pw">New password</label><input id="sp-pw" type="password" autocomplete="new-password" minlength="12" required>
+      <label for="sp-pw2">Type it again</label><input id="sp-pw2" type="password" autocomplete="new-password" minlength="12" required>
+      <button class="btn" type="submit">Save password</button>
+    </form>
+    <p class="err" id="sp-err" role="alert" hidden></p>
+  </section>
+
+  <section id="v-enroll" class="acct-card signin adm-auth adm-enroll" hidden>
+    <h1>Add your authenticator</h1>
+    <p>Open Google Authenticator or Proton Authenticator, add an account, scan this code (or type the key).</p>
+    <div class="enroll-grid">
+      <canvas id="qr" width="232" height="232" aria-label="QR code for your authenticator app" role="img"></canvas>
+      <div>
+        <p class="eyebrow">Key (if you can't scan)</p>
+        <p id="secret" class="secret mono"></p>
+        <button type="button" class="btn ghost" id="copy-secret">Copy key</button>
+        <details class="uri"><summary>Setup link (for other apps)</summary><code id="otpuri"></code></details>
+      </div>
+    </div>
+    <form id="f-enroll" novalidate>
+      <label for="en-email">Email</label><input id="en-email" type="email" autocomplete="username" required>
+      <label for="en-code">The 6-digit code your app now shows</label><input id="en-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+      <button class="btn" type="submit">Confirm and finish</button>
+    </form>
+    <p class="err" id="en-err" role="alert" hidden></p>
+  </section>
+
+  <section id="v-desk" class="dash desk" hidden>
+    <aside class="side">
+      <p class="eyebrow">Signed in as studio owner</p><p id="who" class="who"></p>
+      <nav class="tabs" aria-label="Admin desk">
+        <button type="button" data-tab="tickets" aria-current="page">Tickets <span id="openN" class="count-pill">0</span></button>
+        <button type="button" data-tab="customers">Customers</button>
+        <button type="button" data-tab="payments">Payments</button>
+        <button type="button" data-tab="log">Activity log</button>
+      </nav>
+      <button type="button" class="btn ghost" id="out">Sign out</button>
+    </aside>
+
+    <div class="panes">
+      <form id="f-search" class="searchbar" role="search">
+        <label for="q" class="sr">Search tickets and customers</label>
+        <input id="q" type="search" placeholder="Search tickets and customers" autocomplete="off">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <p class="err" id="desk-err" role="alert" hidden></p>
+
+      <section data-pane="search" hidden>
+        <div class="pane-top"><h2>Search results</h2><button type="button" class="link" id="search-close">Close search</button></div>
+        <h3 class="grp">Tickets</h3><div id="sr-t" class="tlist"></div>
+        <h3 class="grp">Customers</h3><div id="sr-c" class="clist"></div>
+      </section>
+
+      <section data-pane="tickets">
+        <div class="pane-top"><h2>Tickets</h2></div>
+        <div id="tfilter" class="seg" role="group" aria-label="Show tickets">
+          <button type="button" data-f="open" aria-pressed="true">Open</button><button type="button" data-f="overdue" aria-pressed="false">Overdue</button><button type="button" data-f="closed" aria-pressed="false">Closed</button><button type="button" data-f="all" aria-pressed="false">All</button>
+        </div>
+        <div id="tlist" class="tlist"></div>
+        <div id="tview" class="acct-card tview" hidden>
+          <div class="wiz-top"><p class="eyebrow">Ticket <span id="vid" class="mono"></span></p><button type="button" class="link" id="vclose">All tickets</button></div>
+          <h3 id="vsub"></h3>
+          <p class="vmeta"><button type="button" class="link custlink" id="vcust"></button> <span id="vplan" class="pill"></span> <span id="vstatus" class="st"></span> <span id="vdue" class="fine"></span></p>
+          <dl id="vans" class="vans"></dl>
+          <div id="vthread" class="thread"></div>
+          <form id="f-reply" class="reply" novalidate>
+            <label for="rtext">Reply or note</label>
+            <textarea id="rtext" rows="4" maxlength="4000"></textarea>
+            <label class="chk"><input type="checkbox" id="rmail"> Also email this reply to the client</label>
+            <div class="row reply-btns">
+              <button class="btn" type="submit" data-act="reply">Send reply</button>
+              <button class="btn ghost" type="button" id="bnote">Add internal note</button>
+              <button class="btn ghost" type="button" id="btoggle">Close ticket</button>
+            </div>
+          </form>
+          <p class="ok" id="rok" role="status" hidden></p>
+        </div>
+      </section>
+
+      <section data-pane="customers" hidden>
+        <div class="pane-top"><h2>Customers</h2></div>
+        <div id="clist" class="clist"></div>
+      </section>
+
+      <section data-pane="profile" hidden>
+        <div class="pane-top"><button type="button" class="link" id="pback">All customers</button></div>
+        <div class="acct-card prof">
+          <div class="prof-head">
+            <div id="pav" class="avatar big" aria-hidden="true"></div>
+            <div><h2 id="pbiz"></h2><p id="pmeta" class="fine"></p><p id="pstate"></p></div>
+          </div>
+          <p id="pbio" class="bio"></p>
+          <p class="prof-links"><a id="psite" target="_blank" rel="noopener noreferrer" hidden>Open live site</a> <a id="pdemo" target="_blank" rel="noopener noreferrer" hidden>Open demo</a></p>
+          <details class="edit"><summary>Edit profile</summary>
+            <form id="f-prof" novalidate>
+              <label for="e-owner">Owner first name</label><input id="e-owner" maxlength="40">
+              <label for="e-city">City or area</label><input id="e-city" maxlength="60">
+              <label for="e-bio">Short bio (plain text, up to 600 characters)</label><textarea id="e-bio" rows="3" maxlength="600"></textarea>
+              <label for="e-site">Live site link</label><input id="e-site" type="url" placeholder="https://" maxlength="300">
+              <label for="e-demo">Demo link</label><input id="e-demo" type="url" placeholder="https://" maxlength="300">
+              <button class="btn" type="submit">Save profile</button>
+            </form>
+            <form id="f-logo" novalidate>
+              <label for="e-logo">Logo (PNG, JPEG or WebP, under 300 KB)</label><input id="e-logo" type="file" accept="image/png,image/jpeg,image/webp">
+              <button class="btn ghost" type="submit">Upload logo</button>
+            </form>
+          </details>
+          <p class="ok" id="pok" role="status" hidden></p><p class="err" id="perr" role="alert" hidden></p>
+          <h3 class="grp">Tickets</h3><div id="ptickets" class="tlist"></div>
+        </div>
+      </section>
+
+      <section data-pane="payments" hidden>
+        <div class="pane-top"><h2>Payments</h2></div>
+        <p class="fine">Straight from what Stripe's signed webhook recorded. Refused events show why.</p>
+        <div class="tablewrap"><table class="grid" id="paytable"><thead><tr><th>When</th><th>What</th><th>Ref</th><th>Amount</th><th>Detail</th></tr></thead><tbody></tbody></table></div>
+      </section>
+
+      <section data-pane="log" hidden>
+        <div class="pane-top"><h2>Activity log</h2></div>
+        <p class="fine">Every sign-in, change, payment event and refused request. Entries can't be edited or deleted.</p>
+        <form id="f-log" class="logfilter" novalidate>
+          <label>Words<input id="lq" type="search" maxlength="100"></label>
+          <label>Type<select id="lt"><option value="">Any</option><option value="admin.signin">Admin sign-in</option><option value="admin.">Admin actions</option><option value="client.">Client sign-in</option><option value="ticket.">Tickets</option><option value="webhook">Stripe webhooks</option><option value="checkout">Checkouts</option><option value="rate_limit">Too many tries</option><option value="origin.reject">Blocked sites</option><option value="http.">Errors</option></select></label>
+          <label>From<input id="lf" type="date"></label>
+          <label>To<input id="lto" type="date"></label>
+          <div class="row"><button class="btn" type="submit">Search</button><button class="btn ghost" type="button" id="lcsv">Export CSV</button></div>
+        </form>
+        <div class="tablewrap"><table class="grid" id="logtable"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Result</th><th>Detail</th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </div>
+  </section>
+</div></main>
+<footer><div class="wrap">
+  <div><b>Gulfside Studio</b><p>Studio admin desk. Not for clients.</p></div>
+</div></footer>
+<script src="qr.js"></script>
+<script src="admin.js"></script>
+</body></html>

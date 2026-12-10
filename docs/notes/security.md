@@ -2,7 +2,7 @@
 tags: [gulfside, security]
 ---
 # Security model (Gulfside Studio)
-Reference server: `api/worker.js` (Cloudflare Worker, not deployed; needs owner OK + API token via secure form). Tests: `node api/worker.test.mjs` and `node api/attack.test.mjs` (payment spoofing attacks).
+Reference server: `api/worker.js` (Cloudflare Worker, not deployed; needs owner OK + API token via secure form). Tests: `node api/worker.test.mjs`, `node api/attack.test.mjs` (payment spoofing attacks) and `node api/admin.test.mjs` (admin login, desk, audit log).
 
 - **Server-side only:** sign-in, session check, client data, payment confirmation (Stripe webhook with HMAC signature + 5 min replay window).
 - **Rate limits** (per hashed IP, per route): sign-in 5/15 min, verify 10/15 min, contact 5/h, ticket 20/h, checkout 10/15 min, offer 30/15 min, other 60/min. Over the limit -> 429 with Retry-After and a plain message.
@@ -16,3 +16,22 @@ Reference server: `api/worker.js` (Cloudflare Worker, not deployed; needs owner 
 - **Browser holds:** theme choice and the demo dashboard's sample tickets only. A real dashboard loads its own client's data from `/api/me`.
 - **Pages:** pay.html and account.html have no inline scripts (pay.js, account.js), so the CSP in `templates/deploy/_headers` only allows `'self'` plus the one hashed theme line. Go-live steps: `docs/GO-LIVE.md`.
 - **Other:** origin check on POSTs (except the signed webhook and the bearer-guarded offer route), no-store caching, nosniff, no-referrer, client text shown via textContent.
+
+## Admin desk (`/admin.html`, `/api/admin/*`)
+- **Who:** only `env.ADMIN_EMAIL` (a secret; no email is hardcoded anywhere). Compared as SHA-256 hashes in constant time.
+- **Set password:** `POST /api/admin/invite` (Bearer `ADMIN_TOKEN`) or `POST /api/admin/forgot` (always the same generic answer; mails only if the email matches) sends `${SITE_ORIGIN}/admin.html#set=<token>`. Token: 32 random bytes, only `adminset:<sha256>` stored, 24 h, single use. `POST /api/admin/set-password` needs 12+ characters, hashes with PBKDF2-SHA256 at 100k rounds (the Workers maximum), returns a new TOTP secret + otpauth URI once, and signs out every admin session. The account stays inactive until `POST /api/admin/totp-confirm` {email,password,code} proves the authenticator works.
+- **Sign-in (3 factors):** `POST /api/admin/login` {email,password,code}: password + RFC 6238 TOTP (SHA-1, 6 digits, 30 s, ±1 step, a used step can't be reused). Then a 6-digit email code (`alogin:<sha256 ticket>`, code stored peppered-hashed, 10 min, single use, 5 tries) checked by `POST /api/admin/login-verify` issues the session. Generic error for every wrong factor. Rate limit 5/15 min per IP; lockout after 10 failures per hour (note: anyone can trigger the lockout, which only delays the owner; the reset email still works).
+- **Alerts:** every attempt (success, wrong email/password, wrong TOTP, wrong email code, lockout, reset requested) emails the owner: UTC + New York time, result, hashed IP ref, Cloudflare city/country, browser/OS, and a reset link. Failure alerts are throttled to 1/min per IP; successes and lockouts always send. Each alert is logged.
+- **Session:** `gs_a` cookie, HttpOnly, Secure, SameSite=Strict, Path=/api/admin, 12 h, stored as `asess:<sha256(value+pepper)>`. `POST /api/admin/logout` deletes it. Client `gs_s` sessions never work on admin routes.
+- **Desk API** (all need `gs_a`; POSTs also need the right Origin): tickets (open/overdue/closed/all), ticket, reply (optional email to the client), note (internal, never shown to the client), close, reopen, clients, customer, customer-update (bio plain text 600 chars; site/demo only http/https), logo-upload (PNG/JPEG/WebP by magic bytes, max 300 KB, never SVG; served from `GET /api/admin/logo/<id>` with its real type, nosniff, inline, sandbox CSP), payments (paid/pending/status/`reject:*` reasons), log + log.csv (search by words/type/date; CSV cells starting with = + - @ are prefixed with '), `GET /api/admin/search?q=` over all tickets and customers.
+- **Client tickets:** `POST /api/tickets` (client `gs_s` session) stores `ticket:<id>` and a summary on the client record, so it appears in the admin inbox and in `/api/me`.
+
+## Audit log ("record everything")
+- Entries `log:<ISO time>:<rand>` = `{at, actor, type, detail, result}`. Actor is `admin`, `client:<12 hex of email hash>`, `stripe`, `system` or `anon`, plus `@<12 hex of IP hash>`.
+- Logged: every admin and client sign-in attempt, set-link sent, password set, TOTP enroll, email code, session create/end, alerts, every admin action (including views, searches, exports, profile edits, logo uploads), ticket create/reply/note/close/reopen, every Stripe webhook (accepted/rejected/duplicate + reason), checkout and offer creation, every 429, every Origin rejection, and every other 4xx/5xx.
+- Never logged: passwords, tokens, TOTP or email codes, cookies, card data, full emails (masked like `j***@gmail.com`), raw IPs. `detail` is built from chosen fields only, never from request bodies. A test greps the log for each secret used.
+- Append-only: no route edits or deletes entries; `store.del()` throws on `log:` keys.
+- **Retention:** entries expire after 400 days (KV TTL, `LOG_TTL`). Export a CSV before then if you need older records.
+
+## Storage seam
+New code reaches KV only through `store(env)` in `api/worker.js` (`get`, `put`, `list`, `del`, `log`). To move to Supabase (or any database), rewrite that object; routes don't change. (Older routes still call `env.DB` directly and can move over the same way.)
