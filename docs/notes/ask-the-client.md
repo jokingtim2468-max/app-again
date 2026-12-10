@@ -21,3 +21,12 @@ Rule (owner, 2026-12-10): inferred content stays off sites. Instead we ask the c
 | hurricane-shutters | Is there a measure fee? Do you file county permits? Want product approval / NOA numbers on quotes, and a "rated for wind-borne debris" line for impact windows? Do you call back within one business day? Do you have a storm line? |
 | hvac | Your hours, and is there a 24/7 emergency line (e.g. "Mon to Sat, 7 am to 7 pm, emergency 24/7")? Same-day callbacks? Want your own safety wording (gas smell, water near the box) and a symptom guide with what to check first? |
 | all | Your real prices? Your Google rating and review count beside the Book button? A map link to your address? |
+| plumbing | Do you offer a repair warranty? What does it cover and for how long? |
+| plumbing | Do you pull permits and handle inspections when a job needs one? |
+| window-tint | What warranty do you give on the install, and which film maker warranties pass on? |
+| window-tint | Which films are metal-free (no phone, GPS or radio interference)? |
+| vacation-rental-cleaning | Show your state rental or business registration number? |
+| vacation-rental-cleaning | Send real turnover photos for the sample report? |
+| mobile-mechanic | If a customer turns down the quote, what do they pay? |
+| generator-install | Confirm the install steps (pad, clearances, exhaust direction) match how you work? |
+| boat-lift | Want the "Between lift checks" maintenance guide on the site? Your intervals? |
