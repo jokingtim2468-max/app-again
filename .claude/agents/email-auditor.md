@@ -18,3 +18,6 @@ Check and report PASS or FAIL for each:
 
 Reply: PASS, or FAIL with each problem and the exact rewrite. Do not send anything.
 9. Items from the "Ask the client" list must be asked as questions ("Would you like…?"), never stated as facts; at most 3 per email.
+
+## Pitch, don't describe
+Never explain the client's own business back to them (their services, hours, reviews, what they do). They know it. Every sentence is about what we built and what it gets them: more calls and bookings from people searching Google, a site that works on phones, no work on their end. One short specific detail is fine only to prove we looked.

@@ -32,3 +32,6 @@ If a Gmail connector is available, the orchestrator may create a Gmail DRAFT fro
 
 ## Offer the extras
 Read the site's "Ask the client" list and ask about those items in plain words: "Would you like X on your site? For example: …". Ask at most 3 per email, the most useful first. Never present them as facts about the business.
+
+## Pitch, don't describe
+Never explain the client's own business back to them (their services, hours, reviews, what they do). They know it. Every sentence is about what we built and what it gets them: more calls and bookings from people searching Google, a site that works on phones, no work on their end. One short specific detail is fine only to prove we looked.
