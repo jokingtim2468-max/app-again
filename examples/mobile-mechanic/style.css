@@ -264,3 +264,10 @@ a{color:inherit}
 
 .field-err{display:block;margin-top:6px;color:#9e1c1c;font-size:1rem;font-weight:600;line-height:1.35}
 [aria-invalid="true"]{border-color:#9e1c1c!important;outline-color:#9e1c1c}
+
+/* price card: one clean line per price on phone; matching photo heights on the work page */
+@media (max-width:640px){
+  .quote .big{font-size:clamp(30px,8.5vw,40px)}
+  .quote .big small{display:block;margin-top:4px}
+}
+@media (max-width:899px){.pics img,.pics img.tall{aspect-ratio:3/2}}

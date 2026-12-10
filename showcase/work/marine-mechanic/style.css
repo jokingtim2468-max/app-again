@@ -218,3 +218,6 @@ p{margin:0 0 1em}
 
 .field-err{display:block;margin-top:6px;color:#8a1f10;font-size:1rem;font-weight:600;line-height:1.35}
 [aria-invalid="true"]{border-color:#8a1f10!important;outline-color:#8a1f10}
+
+/* keep the tilted service tag inside a phone screen */
+@media (max-width:920px){.tag{margin-right:8px}}

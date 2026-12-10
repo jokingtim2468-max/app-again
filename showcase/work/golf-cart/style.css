@@ -180,3 +180,14 @@ h2+p{margin-top:14px}
 .call-m{display:none;align-self:center;align-items:center;min-height:48px;padding:0 10px;font-weight:700;color:var(--ink);text-decoration:none}
 @media (max-width:1079px){.call-m{display:inline-flex;margin-left:auto}.call-m~.menu-btn{margin-left:0}}
 .call-m{min-width:44px;justify-content:center}
+/* phone: brand gives way so Call and Menu always fit */
+@media (max-width:520px){.top-in{gap:8px;padding:0 14px}.brand{min-width:0;flex:1 1 auto;white-space:normal;line-height:1.15}.brand span{min-width:0}.call-m,.menu-btn{flex:none}.menu-btn{min-width:0;padding:0 14px}}
+/* phone: each service row becomes a card, label above value */
+@media (max-width:640px){
+  .sheet-table thead{display:none}
+  .sheet-table,.sheet-table tbody,.sheet-table tr,.sheet-table th,.sheet-table td{display:block;width:100%}
+  .sheet-table tr{padding:16px 4px;border-bottom:2px solid var(--ink)}
+  .sheet-table tbody th,.sheet-table td{border:0;padding:4px 0}
+  .sheet-table tbody th{width:100%}
+  .sheet-table td:last-child{white-space:normal;color:var(--fair)}
+}

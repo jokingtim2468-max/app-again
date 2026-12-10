@@ -224,8 +224,6 @@ footer .fine{font-size:.88rem;color:#9fb3c4}
   .sym-panel{order:2}
 }
 @media (max-width:560px){
-  .logo .full{display:none}
-  .logo .short{display:inline}
   .row2,footer .foot{grid-template-columns:minmax(0,1fr)}
   .hero-actions .btn{flex:1 1 100%}
   .dial-read output{font-size:4.4rem}
@@ -235,3 +233,5 @@ footer .fine{font-size:.88rem;color:#9fb3c4}
   .js .rv{opacity:1;transform:none;transition:none}
   .btn:active{transform:none}
 }
+.dial-read output b{color:inherit}
+@media (max-width:359px){.logo .full{display:none}.logo .short{display:inline}}

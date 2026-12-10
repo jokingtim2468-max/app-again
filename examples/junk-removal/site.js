@@ -11,7 +11,7 @@ const BIZ = {
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html", "Home", "home"], ["work.html", "How we work", "work"], ["services.html", "What we take", "services"], ["book.html", "Book a load", "book"], ["golive.html", "Make it live", "golive"]];
+  const pages = [["index.html", "Home", "home"], ["work.html", "How we work", "work"], ["services.html", "What we take", "services"], ["book.html", "Book a load", "book"]];
 
   /* the top bar and footer are shared, so every page stays in sync */
   document.body.insertAdjacentHTML("afterbegin", `
@@ -29,7 +29,7 @@ const BIZ = {
   <footer><div class="foot-in">
     <div><b data-biz="name"></b><p>Junk removal for <span data-biz="area"></span>. Quoted by the truck load before we start.</p><p class="fine" data-biz="demoNote"></p></div>
     <div><p>Call <a class="tel" data-tel data-call-foot></a></p></div>
-    <div><p data-biz="hours"></p><p><a href="golive.html">Make it live</a></p></div>
+    <div><p data-biz="hours"></p></div>
   </div></footer>
   <div class="callbar"><a class="btn dark" data-tel data-call></a></div>`);
 

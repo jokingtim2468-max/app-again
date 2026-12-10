@@ -26,14 +26,14 @@ const BIZ = {
   area: "Orlando, Winter Park, Kissimmee and Sanford",
   phone: "(555) 555-0117",
   hours: "Mon to Sat, 7 am to 7 pm. Emergency line 24/7.",
-  demoNote: "Example site for a fictional business. Photos: Pexels and Unsplash (see ../../shared/CREDITS.md)."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 (() => {
   const page = document.body.dataset.page;
   const tel = "+1" + BIZ.phone.replace(/\D/g, "");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const links = [["services.html", "Services", "services"], ["work.html", "How a call goes", "work"], ["golive.html", "Make it live", "golive"]];
+  const links = [["services.html", "Services", "services"], ["work.html", "How a call goes", "work"]];
 
   /* top bar and bottom call bar are shared so every page stays in step */
   document.body.insertAdjacentHTML("afterbegin", `

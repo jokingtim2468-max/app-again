@@ -4,7 +4,7 @@ const BIZ = {
   city: "Clearwater",
   area: "Clearwater, Largo, Dunedin and Safety Harbor",
   phone: "(555) 555-0127",
-  hours: "Mon to Sat, 8 am to 6 pm. Text us any time.",
+  hours: "Call or text for times.",
   demoNote: "Sample site made by Gulfside Studio."
 };
 
@@ -34,7 +34,7 @@ const BIZ = {
   document.body.insertAdjacentHTML("beforeend", `
   <footer><div class="wrap">
     <div><b data-biz="name"></b><p>Carpet, tile and grout cleaning for <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
-    <nav aria-label="Footer"><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a visit</a><a href="golive.html">Make it live</a></nav>
+    <nav aria-label="Footer"><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a visit</a></nav>
     <div><a href="${tel}" data-biz-phone></a><p data-biz="hours"></p></div>
   </div></footer>`);
 

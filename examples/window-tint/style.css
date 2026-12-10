@@ -248,3 +248,14 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:.98;margin:0;lette
 
 .field-err{display:block;margin-top:6px;color:var(--brick);font-size:1rem;font-weight:600;line-height:1.35}
 [aria-invalid="true"]{border-color:var(--brick)!important;outline-color:var(--brick)}
+
+/* marker label rides above the tick labels and stays inside the bar; masthead fits a 375 phone */
+.marker b{top:-64px}
+.marker::before{content:"";position:absolute;left:0;top:-30px;width:3px;height:30px;background:var(--ink)}
+@media (max-width:640px){
+  .top-in{gap:10px}
+  .word{white-space:normal;min-width:0;line-height:1.15;font-size:.9rem}
+  .top-book{padding:0 12px}
+  .menu-btn{padding:0 12px}
+}
+.panel h2+.lede,.kinds h2+.lede,.kinds h2+p{margin-top:16px}

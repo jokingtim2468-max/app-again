@@ -26,13 +26,13 @@ const BIZ = {
   area: "West Palm Beach, Lake Worth and Palm Beach Gardens",
   phone: "(555) 555-0133",
   hours: "Call to book a time.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash, credited in ../../shared/CREDITS.md."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const links = [["services.html", "Films and shades", "services"], ["work.html", "How we install", "work"], ["golive.html", "Make it live", "golive"]];
+  const links = [["services.html", "Films and shades", "services"], ["work.html", "How we install", "work"]];
 
   /* top bar and footer are shared so every page stays in sync; there is no bottom bar on the phone */
   document.body.insertAdjacentHTML("afterbegin", `
@@ -52,7 +52,7 @@ const BIZ = {
   <footer class="foot"><div class="wrap foot-in">
     <div><b data-biz="name"></b><p class="fine">Window film for cars, homes and offices in <span data-biz="area"></span>.</p><p class="fine" data-biz="demoNote"></p></div>
     <div><p>Call <a data-tel></a></p><p class="fine" data-biz="hours"></p></div>
-    <div><p><a href="book.html">Book a tint</a></p><p><a href="services.html">Florida light limits</a></p></div>
+    <div><p><a href="book.html">Book a tint</a></p><p><a href="services.html">Shade guide</a></p></div>
   </div></footer>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);

@@ -4,7 +4,7 @@ const BIZ = {
   city: "Tallahassee",
   area: "Tallahassee and the Big Bend",
   phone: "(555) 555-0119",
-  hours: "Mon to Sat, 7 am to 6 pm.",
+  hours: "Call for times.",
   demoNote: "Sample site made by Gulfside Studio."
 };
 
@@ -25,7 +25,7 @@ const BIZ = {
   document.body.insertAdjacentHTML("beforeend", `
   <footer><div class="wrap">
     <div><b data-biz="name"></b><p>Standby and portable backup power for <span data-biz="area"></span>.</p>
-      <nav aria-label="Footer"><a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a visit</a><a href="golive.html">Go live</a></nav>
+      <nav aria-label="Footer"><a href="index.html">Home</a><a href="services.html">Services</a><a href="work.html">How we work</a><a href="book.html">Book a visit</a></nav>
       <p class="fine" data-biz="demoNote"></p></div>
     <div><p>Call <a class="tel" data-tel data-biz="phone"></a></p><p data-biz="hours"></p></div>
   </div></footer>
@@ -71,19 +71,15 @@ const BIZ = {
     else requestAnimationFrame(frame);
   }
 
-  /* ===== sizing: rough running load from ticked appliances (typical sizes, not a quote) ===== */
+  /* ===== outage list: what the customer wants kept on (sizing happens on site) ===== */
   const loads = [...document.querySelectorAll("#calc .load input")];
   if (loads.length) {
-    const outRun = document.getElementById("res-run"), outPeak = document.getElementById("res-peak"), bar = document.getElementById("res-bar");
+    const outRun = document.getElementById("res-run"), outPeak = document.getElementById("res-peak");
     const calc = () => {
-      let lo = 0, hi = 0, extra = 0, n = 0;
-      loads.forEach(i => { if (!i.checked) return; n++;
-        const a = +i.dataset.lo, b = +i.dataset.hi, s = +i.dataset.start;
-        lo += a; hi += b; extra = Math.max(extra, s - b); });   /* the biggest motor start sets the peak */
-      if (!n) { outRun.textContent = "Tick at least one item"; outPeak.textContent = "Not yet"; bar.style.width = "0"; return; }
-      outRun.textContent = `${lo.toFixed(1)} to ${hi.toFixed(1)} kW`;
-      outPeak.textContent = `About ${(hi + extra).toFixed(1)} kW`;
-      bar.style.width = Math.min(100, hi / 24 * 100) + "%";
+      const picked = loads.filter(i => i.checked).map(i => i.closest(".load").querySelector("b").textContent);
+      if (!picked.length) { outRun.textContent = "Tick at least one item"; outPeak.textContent = "Nothing yet"; return; }
+      outRun.textContent = picked.length + (picked.length === 1 ? " item" : " items");
+      outPeak.textContent = picked.join(", ");
     };
     loads.forEach(i => i.addEventListener("change", calc));
     calc();

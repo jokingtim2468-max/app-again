@@ -30,3 +30,4 @@
     tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
   };
   tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.k)));
+  show('stucco');

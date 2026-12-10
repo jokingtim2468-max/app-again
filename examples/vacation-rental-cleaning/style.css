@@ -306,3 +306,21 @@ ol,ul{margin:0}
 
 .field-err{display:block;margin-top:6px;color:var(--err);font-size:1rem;font-weight:600;line-height:1.35}
 [aria-invalid="true"]{border-color:var(--err)!important;outline-color:var(--err)}
+
+/* timeline stacks below 1024 so cards never overlap; ledger caption full width on phone; photo callouts grow right from their pin */
+@media (max-width:1023px){
+  .ruler{height:auto;margin-top:34px}
+  .ruler-track{position:static;padding-left:30px}
+  .ruler-track::before{left:8px;right:auto;top:6px;bottom:6px;width:2px;height:auto;margin:0}
+  .stop{position:relative;top:auto;left:auto;width:auto;height:auto;padding-bottom:26px}
+  .stop .dot{left:-30px;top:6px;transform:none}
+  .stop .card{position:static;width:auto;max-width:560px;left:auto;right:auto;bottom:auto;top:auto}
+  .stop.start .card,.stop.mid .card,.stop.end .card{left:auto;right:auto}
+  .hours,.head{display:none}
+}
+@media (max-width:759px){
+  .ledger caption{display:block;width:100%}
+}
+@media (max-width:640px){
+  .specimen .label{transform:translate(-11px,-50%)}
+}

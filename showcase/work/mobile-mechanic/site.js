@@ -27,7 +27,7 @@ const BIZ = {
   area: "Gainesville, Alachua County and Ocala",
   phone: "(555) 555-0135",
   hours: "Call for today's hours.",
-  demoNote: "Example site for a fictional business. Photos: Pexels (see ../../shared/CREDITS.md). The route map is an illustration, not a live location."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 (() => {
@@ -84,6 +84,8 @@ const BIZ = {
       let tilt = norm(facing < 0 ? heading - 180 : heading);
       tilt = Math.max(-TILT, Math.min(TILT, tilt));
       if (p > .9) tilt *= 1 - Math.min(1, (p - .9) / .1); /* level out on the driveway */
+      if (p < .1) tilt *= Math.max(0, p / .1); /* sit level at the base before it pulls away */
+      if (p >= 1 || p <= 0) tilt = 0;
       /* ease the mirror instead of popping; dt === Infinity snaps (first frame, reduced motion) */
       const step = dt === Infinity ? 2 : 2 * (dt || 0) / FLIP_MS;
       flipS = flipS < facing ? Math.min(facing, flipS + step) : Math.max(facing, flipS - step);
@@ -99,6 +101,8 @@ const BIZ = {
     let on = false, start = 0, last = 0, raf = 0;
     const tick = now => {
       const t = now - start, c = Math.floor(t / LOOP), k = t % LOOP, dt = now - last; last = now;
+      /* after two runs the van parks level on the driveway and stays there until the map scrolls back into view */
+      if (t >= LOOP + DRIVE) { van.style.opacity = "1"; at(1, dt); if (flipS !== facing) raf = requestAnimationFrame(tick); return; }
       if (k < DRIVE + HOLD) { van.style.opacity = "1"; at(k >= DRIVE ? 1 : ease(k / DRIVE), dt); }
       else if (k < DRIVE + HOLD + FADE) { van.style.opacity = String(1 - (k - DRIVE - HOLD) / FADE); at(1, dt); }
       else { if (van.dataset.reset !== String(c)) { van.dataset.reset = String(c); reset(); at(0, Infinity); }

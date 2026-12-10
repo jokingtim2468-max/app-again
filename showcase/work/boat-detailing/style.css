@@ -98,7 +98,7 @@ h3{font-size:1.75rem;line-height:1.08}
 .strip:focus-visible{outline-offset:-2px}
 .strip{scroll-padding-inline:max(20px,calc((100% - 1120px)/2))}
 .strip figure{flex:0 0 auto;margin:0;scroll-snap-align:start;width:min(74vw,340px)}
-.strip figure:nth-child(2){width:min(74vw,420px);margin-top:70px}
+.strip figure:nth-child(2){width:min(74vw,420px)}
 .strip figure:nth-child(3){margin-top:24px}
 .strip figure:nth-child(4){width:min(74vw,300px);margin-top:90px}
 .strip img{width:100%;aspect-ratio:4/5;object-fit:cover;-webkit-user-drag:none;user-select:none}

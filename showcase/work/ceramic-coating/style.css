@@ -122,7 +122,7 @@ section{position:relative}
 .pile li{--k:var(--i);transform:translate3d(0,calc(var(--e) * (var(--k) - 1.5) * 34px),0);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-left:0}
 .pile .slab{height:44px;border-radius:3px;position:relative;overflow:hidden;border:1px solid #2c3138}
 .pile .slab::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%,rgba(255,255,255,.08) 70%,rgba(255,255,255,0))}
-.pile .s-coat{background:linear-gradient(90deg,#0c3a4d,#4fd1ff 45%,#0c3a4d)}
+.pile .s-coat{background:#2b8fb3}
 .pile .s-clear{background:linear-gradient(90deg,rgba(230,234,237,.18),rgba(230,234,237,.5),rgba(230,234,237,.12));border-color:#7f8a94}
 .pile .s-base{background:linear-gradient(90deg,#3d4650,#5b6670 50%,#3d4650)}
 .pile .s-metal{background:linear-gradient(90deg,#1b1e23,#2e343c 50%,#1b1e23)}
@@ -225,3 +225,5 @@ footer .fine{color:#8a949d}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+@media (max-width:480px){.top .in{gap:10px}.brand{min-width:0;flex:1 1 auto;white-space:normal;line-height:1.15}.top .tel{font-size:14px;flex:none}.top .menu{flex:none}}
+.compare .lbl{display:grid;gap:4px;justify-content:start;padding-bottom:18px;border-bottom:1px solid #0001}.closing h2{margin-bottom:14px}

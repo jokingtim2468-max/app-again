@@ -27,7 +27,7 @@ const BIZ = {
   area: "Key Largo, Tavernier, Islamorada and Plantation Key",
   phone: "(555) 555-0137",
   hours: "Mon to Sat, 8 am to 5 pm. Pickup and delivery by arrangement.",
-  demoNote: "Example site for a fictional business. Photos: Pexels (see img/CREDITS.md)."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 (() => {

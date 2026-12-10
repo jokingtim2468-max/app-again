@@ -21,7 +21,7 @@
 
   /* the light ruler: one sample film's marker slides from 5% to 70% as the section scrolls past */
   const setMarker = v => {
-    v = Math.round(v); mk.style.left = v + '%'; val.textContent = v + '% light in';
+    v = Math.round(v); mk.style.left = v + '%'; val.style.transform = `translateX(-${v}%)`; val.textContent = v + '% light in';
     readout.textContent = `Sample film: ${v}% light in. ` + (v < 12 ? 'Very dark, for privacy.'
       : v < 28 ? 'Dark.' : v < 43 ? 'Medium.' : v < 60 ? 'Light.' : 'Light, cuts heat and glare.');
   };

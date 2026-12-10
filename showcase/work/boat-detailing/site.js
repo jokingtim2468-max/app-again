@@ -18,7 +18,7 @@ const BIZ = {
 
   /* top bar: monogram in the middle, two links either side, a menu on phones */
   const L = ([h, t, k]) => `<a href="${h}"${k === page ? ' aria-current="page"' : ""}>${t}</a>`;
-  const ALL = [["index.html", "Home", "home"], ["work.html", "How a detail goes", "work"], ["services.html", "Packages and prices", "services"], ["book.html", "Book a detail", "book"], ["golive.html", "Go live", "golive"]];
+  const ALL = [["index.html", "Home", "home"], ["work.html", "How a detail goes", "work"], ["services.html", "Packages and prices", "services"], ["book.html", "Book a detail", "book"]];
   document.body.insertAdjacentHTML("afterbegin", `
   <nav class="top" aria-label="Main">
     <div class="top-in">

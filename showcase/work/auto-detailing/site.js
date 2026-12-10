@@ -12,7 +12,7 @@ const BIZ = {
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const links = [["services.html", "Services", "services"], ["work.html", "Work", "work"], ["golive.html", "Make it live", "golive"]];
+  const links = [["services.html", "Services", "services"], ["work.html", "Work", "work"]];
 
   /* top bar and footer are shared, so every page stays in sync */
   document.body.insertAdjacentHTML("afterbegin", `

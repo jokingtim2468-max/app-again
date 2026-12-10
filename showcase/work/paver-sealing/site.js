@@ -26,13 +26,13 @@ const BIZ = {
   area: "Jacksonville and St. Johns County",
   phone: "(555) 555-0115",
   hours: "Mon to Sat, 7 am to 6 pm.",
-  demoNote: "Example site for a fictional business. Photos: Pexels and Unsplash, credited in ../../shared/CREDITS.md. The sealed swatches are colour-graded copies of the same photos."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html", "Home", "home"], ["services.html", "Services", "services"], ["work.html", "How we work", "work"], ["book.html", "Book a visit", "book"], ["golive.html", "Make it live", "golive"]];
+  const pages = [["index.html", "Home", "home"], ["services.html", "Services", "services"], ["work.html", "How we work", "work"], ["book.html", "Book a visit", "book"]];
 
   /* the top bar and footer are shared, so every page stays in sync */
   document.body.insertAdjacentHTML("afterbegin", `
@@ -49,7 +49,7 @@ const BIZ = {
     <div><p class="brand" style="font-size:1.25rem;color:var(--ink)"><span class="chip" aria-hidden="true"></span><span data-biz="name"></span></p>
       <p>Brick paver cleaning, joint sand and sealing for <span data-biz="area"></span>.</p>
       <p class="fine" data-biz="demoNote"></p></div>
-    <div><p>Call <a class="tel" data-tel data-call></a></p><p data-biz="hours"></p><p><a href="golive.html">Make it live</a></p></div>
+    <div><p>Call <a class="tel" data-tel data-call></a></p><p data-biz="hours"></p></div>
   </div></footer>`);
 
   document.querySelectorAll("[data-biz]").forEach(e => e.textContent = BIZ[e.dataset.biz]);

@@ -28,13 +28,13 @@ const BIZ = {
   area: "Sarasota, Siesta Key, Lakewood Ranch and Venice",
   phone: "(555) 555-0109",
   hours: "Call for today's hours.",
-  demoNote: "Example site for a fictional business. Photos: Pexels and Unsplash (see img/CREDITS.md)."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html", "Home", "home"], ["services.html", "Services", "services"], ["work.html", "The wash", "work"], ["book.html", "Estimate", "book"], ["golive.html", "Go live", "golive"]];
+  const pages = [["index.html", "Home", "home"], ["services.html", "Services", "services"], ["work.html", "The wash", "work"], ["book.html", "Estimate", "book"]];
 
   /* top bar and footer are shared, so every page stays in sync */
   document.body.insertAdjacentHTML("afterbegin", `

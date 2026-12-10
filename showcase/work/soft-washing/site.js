@@ -26,14 +26,14 @@ const BIZ = {
   area: "Fort Myers, Cape Coral, Estero and Bonita Springs",
   phone: "(555) 555-0111",
   hours: "Call to book a time.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash and Pexels."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 /* Shared pieces: the top bar, the footer and the call bar. Every page gets the same ones. */
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const links = [["index.html", "Home", "home"], ["services.html", "Surfaces", "services"], ["work.html", "Our visit", "work"], ["golive.html", "Make it live", "golive"]];
+  const links = [["index.html", "Home", "home"], ["services.html", "Surfaces", "services"], ["work.html", "Our visit", "work"]];
 
   document.body.insertAdjacentHTML("afterbegin", `
   <a class="skip" href="#main">Skip to the content</a>

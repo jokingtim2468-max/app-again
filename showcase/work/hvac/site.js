@@ -5,7 +5,7 @@ const BIZ = {
   city: "Ocala, FL",
   area: "Ocala, Belleview, Dunnellon and Summerfield",
   phone: "(555) 555-0142",
-  hours: "Mon to Sat, 7 am to 7 pm. Emergency line 24/7.",
+  hours: "Call for times.",
   startTemp: 94,   // illustrative indoor reading before the visit, in °F
   setpoint: 72,    // default thermostat setpoint shown on the dial
   demoNote: "Sample site made by Gulfside Studio."
@@ -14,7 +14,7 @@ const BIZ = {
 {
   const page = document.body.dataset.page;
   const tel = BIZ.phone.replace(/\D/g, "");
-  const pages = [["index.html", "Home", "home"], ["services.html", "Services", "services"], ["work.html", "How a visit goes", "work"], ["book.html", "Book", "book"], ["golive.html", "Make it live", "golive"]];
+  const pages = [["index.html", "Home", "home"], ["services.html", "Services", "services"], ["work.html", "How a visit goes", "work"], ["book.html", "Book", "book"]];
 
   /* one solid top bar and one footer, shared by every page */
   document.body.insertAdjacentHTML("afterbegin", `

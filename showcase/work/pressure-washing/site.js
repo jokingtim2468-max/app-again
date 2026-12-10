@@ -26,13 +26,13 @@ const BIZ = {
   area: "Tampa, Brandon, Clearwater and St. Petersburg",
   phone: "(813) 555-0187",
   hours: "Mon to Sat, 7 am to 6 pm. Photo quotes by text, any time.",
-  demoNote: "Example site for a fictional business. Photos: Unsplash, credited in ../../shared/CREDITS.md."
+  demoNote: "Sample site made by Gulfside Studio."
 };
 
 /* ===== shared chrome: thin top bar (logo, phone) and footer, so every page matches ===== */
 const page = document.body.dataset.page;
 const telHref = "tel:+1" + BIZ.phone.replace(/\D/g, "");
-const PAGES = [["index.html", "Home", "home"], ["work.html", "How a job goes", "work"], ["services.html", "Services", "services"], ["book.html", "Book a visit", "book"], ["golive.html", "Make it live", "golive"]];
+const PAGES = [["index.html", "Home", "home"], ["work.html", "How a job goes", "work"], ["services.html", "Services", "services"], ["book.html", "Book a visit", "book"]];
 document.body.insertAdjacentHTML("afterbegin", `
 <header class="topbar">
   <a class="logo" href="index.html"><i aria-hidden="true"></i><span data-biz="name"></span></a>
