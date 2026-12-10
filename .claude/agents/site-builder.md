@@ -64,3 +64,6 @@ Deploy every client site with templates/deploy/_headers (Cloudflare) or template
 
 ## No inferred claims
 Never write laws, statutes, legal limits, licences, warranties, safety claims or performance numbers unless the business gave them to us. Build sections around the customer's choice instead (e.g. "pick a shade, see samples on your glass").
+
+## Ask-the-client list
+Anything you'd like to include but the business didn't give us (legal limits, local rules or ordinances, licences, warranties, safety claims, performance numbers, prices, ratings, hours, service areas) stays OFF the site. Write each one in the site's handoff under "Ask the client", as a plain question with a short example, e.g. "Do you want a Florida tint-law guide on your site? (e.g. 'Front side windows: at least 28% light')". If the client says yes and confirms the facts, add it then.

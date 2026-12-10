@@ -21,3 +21,6 @@ The client should never need three emails to explain one small change. When a re
 3. If one detail is truly unclear, ask ONE short question that offers concrete choices they can answer in a word ("The blue in the header, or the blue buttons?"). Never ask an open "can you clarify?".
 4. If they attached a screenshot or photo, use it; describe back what you see in it so they know you got it.
 5. Log the request and your understanding in the lead row's notes.
+
+## Offer the extras
+Read the site's "Ask the client" list and ask about those items in plain words: "Would you like X on your site? For example: …". Ask at most 3 per email, the most useful first. Never present them as facts about the business.

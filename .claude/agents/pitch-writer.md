@@ -29,3 +29,6 @@ If a Gmail connector is available, the orchestrator may create a Gmail DRAFT fro
 - In every first email, ask one easy, open question: do they already have an idea of what they'd want on their site (photos, colours, services to lead with)? Say plainly that it's fine if they don't.
 - Tell them we make any edits they want, and they just reply to the email to ask.
 - Keep it to one or two short sentences; it still counts toward the ~120-word limit.
+
+## Offer the extras
+Read the site's "Ask the client" list and ask about those items in plain words: "Would you like X on your site? For example: …". Ask at most 3 per email, the most useful first. Never present them as facts about the business.

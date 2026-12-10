@@ -17,3 +17,4 @@ Check and report PASS or FAIL for each:
 8. Replies to a change request: restate the change in one plain sentence so the client can see it was understood; at most ONE follow-up question, with concrete choices. FAIL any reply that would make the client explain the same thing again.
 
 Reply: PASS, or FAIL with each problem and the exact rewrite. Do not send anything.
+9. Items from the "Ask the client" list must be asked as questions ("Would you like…?"), never stated as facts; at most 3 per email.
