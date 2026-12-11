@@ -56,6 +56,7 @@ async function session(req, env) {
 
 export default {
   async fetch(req, env) {
+    if (!new URL(req.url).pathname.startsWith("/api/")) return serveStatic(req, env);
     const ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
     const ctx = { ip, route: new URL(req.url).pathname.replace(/^\/api\//, ""), logged: false, actor: "anon" };
     let res;
@@ -737,4 +738,32 @@ async function loginAlert(env, ctx, req, result, always) {
     const sent = await sendMail(env, env.ADMIN_EMAIL, `Gulfside admin sign-in: ${result.split(":")[0]}`, text);
     await audit(env, ctx, "admin.alert", { result: result.slice(0, 60), where, sent: !!sent }, "ok");
   } catch { /* an alert failure must not block sign-in */ }
+}
+
+// Static site served from KV (keys "site:/path"), uploaded by tools/upload-site.sh. Same origin as /api.
+const TYPES = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", json: "application/json", txt: "text/plain; charset=utf-8", xml: "application/xml", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", woff2: "font/woff2", ico: "image/x-icon", md: "text/plain; charset=utf-8" };
+const SITE_HEADERS = {
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+};
+export async function serveStatic(req, env) {
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  let path = decodeURIComponent(new URL(req.url).pathname);
+  if (path.includes("..")) return new Response("Not found", { status: 404 });
+  if (path.endsWith("/")) path += "index.html";
+  const last = path.split("/").pop(); let ext = last.includes(".") ? last.split(".").pop().toLowerCase() : "";
+  if (!ext) { path += "/index.html"; ext = "html"; }
+  const body = env.DB && await env.DB.get("site:" + path, "arrayBuffer");
+  const headers = { ...SITE_HEADERS };
+  if (!body) {
+    const nf = env.DB && await env.DB.get("site:/404.html", "arrayBuffer");
+    return new Response(nf || "Page not found.", { status: 404, headers: { ...headers, "Content-Type": nf ? TYPES.html : TYPES.txt } });
+  }
+  headers["Content-Type"] = TYPES[ext] || "application/octet-stream";
+  headers["Cache-Control"] = ext === "html" ? "no-cache" : "public, max-age=3600";
+  return new Response(req.method === "HEAD" ? null : body, { headers });
 }

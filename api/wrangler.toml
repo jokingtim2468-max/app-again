@@ -1,20 +1,19 @@
-# Gulfside Studio API (Cloudflare Worker). Deploy only with the owner's OK: `cd api && npx wrangler deploy`.
-name = "gulfside-api"
+# Gulfside Studio: site + API on one Cloudflare Worker (same origin, so cookies stay first-party).
+# Build the site first: ORIGIN=https://gulfside.jokingtim2468.workers.dev bash tools/build-deploy.sh
+name = "gulfside"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+workers_dev = true
 
-# Serve the API on the same site as the pages, so cookies stay first-party and the CSP's connect-src 'self' works.
-# Replace <domain> with the real domain once it is on Cloudflare, then uncomment:
-# routes = [ { pattern = "<domain>/api/*", zone_name = "<domain>" } ]
+["/api/*"]
+not_found_handling = "404-page"
 
 [[kv_namespaces]]
 binding = "DB"
-id = "REPLACE_WITH_KV_NAMESPACE_ID" # npx wrangler kv namespace create DB
+id = "a01e67500a5846ffba53b1dc2330416d"
 
 [vars]
-SITE_ORIGIN = "https://REPLACE_WITH_DOMAIN" # no trailing slash
+SITE_ORIGIN = "https://gulfside.jokingtim2468.workers.dev"
 
-# Secrets are never written here. Set each with `npx wrangler secret put <NAME>`:
-#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SESSION_PEPPER, ADMIN_TOKEN, MAILER_KEY
-# ADMIN_EMAIL (the owner's email) and MAILER (mail-sending URL) are also set with `wrangler secret put`,
-# so the owner's address never sits in this repo.
+# Secrets (never in this file), set with `npx wrangler secret put <NAME>`:
+#   SESSION_PEPPER, ADMIN_TOKEN, ADMIN_EMAIL, MAILER, MAILER_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
