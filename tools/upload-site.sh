@@ -1,16 +1,41 @@
 #!/usr/bin/env bash
-# Upload dist/ into the Worker's KV as site:/<path> (base64). Run after tools/build-deploy.sh.
+# Upload ONLY changed site files from dist/ into the Worker's KV (keys site:/<path>).
+# Compares SHA-256 of each file with the manifest stored in KV (key "sitemanifest"),
+# uploads new/changed files, deletes keys for files that no longer exist, then saves the new manifest.
+# Usage: tools/upload-site.sh [--dry-run]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 - <<'PY'
-import os,base64,json
-out=[]
+DRY="${1:-}"
+WORK="$(mktemp -d)"
+cd api
+npx -y wrangler@4 kv key get sitemanifest --binding DB --remote > "$WORK/old.json" 2>/dev/null || echo '{}' > "$WORK/old.json"
+cd ..
+python3 - "$WORK" "$DRY" <<'PY'
+import os,sys,json,base64,hashlib
+work,dry=sys.argv[1],sys.argv[2]
+try: old=json.load(open(f'{work}/old.json'))
+except Exception: old={}
+new={};put=[]
 for root,_,files in os.walk('dist'):
   for f in files:
-    p=os.path.join(root,f); k='site:'+p[4:]
     if f in ('_headers','vercel.json'): continue
-    out.append({"key":k,"value":base64.b64encode(open(p,'rb').read()).decode(),"base64":True})
-json.dump(out,open('/tmp/site-kv.json','w'))
-print(len(out),'files')
+    p=os.path.join(root,f); k='site:'+p[4:]; b=open(p,'rb').read()
+    h=hashlib.sha256(b).hexdigest(); new[k]=h
+    if old.get(k)!=h: put.append({"key":k,"value":base64.b64encode(b).decode(),"base64":True})
+gone=[k for k in old if k not in new]
+print(f"changed/new: {len(put)}  removed: {len(gone)}  unchanged: {len(new)-len(put)}")
+for x in put: print('  +',x['key'])
+for k in gone: print('  -',k)
+json.dump(put,open(f'{work}/put.json','w')); json.dump(gone,open(f'{work}/del.json','w')); json.dump(new,open(f'{work}/new.json','w'))
+open(f'{work}/n','w').write(f"{len(put)} {len(gone)}")
 PY
-cd api && npx -y wrangler@4 kv bulk put /tmp/site-kv.json --binding DB --remote
+read NPUT NDEL < "$WORK/n"
+if [ "$DRY" = "--dry-run" ]; then rm -rf "$WORK"; exit 0; fi
+cd api
+[ "$NPUT" -gt 0 ] && npx -y wrangler@4 kv bulk put "$WORK/put.json" --binding DB --remote
+[ "$NDEL" -gt 0 ] && npx -y wrangler@4 kv bulk delete "$WORK/del.json" --binding DB --remote --force
+if [ "$NPUT" -gt 0 ] || [ "$NDEL" -gt 0 ]; then
+  npx -y wrangler@4 kv key put sitemanifest --path "$WORK/new.json" --binding DB --remote
+fi
+rm -rf "$WORK"
+echo "done"
