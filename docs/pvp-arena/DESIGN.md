@@ -18,7 +18,9 @@ Original fast-paced, stylized arena shooter for Roblox (same genre as RIVALS, ou
 
 ## 3. Combat
 - Time to kill ~0.6–1.2 s at mid range; headshots x1.5.
-- Movement: sprint, slide, dash (2 charges, 3 s recharge), mantle.
+- Camera: **third-person**, over-the-shoulder, shoulder swap (Q); aiming tightens to a closer over-the-shoulder view. Optional first-person toggle for aiming-down-sights only.
+- Movement: sprint, jump, slide (from sprint), **combat roll** (dodge roll in any direction while aiming, ~0.5 s, 2 charges, 3 s recharge; brief reduced hitbox, no invincibility), mantle.
+- Third-person fairness: the server checks line of sight from the weapon muzzle, not the camera, so players can't shoot around corners they only see with the camera.
 - Respawn: 3 s in free-for-all; none inside a team round.
 - Loadout: primary + secondary + 1 utility (grenade, smoke, flash, shield wall).
 
@@ -68,7 +70,7 @@ Rarity: Common → Rare → Epic → Legendary. Top rarity bonus capped ≤ 15%.
 | Numbers font | Monospace (e.g. RobotoMono) | Ammo, HP, timers, stats |
 | Corner radius | 6 px (chamfered look) | Buttons, panels |
 
-**HUD layout:** top-left score/timer · top-right kill feed · bottom-center HP + dash charges · bottom-right ammo + utility · centre reticle (changes with sight) · guild tag above names.
+**HUD layout:** top-left score/timer · top-right kill feed · bottom-center HP + roll charges · bottom-right ammo + utility · centre reticle (changes with sight) · guild tag above names.
 **Menus:** Play (mode cards) · Loadout (3D gun preview, attachment slots) · Cases (odds panel always visible) · Guild · Season pass · Settings.
 **Interaction states:** Default / Hover (glow +10%) / Pressed (scale 0.96) / Disabled (40% opacity). Tweens 0.15 s, bounce easing on rewards.
 
