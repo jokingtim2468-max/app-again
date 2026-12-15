@@ -659,3 +659,19 @@ table.grid tr:last-child td{border-bottom:0}
 .perk-stream:hover .perk-track,.perk-stream:focus-within .perk-track{animation-play-state:paused}
 @keyframes perk-roll{to{transform:translateX(-100%)}}
 @media (prefers-reduced-motion:reduce){.perk-track{animation:none}.perk-stream{overflow-x:auto}.perk-track[aria-hidden]{display:none}}
+
+/* brand: real logo image replaces the old cyan square */
+.logo::before{content:none;display:none}
+.logo .mk{display:block;width:28px;height:28px;flex:none;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+footer b.fbrand{display:flex;align-items:center;gap:10px}
+footer b.fbrand img{border-radius:5px;flex:none}
+
+/* nav: floating glass bar over carbon, solid carbon fallback */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  .nav,[data-theme=dark] .nav{background:rgba(17,19,22,.88);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid rgba(255,255,255,.09);box-shadow:0 8px 32px rgba(0,0,0,.18)}
+}
+
+/* depth: faint grain on the large light hero only */
+.hero{position:relative;isolation:isolate}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+[data-theme=dark] .hero::after{opacity:.07}

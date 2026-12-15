@@ -14,7 +14,7 @@ async function api(path, body, method = 'POST') {
   if (r.status === 401 && path !== 'admin/login' && path !== 'admin/me' && !$('v-desk').hidden) { show('v-signin'); say('si-err', 'Your session ended. Please sign in again.'); throw new Error('signed out'); }
   const ct = r.headers.get('content-type') || '';
   const data = ct.includes('json') ? await r.json().catch(() => ({})) : await r.blob();
-  if (!r.ok) { const e = new Error(data && data.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(data && data.error || ('The desk server answered with an error (HTTP ' + r.status + '). Nothing was saved. Try again; if it repeats, check the worker log.')); e.status = r.status; throw e; }
   return data;
 }
 const fail = (id) => e => { if (e.message !== 'signed out') say(id, e.status === 429 ? e.message : e.message || "We couldn't reach the server. Check your connection and try again."); };
