@@ -3,7 +3,7 @@
  "W": 1080,
  "H": 1920,
  "fps": 30,
- "duration": 20.325,
+ "duration": 20.492,
  "whip": 0.26,
  "device": {
   "type": "phone",
@@ -13,7 +13,13 @@
  "segments": [
   {
    "id": "inbox",
-   "clip": "raw/9x16/inbox/clip.mp4",
+   "clip": "raw/9x16/inbox/clip30.mp4",
+   "zoom": [
+    1,
+    1.08,
+    0.5,
+    0.3
+   ],
    "in": 0.0,
    "out": 3.2,
    "speed": 1.5,
@@ -22,47 +28,77 @@
   },
   {
    "id": "demo",
-   "clip": "raw/9x16/demo/clip.mp4",
-   "in": 6.0,
-   "out": 10.3,
+   "clip": "raw/9x16/demo/clip30.mp4",
+   "zoom": [
+    1,
+    1.06,
+    0.5,
+    0.4
+   ],
+   "in": 2.76,
+   "out": 7.06,
    "speed": 1.7,
    "start": 3.533,
    "url": "gulfside.jokingtim2468.workers.dev/demo/golden-pups/"
   },
   {
    "id": "home",
-   "clip": "raw/9x16/home/clip.mp4",
-   "in": 3.5,
-   "out": 6.4,
+   "clip": "raw/9x16/home/clip30.mp4",
+   "zoom": [
+    1,
+    1.06,
+    0.5,
+    0.4
+   ],
+   "in": 2.6,
+   "out": 5.5,
    "speed": 1.5,
    "start": 6.063,
    "url": "gulfside.jokingtim2468.workers.dev/"
   },
   {
    "id": "work",
-   "clip": "raw/9x16/home/clip.mp4",
-   "in": 6.7,
-   "out": 10.8,
-   "speed": 1.6,
+   "clip": "raw/9x16/home/clip30.mp4",
+   "zoom": [
+    1,
+    1.06,
+    0.5,
+    0.4
+   ],
+   "in": 5.9,
+   "out": 10.6,
+   "speed": 1.7,
    "start": 7.996,
    "url": "gulfside.jokingtim2468.workers.dev/work.html"
   },
   {
    "id": "chat",
-   "clip": "raw/9x16/chat/clip.mp4",
-   "in": 2.2,
-   "out": 6.2,
+   "clip": "raw/9x16/chat/clip30.mp4",
+   "zoom": [
+    1,
+    1.08,
+    0.5,
+    0.85
+   ],
+   "in": 1.95,
+   "out": 5.95,
    "speed": 1.5,
-   "start": 10.559,
+   "start": 10.761,
    "url": "gulfside.jokingtim2468.workers.dev/demo/golden-pups/"
   },
   {
    "id": "pay",
-   "clip": "raw/9x16/pay/clip.mp4",
-   "in": 2.0,
-   "out": 6.2,
+   "clip": "raw/9x16/pay/clip30.mp4",
+   "zoom": [
+    1,
+    1.1,
+    0.5,
+    0.45
+   ],
+   "in": 1.5,
+   "out": 5.65,
    "speed": 1.4,
-   "start": 13.225,
+   "start": 13.427,
    "url": "gulfside.jokingtim2468.workers.dev/pay.html"
   }
  ],
@@ -113,7 +149,7 @@
    "rz": 0
   },
   {
-   "t": 10.559,
+   "t": 10.761,
    "x": 0,
    "y": 0,
    "s": 0.88,
@@ -122,7 +158,25 @@
    "rz": 0
   },
   {
-   "t": 13.225,
+   "t": 11.161,
+   "x": 0,
+   "y": -71,
+   "s": 0.7,
+   "rx": 2,
+   "ry": 4,
+   "rz": 0
+  },
+  {
+   "t": 13.277666666666665,
+   "x": 0,
+   "y": -71,
+   "s": 0.7,
+   "rx": 2,
+   "ry": 4,
+   "rz": 0
+  },
+  {
+   "t": 13.677,
    "x": 0,
    "y": 0,
    "s": 0.88,
@@ -131,7 +185,7 @@
    "rz": 0
   },
   {
-   "t": 16.025245098039218,
+   "t": 16.19173669467787,
    "x": 0,
    "y": 0,
    "s": 0.88,
@@ -140,7 +194,7 @@
    "rz": 0
   },
   {
-   "t": 16.82524509803922,
+   "t": 16.991736694677872,
    "x": 0,
    "y": 1824.0,
    "s": 0.7040000000000001,
@@ -201,40 +255,40 @@
   {
    "type": "caption",
    "t0": 8.146,
-   "t1": 10.508,
+   "t1": 10.711,
    "text": "*24 sample sites* to explore",
    "size": 52,
    "y": 1520
   },
   {
    "type": "caption",
-   "t0": 10.709,
-   "t1": 13.176,
+   "t0": 10.911,
+   "t1": 13.378,
    "text": "Edits included *on every plan*",
    "size": 52,
-   "y": 1520
+   "y": 1488
   },
   {
    "type": "caption",
-   "t0": 13.375,
-   "t1": 16.175,
+   "t0": 13.577,
+   "t1": 16.341,
    "text": "Pay only *if you go live*",
    "size": 52,
    "y": 1520
   },
   {
    "type": "tag",
-   "t0": 10.658999999999999,
-   "t1": 13.175666666666665,
+   "t0": 11.161,
+   "t1": 13.327666666666666,
    "text": "Chat panel: concept",
-   "x": 540,
-   "y": 280,
+   "x": 540.0,
+   "y": 1600,
    "center": true
   },
   {
    "type": "price",
-   "t0": 13.764,
-   "t1": 17.575,
+   "t0": 13.916,
+   "t1": 17.742,
    "badge": "Founding price",
    "plan": "Plus",
    "setup": "$325",
@@ -242,15 +296,17 @@
    "was": "$650",
    "monthly": "$55 a month",
    "x": 0,
-   "y": 330
+   "y": 330,
+   "x2": 0,
+   "tm": 16.192
   },
   {
    "type": "end",
-   "t0": 17.525,
+   "t0": 17.692,
    "logo": "img/vanside-icon-600.png",
    "name": "Vanside",
    "url": "gulfside.jokingtim2468.workers.dev",
-   "sub": "See your finished site<br>before you pay"
+   "sub": "See your site<br>before you pay"
   }
  ]
 }
