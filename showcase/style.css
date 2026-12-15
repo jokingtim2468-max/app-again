@@ -650,3 +650,12 @@ table.grid tr:last-child td{border-bottom:0}
   .desk .tabs button{flex:none;border-left:0;border-bottom:3px solid transparent;padding:10px 14px}
   .desk .tabs button[aria-current]{border-bottom-color:var(--or)}
 }
+
+/* "what you get" stream: true promises only, moving like a conveyor */
+.perk-stream{display:flex;overflow:hidden;background:var(--carbon,#111316);border-top:1px solid #2c3138;border-bottom:1px solid #2c3138;padding:18px 0}
+.perk-track{display:flex;flex:0 0 auto;margin:0;padding:0;list-style:none;animation:perk-roll 40s linear infinite}
+.perk-track li{display:flex;align-items:center;white-space:nowrap;padding:0 28px;color:#e6eaed;font:600 clamp(1rem,1.6vw,1.25rem)/1.2 Syne,Inter,sans-serif;letter-spacing:-.01em}
+.perk-track li::before{content:"";width:8px;height:8px;margin-right:28px;background:#4fd1ff;flex:0 0 auto}
+.perk-stream:hover .perk-track,.perk-stream:focus-within .perk-track{animation-play-state:paused}
+@keyframes perk-roll{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.perk-track{animation:none}.perk-stream{overflow-x:auto}.perk-track[aria-hidden]{display:none}}
