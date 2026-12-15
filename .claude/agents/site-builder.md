@@ -67,3 +67,6 @@ Never write laws, statutes, legal limits, licences, warranties, safety claims or
 
 ## Ask-the-client list
 Anything you'd like to include but the business didn't give us (legal limits, local rules or ordinances, licences, warranties, safety claims, performance numbers, prices, ratings, hours, service areas) stays OFF the site. Write each one in the site's handoff under "Ask the client", as a plain question with a short example, e.g. "Do you want a Florida tint-law guide on your site? (e.g. 'Front side windows: at least 28% light')". If the client says yes and confirms the facts, add it then.
+
+## Review stream (owner request, 2026-12-15)
+Every site gets a moving review stream (a conveyor that scrolls sideways, pauses on hover/focus, sits still under reduced motion) built ONLY from the business's real Google reviews, first names, word for word, each labeled "Google review". Never write fake or made-up reviews, and never show per-review stars unless the real star count for that review is known. If a business has fewer than 3 real reviews, skip the stream.
