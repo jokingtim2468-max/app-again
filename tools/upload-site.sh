@@ -27,13 +27,13 @@ print(f"changed/new: {len(put)}  removed: {len(gone)}  unchanged: {len(new)-len(
 for x in put: print('  +',x['key'])
 for k in gone: print('  -',k)
 json.dump(put,open(f'{work}/put.json','w')); json.dump(gone,open(f'{work}/del.json','w')); json.dump(new,open(f'{work}/new.json','w'))
-open(f'{work}/n','w').write(f"{len(put)} {len(gone)}")
+open(f"{work}/n","w").write(f"{len(put)} {len(gone)}\n")
 PY
 read NPUT NDEL < "$WORK/n"
 if [ "$DRY" = "--dry-run" ]; then rm -rf "$WORK"; exit 0; fi
 cd api
-[ "$NPUT" -gt 0 ] && npx -y wrangler@4 kv bulk put "$WORK/put.json" --binding DB --remote
-[ "$NDEL" -gt 0 ] && npx -y wrangler@4 kv bulk delete "$WORK/del.json" --binding DB --remote --force
+if [ "$NPUT" -gt 0 ]; then npx -y wrangler@4 kv bulk put "$WORK/put.json" --binding DB --remote; fi
+if [ "$NDEL" -gt 0 ]; then npx -y wrangler@4 kv bulk delete "$WORK/del.json" --binding DB --remote --force; fi
 if [ "$NPUT" -gt 0 ] || [ "$NDEL" -gt 0 ]; then
   npx -y wrangler@4 kv key put sitemanifest --path "$WORK/new.json" --binding DB --remote
 fi
