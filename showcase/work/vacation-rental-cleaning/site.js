@@ -26,7 +26,7 @@ const BIZ = {
   area: "Destin, Miramar Beach, Santa Rosa Beach and Sandestin",
   phone: "(555) 555-0125",
   hours: "Turnovers booked by text or phone.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 /* Shared behaviour for every page: fills BIZ fields, reveals blocks on scroll, runs Lenis with GSAP, and checks the booking form. */

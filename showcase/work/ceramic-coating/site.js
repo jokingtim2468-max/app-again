@@ -5,7 +5,7 @@ const BIZ = {
   area: "Miami, Coral Gables, Doral and the Keys",
   phone: "(555) 555-0131",
   hours: "Call for times.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 (() => {

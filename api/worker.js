@@ -169,7 +169,7 @@ export function checkoutForm(offer, token, origin, nowSec = Math.floor(Date.now(
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(p.monthly),
     "line_items[0][price_data][recurring][interval]": "month",
-    "line_items[0][price_data][product_data][name]": `Vanside ${p.name} (monthly)`,
+    "line_items[0][price_data][product_data][name]": `Vanside Sites ${p.name} (monthly)`,
     "line_items[1][quantity]": "1",
     "line_items[1][price_data][currency]": "usd",
     "line_items[1][price_data][unit_amount]": String(setup),
@@ -454,7 +454,7 @@ async function adminRoute(r, req, env, ctx) {
     await st.put(ADMIN_KEY, { pw: await hashPassword(pw, undefined, ADMIN_ROUNDS), totp_pending: secret, active: false, last_step: -1, set_at: Date.now() });
     for (const s of await st.list("asess:")) await st.del(s); // a reset signs out every admin session
     ctx.actor = "admin"; await audit(env, ctx, "admin.password.set", {}, "ok");
-    const uri = `otpauth://totp/Vanside%20Studio:admin?secret=${secret}&issuer=Vanside%20Studio&algorithm=SHA1&digits=6&period=30`;
+    const uri = `otpauth://totp/Vanside%20Sites:admin?secret=${secret}&issuer=Vanside%20Sites&algorithm=SHA1&digits=6&period=30`;
     return json({ secret, uri, next: "Add this to your authenticator app, then confirm with a code." });
   }
   if (r === "totp-confirm") {

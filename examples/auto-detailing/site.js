@@ -6,7 +6,7 @@ const BIZ = {
   area: "Tampa, St. Petersburg and Clearwater",
   phone: "(813) 555-0147",
   hours: "Call for today's hours. Mobile visits by appointment.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

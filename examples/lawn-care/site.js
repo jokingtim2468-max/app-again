@@ -26,7 +26,7 @@ const BIZ = {
   area: "Lakeland, Winter Haven and Plant City",
   phone: "(555) 555-0148",
   hours: "Mon to Sat, 7 am to 6 pm.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

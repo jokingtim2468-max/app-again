@@ -101,7 +101,7 @@ function drawTicket(t) {
   const d = $('vans'); d.replaceChildren(); (t.answers || []).forEach(([q, a]) => d.append(el('dt', null, q), el('dd', null, a)));
   const th = $('vthread'); th.replaceChildren();
   (t.thread || []).forEach(m => { const x = el('div', 'msg' + (m.internal ? ' note' : m.who === 'client' ? ' from-client' : ''));
-    x.append(el('b', null, m.internal ? 'Internal note (client never sees this)' : m.who === 'client' ? (t.business || 'Client') : 'Vanside'), el('span', 'fine', ' ' + when(new Date(m.at).toISOString())), el('p', null, m.text)); th.append(x); });
+    x.append(el('b', null, m.internal ? 'Internal note (client never sees this)' : m.who === 'client' ? (t.business || 'Client') : 'Vanside Sites'), el('span', 'fine', ' ' + when(new Date(m.at).toISOString())), el('p', null, m.text)); th.append(x); });
   if (!(t.thread || []).length) th.append(el('p', 'fine', 'No messages yet. The guided answers above are all the client sent.'));
   $('btoggle').textContent = t.status === 'Open' ? 'Close ticket' : 'Reopen ticket'; say('rok', '');
 }
@@ -246,7 +246,7 @@ function drawEnroll(secret, uri) {
 $('f-set').onsubmit = async e => { e.preventDefault(); say('sp-err', ''); const pw = $('sp-pw').value;
   if (pw.length < 12) { say('sp-err', 'Use at least 12 characters. A short sentence works well.'); return; }
   if (pw !== $('sp-pw2').value) { say('sp-err', "The two passwords don't match. Type them again."); return; }
-  try { const r = DEMO ? { secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: 'otpauth://totp/Vanside%20Studio:admin?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Vanside%20Studio&algorithm=SHA1&digits=6&period=30' } : await api('admin/set-password', { token: setToken, password: pw });
+  try { const r = DEMO ? { secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: 'otpauth://totp/Vanside Sites%20Studio:admin?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Vanside Sites%20Studio&algorithm=SHA1&digits=6&period=30' } : await api('admin/set-password', { token: setToken, password: pw });
     newPw = pw; $('sp-pw').value = $('sp-pw2').value = ''; setToken = ''; drawEnroll(r.secret, r.uri); } catch (er) { fail('sp-err')(er); } };
 $('f-enroll').onsubmit = async e => { e.preventDefault(); say('en-err', ''); const code = $('en-code').value.replace(/\D/g, '');
   if (code.length !== 6) { say('en-err', 'Enter the 6-digit code your app shows now.'); return; }

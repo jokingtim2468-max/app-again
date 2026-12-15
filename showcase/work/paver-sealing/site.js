@@ -26,7 +26,7 @@ const BIZ = {
   area: "Jacksonville and St. Johns County",
   phone: "(555) 555-0115",
   hours: "Mon to Sat, 7 am to 6 pm.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

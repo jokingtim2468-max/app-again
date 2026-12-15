@@ -17,7 +17,7 @@ const KEY='gs-sample-tickets';
 function load(){try{const t=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(t))return t;}catch(e){}
   const h=3600e3,now=Date.now();
   return [
-    {id:newId(BIZ),biz:BIZ,plan:'starter',at:now-6*24*h,status:'Closed',subject:'Change words or photos: Services',ans:[['What do you need?','Change words or photos'],['Which part of the site?','Services'],['What should change?','Add "palm trimming" to the list'],['How soon?','This week']],thread:[['Vanside','Done. "Palm trimming" is now on your services page.']]},
+    {id:newId(BIZ),biz:BIZ,plan:'starter',at:now-6*24*h,status:'Closed',subject:'Change words or photos: Services',ans:[['What do you need?','Change words or photos'],['Which part of the site?','Services'],['What should change?','Add "palm trimming" to the list'],['How soon?','This week']],thread:[['Vanside Sites','Done. "Palm trimming" is now on your services page.']]},
     {id:newId('Seagrape Haul & Clear'),biz:'Seagrape Haul & Clear',plan:'pro',at:now-25*60e3,status:'Open',subject:"Something's broken: Booking form",ans:[],thread:[]},
     {id:newId('Cypress Line Plumbing'),biz:'Cypress Line Plumbing',plan:'plus',at:now-5*h,status:'Open',subject:'Add something new: Home page',ans:[],thread:[]},
     {id:newId('Cypress Line Plumbing'),biz:'Cypress Line Plumbing',plan:'plus',at:now-2*24*h,status:'Closed',subject:'Billing or plan',ans:[],thread:[]},
@@ -79,7 +79,7 @@ $('wback').onclick=()=>{if(step>0){step--;wiz();}};
 $('wclose').onclick=list;
 $('wnext').onclick=()=>{const S=steps();if(step<S.length){step++;wiz();return;}
   const t={id:newId(BIZ),biz:BIZ,plan,at:Date.now(),status:'Open',subject:A.need+(A.where?': '+A.where:''),ans:answers(),
-    thread:[['Vanside','Got it. '+(PLANS[plan].fast?"We'll answer within the hour.":"We'll answer within 1 day.")+' (Sample reply.)']]};
+    thread:[['Vanside Sites','Got it. '+(PLANS[plan].fast?"We'll answer within the hour.":"We'll answer within 1 day.")+' (Sample reply.)']]};
   T.push(t);save();view(t);$('openN').textContent=T.filter(x=>x.biz===BIZ&&x.status==='Open').length;};
 
 /* ---------- one ticket ---------- */

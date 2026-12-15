@@ -5,7 +5,7 @@ const BIZ = {
   area: "Cape Coral, North Fort Myers and Matlacha",
   phone: "(555) 555-0129",
   hours: "Call for today's hours.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

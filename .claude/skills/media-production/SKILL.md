@@ -1,8 +1,8 @@
 ---
 name: media-production
-description: Make top-tier ads, promo videos, reels, demo walkthroughs and stills for Vanside or a client site. Uses real browser recordings plus motion graphics and ffmpeg. Use whenever a video, ad, reel, GIF, thumbnail or social media asset is asked for.
+description: Make top-tier ads, promo videos, reels, demo walkthroughs and stills for Vanside Sites or a client site. Uses real browser recordings plus motion graphics and ffmpeg. Use whenever a video, ad, reel, GIF, thumbnail or social media asset is asked for.
 ---
-# Media production (Vanside)
+# Media production (Vanside Sites)
 
 Goal: media that stops a scroll in the first second and sells a real thing we really do. It should never look like a slideshow of zooms.
 
@@ -10,7 +10,7 @@ Goal: media that stops a scroll in the first second and sells a real thing we re
 - **Real footage only.** Record real pages in headless Chromium (Playwright `recordVideo`). Never fake UI states that our product does not have. Label concepts (e.g. the chat panel) on screen as "concept".
 - **True claims only.** Copy comes from `showcase/index.html`, or for client sites from that client's real Google facts. No invented reviews, prices, stats or testimonials.
 - **Never submit a real checkout,** send an email or log in to a real account on camera.
-- **Brand:** Vanside. Logo files are `showcase/img/brand/logo-icon-128.png` and `brand/vanside-icon-600.png`.
+- **Brand:** Vanside Sites. Logo files are `showcase/img/brand/logo-icon-128.png` and `brand/vanside-icon-600.png`.
   - Colors: charcoal #14171a, orange #E2683C, off-white #F3F1EC.
   - Type: Syne for display, Inter for UI.
 - **No paid generators** (vidIQ etc.) without the owner's OK.

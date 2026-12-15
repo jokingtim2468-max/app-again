@@ -10,9 +10,9 @@
   var a = document.createElement("a");
   a.href = home ? "../../index.html" : "../../work.html";
   a.textContent = home ? "Back to home" : "Back to all our sites";
-  a.setAttribute("aria-label", "Leave this demo and go back to " + (home ? "the Vanside home page" : "all our sites"));
+  a.setAttribute("aria-label", "Leave this demo and go back to " + (home ? "the Vanside Sites home page" : "all our sites"));
   var note = document.createElement("span");
-  note.textContent = "Sample site by Vanside";
+  note.textContent = "Sample site by Vanside Sites";
   bar.appendChild(a); bar.appendChild(note);
   var H = 44;
   var s = document.createElement("style");

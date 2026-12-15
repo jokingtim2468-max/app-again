@@ -5,7 +5,7 @@ const BIZ = {
   area: "Pensacola, Gulf Breeze, Perdido Key and Pace",
   phone: "(555) 555-0123",
   hours: "Hours are confirmed when you book.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

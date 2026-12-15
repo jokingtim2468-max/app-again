@@ -5,7 +5,7 @@ const BIZ = {
   area: "Charlotte Harbor, Pine Island Sound and the Gulf",
   phone: "(239) 555-0163",
   hours: "Call for today's hours.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 (() => {

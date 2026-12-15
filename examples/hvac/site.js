@@ -8,7 +8,7 @@ const BIZ = {
   hours: "Call for times.",
   startTemp: 94,   // illustrative indoor reading before the visit, in °F
   setpoint: 72,    // default thermostat setpoint shown on the dial
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

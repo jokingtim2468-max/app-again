@@ -1,4 +1,4 @@
-# Vanside: site + API on one Cloudflare Worker (same origin, so cookies stay first-party).
+# Vanside Sites: site + API on one Cloudflare Worker (same origin, so cookies stay first-party).
 # Build the site first: ORIGIN=https://gulfside.jokingtim2468.workers.dev bash tools/build-deploy.sh
 name = "gulfside"
 main = "worker.js"

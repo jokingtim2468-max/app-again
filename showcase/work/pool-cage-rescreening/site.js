@@ -26,7 +26,7 @@ const BIZ = {
   area: "Tampa, Brandon, Riverview, Wesley Chapel and Lutz",
   phone: "(555) 555-0143",
   hours: "Call for today's hours. Storm-damage line: call the main number.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 /* ----- shared behaviour: business details, top bar menu, drawing and reveal ----- */

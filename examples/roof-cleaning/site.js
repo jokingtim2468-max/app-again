@@ -28,7 +28,7 @@ const BIZ = {
   area: "Sarasota, Siesta Key, Lakewood Ranch and Venice",
   phone: "(555) 555-0109",
   hours: "Call for today's hours.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

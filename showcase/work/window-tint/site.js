@@ -26,7 +26,7 @@ const BIZ = {
   area: "West Palm Beach, Lake Worth and Palm Beach Gardens",
   phone: "(555) 555-0133",
   hours: "Call to book a time.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 {

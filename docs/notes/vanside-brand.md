@@ -36,3 +36,4 @@ Studio name chosen 2026-12-07, replacing the working name "Workbench Web". Rule:
   - The user rejected flat shape drawings ("must be an image"), a van picture ("we make websites, not plumbing"), full glass glare as "a little much", and fully matte as "soulless". Satin plastic sheen was the winner.
 - Files: brand/vanside-logo-full.png (1024), brand/vanside-icon-600.png (tile crop), showcase/img/brand/{logo-icon-64,128,favicon-32,apple-touch-icon-180}.{png,webp}.
 - The email address gulfsidesites@gmail.com and the worker URL gulfside.jokingtim2468.workers.dev are kept until the owner changes them. The sample businesses "Gulfside Pool Co." and "Gulfside Pressure Co." keep their names.
+- 2026-12-15, owner's naming rule: the brand name is "Vanside Sites" everywhere (site, Stripe product name, 2FA issuer, ads, templates, sample-site credits). Only emails sign off and send as just "Vanside".

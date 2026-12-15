@@ -24,7 +24,7 @@ def build(fmt):
   # 9:16: phone shrinks/lifts during chat so the concept pill sits BELOW it, inside the 250px safe area (y<=1670)
   ov.append(dict(type='tag',t0=c['start']+.4,t1=cEnd-.1,text='Chat panel: concept',x=W/2,y=1600 if P else 34,center=True))
   ov.append(dict(type='price',t0=ptap,t1=endT+0.05,badge='Founding price',plan='Plus',setup='$325',note='setup, normally',was='$650',monthly='$55 a month',x=0 if P else 520,y=330 if P else 40,x2=0,tm=round(payEnd-0.5,3)))
-  ov.append(dict(type='end',t0=endT,logo='img/vanside-icon-600.png',name='Vanside',url=URL,sub='See your site<br>before you pay' if P else 'See your site before you pay',cx=W/2,cy=H/2+(330 if P else 40)))
+  ov.append(dict(type='end',t0=endT,logo='img/vanside-icon-600.png',name='Vanside Sites',url=URL,sub='See your site<br>before you pay' if P else 'See your site before you pay',cx=W/2,cy=H/2+(330 if P else 40)))
   s0=0.88 if P else 0.9;sc,yc=(0.70,-71) if P else (0.82,40)
   K=[dict(t=0.9,x=0,y=H*0.9,s=s0*.8,rx=40,ry=-18,rz=-4),dict(t=1.6,x=0,y=0,s=s0,rx=4,ry=-7,rz=0)]
   for i,s in enumerate(segs[1:]):

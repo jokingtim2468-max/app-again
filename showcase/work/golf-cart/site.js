@@ -5,7 +5,7 @@ const BIZ = {
   area: "Ocala, Belleview and The Villages area",
   phone: "(555) 555-0139",
   hours: "Service calls by appointment.",
-  demoNote: "Sample site made by Vanside."
+  demoNote: "Sample site made by Vanside Sites."
 };
 
 (() => {
