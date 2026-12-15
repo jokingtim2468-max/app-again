@@ -65,3 +65,15 @@ This plan works because it makes many cheap attempts, measures each one, and put
 - Most test versions: little to no income.
 - One game that lasts at ~1–2K players: probably low thousands of dollars a month.
 - One game at 10K+ players: potentially life-changing money, but only a small share of games ever get there.
+
+## 10. Two-phase roadmap (agreed 2026-12-15)
+**Phase 1 — Funding (months 1–6):** use the fast-follower factory (2–4 quick games a month, drop or keep each by its numbers). Goals: income, the shared code kit, and a Roblox group/Discord audience of about 10K+ members.
+**Phase 2 — Sustainable PvP (starts when Phase 1 brings in steady income):** one original long-term robot arena shooter, launched to the Phase 1 audience.
+
+### Phase 2 design rules
+- **Cosmetics only.** Skins, effects, emotes, kill banners, season pass cosmetics. The same gun has identical stats in every skin. Nothing paid changes damage, speed, hitboxes or visibility (skins can't be camouflage or hide the player).
+- **Balance:** every weapon fits a role (close/mid/long). Weekly look at weapon stats; reduce anything with a win rate far above the others.
+- **Skill-based matchmaking:** a hidden skill rating (Glicko-2 or similar) per player, wider search range when few players are online, bots fill matches below a minimum, separate visible ranked mode with seasons.
+- **Anti-cheat (server-authoritative):** the server checks every hit (line of sight, distance, fire rate, ammo), movement (speed, teleport), and flags impossible stats (headshot rate, reaction time).
+- **Cheater pool ("shadow ban"):** players flagged with high confidence are matched only with other flagged players, without being told, so cheat makers get slower feedback. Before banning: require several independent signals, keep logs, have a human review before any permanent ban, and offer an appeal path. False positives are the main risk.
+- **Starts small:** 1v1 / 2v2 / 4v4 modes first; bigger modes only once enough people are playing at once.
