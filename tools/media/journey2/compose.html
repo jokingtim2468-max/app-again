@@ -44,7 +44,7 @@ html,body{width:var(--W);height:var(--H);overflow:hidden;background:#14171a;font
 <div id=tag></div><div id=cap></div><div id=price></div><div id=hook></div><div id=end></div><canvas id=grain></canvas>
 <script>
 const E=window.EDL, W=E.W, H=E.H, P=E.fmt==='9x16';
-document.documentElement.style.cssText=`--W:${W}px;--H:${H}px;--tag:${P?26:24}px;--pf:${P?52:46}px;--logo:${P?260:200}px;--nm:${P?150:190}px;--u:${P?30:26}px;--cta:${P?60:52}px`;
+document.documentElement.style.cssText=`--W:${W}px;--H:${H}px;--tag:${P?26:24}px;--pf:${P?52:46}px;--logo:${P?260:200}px;--nm:${P?88:150}px;--u:${P?30:26}px;--cta:${P?60:52}px`;
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k;
 const eio=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2, eout=k=>1-Math.pow(1-k,4);
 const spring=k=>k<=0?0:k>=1.6?1:1-Math.exp(-5.5*k)*Math.cos(11*k);   // overshooting spring
@@ -78,7 +78,7 @@ const PC=E.overlays.find(o=>o.type==='price');
 if(PC){price.innerHTML=`<div style="padding:${P?'44px 52px':'38px 46px'}"><span class=fo>${PC.badge}</span><div class=row><span class=pl>${PC.plan}</span><span class=big>${PC.setup}</span></div><div class=row style="font-size:${P?34:30}px;color:#56697c"><span>${PC.note}</span><s>${PC.was}</s></div><div class=row style="font-size:${P?40:34}px"><span>Then</span><b>${PC.monthly}</b></div></div>`}
 // end card
 const EC=E.overlays.find(o=>o.type==='end');
-end.innerHTML=`<div class=ring></div><img src="${EC.logo}"><div class=nm>${[...EC.name].map(c=>`<span>${c}</span>`).join('')}</div><div class=sub>${EC.sub}</div><div class=u></div>`;
+end.innerHTML=`<div class=ring></div><img src="${EC.logo}"><div class=nm>${[...EC.name].map(c=>c===" "?`<span>&nbsp;</span>`:`<span>${c}</span>`).join('')}</div><div class=sub>${EC.sub}</div><div class=u></div>`;
 const ring=end.querySelector('.ring'),logo=end.querySelector('img'),nmS=[...end.querySelectorAll('.nm span')],uEl=end.querySelector('.u'),sub=end.querySelector('.sub');
 async function render(t){
  // bg

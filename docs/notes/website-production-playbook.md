@@ -45,6 +45,7 @@ Running log of what works for finding, designing, building, auditing, pitching a
 ## Marketing media
 - Ad video: record a real Playwright browser doing the journey (email → demo → site → samples → chat → plan pick, stop before checkout), then edit with ffmpeg (zoompan, xfade, drawtext captions, logo end card). Cut 16:9 and 9:16.
 - vidIQ: out of credits. Don't use it.
+- Wordmarks animated letter-by-letter need &nbsp; for spaces, and the size must be checked per format (9:16 is narrow).
 - Media is now owned by the `media-producer` agent (.claude/agents/media-producer.md). It follows the `media-production` skill (.claude/skills/media-production/SKILL.md).
 
 ## Media: customer-journey ad re-cut (2026-12-15)
