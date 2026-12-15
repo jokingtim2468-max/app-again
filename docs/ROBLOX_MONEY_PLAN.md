@@ -95,5 +95,11 @@ This plan works because it makes many cheap attempts, measures each one, and put
   - Use PolicyService per player (`ArePaidRandomItemsRestricted`, `IsPaidItemTradingAllowed`): hide cases and/or trading where restricted.
   - Opening animation must not mislead (no showing rare items that weren't actually rolled). Server-side odds must match the displayed odds exactly; log every roll.
   - Violations = game removed and account suspended.
+- **Stat attachments (pay-to-skip, decided 2026-12-15):** lasers (tighter hip-fire spread), holo/red-dot sights (smaller aim cone), etc. come in rarities, from cases AND from progression. Rules that keep it fair:
+  - **Everything from a case can be earned by playing**, on a reasonable path (target: a full set for one gun in ~10–15 hours of play; tune with data).
+  - **Small, capped bonuses** (e.g. top rarity ≤ ~10–15% better than base on any one stat), and each attachment has a tradeoff (laser shows your position, sights slow aim-down-sights) so none is strictly best.
+  - **Key tiers:** more expensive keys give better rarity odds; every tier shows its exact odds before purchase (Roblox rule).
+  - **Ranked and guild wars:** account level needed to enter (e.g. 15) so most players have earned a basic set; matchmaking also counts total attachment strength (gear score) next to skill.
+  - Track win rates by attachment rarity; if paid-early players win noticeably more, weaken the bonuses or shorten the earn path.
 - **Fairness extras:** pity counter (guaranteed rare after N opens, shown on screen), duplicate protection or duplicates convert to currency, every case item also obtainable directly or through crafting.
 - **Fast pace:** short time to kill but not instant, quick respawns in FFA, rounds of about 2–3 min in team modes, movement skill (dash/slide) matters.
