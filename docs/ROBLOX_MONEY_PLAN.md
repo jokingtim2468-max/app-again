@@ -79,4 +79,12 @@ This plan works because it makes many cheap attempts, measures each one, and put
 - **Modes:** Free-for-all (drop-in, always available), Practice (aim range, bots, movement course, no rating change), Duels 1v1, Team 2v2 / 3v3 / 4v4 (casual and ranked).
 - **Guilds:** players create or join guilds; guild-vs-guild 4v4 matches; guild ranking ladder each season; guild tag and cosmetic banners (cosmetic only).
 - **Style:** bright, stylized and readable; faceted low-poly art; over-the-top but fair weapons (each with a clear role); small, tight arenas built for duels and 4v4.
+- **Progression (earned by playing, never bought as power):**
+  - XP from kills, assists, objectives and wins (wins and team play worth more than kills, to discourage stat-padding).
+  - Player level → unlocks cosmetics, titles, emotes. Weapons unlock early (by level ~10) and are equal in power, never stronger with level.
+  - Weapon mastery per gun: kill milestones unlock mastery skins/charms for that gun (e.g. 100/500/1,000 kills).
+  - Kill streak rewards: visual only (banners, effects), no extra power.
+  - Guild XP from members' matches → guild levels, banners, seasonal guild ranks.
+  - Prestige/season reset: optional, with an exclusive badge.
+  - Anti-abuse: no XP in Practice; XP limit against the same opponent repeatedly; cheater-pool players earn no rewards.
 - **Fast pace:** short time to kill but not instant, quick respawns in FFA, rounds of about 2–3 min in team modes, movement skill (dash/slide) matters.
