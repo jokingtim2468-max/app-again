@@ -1,0 +1,44 @@
+---
+title: Website production playbook (seed for a future skill)
+tags: [studio, playbook, skill-seed]
+---
+# Website production playbook
+Running log of what works for finding, designing, building, auditing, pitching and shipping local-trade websites. Will become a skill. Append to it every time we learn something.
+
+## Find
+- `/run-pipeline <niche> <city>` → lead-scout → top 10 by need score → owner picks.
+- Pull facts only from the Google Maps profile: name, address, phone, hours, rating, review count, services, real review quotes (first name only), photos.
+- Honor `data/suppression.csv`.
+
+## Design
+- Each site gets its own layout, type and palette from `docs/design-briefs.md`. Never a shared template.
+- Always run anti-vibe-polish. Kill the tells: purple gradients, default Inter only, identical cards, 01/02/03 markers, ALL-CAPS eyebrows, middle-dot meta strings, arrows on every button.
+- Glass only on floating chrome (the nav). Give it a solid fallback, and never put body text on glass.
+- Use one depth moment (for example hero grain at 5%), not animation everywhere.
+- Real photos only.
+- Logo must be a real raster image at fixed paths (`img/brand/logo-icon-64/128.png`, `favicon-32.png`, `apple-touch-icon-180.png`) so it can be swapped. Keep the wordmark text in one place per page.
+
+## Social proof
+- Moving review stream only if the business has 10+ Google reviews. Use real, clearly positive reviews. Exclude worrying ones (e.g. a nervous or shaky pet).
+- Label each card "Google review" with no per-card stars, since the individual ratings are unknown.
+- Never fake reviews (FTC rule). Our own site uses a "what you get" stream of true promises instead.
+- Streams: duplicated track with `aria-hidden`, pause on hover, static under reduced motion.
+
+## Build / audit
+- site-builder loads the interactive-website and anti-vibe-polish skills.
+- site-auditor checks facts against Maps and uses the site as a customer would. Loop until no serious issues are left.
+- Checks: `tools/check-overlap.js`, `tools/check-placeholders.js` (no leftover `{{`), Playwright at 375 and 1280, light and dark, with no horizontal scroll and no console errors.
+
+## Pitch
+- Short email of about 115 words: pitch-writer drafts it, email-auditor passes it.
+- Must include the PO Box 541594 Orlando FL 32854 address and an opt-out line.
+- Only claims our homepage makes.
+
+## Pay / ship
+- Stripe Checkout is server-priced. The webhook is the only proof of payment (amount, mode and livemode checked, events deduplicated).
+- Sites run free until the client pays. Then buy the domain (owner OK first) and send a short, warm congrats email with the link.
+- Deploys: site files live in KV, uploaded with `tools/upload-site.sh`, changed files only. The script now sets the CF token env itself.
+
+## Marketing media
+- Ad video: record a real Playwright browser doing the journey (email → demo → site → samples → chat → plan pick, stop before checkout), then edit with ffmpeg (zoompan, xfade, drawtext captions, logo end card). Cut 16:9 and 9:16.
+- vidIQ: out of credits. Don't use it.
