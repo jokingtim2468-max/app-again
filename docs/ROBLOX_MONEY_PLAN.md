@@ -87,4 +87,13 @@ This plan works because it makes many cheap attempts, measures each one, and put
   - Guild XP from members' matches → guild levels, banners, seasonal guild ranks.
   - Prestige/season reset: optional, with an exclusive badge.
   - Anti-abuse: no XP in Practice; XP limit against the same opponent repeatedly; cheater-pool players earn no rewards.
+- **Shop (cosmetic only):** skin cases, gun cases, charm cases, cosmetic attachments (scopes, grips, wraps that change looks only; zero stat change: no accuracy, recoil or range bonus), plus direct purchases of featured skins.
+- **Paid random items: Roblox rules (checked 2026-12-15, Creator Hub "Paid random items policy" + DevForum update of May 26):**
+  - Show numerical odds for **every** possible item **before** purchase; odds add up to 100%; applies to keys/tokens bought with Robux too.
+  - Luck boosts / pity systems must show their effect in numbers, and displayed odds update live.
+  - Every outcome must give something; no "nothing" results.
+  - Use PolicyService per player (`ArePaidRandomItemsRestricted`, `IsPaidItemTradingAllowed`): hide cases and/or trading where restricted.
+  - Opening animation must not mislead (no showing rare items that weren't actually rolled). Server-side odds must match the displayed odds exactly; log every roll.
+  - Violations = game removed and account suspended.
+- **Fairness extras:** pity counter (guaranteed rare after N opens, shown on screen), duplicate protection or duplicates convert to currency, every case item also obtainable directly or through crafting.
 - **Fast pace:** short time to kill but not instant, quick respawns in FFA, rounds of about 2–3 min in team modes, movement skill (dash/slide) matters.
