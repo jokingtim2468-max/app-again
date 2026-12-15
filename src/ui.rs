@@ -28,6 +28,7 @@ const PRESETS: &[(u32, u32, &str)] = &[
     (1024, 768, "4:3"),
     (1280, 1024, "5:4"),
     (1680, 1050, "16:10"),
+    (1728, 1080, "16:10 (PUBG)"),
     (1920, 1080, "16:9 (normal)"),
 ];
 const RATES: &[u32] = &[0, 60, 75, 100, 120, 144, 165, 240];
@@ -468,6 +469,36 @@ impl App {
                 ui.end_row();
             }
         });
+        // PUBG: its "Fullscreen (Windowed)" mode keeps a 16:9 picture, which looks squashed (short)
+        // on a stretched desktop. Its settings files are encrypted, so guide the two in-game settings.
+        if crate::games::name_for(&self.cfg.game_exes) == Some("PUBG: Battlegrounds") {
+            egui::Frame::none().fill(PANEL).stroke(Stroke::new(1.0_f32, MUTED)).rounding(3.0).inner_margin(10.0).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("PUBG looks squashed?").color(WHITE));
+                ui.label(RichText::new(format!(
+                    "In PUBG: Settings > Graphics\n  1. Display Mode: Fullscreen (not \"Fullscreen (Windowed)\", which keeps PUBG at 16:9)\n  2. Resolution: {}\u{00d7}{}, the same as here\nThen Apply and restart PUBG. Keep Scaling on Stretch here.",
+                    self.cfg.width, self.cfg.height)).size(12.0));
+                ui.label(RichText::new("If 1440\u{00d7}1080 isn't listed in PUBG, pick 1728\u{00d7}1080 above: PUBG offers it on most monitors.").size(11.0).color(MUTED));
+            });
+        }
+        if !self.cfg.profiles.iter().any(|p| p.name.starts_with("PUBG"))
+            && (engine.status().detected.contains(&"PUBG: Battlegrounds") || crate::games::name_for(&self.cfg.game_exes) == Some("PUBG: Battlegrounds"))
+        {
+            if ui.button("Make PUBG profile").on_hover_text("A separate profile for PUBG, so your other profile stays as it was").clicked() {
+                // No sync_active here: the current profile keeps the game it had before PUBG was picked.
+                let name = self.cfg.unique_name("PUBG");
+                let mut p = self.cfg.snapshot(&name);
+                p.game_exes = crate::games::patterns("PUBG: Battlegrounds");
+                p.mode = ApplyMode::Running;
+                p.scaling = Scaling::Stretch;
+                self.cfg.profiles.push(p.clone());
+                self.cfg.load_profile(&p);
+                self.game_text = self.cfg.game_exes.join(", ");
+                self.custom_game = false;
+                linfo!("Made profile \"{name}\" for PUBG");
+                changed = true;
+            }
+        }
         // Auto-identify: a known game is running but this profile is set to something else.
         if let Some(found) = engine.status().detected.iter().find(|n| crate::games::name_for(&self.cfg.game_exes) != Some(**n)) {
             let found = *found;

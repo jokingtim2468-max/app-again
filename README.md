@@ -82,6 +82,15 @@ The uninstaller first puts back everything Strecher changed: resolution, brightn
 
 Starting Strecher while it's already running brings the open window to the front, and the new copy closes.
 
+### PUBG
+
+PUBG's **Fullscreen (Windowed)** mode keeps a 16:9 picture, which looks squashed (short) on a stretched desktop. With PUBG selected as the game, the Resolution tab shows the fix:
+1. In PUBG, go to Settings > Graphics and set **Display Mode** to **Fullscreen**.
+2. Set PUBG's **Resolution** to the same size as Strecher's.
+3. Apply, then restart PUBG.
+
+**1728 × 1080 (PUBG)** is a preset for when 1440 × 1080 isn't listed in PUBG. **Make PUBG profile** creates a separate PUBG profile (on while PUBG runs, Stretch), leaving your other profiles unchanged. Strecher doesn't edit PUBG's own files: they're encrypted.
+
 ### ROB RUN auto mode (game start)
 
 Settings > **When the game starts** > **Set up ROB RUN auto mode** (one click):
