@@ -101,5 +101,6 @@ This plan works because it makes many cheap attempts, measures each one, and put
   - **Key tiers:** more expensive keys give better rarity odds; every tier shows its exact odds before purchase (Roblox rule).
   - **Ranked and guild wars:** account level needed to enter (e.g. 15) so most players have earned a basic set; matchmaking also counts total attachment strength (gear score) next to skill.
   - Track win rates by attachment rarity; if paid-early players win noticeably more, weaken the bonuses or shorten the earn path.
+- **Progress boosters (speed up, never skip):** 2x XP (timed, e.g. 1h/24h), 2x weapon mastery XP, bonus kill-streak/match rewards (more XP or currency, never combat power), guild XP boost for the whole guild, VIP pass with a permanent +25% XP. Boosters stack to a max of 3x total. No direct buying of levels or mastery. Free boosts from events, codes and daily logins so non-payers get some too.
 - **Fairness extras:** pity counter (guaranteed rare after N opens, shown on screen), duplicate protection or duplicates convert to currency, every case item also obtainable directly or through crafting.
 - **Fast pace:** short time to kill but not instant, quick respawns in FFA, rounds of about 2–3 min in team modes, movement skill (dash/slide) matters.
