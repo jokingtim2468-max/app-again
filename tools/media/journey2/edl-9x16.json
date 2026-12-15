@@ -1,0 +1,256 @@
+{
+ "fmt": "9x16",
+ "W": 1080,
+ "H": 1920,
+ "fps": 30,
+ "duration": 20.325,
+ "whip": 0.26,
+ "device": {
+  "type": "phone",
+  "sw": 786,
+  "sh": 1704
+ },
+ "segments": [
+  {
+   "id": "inbox",
+   "clip": "raw/9x16/inbox/clip.mp4",
+   "in": 0.0,
+   "out": 3.2,
+   "speed": 1.5,
+   "start": 1.4,
+   "url": "mail.example/inbox"
+  },
+  {
+   "id": "demo",
+   "clip": "raw/9x16/demo/clip.mp4",
+   "in": 6.0,
+   "out": 10.3,
+   "speed": 1.7,
+   "start": 3.533,
+   "url": "gulfside.jokingtim2468.workers.dev/demo/golden-pups/"
+  },
+  {
+   "id": "home",
+   "clip": "raw/9x16/home/clip.mp4",
+   "in": 3.5,
+   "out": 6.4,
+   "speed": 1.5,
+   "start": 6.063,
+   "url": "gulfside.jokingtim2468.workers.dev/"
+  },
+  {
+   "id": "work",
+   "clip": "raw/9x16/home/clip.mp4",
+   "in": 6.7,
+   "out": 10.8,
+   "speed": 1.6,
+   "start": 7.996,
+   "url": "gulfside.jokingtim2468.workers.dev/work.html"
+  },
+  {
+   "id": "chat",
+   "clip": "raw/9x16/chat/clip.mp4",
+   "in": 2.2,
+   "out": 6.2,
+   "speed": 1.5,
+   "start": 10.559,
+   "url": "gulfside.jokingtim2468.workers.dev/demo/golden-pups/"
+  },
+  {
+   "id": "pay",
+   "clip": "raw/9x16/pay/clip.mp4",
+   "in": 2.0,
+   "out": 6.2,
+   "speed": 1.4,
+   "start": 13.225,
+   "url": "gulfside.jokingtim2468.workers.dev/pay.html"
+  }
+ ],
+ "transform": [
+  {
+   "t": 0.9,
+   "x": 0,
+   "y": 1728.0,
+   "s": 0.7040000000000001,
+   "rx": 40,
+   "ry": -18,
+   "rz": -4
+  },
+  {
+   "t": 1.6,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 4,
+   "ry": -7,
+   "rz": 0
+  },
+  {
+   "t": 3.533,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 5,
+   "ry": -6,
+   "rz": 0
+  },
+  {
+   "t": 6.063,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 3,
+   "ry": 6,
+   "rz": 0
+  },
+  {
+   "t": 7.996,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 5,
+   "ry": -6,
+   "rz": 0
+  },
+  {
+   "t": 10.559,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 3,
+   "ry": 6,
+   "rz": 0
+  },
+  {
+   "t": 13.225,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 5,
+   "ry": -6,
+   "rz": 0
+  },
+  {
+   "t": 16.025245098039218,
+   "x": 0,
+   "y": 0,
+   "s": 0.88,
+   "rx": 4,
+   "ry": 5,
+   "rz": 0
+  },
+  {
+   "t": 16.82524509803922,
+   "x": 0,
+   "y": 1824.0,
+   "s": 0.7040000000000001,
+   "rx": -35,
+   "ry": 18,
+   "rz": 5
+  }
+ ],
+ "overlays": [
+  {
+   "type": "hook",
+   "t0": -0.4,
+   "t1": 1.55,
+   "stagger": 0.12,
+   "lines": [
+    "Your",
+    "website.",
+    "*Built",
+    "before you pay."
+   ],
+   "size": [
+    140,
+    140,
+    112,
+    78
+   ],
+   "top": [
+    540,
+    690,
+    880,
+    1020
+   ]
+  },
+  {
+   "type": "caption",
+   "t0": 1.55,
+   "t1": 3.483,
+   "text": "One email with *your demo*",
+   "size": 52,
+   "y": 1520
+  },
+  {
+   "type": "caption",
+   "t0": 3.683,
+   "t1": 6.012,
+   "text": "Designed around *your business*",
+   "size": 52,
+   "y": 1520
+  },
+  {
+   "type": "caption",
+   "t0": 6.213,
+   "t1": 7.946,
+   "text": "See it *before you pay*",
+   "size": 52,
+   "y": 1520
+  },
+  {
+   "type": "caption",
+   "t0": 8.146,
+   "t1": 10.508,
+   "text": "*24 sample sites* to explore",
+   "size": 52,
+   "y": 1520
+  },
+  {
+   "type": "caption",
+   "t0": 10.709,
+   "t1": 13.176,
+   "text": "Edits included *on every plan*",
+   "size": 52,
+   "y": 1520
+  },
+  {
+   "type": "caption",
+   "t0": 13.375,
+   "t1": 16.175,
+   "text": "Pay only *if you go live*",
+   "size": 52,
+   "y": 1520
+  },
+  {
+   "type": "tag",
+   "t0": 10.658999999999999,
+   "t1": 13.175666666666665,
+   "text": "Chat panel: concept",
+   "x": 540,
+   "y": 280,
+   "center": true
+  },
+  {
+   "type": "price",
+   "t0": 13.764,
+   "t1": 17.575,
+   "badge": "Founding price",
+   "plan": "Plus",
+   "setup": "$325",
+   "note": "setup, normally",
+   "was": "$650",
+   "monthly": "$55 a month",
+   "x": 0,
+   "y": 330
+  },
+  {
+   "type": "end",
+   "t0": 17.525,
+   "logo": "img/vanside-icon-600.png",
+   "name": "Vanside",
+   "url": "gulfside.jokingtim2468.workers.dev",
+   "sub": "See your finished site<br>before you pay"
+  }
+ ]
+}

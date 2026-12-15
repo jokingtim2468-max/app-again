@@ -46,3 +46,10 @@ Running log of what works for finding, designing, building, auditing, pitching a
 - Ad video: record a real Playwright browser doing the journey (email → demo → site → samples → chat → plan pick, stop before checkout), then edit with ffmpeg (zoompan, xfade, drawtext captions, logo end card). Cut 16:9 and 9:16.
 - vidIQ: out of credits. Don't use it.
 - Media is now owned by the `media-producer` agent (.claude/agents/media-producer.md). It follows the `media-production` skill (.claude/skills/media-production/SKILL.md).
+
+## Media: customer-journey ad re-cut (2026-12-15)
+- Playwright `recordVideo` and CDP screencast both capture at CSS pixels, so an iPhone context records at 393 px wide. For sharp 9:16 footage, loop `Page.captureScreenshot` with `clip:{x:pageX,y:pageY,width:393,height:852,scale:2}` (pageX/Y from `Page.getLayoutMetrics`), save timestamped JPEGs and build the clip with an ffmpeg concat list. About 17-20 fps; speeding up 1.5x hides it. Race each capture against a timeout or a navigation can hang the loop.
+- Mobile menus hide desktop nav links: target `locator(sel).locator('visible=true')`.
+- Render motion graphics deterministically: one compositor page with `render(t)`, screenshot every frame. Device frame, whips, captions, price pop, end card and grain all live in that page; the EDL drives it.
+- Syne is very wide: hook lines at 1080 px wide need about 140 px max per word line; use Inter for caption pills so 6 words fit.
+- Check live prices on the page before writing a price card (live pay page showed Plus $325 setup, normally $650, then $55/mo; the HTML source had other numbers).
