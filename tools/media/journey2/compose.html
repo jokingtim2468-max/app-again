@@ -112,10 +112,10 @@ async function render(t){
    if(w.classList.contains('hl'))w.style.setProperty('--sw',eout(prog(t,a+.25,.35)))})}
  // end card
  const ev=t>=EC.t0;end.style.display=ev?'flex':'none';
- if(ev){const r=t-EC.t0;end.style.clipPath=`circle(${eout(cl(r/.45))*150}% at 50% 50%)`;const ls=spring(cl((r-.1)/.8)*1.6);logo.style.transform=`scale(${ls}) rotate(${(1-ls)*-40}deg)`;
+ if(ev){const r=t-EC.t0;end.style.clipPath=`circle(${eout(cl(r/.5))*170}% at ${EC.cx??W/2}px ${EC.cy??H/2}px)`;const ls=spring(cl((r-.1)/.8)*1.6);logo.style.transform=`scale(${ls}) rotate(${(1-ls)*-40}deg)`;
   ring.style.width=ring.style.height=(300+cl((r-.15)/.7)*900)+'px';ring.style.opacity=1-cl((r-.15)/.7);
   nmS.forEach((c,j)=>{const kk=spring(cl((r-.35-j*.05)/.6)*1.6);c.style.transform=`translateY(${(1-kk)*80}px)`;c.style.opacity=cl((r-.35-j*.05)*6)});
-  const sp=spring(cl((r-.75)/.6)*1.6);sub.style.opacity=cl((r-.75)*5);sub.style.transform=`scale(${.7+.3*sp})`;const n=Math.floor(cl((r-1.2)/.5)*EC.url.length);uEl.textContent=EC.url.slice(0,n)||'\u00a0'}
+  const sp=spring(cl((r-.75)/.6)*1.6);sub.style.opacity=cl((r-.75)*5);sub.style.transform=`scale(${.7+.3*sp})`;const n=Math.floor(cl((r-.3)/.3)*EC.url.length);uEl.textContent=EC.url.slice(0,n)||'\u00a0'}
 }
 const G=document.getElementById('grain');G.width=W/3|0;G.height=H/3|0;const gx=G.getContext('2d');const gi=gx.createImageData(G.width,G.height);
 function grain(t){let x=(Math.floor(t*30)*2654435761)>>>0;const d=gi.data;for(let i=0;i<d.length;i+=4){x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;const v=x&255;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}gx.putImageData(gi,0,0)}
