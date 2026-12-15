@@ -66,7 +66,10 @@ This plan works because it makes many cheap attempts, measures each one, and put
 - One game that lasts at ~1–2K players: probably low thousands of dollars a month.
 - One game at 10K+ players: potentially life-changing money, but only a small share of games ever get there.
 
-## 10. Two-phase roadmap (agreed 2026-12-15)
+## 10. Roadmap
+**Update 2026-12-15: priority changed.** The PvP game (Guild Arena, `docs/pvp-arena/DESIGN.md`) is now the main project. Robot Heist is parked (`docs/notes/parked-robot-heist.md`). Quick trend games are optional side projects for extra income, not a requirement before the PvP game.
+
+### Original two-phase roadmap (superseded)
 **Phase 1 — Funding (months 1–6):** use the fast-follower factory (2–4 quick games a month, drop or keep each by its numbers). Goals: income, the shared code kit, and a Roblox group/Discord audience of about 10K+ members.
 **Phase 2 — Sustainable PvP (starts when Phase 1 brings in steady income):** one original long-term fast-paced PvP game with guilds: a stylized (not realistic) arena shooter in the same genre as RIVALS, with our own weapons, maps, art and name, launched to the Phase 1 audience.
 
