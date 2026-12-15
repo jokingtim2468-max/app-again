@@ -25,6 +25,7 @@ fn branch_from_git() -> Option<String> {
 /// does not hold the key as a plain string. Without a valid key the file says so.
 fn write_app_key() {
     use std::fmt::Write as _;
+    println!("cargo:rerun-if-env-changed=GH_PERSONAL");
     println!("cargo:rerun-if-env-changed=GH_APP_KEY");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("app_key.rs");
     let key = std::env::var("GH_APP_KEY").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());

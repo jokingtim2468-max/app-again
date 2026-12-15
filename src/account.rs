@@ -117,8 +117,11 @@ pub struct Account {
 
 /// Sign-in and licence checks. Off for now at the owner's request: the app
 /// opens straight to the main screen with the detection kit built into the exe.
-/// Set to true to turn the account, key and server checks back on.
-pub const LOGIN_REQUIRED: bool = false;
+/// Set LOGIN_ON to true to turn the account, key and server checks back on.
+/// A build made with GH_PERSONAL=1 (the owner's own copy) never asks for a key.
+const LOGIN_ON: bool = false;
+pub const PERSONAL_BUILD: bool = option_env!("GH_PERSONAL").is_some();
+pub const LOGIN_REQUIRED: bool = LOGIN_ON && !PERSONAL_BUILD;
 
 impl Account {
     /// True while the main app may be shown.
