@@ -55,7 +55,9 @@ Rarity: Common → Rare → Epic → Legendary. Top rarity bonus capped ≤ 15%.
 - Cheater pool (shadow ban) only after several independent signals; human review before permanent ban; appeal form.
 
 ## 8. Visual design
-**Style:** bright, stylized, angular low-poly (faceted plates, chamfered edges, no spheres, no harsh 90° corners).
+**Style (revised 2026-12-15, not sci-fi):** bright, daylight, playful-modern, like the RIVALS-style arena shooters on Roblox (reference only, nothing copied). Real-world modern guns, made chunky and stylized; Roblox-avatar-scale characters; saturated, sunny maps (town square, docks, backyard, warehouse); 3D props built from faceted angled plates and chamfered edges per our 3D rules.
+**References studied:** ArtStation "Rivals-themed main menu UI" by Acts (bright blurred map backdrop, colored category tabs, big yellow Deploy button, level bar on top); dmproduction "Minimalistic Roblox Shooter UI Pack" (weapon grid with equip/price, detail panel on the right). Takeaways: the map itself is the menu backdrop (blurred), colorful category tabs, one big warm primary button, chunky readable bold font, weapon cards with silhouettes.
+**Superseded:** the dark sci-fi foundry/neon concept images and the character render in `docs/pvp-arena/concepts/`.
 
 | Token | Value | Use |
 |---|---|---|
