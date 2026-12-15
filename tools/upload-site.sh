@@ -4,6 +4,7 @@
 # uploads new/changed files, deletes keys for files that no longer exist, then saves the new manifest.
 # Usage: tools/upload-site.sh [--dry-run]
 set -euo pipefail
+export WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false
 cd "$(dirname "$0")/.."
 DRY="${1:-}"
 WORK="$(mktemp -d)"
@@ -13,8 +14,11 @@ cd ..
 python3 - "$WORK" "$DRY" <<'PY'
 import os,sys,json,base64,hashlib
 work,dry=sys.argv[1],sys.argv[2]
-try: old=json.load(open(f'{work}/old.json'))
-except Exception: old={}
+raw=open(f'{work}/old.json').read()
+try: old=json.loads(raw[raw.index('{'):raw.rindex('}')+1])
+except Exception: old=None
+if not isinstance(old,dict) or not old:
+  sys.exit('Could not read the uploaded-files list from KV; refusing to re-upload everything. Fix it or seed the manifest first.')
 new={};put=[]
 for root,_,files in os.walk('dist'):
   for f in files:
