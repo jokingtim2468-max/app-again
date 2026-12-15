@@ -5,6 +5,7 @@
 # Usage: tools/upload-site.sh [--dry-run]
 set -euo pipefail
 export WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false
+export CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-proxy-injected}" CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-344863f714cd35e33cf409266342f2f3}"
 cd "$(dirname "$0")/.."
 DRY="${1:-}"
 WORK="$(mktemp -d)"
