@@ -1,4 +1,4 @@
-// Gulfside Studio API (Cloudflare Worker). Not deployed yet: needs the owner's OK and an API token.
+// Vanside API (Cloudflare Worker). Not deployed yet: needs the owner's OK and an API token.
 // Rules: every check happens here on the server. The browser only gets an opaque session cookie.
 // Nothing about other users, tokens or passwords is ever sent back. Errors are generic.
 //
@@ -169,7 +169,7 @@ export function checkoutForm(offer, token, origin, nowSec = Math.floor(Date.now(
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(p.monthly),
     "line_items[0][price_data][recurring][interval]": "month",
-    "line_items[0][price_data][product_data][name]": `Gulfside Studio ${p.name} (monthly)`,
+    "line_items[0][price_data][product_data][name]": `Vanside ${p.name} (monthly)`,
     "line_items[1][quantity]": "1",
     "line_items[1][price_data][currency]": "usd",
     "line_items[1][price_data][unit_amount]": String(setup),
@@ -414,7 +414,7 @@ let dummyHash; // so a wrong email takes as long as a wrong password
 async function issueSetLink(env, ctx, why) {
   const st = store(env), t = randomToken(32);
   await st.put(`adminset:${await sha256(t)}`, "1", 86400); // only the hash is stored; 24 h; single use
-  await sendMail(env, env.ADMIN_EMAIL, "Set your Gulfside Studio admin password",
+  await sendMail(env, env.ADMIN_EMAIL, "Set your Vanside admin password",
     `Set your admin password here (works once, for 24 hours):\n${env.SITE_ORIGIN}/admin.html#set=${t}\n\nIf you didn't ask for this, ignore this email.`);
   await audit(env, ctx, "admin.setlink.sent", { why, to: maskEmail(env.ADMIN_EMAIL) }, "ok");
 }
@@ -454,7 +454,7 @@ async function adminRoute(r, req, env, ctx) {
     await st.put(ADMIN_KEY, { pw: await hashPassword(pw, undefined, ADMIN_ROUNDS), totp_pending: secret, active: false, last_step: -1, set_at: Date.now() });
     for (const s of await st.list("asess:")) await st.del(s); // a reset signs out every admin session
     ctx.actor = "admin"; await audit(env, ctx, "admin.password.set", {}, "ok");
-    const uri = `otpauth://totp/Gulfside%20Studio:admin?secret=${secret}&issuer=Gulfside%20Studio&algorithm=SHA1&digits=6&period=30`;
+    const uri = `otpauth://totp/Vanside%20Studio:admin?secret=${secret}&issuer=Vanside%20Studio&algorithm=SHA1&digits=6&period=30`;
     return json({ secret, uri, next: "Add this to your authenticator app, then confirm with a code." });
   }
   if (r === "totp-confirm") {
@@ -490,7 +490,7 @@ async function adminRoute(r, req, env, ctx) {
     // Step 3: a one-time code by email. The session is issued only after it's entered (login-verify).
     const ticket = randomToken(), code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0");
     await st.put(`alogin:${await sha256(ticket)}`, { code: await sha256(code + env.SESSION_PEPPER), tries: 0 }, 600);
-    await sendMail(env, env.ADMIN_EMAIL, "Your Gulfside Studio sign-in code", `Your sign-in code is ${code}\n\nIt works once, for 10 minutes. If you didn't just sign in, reset your password: ${env.SITE_ORIGIN}/admin.html#forgot`);
+    await sendMail(env, env.ADMIN_EMAIL, "Your Vanside sign-in code", `Your sign-in code is ${code}\n\nIt works once, for 10 minutes. If you didn't just sign in, reset your password: ${env.SITE_ORIGIN}/admin.html#forgot`);
     ctx.actor = "admin"; await audit(env, ctx, "admin.signin.emailcode.sent", {}, "ok");
     return json({ verify: true, ticket, message: "We emailed you a 6-digit code. It works for 10 minutes." });
   }
@@ -735,7 +735,7 @@ async function loginAlert(env, ctx, req, result, always) {
       `Time: ${now.toISOString().replace("T", " ").slice(0, 19)} UTC (${now.toLocaleString("en-US", { timeZone: "America/New_York" })} New York time)`,
       `From: IP ref ${iph} (hashed), near ${where}`, `Device: ${uaSummary(req.headers.get("user-agent"))}`, "",
       `If this wasn't you, reset your password: ${env.SITE_ORIGIN}/admin.html#forgot`].join("\n");
-    const sent = await sendMail(env, env.ADMIN_EMAIL, `Gulfside admin sign-in: ${result.split(":")[0]}`, text);
+    const sent = await sendMail(env, env.ADMIN_EMAIL, `Vanside admin sign-in: ${result.split(":")[0]}`, text);
     await audit(env, ctx, "admin.alert", { result: result.slice(0, 60), where, sent: !!sent }, "ok");
   } catch { /* an alert failure must not block sign-in */ }
 }

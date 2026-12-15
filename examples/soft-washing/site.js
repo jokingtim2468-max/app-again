@@ -26,7 +26,7 @@ const BIZ = {
   area: "Fort Myers, Cape Coral, Estero and Bonita Springs",
   phone: "(555) 555-0111",
   hours: "Call to book a time.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 /* Shared pieces: the top bar, the footer and the call bar. Every page gets the same ones. */

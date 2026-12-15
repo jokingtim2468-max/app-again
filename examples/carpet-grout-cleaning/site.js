@@ -5,7 +5,7 @@ const BIZ = {
   area: "Clearwater, Largo, Dunedin and Safety Harbor",
   phone: "(555) 555-0127",
   hours: "Call or text for times.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 (() => {

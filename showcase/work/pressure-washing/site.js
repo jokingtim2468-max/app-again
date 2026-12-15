@@ -26,7 +26,7 @@ const BIZ = {
   area: "Tampa, Brandon, Clearwater and St. Petersburg",
   phone: "(813) 555-0187",
   hours: "Mon to Sat, 7 am to 6 pm. Photo quotes by text, any time.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 /* ===== shared chrome: thin top bar (logo, phone) and footer, so every page matches ===== */

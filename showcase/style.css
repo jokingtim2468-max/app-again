@@ -181,7 +181,7 @@ footer b{color:var(--ink)}
 @media (max-width:960px){.deck{height:clamp(240px,62vw,420px);margin-top:10px}.deck a{width:72%}}
 @media (max-width:640px){.gallery figure.big{grid-column:auto;grid-row:auto}}
 
-/* Gulfside Studio wordmark */
+/* Vanside wordmark */
 @font-face{font-family:"Young Serif";src:url("shared/young-serif-400.woff2") format("woff2");font-weight:400;font-display:swap}
 .logo{gap:10px;font-weight:400}
 .logo .mk{width:34px;height:34px;flex:none}

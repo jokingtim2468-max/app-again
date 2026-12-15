@@ -145,7 +145,7 @@ footer b{color:#fff}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.rv{opacity:1;transform:none}}
 
-/* Gulfside Studio wordmark */
+/* Vanside wordmark */
 @font-face{font-family:"Young Serif";src:url("young-serif-400.woff2") format("woff2");font-weight:400;font-display:swap}
 .logo{gap:10px;font-weight:400}
 .logo .mk{width:34px;height:34px;flex:none}

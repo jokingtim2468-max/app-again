@@ -15,7 +15,7 @@ const call = (p, b = {}, h = {}, method = "POST") => w.fetch(new Request(`${ORIG
 const results = []; const secrets = new Set(["mk_secret_123456", ADMIN]);
 async function test(name, fn) { try { await fn(); results.push(["PASS", name]); } catch (e) { results.push(["FAIL", name + ": " + (e.stack || e.message)]); } }
 const linkToken = () => /#set=([a-f0-9]{64})/.exec(mails.filter(m => m.body.text.includes("#set=")).at(-1).body.text)[1];
-const alerts = () => mails.filter(m => m.body.subject.startsWith("Gulfside admin sign-in"));
+const alerts = () => mails.filter(m => m.body.subject.startsWith("Vanside admin sign-in"));
 const emailCode = () => /code is (\d{6})/.exec(mails.filter(m => m.body.subject.includes("sign-in code")).at(-1).body.text)[1];
 // Full admin sign-in: password + authenticator, then the emailed code. Returns the gs_a cookie.
 async function fullLogin(c) {
@@ -79,7 +79,7 @@ await test("RFC 6238 test vectors (SHA1, 6 digits)", async () => {
 });
 await test("QR encoder: otpauth URI gives a valid-shaped symbol (decoded with jsQR during build)", async () => {
   await import("../showcase/qr.js");
-  const m = globalThis.GSQR.encode("otpauth://totp/Gulfside%20Studio:admin?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Gulfside%20Studio&algorithm=SHA1&digits=6&period=30");
+  const m = globalThis.GSQR.encode("otpauth://totp/Vanside%20Studio:admin?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Vanside%20Studio&algorithm=SHA1&digits=6&period=30");
   assert.equal(m.length, 49); // version 8
   const finder = (x, y) => [0, 6].every(d => m[y][x + d] && m[y + d][x]) && m[y + 3][x + 3] && !m[y + 1][x + 1];
   assert.ok(finder(0, 0) && finder(42, 0) && finder(0, 42), "three finder patterns");

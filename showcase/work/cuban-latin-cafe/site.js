@@ -5,7 +5,7 @@ const BIZ = {
   area: "Ybor City, Tampa",
   phone: "(555) 555-0121",
   hours: "Call for today's hours",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 /* Shared behaviour: top bar, language toggle, the 3:05 clock. Works with JS off, because the HTML already holds the content. */

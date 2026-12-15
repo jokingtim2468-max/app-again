@@ -5,7 +5,7 @@ const BIZ = {
   area: "Naples, Bonita Springs, Marco Island and Estero",
   phone: "(555) 555-0113",
   hours: "Call for today's hours.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 {

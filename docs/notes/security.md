@@ -1,7 +1,7 @@
 ---
 tags: [gulfside, security]
 ---
-# Security model (Gulfside Studio)
+# Security model (Vanside)
 Reference server: `api/worker.js` (Cloudflare Worker, not deployed; needs owner OK + API token via secure form). Tests: `node api/worker.test.mjs`, `node api/attack.test.mjs` (payment spoofing attacks) and `node api/admin.test.mjs` (admin login, desk, audit log).
 
 - **Server-side only:** sign-in, session check, client data, payment confirmation (Stripe webhook with HMAC signature + 5 min replay window).

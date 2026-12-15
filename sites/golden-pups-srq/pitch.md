@@ -12,8 +12,8 @@ If you like it, it can go live on your own web address. Founding price is $225 s
 Do you have an idea of what you'd want on it? If not, that's fine. We'll make any edits you want.
 
 Thanks,
-Gulfside Studio
+Vanside
 
 ---
-Gulfside Studio, PO Box 541594, Orlando, FL 32854
+Vanside, PO Box 541594, Orlando, FL 32854
 Reply "no thanks" and I won't email again.

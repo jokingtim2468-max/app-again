@@ -39,6 +39,9 @@ Running log of what works for finding, designing, building, auditing, pitching a
 - Sites run free until the client pays. Then buy the domain (owner OK first) and send a short, warm congrats email with the link.
 - Deploys: site files live in KV, uploaded with `tools/upload-site.sh`, changed files only. The script now sets the CF token env itself.
 
+## Branding lessons
+- Logos must be real rendered images, not shape drawings. Tie the image to what we sell (websites), not the client trade. Satin plastic finish beats glass glare and fully matte.
+
 ## Marketing media
 - Ad video: record a real Playwright browser doing the journey (email → demo → site → samples → chat → plan pick, stop before checkout), then edit with ffmpeg (zoompan, xfade, drawtext captions, logo end card). Cut 16:9 and 9:16.
 - vidIQ: out of credits. Don't use it.

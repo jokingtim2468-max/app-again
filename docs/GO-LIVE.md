@@ -1,4 +1,4 @@
-# Going live: Gulfside Studio site and payments
+# Going live: Vanside site and payments
 
 Everything is built and tested in **test mode**. The only thing the owner has to do is swap Stripe's test keys for live keys (section 1). Claude does the rest (section 2).
 

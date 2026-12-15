@@ -26,7 +26,7 @@ const BIZ = {
   area: "Orlando, Winter Park, Kissimmee and Sanford",
   phone: "(555) 555-0117",
   hours: "Mon to Sat, 7 am to 7 pm. Emergency line 24/7.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 (() => {

@@ -7,7 +7,7 @@ const BIZ = {
   area: "Fort Myers, Cape Coral, Sanibel and Naples",
   phone: "(239) 555-0163",
   hours: "Call for today's hours.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 {

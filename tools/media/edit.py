@@ -30,7 +30,7 @@ for fmt,W,H in [('16x9',1920,1080),('9x16',1080,1920)]:
   lw=180 if fmt=='16x9' else 220
   ec=f'end_{fmt}.mp4'
   run(['ffmpeg','-loglevel','error','-y','-f','lavfi','-i',f'color=0x111316:s={W}x{H}:d=2.3:r=30','-i','/home/user/app-again/showcase/img/brand/logo-icon-128.png','-filter_complex',
-   f"[1]scale={lw}:-1[l];[0][l]overlay=(W-w)/2:H/2-{lw+60},drawtext=fontfile={F}:text='Gulfside Studio':fontsize={int(lw*0.55)}:fontcolor=white:x=(w-tw)/2:y=h/2+10,"
+   f"[1]scale={lw}:-1[l];[0][l]overlay=(W-w)/2:H/2-{lw+60},drawtext=fontfile={F}:text='Vanside':fontsize={int(lw*0.55)}:fontcolor=white:x=(w-tw)/2:y=h/2+10,"
    f"drawtext=fontfile={FS}:text='gulfside.jokingtim2468.workers.dev':fontsize={int(lw*0.22)}:fontcolor=0x4fd1ff:x=(w-tw)/2:y=h/2+{int(lw*0.95)},format=yuv420p",'-c:v','libx264','-crf','18',ec])
   parts.append((ec,2.3))
   ins=sum([['-i',p] for p,_ in parts],[]);fc='';last='[0]';off=0

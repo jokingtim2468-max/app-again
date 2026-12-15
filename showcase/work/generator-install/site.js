@@ -5,7 +5,7 @@ const BIZ = {
   area: "Tallahassee and the Big Bend",
   phone: "(555) 555-0119",
   hours: "Call for times.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 {

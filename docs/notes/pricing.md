@@ -1,10 +1,10 @@
 ---
-title: Gulfside Studio pricing and packages
+title: Vanside pricing and packages
 tags: [gulfside, pricing, plan]
 status: draft, prices not yet researched against the local market
 ---
 
-# Gulfside Studio packages (decided 2026-12-09)
+# Vanside packages (decided 2026-12-09)
 
 No games on any site by default, and games are not advertised (owner, 2026-12-09). If a client asks for one, build it as a custom extra, quoted on request with the owner's OK on the price.
 
@@ -67,7 +67,7 @@ All 10 founding spots filled, likely mix (6 Pro, 1 Plus, 3 Starter): $3,298 up f
 - After 7 days: no refund. Refunds need the owner's OK.
 
 ## Studio contact
-- Sender: Gulfside Studio <gulfsidesites@gmail.com>
+- Sender: Vanside <gulfsidesites@gmail.com>
 - CAN-SPAM postal address: PO Box 541594, Orlando, FL 32854
 
 ## Stripe TEST-mode catalog (acct_1SQZ8rLqDKcqXpTf, created 2026-12-09)

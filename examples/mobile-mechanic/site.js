@@ -27,7 +27,7 @@ const BIZ = {
   area: "Gainesville, Alachua County and Ocala",
   phone: "(555) 555-0135",
   hours: "Call for today's hours.",
-  demoNote: "Sample site made by Gulfside Studio."
+  demoNote: "Sample site made by Vanside."
 };
 
 (() => {
