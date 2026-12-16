@@ -117,3 +117,12 @@
 - Wall clipping: SpeedEngine sweeps now start BACKSTEP 1.2 studs behind the player (a Blockcast that starts touching a wall ignores it). SKIN went from 0.1 to 0.6.
 - Signs: SHOP (16x5.4), BUY (12x4, +2 offset) and UPGRADES (11x2.4, +4.2 offset) billboards are sized in studs, not pixels, with MaxDistance 300. Checked with screenshots.
 - The Valorant Revolver source model moved from the map to ServerStorage.
+
+## Zone rebuild, phase 1 (layout + biomes + speeds)
+- The old 160-wide corridor with dirt cliffs (3,364 parts), 82 trees, CorridorDecor, CorridorGround and CorridorSnowfall was removed.
+- New layout for 30 zones: zone k spans z = 60+(k-1)*140 to +140, playable x ±150, with terrain cliffs at |x| 160–200 and an end wall at z 4260. Map attributes: ZoneStart=60, ZoneDepth=140, ZoneHalfWidth=150, BiomeNames (pipe-separated).
+- Biome terrain (per-material colours, set globally): 1 Snow, 2 Glacier, 3 Ground (scrapyard), 4 Pavement (circuit), 5 Mud (plasma), 6 Salt (quantum), 7 Basalt (nebula), 8 CrackedLava (inferno), 9 Slate (void), 10 Limestone (celestial), 11 Ice (crystal), 12 Asphalt (toxic), 13 Rock (storm), 14 Sand (tidal), 15 LeafyGrass (jungle), 16 Sandstone (desert), 17 Grass pink (candy), 18 Concrete (neon city), 19 Brick (clockwork), 20 Cobblestone (dragon), 21–30 reuse materials (Slate, Limestone, Salt, Pavement, Asphalt, Ice, Rock, Basalt, WoodPlanks, Glacier).
+- Gates 2–30 moved to their zone's entrance line, barrier widened to 300, and the sign title now reads "ZONE k · BIOME". The 16 eggs per zone are scattered across x ±130, z0+30..z0+125, at least 16 studs apart. ChampionShrine moved to z 4230.
+- Bosses (all 29): HOME (0,1,z0+80), patrol x ±120 and z0+35..z0+128, SAFE_Z = z0. CHASE = 85% of moveSpeed(the sign's recommended speed), PATROL = 20%, RETURN = 50%. New WINDUP 0.9 s: the boss stands still after spotting a thief. Zone 11 Shatter dropped from 422 to 377; Apex from 6006 to 713.
+- Sheriff gets Item="Sheriff" so the custom EggHotbar shows it (that was why it seemed missing). Verified: slot 1 shows the Sheriff.
+- Still to do: biome props/decor, new guard creatures per zone (designs need the user's approval), unique egg shapes, themed robots, refining the treadmill and fences.
