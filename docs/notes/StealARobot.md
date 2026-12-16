@@ -96,3 +96,4 @@
 - Starter banner: ribbon no longer cut off; empty space filled with "Popular Picks" pass tiles.
 - Haiku agent: INDEX HUD button now restyled (keyOf matches child TextLabel); UPGRADES window restyled (visual only) in ShopMenus.
 - SideBar (ShopUI): left column = SHOP + MENU. MENU slides out a panel: PLAY (Index/Awards/Rebirth, reparented original buttons, ZIndex 5) and SETTINGS (Music toggle reparented from MusicToggle). Panel closes after choosing.
+- Settings (SideBar MENU): Music, Sound effects (mutes workspace Sounds, BaseVol attr), Hide others' robots (LocalTransparencyModifier on other pens' Robots, refresh 2s), Low graphics (GlobalShadows off, particles/trails/beams off). Client-only, reset on rejoin.
