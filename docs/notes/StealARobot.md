@@ -75,3 +75,11 @@
 - Client EventUI: top-middle banner rows with timers, big announcements (6 s), rain.
 - Owner panel: Gift moved to (20,834) (it overlapped Spawn), new EVENTS button (194,834) → window: This server / All servers, Announce, Random, each event, Stop all, Boost yourself.
 - Verified: 3 events at once, stacked mutations on 10 hatches, announce banner, admin remote calls, Events window. Not verified: global events across real servers (Studio only).
+
+## v72 — Bought boosts
+- ShopConfig cards with Options (each option = own dev product, Id 0 until created): Boost{Money,Gain,Luck} (Self, "ONLY APPLIES TO YOU") at 30m/1h/3h/1d = 150/250/600/2000 R$; ServerBoost{...} at 5x (750/1250/3000/10000).
+- ShopConfig.byId now returns (item, option). ShopService grants via BoostService.GrantHook.
+- BoostService: attrs <Kind>BoostUntil (self) / Server<Kind>BoostUntil (everyone in the buyer's current server, follows them); stacks; saved in DataStore Boosts_v1; announces "name: 2x Money for all for 1 hour!!!" and "name joined with ...".
+- EventConfig.server(kind), EventConfig.boost(player, kind) = personal × server; used by RobotIncome (Money), EggHatching (Luck), TreadmillSpeed (server Gain; personal Gain = old GainBoostUntil).
+- Admin announcements are prefixed "username: ".
+- EventUI banner shows server boosts (with who) and "YOUR 2X ..." rows; timers show h:mm:ss.
