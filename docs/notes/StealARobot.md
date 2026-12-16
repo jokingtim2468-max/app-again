@@ -17,3 +17,25 @@
   - The "Drivable Super Sports Car" didn't drive, so it was removed.
 - Security sweep: 155 scripts scanned, no backdoor patterns. Owners list = 10291570788, 1812435371.
   - Leftover empty folder: Workspace."+- 2025 FPIU -+" (comment-only README) — harmless, not deleted.
+
+## 2026-12-16 — v63: trading, rebirths, custom leaderboard, collect + Auto Collect pass
+- Collecting: robots store earnings in attribute `Stored` (green "$X" tag above them). Run within 5 studs to collect (client RobotCollect fires RS.CollectRobot; the server checks the owner and a 70-stud range, because robots roam client-side).
+  - Pass `PassAutoCollect` (ShopConfig, Id 0) pays straight to Money.
+- Rebirth (SSS.Rebirth, RS.RebirthRequest): cost = 1e6 × 4^n, and each rebirth adds +25% income (RobotIncome).
+  - Wipes: money, speed, Base/Treadmill levels, pen robots, placed eggs, and egg tools without the `FromRobux` attribute.
+  - Kept: passes, Robux eggs (ShopService passes fromRobux=true to GiveEggHook), boosts, achievements, Index.
+  - Saved in Progress_v1 as `rebirths`.
+- Trading (SSS.TradeService, RS.TradeAction / TradeEvent): open to everyone.
+  - Tradeable: pen robots (with `OwnerUserId`) and inventory egg tools. At most 12 items per side.
+  - Removing an item clears both READY ticks and locks READY for 5s (scam protection).
+  - Every item is re-checked on execute, and the receiver's pen must have room.
+  - A traded robot's stored cash goes to the old owner. The player attribute `Trading` blocks rebirth mid-trade.
+- EggHatching hooks: GiveRobotHook(player, name), FreeSlotsHook(player). Robots get a `RobotId` GUID.
+- SocialUI (client):
+  - Custom leaderboard top-right (Money, Rebirths); the default PlayerList is hidden.
+  - Clicking a row or another player's character opens a player card with a green TRADE and a red EXIT button.
+  - Incoming request popup with ACCEPT / DECLINE.
+  - Trade window: you give / they give / your robots & eggs; READY shows "WAIT n" during the lock.
+  - REBIRTH button on the left.
+- Admin: Spawn lists robots (into your pen). Gift adds robots (count) and rebirths (negative removes).
+- Tested solo: collect, rebirth wipe, robot gifting, leaderboard, rebirth dialog. NOT tested: two-player trading (the Studio test here is single-player).
