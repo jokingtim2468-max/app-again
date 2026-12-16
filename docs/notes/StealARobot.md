@@ -66,3 +66,12 @@
 - Mutations (rolled on hatch in EggHatching.spawnRobot, multiply Income): Galaxy 0.3% ×5, Rainbow 1% ×3, Diamond 2.5% ×2, Gold 6% ×1.5. Shown ABOVE rarity on InfoTag (tag grows 1.5×; Rainbow/Galaxy use a UIGradient).
 - spawnRobot now keeps the template scale (fullScale), so bigger zone robots stay big.
 - Owner Egg → only "Owner Bot" (was Omega Overlord, renamed): Income 1e18, attr Infinite → shows ∞/s. Money is capped at 9e18; the $/s IntValue is clamped.
+
+## v71 — Events
+- ReplicatedStorage.EventConfig: events (10 min each): DiamondRain/GoldRush/RainbowStorm/GalaxyNight (10x that mutation + falling neon rain), LuckySurge (3x all), DoubleMoney, DoubleSpeed. Several can run at once; state = workspace attr Event_<Key> = end os.time(). Helpers: active(), moneyMult(), speedMult(), mutationMult(), personal(player, "Money"|"Gain"|"Luck").
+- Mutations STACK during any event: each mutation rolls on its own (chance × event mult × personal Luck 2x); multipliers multiply; label "Diamond + Gold". Outside events: single roll.
+- ServerScriptService.EventService: random event every hour (HOURLY 3600); StartHook (bought events, adds time if already running); AdminEvent remote (owner-checked): start / stop / announce, scope "server" or "global" (MessagingService topic SAR_GlobalAdmin, only works in the published game), boost self 2x Money/Gain/Luck 15 min (stacks).
+- Shop products (ids 0 until made): EventRandom (cheap) + Event<Key> per event (set 2x the Random price in the Dashboard). Buying starts it for that server and thanks the buyer.
+- Client EventUI: top-middle banner rows with timers, big announcements (6 s), rain.
+- Owner panel: Gift moved to (20,834) (it overlapped Spawn), new EVENTS button (194,834) → window: This server / All servers, Announce, Random, each event, Stop all, Boost yourself.
+- Verified: 3 events at once, stacked mutations on 10 hatches, announce banner, admin remote calls, Events window. Not verified: global events across real servers (Studio only).
