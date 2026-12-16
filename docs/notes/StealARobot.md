@@ -126,3 +126,10 @@
 - Bosses (all 29): HOME (0,1,z0+80), patrol x ±120 and z0+35..z0+128, SAFE_Z = z0. CHASE = 85% of moveSpeed(the sign's recommended speed), PATROL = 20%, RETURN = 50%. New WINDUP 0.9 s: the boss stands still after spotting a thief. Zone 11 Shatter dropped from 422 to 377; Apex from 6006 to 713.
 - Sheriff gets Item="Sheriff" so the custom EggHotbar shows it (that was why it seemed missing). Verified: slot 1 shows the Sheriff.
 - Still to do: biome props/decor, new guard creatures per zone (designs need the user's approval), unique egg shapes, themed robots, refining the treadmill and fences.
+
+## Fixes: big eggs, upgrade window, ground level, sell hut
+- Wild eggs are shown at 1.8x: in `EggHatching.setupWildEgg` (WILD_SCALE), keeping the base on the ground, with CanCollide=false on all parts and the prompt range raised to 12. `pickUp` scales the egg back to 1x, so carried and pen eggs are unchanged.
+- Upgrade window bug: `btn.MouseLeave:Connect(release)` passed the mouse X coordinate as the scale (about 21x). It now calls release(1).
+- Terrain grid: a terrain surface can't sit at y=1. The biome floor is now WriteVoxels with full cells for y -8..0 (surface y=2). WoodPlanks collides differently (surface 0), so zone 29's floor is Concrete. A ZoneRamp WedgePart (320 wide, z 43–49) bridges spawn y=1 to y=2. Zone eggs sit with their bottom at y=2; bosses use GROUND_Y=2.
+- SellHut scaled 0.8 (now 10.8 per side, next to the Buy stall's 9.6x13x7); SELL billboard is stud-sized at 9x3.
+- Still waiting: the Buy stall avatar ("hatrobloxreallybad" isn't a Roblox username; need the exact name or user ID).
