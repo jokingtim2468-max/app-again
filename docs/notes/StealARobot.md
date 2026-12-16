@@ -110,3 +110,10 @@
 - GunServer: `sheriffTracer` draws a fading neon streak, a muzzle flash with a PointLight, a hit spark and a shot sound. Firing is still owner-only and server-raycast.
 - `ServerScriptService.OwnerSheriff`: on each owner spawn it removes the Bat and gives the Sheriff.
 - Verified in a playtest: the Bat was replaced, 4 shots killed a test dummy, and the gun is held barrel-forward (screenshot).
+
+## Quick fixes (after the Sheriff)
+- Volume slider: ShopUI moves `MusicToggle.VolumePopup` into the Settings panel, always shown at (1,-56,0,26), 124x30. In BackgroundMusic the music button now mutes/unmutes when the slider sits in Settings. The slider track is (1,-60) and the % label is 38x20. Checked with a screenshot.
+- Egg names: Zone 1 CommonEgg = "Scrap Egg", Zone 2 UncommonEgg = "Frost Egg", Zone 3 RareEgg = "Engine Egg" (the config keys are unchanged so saves keep working). Shop texts updated.
+- Wall clipping: SpeedEngine sweeps now start BACKSTEP 1.2 studs behind the player (a Blockcast that starts touching a wall ignores it). SKIN went from 0.1 to 0.6.
+- Signs: SHOP (16x5.4), BUY (12x4, +2 offset) and UPGRADES (11x2.4, +4.2 offset) billboards are sized in studs, not pixels, with MaxDistance 300. Checked with screenshots.
+- The Valorant Revolver source model moved from the map to ServerStorage.
