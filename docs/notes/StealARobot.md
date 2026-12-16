@@ -93,3 +93,6 @@
 - Figma mockup "Shop Redesign v2" (file FDiN6BPI6rygRYqmgKHq73) — Figma Starter plan MCP limit reached.
 
 - Starter Pack price: R$150 (ShopConfig Price=150, WasPrice=300). Banner shows pulsing "50% OFF" badge + crossed-out "R$ 300"; button sub shows "R$ 150". Create the dev product at 150 R$.
+- Starter banner: ribbon no longer cut off; empty space filled with "Popular Picks" pass tiles.
+- Haiku agent: INDEX HUD button now restyled (keyOf matches child TextLabel); UPGRADES window restyled (visual only) in ShopMenus.
+- SideBar (ShopUI): left column = SHOP + MENU. MENU slides out a panel: PLAY (Index/Awards/Rebirth, reparented original buttons, ZIndex 5) and SETTINGS (Music toggle reparented from MusicToggle). Panel closes after choosing.
