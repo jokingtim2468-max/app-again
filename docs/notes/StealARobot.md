@@ -91,3 +91,5 @@
 - Verified in playtest: shop renders; GiveEggHook(p,"RareEgg",3,true,15) gives 3 "Rare Egg (Fast)" tools with HatchTime=15.
 - Not verified: real purchase (Ids are 0 → shows SOON), DataStore persistence.
 - Figma mockup "Shop Redesign v2" (file FDiN6BPI6rygRYqmgKHq73) — Figma Starter plan MCP limit reached.
+
+- Starter Pack price: R$150 (ShopConfig Price=150, WasPrice=300). Banner shows pulsing "50% OFF" badge + crossed-out "R$ 300"; button sub shows "R$ 150". Create the dev product at 150 R$.
