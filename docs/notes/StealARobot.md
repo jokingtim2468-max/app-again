@@ -39,3 +39,19 @@
   - REBIRTH button on the left.
 - Admin: Spawn lists robots (into your pen). Gift adds robots (count) and rebirths (negative removes).
 - Tested solo: collect, rebirth wipe, robot gifting, leaderboard, rebirth dialog. NOT tested: two-player trading (the Studio test here is single-player).
+
+## Zones 4–10 (save v65)
+| Zone | Gate z | Egg (key) | Boss | Chase speed | Recommended speed pts | Sell price |
+|---|---|---|---|---|---|---|
+| 4 | 250 | Circuit (CircuitEgg) | Firewall | 60 | 539 | 250,000 |
+| 5 | 315 | Plasma (PlasmaEgg) | Surge | 82 | 784 | 2.5M |
+| 6 | 380 | Quantum (QuantumEgg) | Paradox | 110 | 1,114 | 25M |
+| 7 | 445 | Nebula (NebulaEgg) | Supernova | 149 | 1,559 | 250M |
+| 8 | 510 | Inferno (InfernoEgg) | Meltdown | 201 | 2,317 | 2.5B |
+| 9 | 575 | Void (VoidEgg) | Oblivion | 272 | 4,096 | 25B |
+| 10 | 640 | Celestial (CelestialEgg) | Omega | 367 | 8,680 | 250B |
+
+- Gate z = 185 + 65(k-3); eggs = Zone3Eggs cloned +65(k-3) z; boss scripts = BossOverclock clone, CHASE = 45·1.35^(k-3), PATROL = 9+2(k-3), SAFE_Z = gate-10, HOME z gate+45; boss model scale 1+0.1(k-3).
+- 35 robots (5 per egg) in ReplicatedStorage.Robots are PLACEHOLDER recolors (attr Placeholder=true, BaseModel) — need user design approval.
+- Income = floor(200·3^(k-3)·{0.5,0.8,1.2,2,4}); odds 40/30/18/9/3; hatch 60+15(k-3)s.
+- Verified in playtest: 16 eggs per zone with correct EggType, all 7 bosses spawn and patrol, GiveRobotHook("Celestia Prime") ok, no script errors. Not verified: catching a player at high chase speeds.
