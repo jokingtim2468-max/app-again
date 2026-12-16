@@ -103,3 +103,10 @@
 - Remote hardening (Haiku agent, v86): rate limits on OwnerPanel/AdminTools/collect/sell/equip/trade/rebirth; setMusic inf fix; Gun owner-gated + finite aim; egg pickup 15-stud server range check. Open: treadmill AFK farm (any belt, no motion check) needs a design decision.
 - Treadmills: own base only. Each Map.Treadmills.StarterTreadmillN has attribute Pen="PenN" (nearest pen, 52 studs). TreadmillSpeed treadmillUnder returns nil unless that pen OwnerUserId == player; TreadmillAutorun does not lock on to others' belts. Verified: own +8 in 4s, other +0.
 - TreadmillAutorun: red "NOT YOUR TREADMILL!" pop-in popup (4s cooldown) when stepping on another base's treadmill.
+
+## Owner Sheriff (Valorant revolver)
+- Tool `ServerStorage.Spawnables.Items.Sheriff`, built from workspace "Valorant Revolver" scaled 0.45. Invisible Handle sits at the grip with the barrel along -Z; Muzzle attachment at the barrel tip; parts are welded.
+- Attributes: Gun=true, FireRate 0.35, Range 500, Damage 50, Tracer="Sheriff". Client uses the Blaster's GunClient.
+- GunServer: `sheriffTracer` draws a fading neon streak, a muzzle flash with a PointLight, a hit spark and a shot sound. Firing is still owner-only and server-raycast.
+- `ServerScriptService.OwnerSheriff`: on each owner spawn it removes the Bat and gives the Sheriff.
+- Verified in a playtest: the Bat was replaced, 4 shots killed a test dummy, and the gun is held barrel-forward (screenshot).
