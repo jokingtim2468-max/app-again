@@ -83,3 +83,11 @@
 - EventConfig.server(kind), EventConfig.boost(player, kind) = personal × server; used by RobotIncome (Money), EggHatching (Luck), TreadmillSpeed (server Gain; personal Gain = old GainBoostUntil).
 - Admin announcements are prefixed "username: ".
 - EventUI banner shows server boosts (with who) and "YOUR 2X ..." rows; timers show h:mm:ss.
+
+## v75 — Shop redesign, starter pack, top event banner
+- EventUI banner anchored to the very top (0.5,0,0,4), compact rows.
+- New StarterPlayerScripts.ShopUI: chunky tabbed shop (STARTER/PASSES/BOOSTS/EVENTS/CASH), pop-in tweens, hover/press scale, HUD 🧺 SHOP button with "!" badge; restyled AWARDS/REBIRTH HUD buttons. Wheel prompt fires ShopUI.Open.
+- Starter Pack (ShopConfig.StarterPack, OneTime): 3x Rare Egg (Fast, 15 s hatch via GiveEggHook 5th arg HatchTime), +$500K, 2x luck 30 min. StarterPackBought persisted in Boosts_v1.
+- Verified in playtest: shop renders; GiveEggHook(p,"RareEgg",3,true,15) gives 3 "Rare Egg (Fast)" tools with HatchTime=15.
+- Not verified: real purchase (Ids are 0 → shows SOON), DataStore persistence.
+- Figma mockup "Shop Redesign v2" (file FDiN6BPI6rygRYqmgKHq73) — Figma Starter plan MCP limit reached.
