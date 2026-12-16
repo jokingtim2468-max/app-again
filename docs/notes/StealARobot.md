@@ -56,3 +56,4 @@
 - Income = floor(200·3^(k-3)·{0.5,0.8,1.2,2,4}); odds 40/30/18/9/3; hatch 60+15(k-3)s.
 - Verified in playtest: 16 eggs per zone with correct EggType, all 7 bosses spawn and patrol, GiveRobotHook("Celestia Prime") ok, no script errors. Not verified: catching a player at high chase speeds.
 - v66: zone robots now share one body per zone (user OK'd same design per zone): Z4 Robot-9000, Z5 Sparky, Z6 Gearhead, Z7 Nova Drone, Z8 Titan Prime, Z9 Robot-9000 ×1.25, Z10 Sparky ×1.25. Zone main/accent colors; brighter + bigger by rarity; Legendary gets Metal material.
+- v68: fixed zone-robot NameTag/InfoTag text (were showing base robot's name/rarity/income). Visually checked all 35 in a lineup.
