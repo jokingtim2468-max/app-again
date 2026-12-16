@@ -57,3 +57,12 @@
 - Verified in playtest: 16 eggs per zone with correct EggType, all 7 bosses spawn and patrol, GiveRobotHook("Celestia Prime") ok, no script errors. Not verified: catching a player at high chase speeds.
 - v66: zone robots now share one body per zone (user OK'd same design per zone): Z4 Robot-9000, Z5 Sparky, Z6 Gearhead, Z7 Nova Drone, Z8 Titan Prime, Z9 Robot-9000 ×1.25, Z10 Sparky ×1.25. Zone main/accent colors; brighter + bigger by rarity; Legendary gets Metal material.
 - v68: fixed zone-robot NameTag/InfoTag text (were showing base robot's name/rarity/income). Visually checked all 35 in a lineup.
+
+## v70 — egg chain, mutations, Owner Bot
+- Egg chain rule (user): 10 zones, 10 eggs, 5 robots each; each egg's lowest (40%) = previous egg's Legendary, then 4 new Uncommon/Rare/Epic/Legendary at 30/18/9/3%.
+  Incomes: new = L(prev)×{1.3,1.7,2.2,3}, so the top robot ×3 per zone (Titan Prime 200 → Celestia Prime 3,936,600).
+  New zone 2 (Gearhead, ice blue): Frostbit, Icicle, Snowplow, Blizzard. Zone 3 (Nova Drone, gold): Rivet, Piston, Turbine, Overdrive.
+  Removed the unused zone 4–10 Commons: Byte Bug, Zapling, Qubit, Stardust, Ember, Shade, Halo.
+- Mutations (rolled on hatch in EggHatching.spawnRobot, multiply Income): Galaxy 0.3% ×5, Rainbow 1% ×3, Diamond 2.5% ×2, Gold 6% ×1.5. Shown ABOVE rarity on InfoTag (tag grows 1.5×; Rainbow/Galaxy use a UIGradient).
+- spawnRobot now keeps the template scale (fullScale), so bigger zone robots stay big.
+- Owner Egg → only "Owner Bot" (was Omega Overlord, renamed): Income 1e18, attr Infinite → shows ∞/s. Money is capped at 9e18; the $/s IntValue is clamped.
