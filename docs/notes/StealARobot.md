@@ -133,3 +133,30 @@
 - Terrain grid: a terrain surface can't sit at y=1. The biome floor is now WriteVoxels with full cells for y -8..0 (surface y=2). WoodPlanks collides differently (surface 0), so zone 29's floor is Concrete. A ZoneRamp WedgePart (320 wide, z 43–49) bridges spawn y=1 to y=2. Zone eggs sit with their bottom at y=2; bosses use GROUND_Y=2.
 - SellHut scaled 0.8 (now 10.8 per side, next to the Buy stall's 9.6x13x7); SELL billboard is stud-sized at 9x3.
 - Still waiting: the Buy stall avatar ("hatrobloxreallybad" isn't a Roblox username; need the exact name or user ID).
+
+## 2026-12-16 — F-14 jet, egg size, zones 16–30 finished (saves v112–v119)
+
+### Egg size
+- EggHatching `WILD_SCALE` 1.8 -> 1.35. `pickUp` now calls `egg:ScaleTo(1)` after removing Nest/PromptHolder, so a carried egg is normal size (before, it stayed 1.8x in your arms).
+
+### Robot incomes (co-owner left them at 0)
+- Income attribute and InfoTag text parsed from EggConfig comments: pattern `Robot = "X", Chance = N},  -- Rarity $1,234/s`.
+
+### F-14 Tomcat (owner/admin only)
+- Template: `ServerStorage.Spawnables.Cars["F-14 Tomcat"]` (Jet=true). Invisible Body 12x4x38 (PrimaryPart, -Z = nose) + welded massless meshes, PilotSeat, MissileSpawn/MachineGun/FlareSpawn markers, LinearVelocity + AlignOrientation (MaxAngularVelocity 2.4, Responsiveness 40), Afterburner particles. Health 400. Original kit kept in `ServerStorage.F14_Original`.
+- Spawn: owner panel Spawn list -> AdminTools.spawnCar sees Jet attr -> `JetServer.SpawnJetHook`. Spawns 140 studs up, 60 ahead, already moving at 200, seats the owner, SetNetworkOwner(pilot). One jet per owner; empty jet removed after 15 s.
+- `ServerScriptService.JetServer`: remotes in `ReplicatedStorage.JetRemotes` (Missile, Gun, Flares, Crash), all validate pilot seat + isOwner + rate limits.
+  - Missiles: speed 620, turn 4.5 rad/s, life 30 s, cooldown 1.2 s, 220 dmg in 22 radius. Unlimited. Flares (FlaresUntil) make them retarget the nearest live flare.
+  - Gun: 0.07 s, range 1400, 12-degree cone from nose, 14 dmg to players, 9 to jets.
+  - Flares: Q, 6 s cooldown, 12 neon flares with smoke Trail + sparks, velocity 0.8x jet.
+- `StarterPlayerScripts.JetClient`: mouse-aim (camera yaw/pitch, jet AlignOrientation follows with bank), W/S throttle (max 380), A/D roll, Shift boost +180 for 3 s (9 s cd), E barrel roll, LMB gun, F/RMB missile, Q flares. Radar: SelectionBox + label for every player and jet within 4000 (players cyan, jets red, locked yellow); lock = 18-degree cone held 0.6 s. HUD top-right. Fallback poll starts flight if Seated was missed.
+- Sounds (free Creator Store): engine 82496091617037 (two out-of-step copies, x1.13 pitch, noise drift) + drone 1843769253 for wind; missile 717392973; gun 9116361236; boom 138533090376585; flare 1744630742; incoming warning 8704526479.
+- Admin leave cleanup: AdminTools PlayerRemoving destroys every instance with `SpawnedBy == UserId` (cars, jets, missiles, flares).
+- Verified: flight, lock, missile hit (400 -> 180) and kill, flares visible, all sounds load. Not verified: admin-leave cleanup, flare decoy vs a live missile.
+
+### Zones 16–30 content
+- 60 robots built with `ServerStorage.TEMP_RobotsA_Lib` (co-owner's builder). Faceted only (blocks, wedges, chamfered tops; no spheres/cylinders).
+  - Tiers: Uncommon cube-bot (bouncy), Rare walker (walk), Epic tank (mech, x1.1), Legendary big humanoid with aura (mech, x1.2).
+  - Per-zone palette {primary, secondary, accent, material} + signature: Desert nemes, Candy lollipop, Neon fins, Clockwork gear+key, Dragon horns+wings, Ghost wisps (glass), Solar ray crown, Lunar crescent, Cyber antennas+circuits, Atomic electrons, Rainbow stripes+arc, Titan crest, Cosmic star shards, Infinity double loop, Godly halo+wings.
+- Egg templates Ghost..Godly (21–30): clones of DragonEggTemplate recoloured by luminance (neon -> accent, dark -> secondary, rest -> primary) plus the zone signature topper. Shapes are still shared (user wants unique egg shapes later).
+- `Map.Zones.Zone16Eggs`..`Zone30Eggs`: 16 eggs each, x +-130, z0+30..z0+125 (z0 = 60+(k-1)*140), min spacing 16, grounded by raycast. Verified in a playtest: all 240 got Pick Up prompts, no errors.
