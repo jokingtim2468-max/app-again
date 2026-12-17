@@ -45,3 +45,15 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
   body faces camera yaw, viewmodel gun placed at the SWAT right shoulder (feet+4.45, right 0.55, fwd 0.75) aimed at the crosshair.
   The R15-held tool is hidden locally. Known gap: SWAT arms are static (no arm pose); other players see the R15-held tool.
 - Spread (random cone): hip 1.6 deg, sights 0.3 deg, shoulder 0.9 deg (0.5 aiming); x1.6 while moving.
+
+## Pass 4: sound timing, AR-15 volume, 9A-91 flip, terrorist body
+- Measured every sound with AudioPlayer -> Wire -> AudioAnalyzer (PeakLevel per frame, Edit mode):
+  ACR shot had 0.34 s silence -> `ShotStart` 0.33; 9A-91 0.03; MagOut click at ~0.95 s -> starts at 0.8;
+  casing file has several clinks -> stopped after 0.3 s.
+- AR-15 old sound peaked at 0.044 (vs ~1.0 for others) -> replaced with 136848948670737.
+- 9A-91 model was mounted backwards on the tool (muzzle toward the camera): rotated 180 deg about the
+  handle up axis through its extent centre (welds disabled during the move). New AdsDrop -0.17.
+- SWAT model deleted (user: low poly, will supply another). StarterCharacter body is now a static clone of
+  Team_B_Soldier ("BodyMesh"), welded to HumanoidRootPart.
+- Avatar Auto Setup on Team_B_Soldier failed twice ("no progress for 5 min"). The mesh is split by
+  material, not limb, and has no bones, so the arms cannot be posed. Needs a rigged model (armature) instead.
