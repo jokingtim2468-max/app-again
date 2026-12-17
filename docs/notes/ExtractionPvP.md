@@ -99,3 +99,5 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
   "Sight 5" box holo scaled x2.6: ACR_HoloBody + Sight_Glass (Glass, RGB 120,150,140, Transparency 0.55),
   bottom at Handle y 0.365, z -0.02. Sight_Glass sets the ADS eye height automatically.
 - Not yet verified while aiming (user was in their own playtest); hip view shows the ACR holo seated on the rail.
+- Calibrated in ADS (626 px tall viewport, ~0.0015 studs per px): ACR holo needs no AdsDrop (dot centred in window);
+  AS Val red dot needed AdsDrop -0.024 (dot was 16 px high in the window). Both windows are open and see-through.
