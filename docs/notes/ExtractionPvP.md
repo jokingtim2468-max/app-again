@@ -132,3 +132,10 @@ Reload timeline (fraction of ReloadTime):
 - 0.30–0.38: hand reaches to the left-hip pouch at camera-space (-0.45,-1.35,-0.45), off-screen. 0.38–0.42: grabs.
 - 0.42–0.53: new mag is visible and rides in the hand. `travel = pouchF:Lerp(seatF, ease)`, where pouchF translates the seated frame so mag[1] sits at the pouch, plus a -25°/20° tilt. 0.53–0.57: seats.
 - Verified with a sampled position log (8 s reload, client-only): hand at the pouch (-0.50,-1.41,-0.43) at about 0.55; mag reappears there at about 0.62 and is seated by about 0.72; the thrown mag lands about 5 studs to the side.
+
+### Pass 9c — SWAT texture fixed
+- Root cause: the body SurfaceAppearance's extra maps (normal 89052754638958 / roughness 135340405254039 / metalness 97152804099093) made the whole SurfaceAppearance render blank white. The color map alone renders fine.
+- Re-uploaded the color map (with the user's consent) via `AssetService:CreateAssetAsync(EditableImage, Enum.AssetType.Image)`: copied pixels from 74648091425206 -> new Image **106216212222425** "SWAT_Body_Color" (Approved).
+- All 29 body SurfaceAppearances (StarterCharacter, Review.SWAT_R15, ServerStorage.SWAT_New) now use ColorMap 106216212222425 with NormalMap/RoughnessMap/MetalnessMap cleared.
+- Verified: edit-view render is dark tactical gear; muted playtest first-person arms are dark gloves and sleeves.
+- Possible follow-up: re-upload the normal/roughness/metal maps the same way to get surface detail back.
