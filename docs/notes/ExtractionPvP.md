@@ -90,3 +90,12 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
   on the optic's aim line (moves with the gun). ACR scope is one mesh with an opaque window, so it can't be seen through.
 - New SWAT: Vector (32 KSVR parts) and the 2x2x1 import RootPart removed, scaled to 5.625 studs, rigged with Avatar
   Auto-Setup (Development) -> Workspace.Review.SWAT_R15 (R15, HipHeight 2.75). Body texture comes in white.
+
+## Pass 7: two-gun loadout, new sights
+- StarterPack now holds only ACR and AS Val; the other five tools moved to ServerStorage.UnusedGuns (not deleted).
+- AS Val: clone of the P90 red dot as Model.ASVal_RedDot, welded to the Handle at (-0.02, 0.39+half height, -0.12),
+  sitting on the receiver cover (kryshka top y 0.39). Same rotation relative to the Handle as on the P90.
+- ACR: one-mesh Scope_Scope_0 (opaque painted window) moved to ServerStorage.ACR_OldScope. Replaced with Sight_Pack
+  "Sight 5" box holo scaled x2.6: ACR_HoloBody + Sight_Glass (Glass, RGB 120,150,140, Transparency 0.55),
+  bottom at Handle y 0.365, z -0.02. Sight_Glass sets the ADS eye height automatically.
+- Not yet verified while aiming (user was in their own playtest); hip view shows the ACR holo seated on the rail.
