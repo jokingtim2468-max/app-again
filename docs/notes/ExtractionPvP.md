@@ -70,3 +70,23 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
   Gun-hold test pose deforms cleanly.
 - Exported C:\Users\tj_do\Documents\ExtractionPvP\terrorist_r15.fbx (16 MB, textures embedded) and terrorist_r15.blend.
 - Third-person gun moved from on top of the shoulder to under the right shoulder (feet+4.12, right 0.42, fwd 0.95, -6 deg cant).
+
+## Pass 6: dry fire, P90 mag, reloads, AS Val recoil, arms, SWAT rig
+- Dry fire: GunSounds.DryFire = rbxassetid://9117028601 (Moviola toggle switch, one sharp click at ~0.04 s),
+  TimePosition 0.03, PlaybackSpeed 1.3, stopped after 0.12 s. One click per trigger pull (flag reset on mouse-up).
+- P90: mag mesh was loose rounds only; added Model.MagazineShell (Glass, RGB 38,40,44, Transparency 0.28) welded over it.
+  P90_RedDot_Mounted moved 0.43 forward onto the rail and 0.03 down (it was floating over the mag).
+- Mag detection: tool attribute MagParts (exact names, comma separated) overrides name matching; name matching now ignores
+  parts smaller than 0.2 studs (AR-15 mag button / ejection parts). 9A-91 MagParts = "Cube.020_Mag+cover_0".
+- Reload rewrite (fraction of ReloadTime): 0-.15 cant left 38 deg and lift into view, .15-.30 mag pulled out,
+  .30-.36 swap, .36-.53 new mag comes up, .53-.57 seat bump + MagIn, .60-.80 rack (only when empty), then rest.
+  ReloadTime cut to 72% on every gun (attribute ReloadFast marks it done).
+- Recoil: per-gun Recoil multiplier (AS Val 0.7, P90 0.6, 9A-91 0.85, M4 0.95); kick clamped (pos 0.22, rot 5 deg);
+  faster spring return while aiming; pitch pivots around the eye point while aiming so the sight never rises into view.
+- First-person arms (ARMS_PATCH): 2-bone IK, upper 1.15 / lower 1.2 studs, shoulders at camera (+-0.62,-0.7,0.25).
+  Right hand on the grip, left on the handguard (0.42 x muzzle Z); during reload the left hand grabs the mag,
+  goes to a pouch, brings the new mag, then racks. Sleeves RGB 44,46,42, gloves RGB 24,24,26.
+- Sights: only glass/lens parts go see-through (0.6) while aiming; housings stay solid. The red dot is now a Neon part
+  on the optic's aim line (moves with the gun). ACR scope is one mesh with an opaque window, so it can't be seen through.
+- New SWAT: Vector (32 KSVR parts) and the 2x2x1 import RootPart removed, scaled to 5.625 studs, rigged with Avatar
+  Auto-Setup (Development) -> Workspace.Review.SWAT_R15 (R15, HipHeight 2.75). Body texture comes in white.
