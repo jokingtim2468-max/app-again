@@ -124,3 +124,11 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
 - Left hand on the mag sits 0.12 below it (was 0.22).
 - Verified in a muted playtest: hip hold, and the left-cant reload at ~0.45 s.
 - SWAT texture: body SurfaceAppearance (color 74648091425206 etc.) copied onto all 14 R15 body parts. The image is Approved and Active, fetch status is Success, and EditableImage pixels are dark (~45), but it renders WHITE even as a plain Decal, and on the original static import too. The head (auto-setup atlas 83029682318121) renders fine. Likely fix: re-upload the body texture or re-bake it in Blender (needs the user's consent for the upload).
+
+### Pass 9b — mag swap from the belt pouch
+Reload timeline (fraction of ReloadTime):
+- 0–0.12: left hand moves to the mag. 0.15–0.30: mag pulled out with the hand on it.
+- 0.30: old mag thrown. Clone velocity `camera:VectorToWorldSpace(-7,-3,-4)`, spin `(4,0,9)`, Debris 5 s.
+- 0.30–0.38: hand reaches to the left-hip pouch at camera-space (-0.45,-1.35,-0.45), off-screen. 0.38–0.42: grabs.
+- 0.42–0.53: new mag is visible and rides in the hand. `travel = pouchF:Lerp(seatF, ease)`, where pouchF translates the seated frame so mag[1] sits at the pouch, plus a -25°/20° tilt. 0.53–0.57: seats.
+- Verified with a sampled position log (8 s reload, client-only): hand at the pouch (-0.50,-1.41,-0.43) at about 0.55; mag reappears there at about 0.62 and is seated by about 0.72; the thrown mag lands about 5 studs to the side.
