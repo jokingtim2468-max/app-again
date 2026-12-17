@@ -101,3 +101,18 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
 - Not yet verified while aiming (user was in their own playtest); hip view shows the ACR holo seated on the rail.
 - Calibrated in ADS (626 px tall viewport, ~0.0015 studs per px): ACR holo needs no AdsDrop (dot centred in window);
   AS Val red dot needed AdsDrop -0.024 (dot was 16 px high in the window). Both windows are open and see-through.
+
+## Pass 8: rigged SWAT as the player, real arms in 1st and 3rd person
+- StarterCharacter is now the auto-rigged SWAT (Workspace.Review.SWAT_R15 copy). Old terrorist StarterCharacter kept
+  in ServerStorage.OldStarterCharacter_Terrorist. Joints built with Humanoid:BuildRigFromAttachments() while parented
+  to Workspace (it does nothing under StarterPlayer): 15 AnimationConstraints (Avatar Joint Upgrade, no Motor6Ds).
+  Eyelash WrapLayer part welded to Head. Arm lengths: upper 0.77, lower 0.65, hand (wrist->grip) 0.29 studs.
+- Arms: copies of the character's own UpperArm/LowerArm/Hand MeshParts (SurfaceAppearance kept, everything else
+  stripped) live in Camera.Arms. Each segment is placed so its rig attachments land on the IK joints
+  (align local attachment vector to the world bone, roll from camera up / hand up).
+  First person: shoulders camera-relative R (0.45,-0.72,-0.2), L (-0.35,-0.72,-0.5); support hand at muzzleZ*0.42
+  clamped to [-0.6,-0.4]. Third person: shoulders = UpperTorso Left/RightShoulderRigAttachment world positions,
+  the real arm parts get LocalTransparencyModifier 1 and the posed copies show instead.
+- IKControl (Position) on this rig did not converge (right hand ended 0.73 studs off, crossing the body), so it was
+  dropped in favour of the analytic 2-bone solve.
+- Limits: the posed arms are local only (other players won't see them yet); the SWAT body texture imports white.
