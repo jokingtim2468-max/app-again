@@ -11,3 +11,12 @@ tags: [roblox, extraction-pvp]
   - Unknown: models with parts `Body`, `korobka`, `Object_35..`, `node_0`, `Cube.047`, `Main body/Mag+cover` — ask user.
   - Scales wildly inconsistent (P90 ~1234 studs, mags <1 stud).
 - Next: move to `ServerStorage/Assets/{Weapons,Attachments,Map,Unsorted}`, normalize scale (rifles ~4.2 studs), screenshot unknowns for user, then hook into weapon config + attachment slots.
+
+## Map candidates (Sketchfab, all CC-BY 4.0 — credit author in-game)
+| Pick | Faces | Link | Credit |
+|---|---|---|---|
+| GAME READY MILITARY BASE ASSET PACK | 58k | https://sketchfab.com/3d-models/47c0a32b43bf42abbb743458fbd95114 | Oxygen3D |
+| modular military base low poly | 15k (37 textures, 67 MB glb) | https://sketchfab.com/3d-models/cc96aa9f48b547df8844074bf14e63fe | Salah3D |
+| Military base | 10k | https://sketchfab.com/3d-models/9b8348bd887e404a9790e13a2656049b | JuliaIce |
+| City map free | 246k (too heavy whole; split) | https://sketchfab.com/3d-models/00c4aa34478b492bafa37bd198587d14 | Katydid |
+Props: Green Shipping Container (alpha_Arts), Wooden Camouflage Military Box (alpha_Arts), Set of Cardboard Boxes, Traffic Cones (NotAnotherApocalypticCo.) — all CC-BY.
