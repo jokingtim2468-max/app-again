@@ -116,3 +116,11 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
 - IKControl (Position) on this rig did not converge (right hand ended 0.73 studs off, crossing the body), so it was
   dropped in favour of the analytic 2-bone solve.
 - Limits: the posed arms are local only (other players won't see them yet); the SWAT body texture imports white.
+
+## Pass 9 — hold position, reload tilt, first-person arms (2026-12-17)
+- Hip viewmodel offset `CFrame.new(0.5,-0.55,-1.45)` -> `CFrame.new(0.78,-0.6,-1.4)` (gun sits further right).
+- Reload roll flipped: `math.rad(-(magUp and -30 or 38)*amt+20*rackTilt)` — the gun now cants left (counter-clockwise) while reloading.
+- FP arm IK shoulders (camera space): R (0.85,-0.98,0.0), L (0.05,-0.98,-0.7). Upper-arm mesh hidden in first person (LocalTransparencyModifier 1) so only forearms and hands show; it stays visible in shoulder view.
+- Left hand on the mag sits 0.12 below it (was 0.22).
+- Verified in a muted playtest: hip hold, and the left-cant reload at ~0.45 s.
+- SWAT texture: body SurfaceAppearance (color 74648091425206 etc.) copied onto all 14 R15 body parts. The image is Approved and Active, fetch status is Success, and EditableImage pixels are dark (~45), but it renders WHITE even as a plain Decal, and on the original static import too. The head (auto-setup atlas 83029682318121) renders fine. Likely fix: re-upload the body texture or re-bake it in Blender (needs the user's consent for the upload).
