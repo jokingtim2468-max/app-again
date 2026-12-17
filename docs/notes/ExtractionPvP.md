@@ -34,3 +34,14 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
 - B toggles the player attribute `ShoulderAim`: gun at CFrame(0.28,-0.34,-1.75), 4 degree roll, FOV 58, white 4-arm crosshair with a black outline; optics stay solid.
 - SWAT model: strapped rifle (Object_35..39) removed from Team_A_Soldier and StarterCharacter.SWATBody.
 - Verified by muted playtest screenshots for all 7 guns (sight) and M4/P90/ACR/9A-91 (shoulder).
+
+## Pass 3: sounds, casings, P90 optic, sensitivity, third-person B, spread
+- Per-gun `ShotSound` attribute (free Creator Store audio): M4 113450029049580, AR-15 73134667815676, ACR 76727380063178,
+  Tactical 6862108495, AS Val 5707240744 (suppressed), 9A-91 76530839776785, P90 92011177452282. Used for local and remote shots.
+- Casing landing clink: GunSounds.Casing 9113631067, played on each casing's first Touched (verified 9/9 casings mid-burst).
+- P90: Armory P90_RedDot welded on top of the receiver (P90_RedDot_Mounted), AdsDrop -0.02.
+- Mouse sensitivity: 0.45 base, x0.6 when aiming.
+- B = third-person over-the-shoulder: CameraMode Classic, zoom 6, Humanoid.CameraOffset (2.1,0.5,0), mouse locked,
+  body faces camera yaw, viewmodel gun placed at the SWAT right shoulder (feet+4.45, right 0.55, fwd 0.75) aimed at the crosshair.
+  The R15-held tool is hidden locally. Known gap: SWAT arms are static (no arm pose); other players see the R15-held tool.
+- Spread (random cone): hip 1.6 deg, sights 0.3 deg, shoulder 0.9 deg (0.5 aiming); x1.6 while moving.
