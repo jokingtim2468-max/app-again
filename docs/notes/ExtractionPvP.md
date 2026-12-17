@@ -25,3 +25,12 @@ Props: Green Shipping Container (alpha_Arts), Wooden Camouflage Military Box (al
 Workspace/Armory: Rifle_M4, Rifle_AR15, Rifle_ACR (+ACR_SpareMag/2, ACR_Suppressor, ACR_Scope, ACR_Foregrip, Ammo_Rounds), Rifle_Tactical, Rifle_ASVal, Rifle_9A91 (+Suppressor_9A91; loose stock/bullet still inside model), SMG_P90 (+P90_* attachments). All rifles 4.2 studs, muzzle +X.
 Workspace/Review: 2 soldier characters = the two opposing teams (user decision), chest rig, gun-icon sheet (UI), loose sights/mags.
 Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirmed.
+
+## ADS reticle and shoulder-aim pass (2026-12-17)
+- Red centre-dot reticle (4px, #FF2828) shows while holding right-click in sight mode; it marks the point of aim.
+- Optic parts (glass/lens/scope/sight/reddot/holo/optic, size < 1 stud) are drawn at LocalTransparencyModifier 0.8 while aiming.
+- ADS eye point: the EOTech glass centre when present, else the highest part top + 0.02; per-tool `AdsDrop` attribute (negative = raise gun).
+  Tuned: M4 -0.042, Tactical -0.09, 9A-91 -0.19 (front post); ACR, AR-15, P90, AS Val default.
+- B toggles the player attribute `ShoulderAim`: gun at CFrame(0.28,-0.34,-1.75), 4 degree roll, FOV 58, white 4-arm crosshair with a black outline; optics stay solid.
+- SWAT model: strapped rifle (Object_35..39) removed from Team_A_Soldier and StarterCharacter.SWATBody.
+- Verified by muted playtest screenshots for all 7 guns (sight) and M4/P90/ACR/9A-91 (shoulder).
