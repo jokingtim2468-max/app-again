@@ -57,3 +57,16 @@ Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirm
   Team_B_Soldier ("BodyMesh"), welded to HumanoidRootPart.
 - Avatar Auto Setup on Team_B_Soldier failed twice ("no progress for 5 min"). The mesh is split by
   material, not limb, and has no bones, so the arms cannot be posed. Needs a rigged model (armature) instead.
+
+## Pass 5: terrorist rig in Blender (R15)
+- Source: C:\Users\tj_do\Downloads\terrorist.glb (Sketchfab, 14 meshes, 1.5M tris, 0.89M verts, 1 material, no armature).
+  This is why Roblox Avatar Auto Setup timed out twice.
+- Blender 5.0.1: joined meshes, merged by distance 0.0001, Decimate (collapse) to 17,996 tris / 8,954 verts,
+  scaled to 1.80 m (feet at z=0). Faces -Y; the character's right = -X.
+- Joints found from horizontal cross-sections: shoulder z 1.42 x +-0.20; elbow z 1.12 x +-0.275; wrist z 0.88 x +-0.31;
+  hip z 0.92 x +-0.12; knee z 0.50 x +-0.145; ankle z 0.10 x +-0.18; neck z 1.52; head top 1.80.
+- Armature "R15Rig" with R15 bone names (HumanoidRootPart non-deform, LowerTorso, UpperTorso, Head, L/R UpperArm,
+  LowerArm, Hand, UpperLeg, LowerLeg, Foot), parented with automatic weights: 0 unweighted verts.
+  Gun-hold test pose deforms cleanly.
+- Exported C:\Users\tj_do\Documents\ExtractionPvP\terrorist_r15.fbx (16 MB, textures embedded) and terrorist_r15.blend.
+- Third-person gun moved from on top of the shoulder to under the right shoulder (feet+4.12, right 0.42, fwd 0.95, -6 deg cant).
