@@ -20,3 +20,8 @@ tags: [roblox, extraction-pvp]
 | Military base | 10k | https://sketchfab.com/3d-models/9b8348bd887e404a9790e13a2656049b | JuliaIce |
 | City map free | 246k (too heavy whole; split) | https://sketchfab.com/3d-models/00c4aa34478b492bafa37bd198587d14 | Katydid |
 Props: Green Shipping Container (alpha_Arts), Wooden Camouflage Military Box (alpha_Arts), Set of Cardboard Boxes, Traffic Cones (NotAnotherApocalypticCo.) — all CC-BY.
+
+## 2026-12-17 armory pass (Studio place "Place1", placeId 86218267176247)
+Workspace/Armory: Rifle_M4, Rifle_AR15, Rifle_ACR (+ACR_SpareMag/2, ACR_Suppressor, ACR_Scope, ACR_Foregrip, Ammo_Rounds), Rifle_Tactical, Rifle_ASVal, Rifle_9A91 (+Suppressor_9A91; loose stock/bullet still inside model), SMG_P90 (+P90_* attachments). All rifles 4.2 studs, muzzle +X.
+Workspace/Review: 2 soldier characters = the two opposing teams (user decision), chest rig, gun-icon sheet (UI), loose sights/mags.
+Unplaced: 1-part model 375x437x2048 at (1984,-1029,670) — maybe map, unconfirmed.
