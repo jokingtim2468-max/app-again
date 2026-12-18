@@ -374,3 +374,37 @@ The user rejected the block gloves and hex sleeves ("Thats horrible use the old 
   - Reload: the left hand pulls the mag.
 - Known: the right hand sits low on the pistol grip, mostly off-screen at hip. Its fingers are flat and don't wrap the grip.
 - Not checked: AS Val, third person, inspect.
+
+## Pass 15: finger-bone hand rig, side rack, muzzle light (2026-12-18)
+User: "Fix the animation and the hands are still not right" (after the mag-dump video). Earlier ask: "map the whole arm with pivot points then use bones … put the arms over it".
+
+### HandRig (ReplicatedStorage.HandRig; mirror in `games/extraction-pvp/src/shared/HandRig.luau`)
+EditableMesh rig built at runtime from the character's own hand mesh. No Blender, no asset upload.
+1. `CreateEditableMeshAsync(Content.fromUri(MeshId))`; weld UV-seam duplicate vertices (key `%.4f`), build an edge graph.
+2. Dijkstra from the wrist cuff (`(P-W)·(G0-W).Unit < 0.03`). Fingertips = local maxima of the distance within 0.05 (top 5, ≥0.045 apart). Bone line = path back from each tip; shortest = thumb.
+3. Joints along each line. Thumb: 0.30/0.58/0.80 × tipD, max 25/40/45°. Fingers: m, m+0.45(tD−m), m+0.75(tD−m) with m = min(0.56·Dmax, tD−0.1), max 90/100/70°.
+4. Skin: nearest line within 0.06 with t > J1−0.04, then **region-grow 8 rings over the mesh graph** (e < 0.12). Without the growth, 129 far-side finger vertices stayed in the rest pose and became spikes.
+5. Pivots = centroid of owned vertices at each joint. Palm frame `Hf = fromMatrix(S, N×E, −N)`; same convention as palmFrom (+Y back of hand, −Z fingers, thumb on −X for the right hand).
+6. `pose(r, off)`: bisection per joint until the segment end touches the grip cylinder; smoothstep blend ±0.015 around each joint; results cached per (r, off).
+- SWAT right hand (mesh 102115432328726): 757 welded nodes, build 0.27 s, 525 skinned, curl 0.070. Pose cost ~1 ms when not cached.
+- Debug renders (scale 10, grip cylinder r 0.6): `docs/notes/img/handrig_fist.jpg`, `docs/notes/img/handrig_palm.jpg`. All four fingers wrap the cylinder, no spikes.
+
+### GunTestClient integration (RIG_HANDS)
+- buildArms: `HandRig.new(h, "R"/"L")` → `rig:makePart(h, VM_HandScale)` replaces the flat hand clone. On failure it warns and keeps the flat clone.
+- Render: `handCF = palmTarget * rig:palmLocal():Inverse()`; IK wrist target = `handCF * rig:wristLocal()`; `P.hand.CFrame = handCF + (wrist − wristT)`; `rig:pose(r, off)` from the grip marker radius/standoff (`oR`/`oL`; mag 0.05 during reload, 0.03 on the charging handle).
+- VM_OldFingerFwd is skipped for rigged hands.
+- **Blocker:** in a playtest `CreateEditableMeshAsync` fails: "EditableMesh is not accessible. Go to the Security Tab in Experience Settings". The user must turn on **Experience Settings → Security → Allow Mesh / Image APIs** (Creator Dashboard: Configure → Settings → Enable Mesh / Image APIs). It worked in Edit (plugin context). Until it is on, the flat hand is used.
+
+### SIDE_RACK
+- The left hand pulls the ACR's left-side forward charging handle instead of reaching over the top.
+- Palm frame: `H * fromMatrix((G.left−0.07, G.rackY−0.05, G.rackZ + 0.2·pull), X=(0,0,1), Y=(−1,0,0))`; back of hand out to the left, fingers up.
+- scanGrips: `G.rackZ = tool VM_RackZ or −0.55`, `G.rackY = G.top − 0.1`, `G.left` = ray-cast from −X onto the receiver (fallback −0.08).
+- Verified (ReloadTime set to 10 s on the client): the left hand sits on the left of the receiver, forearm low-left, no slab across the camera. `docs/notes/img/acr_side_rack.jpg`.
+
+### FLASH_LIGHT
+- Muzzle PointLight Range 10 / Brightness 5 / orange → Range 4 / Brightness 1.1 / (255,228,180), no shadows, on an attachment 0.45 ahead of the flash.
+- Verified while firing: the gun and arms keep their colour.
+
+### Not verified yet
+- Rigged hands in a playtest (blocked by the security setting). Left-hand rig chirality is only checked in code.
+- AS Val, third person.
