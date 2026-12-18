@@ -180,3 +180,19 @@ Planned next steps:
 - **Lighting.EnvironmentSpecularScale 1 → 0.3** so curved steel stops mirroring the blue sky. Set it back to 1 to undo.
 - Concrete: 28 parts (concrete/barrier/plaster/stonewall/slab/floor names) use the built-in `Concrete` material, RGB(158,154,146).
 - The user asked to "clone the actual CoD looks". Declined: we don't copy CoD's textures or art style. An original desert-industrial look was offered instead.
+
+## Map_Rust free textures pass (2026-12-18)
+- Removed the 6 flag meshes (prop_flag_neutral*, mtl_flag_neutral). Capture-the-flag won't be used. The green bomb-objective cases are kept as crates.
+- Free Creator Store decals, resolved to image IDs with `InsertService:LoadAsset(decalId)` → `Decal.Texture`. Nothing was uploaded.
+  - Brushed aluminium decal 6350384727 (by Daemqn) → image 6350384720
+  - Realistic seamless grass decal 8386665943 (by milkbath1) → image 8386665917
+  - Seamless HD metal decal 955551835 (by chrisf051998) → image 955551808
+  - Tried and rejected: brushed steel 117195280059295 (image 117413157943974), which tinted too dark navy.
+- MaterialVariants in MaterialService:
+  - `RP_BrushedSteel`: Metal, ColorMap 6350384720, StudsPerTile 2. On 1402 parts, colour randomised as RGB(g+4, g+3, g) with g in 138..160.
+  - `RP_RealGrass`: Grass, ColorMap 8386665917, StudsPerTile 3. On 1442 plant parts, tint (150,160,120).
+  - `RP_PaintedMetal`: Metal, ColorMap 955551808, StudsPerTile 4.
+    - 46 barrels in random oil-drum colours: blue (36,70,120), red (140,38,30), yellow (196,150,40), olive (70,82,52), black (40,40,42).
+    - 21 propane tanks in off-white (214,212,204).
+    - 32 bomb cases in olive (64,80,54).
+- 94 bark/trunk parts: Wood (92,74,56).
