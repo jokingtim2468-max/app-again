@@ -223,3 +223,14 @@ Planned next steps:
   - Amplitude is 0.014/0.012 with a small roll and pitch, reduced 85% while aiming.
   - It's shared through `vmMotionCF` (bob plus 0.6×sway) and applied to the arm shoulders, so the arms move with the gun.
   - Not verified in motion yet. A still screenshot can't show it; the user should walk and run to judge.
+
+## Pass 11: video feedback fixes (2026-12-18)
+From the user's 10 s video, frames reviewed with ffmpeg contact sheets:
+- HAND_AIM: the support hand is now `H*CFrame.lookAt(pos, pos+VM_ForeDir, VM_ForeUp)` in handle space. Defaults: dir (1,0.45,-0.35), up (0,1,0), pos (0.1,0.07,fore).
+  - The fingers wrap under the handguard to the far side, so the rigid open-glove mesh reads as a grip.
+  - Verified on AS Val in hip fire and ADS: the red dot is clear and the hand is below the sight line. ACR not rechecked.
+- EJECT_PATCH: casings start offset to the camera's right (+0.08, +0.12 while aiming) and fly right/down. They used to fly through the ACR sight picture. Not verified in a firing test.
+- Look: MouseDeltaSensitivity 0.45 → 0.3 (workspace attr VM_Sens overrides). Sway gain 0.002 → 0.0012, clamp 0.06 → 0.035, lerp 8 → 5.
+- Walk bob halved: 0.007/0.006 translation, 0.3°/0.4° rotation.
+- Shoulder view: the gun's shoulder height is low-passed (`tpY`, dt*6) so the run animation's bounce no longer shakes it.
+- 265 floating props (Size.Magnitude <40) dropped onto the Terrain when nothing else of the map was under them. Bigger bushes (≥40) were left alone.
