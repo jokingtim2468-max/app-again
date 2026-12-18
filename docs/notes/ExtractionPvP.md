@@ -139,3 +139,12 @@ Reload timeline (fraction of ReloadTime):
 - All 29 body SurfaceAppearances (StarterCharacter, Review.SWAT_R15, ServerStorage.SWAT_New) now use ColorMap 106216212222425 with NormalMap/RoughnessMap/MetalnessMap cleared.
 - Verified: edit-view render is dark tactical gear; muted playtest first-person arms are dark gloves and sleeves.
 - Possible follow-up: re-upload the normal/roughness/metal maps the same way to get surface detail back.
+
+## Map search — compact underground lab (2026-12-18)
+Goal: a smaller underground-research-lab style map. Use an original layout; don't copy any existing game's map.
+- Rejected (backdoor-style free models, deleted): 84759812059003, 111635165339856 (30 parts plus disguised scripts like "CoreSkyboxSystem" and "LightConfig" in a BodyGyro), 121630287271766 (3 parts plus an obfuscated "PoseTexture" script).
+- Rejected: 3454815563 "Dark Sci Facility" is an obby tower, not a combat map (scripts were harmless colour pulses).
+- Kept in `ServerStorage.MapKits` (scripts checked, harmless):
+  - 9492009547 "Sci-fi hallway set" by GinCaesar: 564 parts, 332 meshes, 22 lights. Good-quality corridor modules plus a cross junction; bright blue space-station look. Usable as corridor pieces if the materials are darkened.
+  - 13379017130 "Sci-Fi Tunnel Kit" by DevynSSJ: 597 parts, 60x19x110, a small closed L-shaped block.
+- Conclusion: no ready-made free map fits. Options: build an original compact lab facility in Studio (possibly reusing the hallway modules), or import a Sketchfab facility model.
