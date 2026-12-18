@@ -408,3 +408,24 @@ EditableMesh rig built at runtime from the character's own hand mesh. No Blender
 ### Not verified yet
 - Rigged hands in a playtest (blocked by the security setting). Left-hand rig chirality is only checked in code.
 - AS Val, third person.
+
+## Pass 16: hand placement on the ACR (2026-12-18)
+User: "the back hand should be holding the grip, front holding the bottom of the barrel". They also said Gemini is linked through MCP to help, but no Gemini tool shows up in this cloud session. The PC has a `.gemini` (Antigravity) folder but no `gemini` command on PATH.
+
+### Measured ACR profile (handle space, ray-cast on a temporary Workspace copy)
+- Pistol grip: y −0.03 … −0.21, z 0.30–0.49 at the top tapering to 0.34–0.37 at the bottom, x −0.02 … 0.06. Centre about (0.02, −0.12, 0.40), nearly vertical.
+- Mag: y down to −0.36, z −0.07 … −0.30.
+- Angled foregrip part: z −0.4 … −0.8, underside y 0.04 → 0.16.
+- Handguard: z −0.4 … −1.2, underside y 0.17–0.18 at z −0.9 … −1.0, top 0.44, x −0.045 … 0.085.
+- Suppressor: z −1.25 … −1.9, y 0.21 … 0.35.
+
+### Markers (StarterPack.ACR.Handle)
+| Marker | Before | Now |
+|---|---|---|
+| Grip_R | pos (0.02, −0.09, 0.375), rake 18°, r 0.055, no standoff | pos (0.02, −0.11, 0.40), rake 8°, Radius 0.06, Standoff 0.045 (palm flat on the grip side) |
+| Grip_L | pos (0.02, 0.30, −0.36), r 0.09, off 0.12 (at the receiver) | pos (0.02, 0.30, −0.97), X (−0.25, −0.97, 0).Unit, Y (0, 0, −1), Radius 0.1, Standoff 0.14 (cups the handguard underside, ahead of the angled foregrip) |
+| VM_Hip | (0.47, −0.53, −1.3) | (0.44, −0.45, −1.42) |
+
+- Why VM_Hip changed: the grip sat at camera y −0.64 at depth 0.9 (the screen edge is ±0.63), so the right hand was below the screen.
+- Screenshot: `docs/notes/img/acr_hip_pass16.jpg`. The front hand is under the forward handguard. The right hand is now on screen, but the flat fallback mesh still reads as under the grip, not wrapped round it.
+- Still blocked: the curled HandRig hands need **Allow Mesh / Image APIs** (Experience Settings → Security). The console still says "EditableMesh is not accessible".
