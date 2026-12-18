@@ -438,3 +438,69 @@ User: "the back hand should be holding the grip, front holding the bottom of the
 - Chirality checked: for the left hand, fingers point across under the handguard (+X camera) and the thumb points forward along the barrel.
 - Screenshots: `docs/notes/img/acr_hip_rigged.jpg` (hip: right hand wraps the grip, left hand under the handguard) and `docs/notes/img/acr_ads_rigged.jpg` (ADS: holo centred).
 - Known: the left thumb reads as a small hook on the left side of the gun (rest abduction; thumb max bend 25/40/45°).
+
+## Pass 18: side angled foregrip + rubber-banded laser (2026-12-18)
+User asked: "add a titled grip on the left side and a laser on the top of the gun with the visual that its rubber banded on".
+
+### Parts (StarterPack.ACR.Addons, all faceted, no round parts)
+- Each part has a WeldConstraint Handle→part, plus Anchored=false, CanCollide/CanQuery/CanTouch=false, Massless, CastShadow=false. 42 parts in total.
+- Octagonal prism helper `oct(name, cf, w, L)`:
+  - Two crossed boxes (w×k and k×w, with k = 0.4142·w).
+  - Plus 4 corner WedgeParts of a×a, with a = (w−k)/2.
+  - This is the standard way to make a round-looking bar without a cylinder.
+- **SideAFG (tilted grip, left side):**
+  - Clamp 0.05×0.07×0.12 at handle (−0.075, 0.27, −0.85), plus a 0.02-thick lip.
+  - Body: octagon w 0.072, length 0.24, along axis (−0.63, −0.76, −0.17).Unit (about 40° out to the left, slight forward rake).
+  - End cap: octagon w 0.084.
+  - 3 finger ridges.
+  - Colour (38,39,43) SmoothPlastic.
+  - First placed at z −1.0, then moved back 0.15 so the clamp sits **between the two rubber bands**.
+- **Laser:**
+  - Body: octagon w 0.058 × 0.24 at (0.118, 0.392, −0.85), canted −62° about Z, so it sits on the upper-right corner of the rail.
+  - Colour (46,52,44).
+  - Front cap, switch, a neon red `Laser_Aperture` and a dark `Laser_IRPort`.
+  - Attachment `LaserEmitter` on the aperture, looking along Handle.LookVector (parallel to the bore).
+- **Rubber bands (`RubberBand1/2`):**
+  - At z −0.766 and −0.934, offset by ±0.005 so they aren't perfectly straight.
+  - Each band is the 2D convex hull of the handguard section (x −0.047…0.087, y 0.168…0.442) plus the 8 laser octagon corners.
+  - One slab per hull edge: thickness 0.008, width 0.022, pushed out by half the thickness.
+  - Colour (196,150,96), Material Rubber.
+
+### Why the laser is canted, not dead-centre on top
+- The first version had the laser on top at a 45° cant (centre y 0.455). When aiming, the band and the laser body showed in the lower half of the holo window (eye ≈ y 0.50).
+- Lowering it (top of band = y 0.450, only 0.008 above the rail) leaves just a thin tan line at the very bottom edge of the window.
+- Any band around the handguard has to cross the rail top, so that line can't be avoided.
+- Screenshot: `docs/notes/img/acr_laser_ads.jpg`.
+
+### Front hand
+- `Grip_L` was moved onto the side grip (the old under-handguard CF is saved in the attribute `Old_CF_UnderHandguard`):
+  - Position = grip root + axis·0.14.
+  - Y = −axis (thumb toward the gun).
+  - X = the rear direction made perpendicular to the axis (the palm sits behind the grip).
+  - Radius 0.038, Standoff 0.034.
+- Left-hand chirality checked: n×f = thumb = −axis.
+- Reach: the hand moved with the grip one-for-one, so it is not reach-limited.
+- Screenshots:
+  - `docs/notes/img/acr_sideafg_wrap.jpg`: palm behind the grip, fingers round the far side.
+  - `docs/notes/img/acr_sideafg_side.jpg`.
+- Known: the thumb still sticks out a little (same thumb-hook issue as Pass 17).
+
+### LASER_PATCH (GunTestClient, end of file)
+- BindToRenderStep "GunLaser" runs at Camera+3.
+- It finds `LaserEmitter` in camera.Viewmodel and raycasts 400 studs, excluding the camera and the character.
+- Beam from the emitter to a Terrain attachment:
+  - Width 0.008 → 0.02, LightEmission 1.
+  - Transparency 0.35 → 0.8.
+- Dot: a BillboardGui diamond.
+  - Rotated square plus a lighter core; no round shapes.
+  - Size UDim2.new(0.05, 7, 0.05, 7), so it never shrinks below ~7 px.
+  - Red PointLight, Range 1.2.
+- **T** toggles the laser.
+- Client-only: other players don't see it yet.
+- Screenshot: `docs/notes/img/acr_laser_hip.jpg`.
+
+### Debug view trick (no Edit render needed)
+- Clone `camera.Viewmodel`, plus each `camera.Arms` BasePart (set Archivable=true for the clone; the Arms model itself is not archivable), into `workspace.FrozenVM`, all anchored.
+- Move the live models to ReplicatedStorage.
+- Force the camera each frame with BindToRenderStep at RenderPriority.Last+50.
+- This gives orbit shots of the real IK pose.
