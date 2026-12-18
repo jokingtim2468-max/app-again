@@ -1,6 +1,6 @@
 --!nocheck
 -- Mirror of the live Studio module ReplicatedStorage.Sleeve (High Poly pvp place). Studio is the source of truth;
--- see docs/notes/ExtractionPvP.md, Pass 22.
+-- see docs/notes/ExtractionPvP.md, Passes 22-24.
 -- Sleeve: a quarter-zip pullover's long sleeve for a viewmodel arm, built at runtime (EditableMesh + EditableImage,
 -- nothing uploaded). Two rigid MeshParts:
 --   cuff: a ribbed knit band that hugs the wrist. Its inside is the hand mesh's own measured wrist cross-section,
@@ -13,12 +13,14 @@
 local AS=game:GetService("AssetService")
 local Sleeve={} Sleeve.__index=Sleeve
 local SIDES=12
-Sleeve.BODY=Color3.fromRGB(58,61,66) -- charcoal fleece
-Sleeve.CUFF=Color3.fromRGB(46,48,53) -- rib knit, a shade darker
+Sleeve.BODY=Color3.fromRGB(34,35,38) -- near-black fleece (pass 24: was 58,61,66 charcoal)
+Sleeve.CUFF=Color3.fromRGB(26,27,30) -- rib knit, a shade darker (pass 24: was 46,48,53)
 Sleeve.CUFF_LEN=0.11 -- studs
 Sleeve.WALL=0.012 -- cuff thickness, studs
 Sleeve.GRIP=0.002 -- cuff inside = wrist + this (snug)
-Sleeve.FRONT=0.025 -- cuff's front edge sits this far (hand mesh units) past the wrist joint, over the hand's base
+Sleeve.FRONT=0.0 -- cuff's front edge sits this far (hand mesh units) past the wrist joint (pass 23: was 0.025, over
+-- the hand's base; shortened so the cuff ends at the wrist)
+Sleeve.MEASURE=0.037 -- the wrist cross-section is measured on the hand from the wrist joint to this far along it
 Sleeve.PAST_ELBOW=0.7 -- studs the sleeve runs on past the elbow (toward the upper arm), so its end leaves the screen
 
 -- textures: built once, shared by every sleeve
@@ -120,7 +122,7 @@ function Sleeve.new(rig,parent,len0)
 	self.Am,self.N,self.E=Am,N,E
 	-- the wrist's cross-section: hand vertices from the wrist joint to just past the cuff's front edge (mesh units)
 	local as,ns={},{}
-	for _,p in rig.P do local d=p-rig.W local e=d:Dot(E) if e>=0 and e<=Sleeve.FRONT+0.012 then table.insert(as,d:Dot(Am)) table.insert(ns,d:Dot(N)) end end
+	for _,p in rig.P do local d=p-rig.W local e=d:Dot(E) if e>=0 and e<=Sleeve.MEASURE then table.insert(as,d:Dot(Am)) table.insert(ns,d:Dot(N)) end end
 	table.sort(as) table.sort(ns)
 	local function pc(t,f) return #t>0 and t[math.clamp(math.floor(#t*f)+1,1,#t)] or 0 end
 	local a0,a1,n0,n1=pc(as,0.06),pc(as,0.94),pc(ns,0.06),pc(ns,0.94)

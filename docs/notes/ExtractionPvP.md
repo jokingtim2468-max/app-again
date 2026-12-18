@@ -828,3 +828,60 @@ Screenshots:
 **Still open:**
 - In first person the tan canted grip is still mostly hidden behind the left sleeve, because the forearm comes up from the lower left across it. Showing it would need the left elbow lower or the gun rolled.
 - The ACR's position is not changed.
+
+## Pass 23b and Pass 24: shorter cuff, and first-person framing from a user reference
+
+**Requests**
+- Pass 23b: "move the hand down on the canted a little more … shorten the sleave a little".
+- Pass 24: the user shared a screenshot of another Roblox shooter and asked for "1/1 like this". It was then corrected: "the hand in the example is on the grip not the top of the gun".
+- Policy: only the generic first-person conventions were matched (framing, barrel angle, how the support hand sits, a dark sleeve). That game's art, its gold-chain cosmetic and its exact composition were not copied. The reference image is not committed.
+
+**Reference reading (from a zoomed crop)**
+- Gun big, low and to the right, with the barrel angled in so the muzzle sits near the screen centre.
+- Firing hand off-screen.
+- Support hand is a fist beside the left side of the gun's front end: back of the hand to the camera, knuckles up, wrist and cuff below.
+- Forearm rises from the bottom-left at about 45 degrees. Plain dark sleeve to the wrist.
+
+**Changes (Studio is the source of truth)**
+
+`GunTestClient` (Studio only):
+- `HIP_ANGLE`: the gun now turns about its pistol grip. `hip = CFrame.new(handGoal) * R * CFrame.new(-vmGripC)`, where `R = Angles(VM_HipRot)` in degrees (pitch, yaw, roll); yaw + turns the muzzle left.
+  - Defaults: handGoal `(0.47,-0.75,-0.6)` (was `0.44,-0.56,-1.02`); HipRot `(14,12,-6)`.
+  - A tool with its own `VM_Hip` is rotated about its handle origin instead.
+- `LEFT_HOLD`: `VM_LeftHold` = `"top"` (default; uses marker `Grip_LTop`) or `"canted"` (uses `Grip_L`).
+  - The marker scan now also picks up `Grip_LTop`.
+- Support forearm:
+  - `VM_ForeDirL` default `(0.75,0.62,-0.3)` (was `0.55,0.6,-0.58`).
+  - `VM_ForearmConeL` default `12` (was `25`).
+
+`Grip_LTop` markers ("side clamp": palm on the left side of the handguard, fingers over the top):
+
+| Gun | Position (handle space) | X axis | Y axis | Radius / Standoff / Depth |
+|---|---|---|---|---|
+| AS Val | (-0.018, 0.27, -0.60) | (-1, 0.12, 0) | (0, 0, 1) | 0.07 |
+| ACR | (0.02, 0.30, -0.62) | (-1, 0.12, 0) | (0, 0, 1) | 0.09 |
+
+- The AS Val handguard was measured by raycasting a temporary workspace copy (tools in StarterPack are not hit by rays): X -0.086..0.049, Y 0.18..0.38, Z -0.35..-0.65.
+- The ACR's `VM_Hip` was removed so it uses the shared pistol-grip anchor. The old value `(0.44,-0.45,-1.42)` is kept in the `P24_OldHip` attribute.
+
+`Sleeve`:
+- Pass 23b: `FRONT 0.025 -> 0.0` (cuff ends at the wrist). New `MEASURE=0.037` keeps the wrist cross-section measurement the same.
+- Pass 24: `BODY (58,61,66) -> (34,35,38)`; `CUFF (46,48,53) -> (26,27,30)`.
+- Mirror verified: 10558 bytes, hash 1891520561.
+
+**What was learned**
+- `HandRig` locks the support hand against turning about its grip when the grip's depth is more than 1.2× its radius. Keep a round grip (depth = radius) when the solver should pick the roll to suit the forearm.
+- A fist on the canted grip sits below the gun, so a forearm rising from the bottom-left always covers it with the sleeve. The side clamp keeps the fist level with the gun, so it stays visible, as in the reference.
+- Rolling the gun clockwise points a left-side canted grip downward; rolling counter-clockwise points it left, which turns the fist knuckles-up.
+
+**Screenshots**
+- Before: ![before](img/hold24_before_first_person.jpg)
+- Rejected over-the-top hold: ![over top](img/hold24_asval_over_top_rejected.jpg)
+- Canted-grip option (roll +15, steep forearm): ![canted](img/hold24_asval_canted_option.jpg)
+- Chosen side clamp on the AS Val: ![AS Val](img/hold24_asval_side_clamp.jpg)
+- Chosen side clamp on the ACR: ![ACR](img/hold24_acr_side_clamp.jpg)
+
+**Not verified yet**
+- Reload, sprint, ADS and third person with the new hip pose.
+- Whether the right thumb pokes through the left sleeve at cone 12 (that was seen at cone 12 in Pass 22).
+- The Pass 23 back-hand inspection was paused when this request came in. With the new framing the firing hand is off-screen.
