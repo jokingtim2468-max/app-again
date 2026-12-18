@@ -357,3 +357,20 @@ Other players' shots (Shot.OnClientEvent) pass their tool too, so they get the s
 - Metal sparks: not shot at metal.
 - Night or dark-map look.
 - Another player's tracers (needs 2 clients).
+
+## Pass 14: old SWAT arms on the new rig (2026-12-18)
+The user rejected the block gloves and hex sleeves ("Thats horrible use the old arms new rig").
+- OLD_ARMS (GunTestClient, ARMS_PATCH): the character's own LowerArm and Hand MeshParts (SurfaceAppearance kept) are visible again in first and third person.
+  - They are placed by the new rig: grip markers (Grip_R/Grip_L), palmFrom, HAND_ANCHOR and the 2-bone IK.
+- The block gloves and hex sleeves are still built, but hidden (LocalTransparencyModifier 1).
+  - Workspace attribute `VM_ArmStyle` = "old" (default) or "glove" switches between them live.
+- Mesh roll: `seg(P.low, lA, lB, elbow, wrist, pinky)` and `seg(P.hand, hA, hB, wrist, palm, pinky)`.
+  - `pinky = (R and 1 or -1) * palmCF.XVector`. When an R15 arm hangs, the mesh's +Z is the pinky side.
+- The flat hand can't curl, so the support hand is turned forward along the handguard: `tg * CFrame.Angles(0, -rad(VM_OldFingerFwd = 55), 0)`, applied before the IK.
+  - Without it, the left fingers stuck straight out to the right under the handguard while aiming down sights.
+- Verified in a muted playtest with the ACR (screenshots):
+  - Hip: the left hand lies under the handguard, fingers forward.
+  - ADS: the holo is centred and no fingers poke out.
+  - Reload: the left hand pulls the mag.
+- Known: the right hand sits low on the pistol grip, mostly off-screen at hip. Its fingers are flat and don't wrap the grip.
+- Not checked: AS Val, third person, inspect.
