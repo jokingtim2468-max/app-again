@@ -307,3 +307,53 @@ The ACR grip was found by ray-casting its mesh from the side; the grip spans z 0
 - Looking far up or down. The arms are camera-relative, so the pose is the same.
 - Inspect with the ACR.
 - Other players seeing the arms.
+
+## Pass 13: realistic tracers + impacts (2026-12-18)
+Hands sign-off for pass 12, all checked by screenshot:
+- ACR inspect: gun cants, mag drops partly out, left hand cups its base.
+- Looking 60° up and 60° down: hold unchanged.
+
+### Research (sources)
+- Tracers are usually 1 round in 5 ("four-to-one"); ball rounds are not seen in flight. Source: [Wikipedia: Tracer ammunition](https://en.wikipedia.org/wiki/Tracer_ammunition).
+- Most modern tracers have a delay element and light a short way past the muzzle. Same source.
+- NATO tracers burn red/orange; Russian tracers are usually green. US M856 is orange-tip and traces red. Sources: [FAS M856](https://man.fas.org/dod-101/sys/land/m856.htm), Wikipedia.
+- Muzzle velocities (1 stud = 0.28 m): 5.56×45 ≈ 900 m/s ≈ 3200 studs/s; 9×39 subsonic ≈ 295 m/s ≈ 1050 studs/s.
+
+### TRACER_PATCH (`GunTestClient`, `bullet(origin, hit, tool)`)
+- **Hit point:** a ray-cast fixes the real hit point, normal and material up front. Every round lands after dist/speed, and only every `TracerEvery`th round is drawn.
+- **Tracer:** two Attachments in Terrain (head and tail) joined by a Beam.
+  - FaceCamera, Segments 1, LightInfluence 0, core LightEmission 0.35, Brightness 4.
+  - Colour: head = TracerColor lerped 55% toward (255,240,200); from 12% along, TracerColor.
+  - Transparency: 0 at the head, 0.35 at 25%, 1 at the tail.
+- **Halo:** a cloned Beam, additive (LightEmission 1), transparency 0.7→1, widths ×4 / ×3, Brightness 2.
+- **PointLight on the head:** Range 7, Brightness 1.6, no shadows.
+- **Width:** head = max(0.04, cameraDist·0.0035) with 0.85–1.15 flicker; tail = max(0.01, dist·0.001). This keeps it a few pixels wide at any range.
+- **Streak** = min(speed·0.03, 40) studs (eye persistence); `TracerStreak` attribute overrides it.
+- **Hidden until** `TracerIgnite` studs (default 6), so it never covers the sight.
+- From the shooter's own eye the tracer flies straight away and reads as a receding dot; side-on it is a thin glowing streak.
+- **Lesson:** a fully additive beam vanishes on white sand and sky, so the core must blend partly solid.
+
+### Per-Tool attributes
+| Tool | MuzzleVelocity | TracerEvery | TracerColor |
+|---|---|---|---|
+| ACR (5.56) | 3200 | 5 | (255,80,45) red-orange |
+| AS Val (9×39) | 1050 | 5 | (120,255,120) green |
+
+Other players' shots (Shot.OnClientEvent) pass their tool too, so they get the same tracers.
+
+### Impacts (`impactFX`)
+- **Surface colour:** `Terrain:GetMaterialColor(material)` for terrain, otherwise the part colour.
+- **Dust:** smoke_main.dds tinted 40% toward grey; 7 particles (3 on metal), lifetime 0.35–0.7 s, speed 2–5, drag 6, thrown along the surface normal.
+- **Metal** (Metal, DiamondPlate, CorrodedMetal, Foil): 6–10 sparks, sparkles_main.dds, lifetime 0.08–0.22 s, speed 10–22, gravity −40.
+- **Mark:** angled flat square 0.09, surface colour darkened 55% (75% on metal), lasts 10 s. Only on anchored surfaces.
+
+### Verified (playtest)
+- Beams spawn, ignite after 6 studs and move at the set speed (logged positions).
+- Side-on look of the red and green tracers (frozen copy using the same settings).
+- First-person receding tracer dot.
+- 12 dust bursts with sand colour; sand-tinted marks.
+
+### Not verified
+- Metal sparks: not shot at metal.
+- Night or dark-map look.
+- Another player's tracers (needs 2 clients).
