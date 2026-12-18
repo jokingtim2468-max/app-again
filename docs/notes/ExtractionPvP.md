@@ -1009,3 +1009,44 @@ These two scripts are not mirrored in the repo. Press Ctrl+S in Studio to keep t
 - Third-person (shoulder) mode: items are blocked there; animations are first person only. Other players don't see the plate or stim animation yet.
 - The ACR's optic has no riser (it's an EOTech-style holo; the user asked about the red dot).
 - Not tested with two real clients (other players' lasers, damage from another player).
+
+## Pass 27: straight canted hold, dark canted grip, sleeve rebuilt (2026-12-18)
+
+User feedback: "it should point straight not tilted and the sleeve is still messed up same with the grip it should match the gun".
+
+### Gun points straight
+- `GunTestClient`: canted-hold default `VM_HipRot` (pitch, yaw, roll) changed from **(14,12,15)** to **(2,0,0)**. Roll and inward yaw were what made the barrel cross the screen diagonally. The top-hold default (14,12,-6) is unchanged.
+- A workspace attribute `VM_HipRot` still overrides the default for live tuning.
+
+### Grip matches the gun
+- All `SideAFG_*` parts on every StarterPack tool (34 parts: AS Val and ACR) recoloured from FDE tan (170,145,120) to **(40,41,45)**: the gun's dark polymer, next to the riser's (38,39,42).
+- `GripStipple` base colour changed to match, so the stippled dots stay but are dark.
+
+### Sleeve (`ReplicatedStorage.Sleeve`)
+- Cause:
+  - The old texture was a high-passed Poly Haven *denim* map, so on the tube its twill read as long pinstripes.
+  - The near-black colour (34,35,38) hid any creases.
+  - The fold rings went in and out (1.18, 1.12, 1.24, 1.16…), so they looked like stacked blocks.
+- New texture, built in code (no upload), 128 px round the arm by 256 px along the whole sleeve (v=0 at the cuff):
+  - 46 short, near-horizontal, strong folds bunched over the cuff (v 0–0.18).
+  - 14 longer diagonal folds on the forearm (v 0.18–0.5).
+  - 16 deeper folds at the elbow (v 0.5–0.66).
+  - 5 faint long hanging folds.
+  - Fold profile is uneven: a steep top edge with a long slope below. One box blur, light baked from the upper left (slope scale 1.6), plus occlusion and a weave speckle. `Random.new(27)` makes it the same every time.
+- Geometry:
+  - `SIDES` 12 → 16 (still flat-shaded facets, no round shapes).
+  - Rings widen steadily from cuff to elbow: 1.03 → 1.14 → 1.19 → 1.23 → 1.26 → 1.28 × wrist, then 0.90/0.96/1.0 × elbow, with fold bulges of 0.02–0.035 at offset angles.
+- Body UV now spans the full length (`tube(...,vOff)` takes an optional v offset).
+- Colours: body (48,50,55), cuff (36,37,41).
+- `ReplicatedStorage.FabricWrinkle` is no longer required by anything, but it was left in place.
+- Bug hit: a fold's x position was a fraction, so the table index was nil and the left sleeve failed to build. Fixed with `math.floor`.
+
+### Verified (solo playtest, audio muted)
+- Hip view: barrel and laser point straight, no roll; the canted grip is dark under the hand. No console errors.
+- Side close-up: slanted folds round the arm instead of long stripes.
+- Images: `img/p27_before_tilted.jpg`, `img/p27_sleeve_side_before.jpg`, `img/p27_sleeve_side_after.jpg`, `img/p27_straight_final.jpg`.
+
+### Not verified
+- Aiming down sights with the new hip pose (the ADS pose has its own code path).
+- The plate and stim animations with the straight hold.
+- The ACR in first person.
