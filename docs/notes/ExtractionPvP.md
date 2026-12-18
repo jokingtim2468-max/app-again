@@ -197,3 +197,15 @@ Planned next steps:
     - 32 bomb cases in olive (64,80,54).
 - 94 bark/trunk parts: Wood (92,74,56).
 - Playtest fix: the imported Map_Rust parts were all **unanchored** (4087), so the map exploded on Play. Anchored all of them in Edit. For playtests, teleport the player server-side to (-90,52,20) facing the compound; there's no SpawnLocation on the map yet.
+
+## Map_Rust cropped + scaled (2026-12-18)
+- Scale ×4.6 (`Model:ScaleTo`) with WorldPivot (-100,45,67). Check: metal door 7.3 studs tall, barrel 3.4. The scaled bbox is 792x139x1138 centred (-117,93,8).
+- Nothing was deleted. Moved to ServerStorage:
+  - `MapRust_Background`: 21 meshes with max dimension >300 studs (ground/cliffs/ocean/facades). They can't be scaled past the 2048 mesh cap.
+  - `MapRust_OutsidePlayArea`: 1084 parts with centres outside X -180..-20, Z -40..175 (unscaled).
+- 2982 parts were kept and scaled.
+- Ground: Terrain Sand FillBlock 832x1177, top Y=44, plus 24 FillBall dunes near the edges.
+- Workspace.MapBounds has 4 invisible 200-tall boundary walls at bbox+20.
+- Test spawn on open sand at (-20,50,-60) facing the compound, saved in the workspace attribute RustSpawn. There's no SpawnLocation yet.
+- Removed the workspace attributes MuteTest/TestSpawn so the user's own playtests have sound. Only mute when Claude runs a test on its own.
+- Still to do: gap ring + picture backdrop (the horizon is empty sky now), a real SpawnLocation, and team spawns.
