@@ -87,6 +87,8 @@ function HandRig.new(src, side)
 		for k=1,4 do local d=k<=3 and l.J[k] or l.tipD-0.012 local c,m=Vector3.zero,0
 			for _,i in nodes do if own[i]==l and math.abs(tpar[i]-d)<0.012 then c+=P[i] m+=1 end end
 			l.piv[k]=m>0 and c/m or pointAt(l.pts,l.ds,d) end end
+	-- TRIGGER_FINGER: the index is the finger whose knuckle sits nearest the thumb's base
+	do local bi,bd2=nil,math.huge for k=2,5 do local d=(lines[k].piv[1]-thumb.piv[1]).Magnitude if d<bd2 then bi,bd2=lines[k],d end end bi.index=true end
 	-- palm frame
 	local mc=Vector3.zero for k=2,5 do mc+=lines[k].piv[1] end mc/=4
 	local A,B=lines[2].piv[1],lines[5].piv[1]
@@ -125,10 +127,11 @@ function HandRig:wristLocal() return self.W*(self.k or 1) end
 -- (a real hand closing), not just its own tip. The thumb closes about the grip axis toward the fingers.
 HandRig.GN=0.006 HandRig.GE=0.0
 local TMAX={math.rad(60),math.rad(60),math.rad(60)}
-function HandRig:pose(r, off)
+local IMAX={math.rad(12),math.rad(6),math.rad(4)} -- TRIGGER_FINGER: index laid straight along the frame
+function HandRig:pose(r, off, idxOut)
 	if not self.ok then return end
 	local k=self.k or 1
-	local key=math.floor(r*200+0.5)..":"..math.floor((off or r)*200+0.5)
+	local key=math.floor(r*200+0.5)..":"..math.floor((off or r)*200+0.5)..(idxOut and "i" or "")
 	if self.cur==key then return end
 	local out=self.cache[key]
 	if not out then
@@ -137,7 +140,7 @@ function HandRig:pose(r, off)
 		local Rt=r/k+0.016
 		local function pen(p) local d=p-C local q=d-A*d:Dot(A) return q.Magnitude<Rt end
 		for _,l in self.lines do local Tc=CFrame.identity l.T={}
-			local mx=l.thumb and TMAX or l.max
+			local mx=l.thumb and TMAX or (idxOut and l.index and IMAX) or l.max
 			for j=1,3 do local pv=Tc*l.piv[j] local ax
 				if l.thumb then
 					local tip=Tc*l.piv[4] local tst=CFrame.new(pv)*CFrame.fromAxisAngle(A,0.1)*CFrame.new(-pv)

@@ -582,3 +582,48 @@ Screenshots:
 - The right forearm looks thick (`VM_ArmThick 0.72`).
 - The left middle finger's middle and end joints stay straight on the bench.
 - Not checked yet: reload and inspect with the side grip, the ACR with GRIP_FIX, and third person.
+
+## Pass 20: wrist bone in line with the forearm (WRIST_FIX) and trigger finger, 2026-12-18
+
+**Request:** the user's reference photo, `img/ref_rifle_hold.png`. In it the firing hand is on the pistol grip with the index finger straight along the frame and the thumb round the back. The support hand wraps a foregrip, with the forearm coming in from the side. The user asked: "make each part a different bone so the wrist doesnt point out like that".
+
+**Diagnosis:** the hand was snapped to one fixed angle taken from its grip marker. The forearm came from two-bone IK off the shoulder. Nothing linked the two, so the wrist kinked:
+- About 53° on the right hand.
+- About 104° on the left hand, which made it stand upright with the thumb out.
+
+**Bone chain** (`GunTestClient`, block `WRIST_FIX`, right after the pole is computed): shoulder → elbow → forearm (twist follows the hand) → wrist → hand → finger bones (HandRig). Each frame, for a rigged hand:
+1. **Turn the hand around its grip.** A hand wrapped round a cylinder can turn about the cylinder's axis and stay wrapped. The turn is about `tg.XVector` (the grip axis), through the cylinder centre `tg.Position - tg.YVector*(off + HandRig.GN)`.
+   - Support hand: the full ±180° in 15° steps, cost 0.02·θ². The thumb stays on the same end of the grip.
+   - Firing hand: only ±25° in 5° steps, cost 0.5·θ². It stays palm-on-the-side of the pistol grip.
+2. **Forearm direction (first person).** The upper arm is never seen, so the forearm follows the hand:
+   - `f = e` (wrist straight) when the hand axis `e` (HandRig `E`, wrist → knuckles) is within `VM_ForearmCone` (30°) of a reference direction. Otherwise `f` is that reference turned 30° toward `e`.
+   - The elbow is placed at `wrist - f*U2`.
+   - Reference directions, elbow → wrist in camera space, taken from the photo:
+     - `VM_ForeDirR = (-0.35, 0.45, -0.82)`: from low behind on the right.
+     - `VM_ForeDirL = (0.6, 0.3, -0.75)`: in from the left, nearly level, elbow out.
+3. **Third person** keeps the real two-bone IK and also searches the elbow swing about the shoulder → wrist line (±30°).
+4. **Cost:** `flex² + 2.5·dev²` plus the turn/swing penalties. Flex is the wrist angle in the hand's E-N plane, `dev` the side bend in the E-A plane; side bend is weighted higher, as on a real wrist.
+   - Search: a grid, then 5° and 2.5° refinement steps.
+   - The result eases toward the best pose (rate 12/s, shortest way round the angle), and only moves when the best is better by more than 0.01, so it doesn't jitter.
+5. `VM_WristFix = false` turns it off.
+
+**Trigger finger** (`HandRig`):
+- The index finger is found in `new()` as the finger whose knuckle sits nearest the thumb's base.
+- `pose(r, off, idxOut)`: with `idxOut`, the index joints are capped at 12°/6°/4°, so it lies straight along the frame. The cache key gets an `i` suffix.
+- `GunTestClient` passes `idxOut` for the right hand when not firing and not reloading.
+
+**Other:** `VM_ArmThick` default changed from 0.72 to 0.56 (thinner forearms).
+
+**Checked in a playtest** (AS Val, frozen viewmodel):
+- Measured wrist misalignment before the change: right 53°, left 104°.
+- Afterwards, the screenshots show the left forearm running straight into the hand from the bottom-left of the screen, and the right hand wrapping the pistol grip with its forearm in line.
+
+Screenshots:
+- ![hip](img/wrist_hip.jpg)
+- ![ads](img/wrist_ads.jpg)
+- ![front-right](img/wrist_front_right.jpg)
+- ![left](img/wrist_left.jpg)
+
+**Still open:**
+- From the left side, the support hand sits high on the angled grip. The photo uses a vertical foregrip under the barrel, so moving `Grip_L` there would match it more closely.
+- Not checked yet: reload, the ACR, and third person with WRIST_FIX.
