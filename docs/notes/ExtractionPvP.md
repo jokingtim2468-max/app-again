@@ -176,3 +176,7 @@ Planned next steps:
 - **All metal is stainless/silver** (user request), 1484 parts: SmoothPlastic (184,187,191), Reflectance 0. Roofs/corrugated/me_metal_rust*: DiamondPlate (160,163,168). Roblox `Metal` material was rejected because it tints strongly blue from the sky.
 - Leftovers: lightsticks Neon orange, bomb cases dark green, lawn chairs off-white, tires Rubber black, misc Concrete tan.
 - Crop, scale, gap and backdrop are still to do (see the "Map_Rust crop" plan above).
+- Revision (same day): metal is now Roblox `Metal` material with no reflectance, colour randomised per part in v=128..152 as RGB(v, v+3, v+7). That's 1480 parts. Treadplate removed (it looked garish on walls and tanks).
+- **Lighting.EnvironmentSpecularScale 1 → 0.3** so curved steel stops mirroring the blue sky. Set it back to 1 to undo.
+- Concrete: 28 parts (concrete/barrier/plaster/stonewall/slab/floor names) use the built-in `Concrete` material, RGB(158,154,146).
+- The user asked to "clone the actual CoD looks". Declined: we don't copy CoD's textures or art style. An original desert-industrial look was offered instead.
