@@ -234,3 +234,76 @@ From the user's 10 s video, frames reviewed with ffmpeg contact sheets:
 - Walk bob halved: 0.007/0.006 translation, 0.3°/0.4° rotation.
 - Shoulder view: the gun's shoulder height is low-passed (`tpY`, dt*6) so the run animation's bounce no longer shakes it.
 - 265 floating props (Size.Magnitude <40) dropped onto the Terrain when nothing else of the map was under them. Bigger bushes (≥40) were left alone.
+
+## Pass 12: auto-grip gloves + grip markers (2026-12-18)
+Script: `StarterPlayer.StarterPlayerScripts.GunTestClient` (Studio only; not in this repo).
+
+### Why
+The SWAT hand mesh is a flat open hand and can never wrap a grip, and the left arm was too short, so the forearm floated in front of the camera. Hands are now built and posed by code.
+
+### Hand rig (AUTO_GRIP)
+- Faceted block gloves (no round shapes): palm, knuckles, cuff, thumb pad, and 4 fingers of 3 segments plus a 2-segment thumb. Colour `rgb(34,35,39)`. Scale `GS = VM_GloveScale` (default 1.25).
+- Palm frame: -Z = finger direction, +Y = back of hand. The index finger and thumb are on -X for the right hand and +X for the left.
+- Finger solver: each joint's bend (max 100°; thumb 45°) is found by bisection (14 steps) until the segment tip lies on a cylinder of radius r across the palm.
+  - Cylinder centre in palm space: (y = -(0.05·GS + r), z = -0.05·GS).
+  - Results are cached per radius (`floor(r*200+.5)`).
+- Arms are lengthened for first person: `VM_ArmLen` 1.55 along the arm, `VM_ArmThick` 0.72.
+- The forearm is a hexagonal sleeve made of 3 slabs (w/√3 × w × L) rotated 0°/60°/120°. Two squares at 45° made a star shape.
+
+### Grip markers (the "mark it and it grips" system)
+Put an Attachment under the gun's **Handle**:
+- `Grip_R`: firing hand
+- `Grip_L`: support hand
+
+| Marker part | Meaning |
+|---|---|
+| Position | centre of the thing gripped |
+| X axis (yellow arrow) | the side the palm sits on |
+| Y axis (orange arrow) | along the grip, toward the thumb |
+| attribute `Radius` | grip radius (how far the fingers curl) |
+| attribute `Standoff` (optional) | palm distance from the centre, if different from Radius (flat handguards) |
+
+`palmFrom(marker, side)`:
+- F (finger wrap direction) = Y×X for the right hand, X×Y for the left.
+- palm = centre + X·(standoff + 0.05·GS) − F·0.05·GS.
+- Palm rotation = fromMatrix(X×(−F), X).
+
+With no markers, the auto-scan builds the same markers:
+- Pistol grip: from a part named "ruchka" or "grip".
+- Vertical foregrip: from a part named "fore…grip".
+- Otherwise a cup hold under the handguard 0.45 studs ahead of the mag (palm down, thumb forward).
+
+### Automatic gun placement (HAND_ANCHOR)
+- Hip position = `VM_Hand` (camera space, default (0.46,-0.51,-0.87)) − Grip_R centre, so every gun's pistol grip lands in the same spot.
+- A Tool attribute `VM_Hip` overrides this; the ACR uses (0.47,-0.53,-1.3).
+
+### RAY_TOP
+One-mesh guns have a bounding box far above the rail (ACR box top 0.66, real rail 0.44). The rack pose now ray-casts the real top at handle z −0.35. Viewmodel parts are made CanQuery for the cast, then restored.
+
+### Markers placed (handle space)
+| Gun | Marker | Centre | X | Y | Radius / Standoff |
+|---|---|---|---|---|---|
+| ACR | Grip_R | (0.02,-0.09,0.375) | (1,0,0) | (0,cos18°,-sin18°) | 0.055 |
+| ACR | Grip_L | (0.02,0.30,-0.36), cup behind the angled foregrip | (-0.35,-0.94,0) | (0,0,-1) | 0.09 / 0.12 |
+| AS Val | Grip_R | (-0.02,-0.01,0.13) | (1,0,0) | (0,cos18°,-sin18°) | 0.06 |
+| AS Val | Grip_L | (-0.02,0.2465,-0.78) | (0,-1,0) | (0,0,-1) | 0.107 / 0.1495 |
+
+The ACR grip was found by ray-casting its mesh from the side; the grip spans z 0.3–0.45 and y 0 to −0.19.
+
+### Shooting references used
+- Firing hand high on the grip, elbow tucked.
+- Support hand in a traditional cup under the handguard, or on the angled foregrip with the palm heel against the ramp.
+- ADS: stock in the shoulder pocket, cheek weld, eye behind the optic.
+- Sources: primaryarms C-clamp guide, gundigest AR-15 support hand, shootingillustrated support-hand position, letsgoshooting standing position, devforum "first-person element of an FPS".
+
+### Verified (Studio playtest screenshots + coloured debug clones)
+- **ACR hip:** right hand wraps the pistol grip; left hand in a cup under the handguard, fingers over the right side.
+- **ACR ADS:** holo centred.
+- **ACR reload:** mag out (hand cups the old mag), new mag from the hip pouch, seat, rack (palm on the receiver ahead of the optic after RAY_TOP).
+- **ACR shoulder view (B):** holds the rifle.
+- **AS Val hip:** unchanged from pass 11.
+
+### Not verified
+- Looking far up or down. The arms are camera-relative, so the pose is the same.
+- Inspect with the ACR.
+- Other players seeing the arms.
