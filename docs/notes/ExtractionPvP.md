@@ -627,3 +627,89 @@ Screenshots:
 **Still open:**
 - From the left side, the support hand sits high on the angled grip. The photo uses a vertical foregrip under the barrel, so moving `Grip_L` there would match it more closely.
 - Not checked yet: reload, the ACR, and third person with WRIST_FIX.
+
+## Pass 21: hands fully wrap the pistol grip and the canted grip; debug hand colour; stippled tan grip, 2026-12-18
+
+**Requests:**
+- "Make sure to scale it to properly and fully grip the actual back grip and the canted one."
+- "change the hand color so you can see where it is no clipping and or out of place also change the grip texture to actual grippy texture so the small dots and then change the color to tan search canted grip for reference make sure its a real image"
+
+### Why the fingers didn't reach round the grip
+Measured from the glove mesh: knuckle to fingertip is only about 0.15 mesh units, about 1.5x the palm thickness. Real fingers reach round a pistol grip because they are about as long as the palm. The arc each fingertip reached round the grip outline (1 = front strap, 2 = far-face corner, more than 2 = on the far face) was:
+
+| Hand scale | AS Val pistol grip (r 0.031) | ACR pistol grip (r 0.04) | Canted grip (left) |
+|---|---|---|---|
+| x0.95 | 1.2–1.9, 0–1 fingers on the far face | almost none | 2 of 4 |
+| x1.25 | 1 finger | almost none | 2 of 4 |
+| x1.4 + SEAT 0.3 + SQUISH 0.02 | 2 fingers | almost none | 2 of 4 |
+
+Scaling the whole hand up makes it look like a giant hand. Making the **fingers** longer fixes the actual problem.
+
+### HandRig changes (`ReplicatedStorage.HandRig`, mirrored to `games/extraction-pvp/src/shared/HandRig.luau`)
+- **PALM_SURFACE:** the palm face is the 90th-percentile height of the bare palm vertices between the heel and the knuckles. The old `max()` caught the thumb base, which sat about 0.07 too high on the left SWAT hand.
+- **GRIP_SHAPE (stadium):** the grip cross-section is a flat-sided oval.
+  - `r` = half its thickness; `Depth` = half its front-to-back length.
+  - Signed distance: `qe -= clamp(qe, -ea, ea)` with `ea = (depth - r)/k`.
+- **GRIP_DIAG:** the grip axis lies along the knuckle line (index knuckle to pinky knuckle), not square to the hand. Yaw is clamped to ±40°. Measured: R 7°, L −22°. `Hf.XVector` is the grip axis, and `Eg = Ax × N`.
+- **GRIP_CENTRE:** the palm frame is centred along the grip on the wrapping fingers (the firing hand's index is left out), so the fingers don't hang off the end of the grip.
+- **PALM_SEAT:** the grip rests on the real palm vertices, using only the strip under the wrapping fingers so the thumb pad can't lift it.
+  - `dn` = 97th percentile of `qn + sqrt(R2² - qe²)`, with `R2 = Rg + GN/k`.
+  - Then `dn -= SQUISH/k`. `gripE` returns `(ce, dn)`.
+- **WRAP solver:** each finger's three joints are searched together.
+  - Search: a 10° grid, then refinement at 5°, 2.5° and 1.2°.
+  - Cost: penetration 200·d²; contact d² beyond the first half-segment; plus `3·(Rg - qn)²` while the tip has not reached the far face.
+  - Finger thickness = the 35th percentile of owned-vertex distance from the knuckle→PIP segment, clamped to 0.02–0.045.
+- **KNUCKLE_SEAT:** the front strap sits at the mean knuckle line minus `SEAT ×` finger thickness. The search only fine-tunes within ±0.015. This replaced an unrestricted search that preferred a fist in front of the grip.
+- **FINGER_LEN = 1.3:** each wrapping finger is stretched 30% along its own bone line, sliding the cross-sections out so it gets longer but not thicker.
+  - Done after TRIGGER_FINGER so the firing hand's index is left alone; stretched, it reached into the magazine.
+  - The thumb is not stretched either.
+- **Constants:** `GN=0.006 GE=0 DIAG=1 SEAT=0.3 SQUISH=0.01 FINGER_LEN=1.3`.
+
+### GunTestClient (Studio only)
+- `scanGrips` reads the marker's `Depth` attribute and passes it to `pose`.
+- `palmFrom`: `local ge,dn = rig:gripE(r, off, depth)`, then `gN, gE = HandRig.GN + dn, ge`.
+- WRIST_FIX turns about the cylinder centre `tg.Position - tg.YVector*(o + GN + dn) - tg.ZVector*ge`. There is no turning when `depth > r*1.2`, because a flat-sided grip can't roll in the hand.
+- **HAND_DEBUG_COLOR:** if the workspace attribute `VM_HandColor` (a Color3) is set, the viewmodel hands drop their SurfaceAppearance and texture and become flat SmoothPlastic in that colour. Currently set to cyan `(0,200,255)` so clipping is easy to see. **Delete the attribute to get the glove back.**
+
+### Grip markers (Edit; old values kept in `P21_Old*` attributes)
+- **AS Val `Grip_R`:**
+  - Radius 0.031, Standoff 0.031, Depth 0.068.
+  - Moved +0.05 along its Y (toward the thumb). The original CFrame is in `P21_OldCF`.
+- **ACR `Grip_R`:** Radius 0.04, Standoff 0.04, Depth 0.09.
+- **`Grip_L` on both guns:** 0.039.
+- **`VM_HandScale`:** 0.95.
+
+### Tan stippled canted grip
+- **Reference (real product photo):** BCM Gunfighter short vertical grip, FDE. It has a stippled panel of small raised dots. Sampled colours: panel (164,138,115), smooth (176,151,128). Photo not committed (product image); source linked below.
+- **Colour:** all 34 `SideAFG*` parts on the AS Val and ACR are set to RGB(170,145,120) Plastic. Old colours are kept in `P21_OldColor`.
+- **New LocalScript `StarterPlayerScripts.GripStipple`** (mirror: `games/extraction-pvp/src/client/GripStipple.client.luau`):
+  - Builds a 64×64 EditableImage colour map: staggered rows of 8 cone-shaped dots per tile, shading 0.80–1.08 so dot tops are lighter and gaps darker.
+  - Builds a matching normal map.
+  - Puts a `Texture` on all 6 faces of each grip part (not the rail clamp), 0.035 studs per tile, with `NormalMapContent` set in a pcall.
+  - Nothing is uploaded.
+- **Gotcha:** a Texture has its own `LocalTransparencyModifier`. The first-person-hidden world copy of the gun left its grip textures floating in view. Fix: copy each part's LTM and Transparency onto its Stipple textures every frame (only for the equipped tool).
+- **Published games:** EditableImage and EditableMesh need the editable-API setting on (HandRig already needs it).
+
+### Verified (playtest, frozen viewmodel, cyan hands, audio muted)
+- **AS Val, left side:** the fingers come round the front strap and their tips sit on the far face. The trigger finger lies straight and stops short of the magazine.
+- **AS Val, right side:** the palm and back of the hand cover the grip, with the knuckles curled round the front.
+- **Canted grip:** seen from the side and straight up its axis, the left hand wraps all the way round. The tan dots are visible.
+- **ACR:** the same wrap. This screenshot was taken before the trigger-finger stretch fix.
+- **First person:** no stray floating grip.
+
+Screenshots:
+- ![AS Val left](img/grip21_aval_left.jpg)
+- ![AS Val right](img/grip21_aval_right.jpg)
+- ![canted side](img/grip21_canted_side.jpg)
+- ![canted axis](img/grip21_canted_axis.jpg)
+- ![ACR left](img/grip21_acr_left.jpg)
+- ![first person](img/grip21_first_person.jpg)
+
+**Still open:**
+- The left sleeve/forearm is oversized and reads as a big black block in first person.
+- One left fingertip pokes slightly past the canted grip's far edge.
+- Not checked yet: reload and third person with the new fit.
+
+**Sources:**
+- BCM vertical grip, short, FDE: https://bravocompanyusa.com/bcm-vertical-grip-short-flat-dark-earth/
+- A3 Tactical 45° angled foregrip: https://www.opticsplanet.com/a3-tactical-picatinny-45-degree-angled-foregrips.html
