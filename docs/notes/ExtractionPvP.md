@@ -429,3 +429,12 @@ User: "the back hand should be holding the grip, front holding the bottom of the
 - Why VM_Hip changed: the grip sat at camera y −0.64 at depth 0.9 (the screen edge is ±0.63), so the right hand was below the screen.
 - Screenshot: `docs/notes/img/acr_hip_pass16.jpg`. The front hand is under the forward handguard. The right hand is now on screen, but the flat fallback mesh still reads as under the grip, not wrapped round it.
 - Still blocked: the curled HandRig hands need **Allow Mesh / Image APIs** (Experience Settings → Security). The console still says "EditableMesh is not accessible".
+
+## Pass 17: rigged hands live in game (2026-12-18)
+- Claude turned on **Experience Settings → Security → Allow Mesh / Image APIs** through the user's PC (File → Experience Settings → Security, toggle, Save). The user said "You have control of my pc". "Allow Loading Third Party Assets" was left off.
+- Playtest: `LeftHand(RIG) RightHand(RIG)`. Both viewmodel hands are now HandRig EditableMesh parts with curled fingers.
+- Left arm reach: the forward Grip_L (handle z −0.97) sits 2.39 studs from the camera, but the arm only reached 1.91. Fix: `workspace.VM_ShL = (−0.45, −1.35, −0.45)` (default was (−0.55, −1.1, 0.1)). Lower, so the elbow end of the forearm stays off-screen. Measured: hand at z −2.35 against the −2.39 target; palm placement error 0.000.
+- Grip_L X changed from (−0.25, −0.97, 0) to (0.3, −0.95, 0).Unit. The palm sits slightly right of the underside, fingers wrap up the right side, and the wrist points down-left, toward the shoulder. With the old left tilt the wrist pointed up-left and the hand floated left of the gun.
+- Chirality checked: for the left hand, fingers point across under the handguard (+X camera) and the thumb points forward along the barrel.
+- Screenshots: `docs/notes/img/acr_hip_rigged.jpg` (hip: right hand wraps the grip, left hand under the handguard) and `docs/notes/img/acr_ads_rigged.jpg` (ADS: holo centred).
+- Known: the left thumb reads as a small hook on the left side of the gun (rest abduction; thumb max bend 25/40/45°).
