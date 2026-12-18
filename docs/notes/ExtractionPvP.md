@@ -209,3 +209,17 @@ Planned next steps:
 - Test spawn on open sand at (-20,50,-60) facing the compound, saved in the workspace attribute RustSpawn. There's no SpawnLocation yet.
 - Removed the workspace attributes MuteTest/TestSpawn so the user's own playtests have sound. Only mute when Claude runs a test on its own.
 - Still to do: gap ring + picture backdrop (the horizon is empty sky now), a real SpawnLocation, and team spawns.
+
+## Pass 10: viewmodel hands, mouse, walk bob (2026-12-18)
+- MOUSE_PATCH: while a gun is equipped, `UIS.MouseBehavior=LockCenter` and `UIS.MouseIconEnabled=false`. The cursor icon is back once unequipped. Verified: the icon reads false in play.
+- The viewmodel values can now be set live through workspace attributes, read each frame with these defaults:
+  - VM_GripPos (0,-0.2,0.14), VM_GripRot (-70,0,0)
+  - VM_ForeFrac 0.78 and VM_ForeMin -1.45: support hand Z = clamp(muzzleZ*frac, min, -0.4). The old clamp of -0.6 kept the hand behind the AS Val mag.
+  - VM_ForePos (0.03,0.06,0), VM_ForeRot (-45,0,-150). The fingers point up the gun's left side, so the static open-hand glove reads as a grip.
+  - VM_ShR (1.1,-1.3,0.2): the right forearm enters from the bottom-right corner instead of a blob mid-screen.
+  - VM_ShL (0.4,-1.0,-2.3): the left shoulder sits forward so the IK reaches the handguard. The measured hand→target error is 0.06.
+- Verified by screenshot: AS Val hand on the handguard ahead of the mag. The ACR was checked before the +0.05 x nudge; recheck it.
+- BOB_PATCH: the walk bob scales with horizontal speed and eases in and out (bobAmt lerps at dt*6, freq 4+spd*0.32).
+  - Amplitude is 0.014/0.012 with a small roll and pitch, reduced 85% while aiming.
+  - It's shared through `vmMotionCF` (bob plus 0.6×sway) and applied to the arm shoulders, so the arms move with the gun.
+  - Not verified in motion yet. A still screenshot can't show it; the user should walk and run to judge.
