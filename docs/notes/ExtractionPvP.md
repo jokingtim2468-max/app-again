@@ -504,3 +504,37 @@ User asked: "add a titled grip on the left side and a laser on the top of the gu
 - Move the live models to ReplicatedStorage.
 - Force the camera each frame with BindToRenderStep at RenderPriority.Last+50.
 - This gives orbit shots of the real IK pose.
+
+## Pass 18b: same add-ons on the AS Val (main gun for these) (2026-12-18)
+User: "Also use asval for this mainly".
+
+### Measured AS Val handguard (handle space, raycast on a workspace clone)
+- Handguard (`tsivka`): z −0.384 … −0.681.
+  - Top y 0.383; the narrow top cover is x −0.053 … 0.016.
+  - Mid width x −0.086 … 0.049.
+  - Underside y 0.181 (z −0.5) → 0.215 (z −0.65).
+- The mag reaches forward to z −0.487, so bands must stay at z ≤ −0.51 or they would cut through it.
+- Red dot centre: (−0.02, 0.488, −0.12). That is 0.1 above the handguard top, more room than on the ACR.
+
+### StarterPack["AS Val"].Addons (51 parts, same builders as the ACR)
+- **SideAFG:**
+  - Clamp at (−0.108, 0.27, −0.59).
+  - Same octagon grip: axis (−0.63, −0.76, −0.17), w 0.072, length 0.24.
+  - Sits between the bands.
+- **Laser:**
+  - Centre (0.046, 0.392, −0.59), cant −45°.
+  - Same parts and LaserEmitter as the ACR.
+- **Rubber bands:**
+  - At z −0.522 and −0.658.
+  - Hull of 8 handguard points plus the laser octagon.
+  - Band top y 0.429.
+- **Grip_L:**
+  - Moved onto the grip: grip root + axis·0.14, Y = −axis, X = rear perpendicular.
+  - Radius 0.038, Standoff 0.034.
+  - The old values are kept in the attributes Old_CF / Old_Radius / Old_Standoff.
+
+### Verified (muted playtest)
+- Hip (`docs/notes/img/asval_addons_hip.jpg`): the grip sticks out to the left with the hand on it, the bands are visible, and the beam runs downrange.
+- ADS (`docs/notes/img/asval_addons_ads.jpg`): the red-dot window is completely clear, and the beam converges just under the reticle.
+- Close-up (`docs/notes/img/asval_addons_wrap.jpg`): the grip is clamped between the bands; the palm is behind the grip and the fingers wrap the far side.
+- Not verified: reload/inspect with the side grip; third person.
