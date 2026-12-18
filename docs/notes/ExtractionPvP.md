@@ -713,3 +713,83 @@ Screenshots:
 **Sources:**
 - BCM vertical grip, short, FDE: https://bravocompanyusa.com/bcm-vertical-grip-short-flat-dark-earth/
 - A3 Tactical 45° angled foregrip: https://www.opticsplanet.com/a3-tactical-picatinny-45-degree-angled-foregrips.html
+
+---
+
+## Pass 22: quarter-zip sleeves with a wrinkled fabric texture, gripping cuffs, skin tone (2026-12-18)
+
+**Request:** "find a good sleeve texture with wrinkles then make that go up to the hand as if its a quarter zip so the cuff around the wrist is gripping the wrist rather than just sitting on it and then the rest of the visible skin turn to a caucasian skin color". This also covers the Pass 21 item "left sleeve is oversized".
+
+### Texture source
+- **Poly Haven "Denim Fabric"** by Rob Tuytel, CC0: https://polyhaven.com/a/denim_fabric. It has real creases. The ambientCG fabrics I checked were flat weaves with no wrinkles, and the "WrinklesBrush" results were sculpt brushes, not textures.
+- **Pipeline (Python, scratch only):**
+  1. Start from the 1k OpenGL normal map.
+  2. FFT-integrate it to a height map.
+  3. High-pass with `exp(-(r/0.004)^2)` removed.
+  4. Downsample to 128×128.
+  5. Clip to the 1st–96th percentile and quantise to 6 bits.
+  6. Encode as one base64-alphabet character per pixel: 16384 characters, 16 rows of 1024.
+- **Stored in** `ReplicatedStorage.FabricWrinkle` (repo mirror `games/extraction-pvp/src/shared/FabricWrinkle.luau`, byte-identical; source hash 2142907627 with the Studio hash formula h=(h*31+byte)%2147483647). Data checksum verified in Studio: 62174356.
+- **Nothing uploaded.** Everything is built at runtime with EditableImage and EditableMesh.
+
+### Engine findings (important)
+- **A game script cannot set a SurfaceAppearance's `ColorMapContent` or `NormalMapContent` at runtime** ("lacking capability Plugin"). Only `MeshPart.TextureContent = Content.fromObject(EditableImage)` works, so there is no runtime normal map.
+  - Fix, `LIT_CREASES` in Sleeve: take normals from the height map (strength 3.2) and light them from the upper left, L=(-0.45,0.55,0.70) normalised.
+  - Shade = `(0.45+0.55*lit)*(0.82+0.30*height)*(0.95+0.10*speckle)` × charcoal (58,61,66).
+  - The cuff rib knit (64×8 texture, 4 px triangular ribs) is lit the same way: `(0.62+0.30*v)*(1-0.22*slope)` × (46,48,53).
+- **EditableMesh winding:** Roblox draws the side whose vertices run **counter-clockwise as seen by the viewer**.
+  - Tested by placing two single-triangle MeshParts in front of the camera: CCW drew, CW was culled.
+  - Mid-pass I had flipped this the wrong way, which made the sleeve render inside out: you could see into the tube and the hand showed through the cuff (`img/sleeve22_before_inside_out.jpg`).
+  - Correct rule for my quad layout (p00,p01 on ring 0; p11,p10 on ring 1): outward faces are `1,2,3 / 1,3,4`; inward faces are `1,3,2 / 1,4,3`.
+- **Raycasts don't hit CanQuery=false parts.** To find what pokes through, temporarily set CanQuery=true on `Camera.Arms`, or hide one part at a time and re-screenshot. Hiding parts is what identified the right thumb (below).
+
+### Sleeve module (`ReplicatedStorage.Sleeve`, mirror `games/extraction-pvp/src/shared/Sleeve.luau`)
+- **Construction:** two rigid runtime MeshParts per arm. 12 flat sides, per-quad normals (flat shading), no round shapes.
+- **Cuff (quarter-zip rib knit):**
+  - Its inside is the hand mesh's own wrist cross-section: percentiles 6–94 of vertices with e∈[0, FRONT+0.012] along Am and N.
+  - Constants: GRIP 0.002, WALL 0.012, CUFF_LEN 0.11 studs.
+  - The front edge sits FRONT=0.025 mesh units past the wrist joint, over the base of the hand.
+  - It has a knit front rim plus an inside lip.
+  - It rides on the hand frame: Z = −E (hand axis), X = Am projected.
+- **Body:**
+  - Starts at the cuff top (CUFF_LEN−0.03), aims at the elbow, and runs **PAST_ELBOW = 0.7 studs** beyond it so its end leaves the screen (on the ACR it used to stop mid-screen with an open end).
+  - Rings, as × outer cuff half-axes oa/ob:
+    - 1.03 at the cuff top.
+    - Bunched folds 1.18 / 1.12 / 1.24 / 1.16 / 1.27 / 1.22, each with a fold bulge of 3–5% at different angles.
+    - 1.30/1.32 at 0.21 studs.
+    - Then the forearm: ea = oa×1.36, eb = max(ob×1.5, oa×1.24) at the elbow, ×1.05 at the far end.
+  - The texture tiles once round the sleeve, with the seam on the palm side (uOff 0.66).
+  - Pass 22 first used 1.62 elbow and 1.22–1.38 folds (too bulky near the camera). A slimmer 1.08–1.19 let the right thumb show through.
+- **API:** `Sleeve.new(rig,parent,len0)`, `:update(handCF,elbow)`, `:setHidden(ltm)`, `:Destroy()`.
+
+### GunTestClient (Studio only)
+- **Creation:** `P.sl = require(RS.Sleeve).new(P.rig, armF, P.U2)` after arm scaling, unless `workspace VM_Sleeve == false`. Destroyed with the arm.
+- **Old branch:** after the hand is placed, `P.sl:update(P.hand.CFrame, elbow)` runs and `P.low.LocalTransparencyModifier = 1`, so the old lower-arm mesh is hidden.
+- **setHidden:** `P.sl:setHidden(old and 0 or 1)` follows the hand's first/third-person hide.
+- **Left forearm (WRIST_FIX, first person):**
+  - New per-side cone `VM_ForearmConeL` (default **25°**).
+  - New default `VM_ForeDirL` = **(0.55, 0.6, −0.58)** in camera space (elbow→wrist; was (0.6, 0.3, −0.75)).
+  - The old direction ran the left forearm straight at the camera: the elbow was 0.45 in front of the camera, above the wrist, and covering the hand.
+  - With 12° the wrist bent so far that a finger cut through the sleeve.
+  - With (0.35, 0.7, −0.62) the left sleeve crossed the right thumb on the pistol grip, so the thumb showed through it.
+- **Skin:** `workspace VM_HandColor` = **Color3.fromRGB(222,170,138)**. It was the Pass 21 cyan debug colour, then (234,190,160), which read too pale.
+
+### Verified (playtest, audio muted)
+- **AS Val, first person:**
+  - The left forearm comes up from the lower left.
+  - The ribbed cuff sits on the left wrist with the bunched folds above it.
+  - No skin pokes through either sleeve.
+  - The right cuff is on the wrist at the pistol grip.
+- **ACR, first person:** the left sleeve runs off-screen, and the right cuff's rib knit is visible on the wrist.
+- **Close-up of the left cuff:** the cuff wraps the wrist, with no gap and no clipping.
+
+Screenshots:
+- ![AS Val first person](img/sleeve22_asval_first_person.jpg)
+- ![ACR first person](img/sleeve22_acr_first_person.jpg)
+- ![left cuff close-up](img/sleeve22_left_cuff_closeup.png)
+- ![before: inside-out winding](img/sleeve22_before_inside_out.jpg)
+
+**Still open:**
+- The wrinkles read faintly at first-person distance. If wanted: raise S (crease strength) or tile the texture twice round the sleeve.
+- Not checked yet: reload, sprint, and third person with sleeves.
+- The published game needs the editable-API setting on, the same as for HandRig.
