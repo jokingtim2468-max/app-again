@@ -120,7 +120,11 @@ end
 function HandRig:palmLocal() local k=self.k or 1 return CFrame.new(self.Hf.Position*k)*self.Hf.Rotation end
 function HandRig:wristLocal() return self.W*(self.k or 1) end
 
--- curl the fingers onto a cylinder of radius r (world units) whose centre is off+G from the palm
+-- GRIP_FIX (pass 19): the grip rests ON the palm pad (centre off+GN from the palm surface, GE along the fingers)
+-- instead of a palm-width away, and each joint closes until ANY part of the rest of the digit touches the grip
+-- (a real hand closing), not just its own tip. The thumb closes about the grip axis toward the fingers.
+HandRig.GN=0.006 HandRig.GE=0.0
+local TMAX={math.rad(60),math.rad(60),math.rad(60)}
 function HandRig:pose(r, off)
 	if not self.ok then return end
 	local k=self.k or 1
@@ -129,17 +133,26 @@ function HandRig:pose(r, off)
 	local out=self.cache[key]
 	if not out then
 		local N,E=self.N,self.E local A=self.Hf.XVector
-		local C=self.S+N*(((off or r)+G)/k)+E*(G/k)
-		local Rt=r/k+0.018
-		local function off3(p) local d=p-C local q=d-A*d:Dot(A) return q.Magnitude-Rt end
-		local T={}
+		local C=self.S+N*(((off or r)+HandRig.GN)/k)+E*(HandRig.GE/k)
+		local Rt=r/k+0.016
+		local function pen(p) local d=p-C local q=d-A*d:Dot(A) return q.Magnitude<Rt end
 		for _,l in self.lines do local Tc=CFrame.identity l.T={}
-			for j=1,3 do local pv=Tc*l.piv[j] local ax=Tc:VectorToWorldSpace(l.axis[j]) local tip=Tc*l.piv[j+1]
+			local mx=l.thumb and TMAX or l.max
+			for j=1,3 do local pv=Tc*l.piv[j] local ax
+				if l.thumb then
+					local tip=Tc*l.piv[4] local tst=CFrame.new(pv)*CFrame.fromAxisAngle(A,0.1)*CFrame.new(-pv)
+					ax=((tst*tip)-tip):Dot(E)<0 and -A or A
+				else ax=Tc:VectorToWorldSpace(l.axis[j]) end
+				local pts={} for q=j,3 do local a,b=Tc*l.piv[q],Tc*l.piv[q+1] for s=1,4 do table.insert(pts,a:Lerp(b,s/4)) end end
 				local function rot(a) return CFrame.new(pv)*CFrame.fromAxisAngle(ax,a)*CFrame.new(-pv) end
+				local function hits(a) local R=rot(a) for _,p in pts do if pen(R*p) then return true end end return false end
 				local th=0
-				if off3(tip)>0 then
-					if off3(rot(l.max[j])*tip)>0 then th=l.max[j] else
-						local a,b=0,l.max[j] for _=1,14 do local m=(a+b)/2 if off3(rot(m)*tip)>0 then a=m else b=m end end th=(a+b)/2 end
+				if not hits(0) then
+					local step=math.rad(3) local a=0
+					while a+step<=mx[j] and not hits(a+step) do a+=step end
+					if a+step>mx[j] and not hits(mx[j]) then a=mx[j] else
+						local lo,hi=a,math.min(a+step,mx[j]) for _=1,8 do local m=(lo+hi)/2 if hits(m) then hi=m else lo=m end end a=lo end
+					th=a
 				end
 				Tc=rot(th)*Tc l.T[j]=Tc end end
 		out={}

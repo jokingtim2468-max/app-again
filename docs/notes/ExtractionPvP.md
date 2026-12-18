@@ -538,3 +538,47 @@ User: "Also use asval for this mainly".
 - ADS (`docs/notes/img/asval_addons_ads.jpg`): the red-dot window is completely clear, and the beam converges just under the reticle.
 - Close-up (`docs/notes/img/asval_addons_wrap.jpg`): the grip is clamped between the bands; the palm is behind the grip and the fingers wrap the far side.
 - Not verified: reload/inspect with the side grip; third person.
+
+## Pass 19: hands actually wrap the grips (GRIP_FIX), 2026-12-18
+
+**Request:** "Ok hands still need fixing".
+
+**Root causes, found on a hand bench (rigged hand plus an orange octagon rod in front of the camera):**
+1. The grip cylinder sat a palm-width away. Its centre was at `S + N*(off+0.0625) + E*0.0625`, so the fingers closed on empty air and the gun sat outside the fist.
+2. The joint solver only tested the tip of the segment it was bending. A segment that started inside the rod stayed straight and went through it.
+3. The thumb's bending axis (`dir x N`) was nearly zero because the thumb points almost along the palm normal, so the thumb hung open.
+
+**Fix in `ReplicatedStorage.HandRig.pose()`** (mirrored in `games/extraction-pvp/src/shared/HandRig.luau`):
+- `HandRig.GN = 0.006` and `HandRig.GE = 0.0`. The grip now rests on the palm pad: its centre is `off + GN` off the palm surface and `GE` along the fingers.
+- Contact radius is `Rt = r/k + 0.016`.
+- Each joint `j` samples 4 points on every remaining segment `j..3`. It turns up to its limit and stops at the largest angle where none of those points is inside the grip: a 3° scan, then 8 bisection steps. If the segment already touches the grip, it does not turn.
+- Limits: fingers 90°/100°/70°. The thumb is 60° per joint and turns about the grip axis `±Hf.XVector`, with the sign picked so the tip moves toward the fingers.
+- A pose takes about 1 ms and is cached per (r, off) pair.
+
+**`GunTestClient.palmFrom`** (Studio only): rigged hands (`VM_ArmStyle == "old"`) now use `HandRig.GN/GE` as the palm gap. The block gloves keep the old `0.05*GS` gap.
+
+**Bench angles after the fix (MCP/PIP/DIP, degrees):**
+
+| Digit | Left hand | Right hand |
+|---|---|---|
+| Thumb | 27/0/0 | 19/0/0 |
+| Index | 90/100/70 | 76/0/31 |
+| Middle | 63/0/0 | 76/0/70 |
+| Ring | 46/100/16 | 53/0/70 |
+| Little | 44/0/55 | 40/100/70 |
+
+**Playtest check (AS Val, frozen viewmodel, debug camera):**
+- Right hand: fingers wrap the front of the pistol grip, and the index finger is at the trigger guard.
+- Left hand: wraps the angled side grip, with the grip cap showing below the little finger.
+- Aiming down sights: the red dot is centred and the sight is not blocked.
+
+Screenshots:
+- ![right](img/hands_gripfix_right.jpg)
+- ![left](img/hands_gripfix_left.jpg)
+- ![under](img/hands_gripfix_under.jpg)
+- ![hip](img/hands_gripfix_hip.jpg)
+
+**Still open:**
+- The right forearm looks thick (`VM_ArmThick 0.72`).
+- The left middle finger's middle and end joints stay straight on the bench.
+- Not checked yet: reload and inspect with the side grip, the ACR with GRIP_FIX, and third person.
