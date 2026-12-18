@@ -196,3 +196,4 @@ Planned next steps:
     - 21 propane tanks in off-white (214,212,204).
     - 32 bomb cases in olive (64,80,54).
 - 94 bark/trunk parts: Wood (92,74,56).
+- Playtest fix: the imported Map_Rust parts were all **unanchored** (4087), so the map exploded on Play. Anchored all of them in Edit. For playtests, teleport the player server-side to (-90,52,20) facing the compound; there's no SpawnLocation on the map yet.
