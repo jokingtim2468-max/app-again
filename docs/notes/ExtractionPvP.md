@@ -793,3 +793,38 @@ Screenshots:
 - The wrinkles read faintly at first-person distance. If wanted: raise S (crease strength) or tile the texture twice round the sleeve.
 - Not checked yet: reload, sprint, and third person with sleeves.
 - The published game needs the editable-API setting on, the same as for HandRig.
+
+---
+
+## Pass 23: gun pulled back and lowered, back hand fixed (2026-12-18)
+
+**Request:** "Pull back the gun a little so they can actually see the grip so move the hand down slightly and fix the back hanf"
+
+### Changes
+- **Gun position (AS Val and any gun without its own `VM_Hip`):** the HAND_ANCHOR spot, where the pistol grip lands in camera space, moved from (0.46, −0.51, −0.87) to **(0.44, −0.56, −1.02)**. That is 0.15 studs farther from the camera and 0.05 lower.
+  - The right hand and sleeve no longer fill the lower right, and the pistol grip shows between the fingers and the palm.
+  - Tried live with `workspace VM_Hand` first. Moving the gun *closer* and lower, (0.44, −0.6, −0.8), pushed the right hand off-screen.
+  - The ACR keeps its own `VM_Hip` (0.44, −0.45, −1.42), so its position is unchanged.
+- **Back (firing) hand, HandRig `FINGERS_TOGETHER` (TOGETHER = 0.6):** the glove's fingers are modelled spread, so round the pistol grip they had a finger-wide gap between each one and looked like a claw.
+  - Each wrapping finger (not the thumb) is moved along the knuckle row toward the fingers' middle by 40% of its offset.
+  - The move fades in from 0.04 before the knuckle over 0.05 mesh units, so the palm doesn't tear.
+  - Pivots move too, and the palm frame (knuckle line, grip diagonal, grip centring) is worked out after the move.
+  - Applies to both hands and every gun.
+- **Support hand on the canted grip:** `Grip_L` slid **0.03 studs down the grip** (along −Y, away from the rail) on the AS Val and the ACR. The old CFrame is backed up in the attachment attribute `P23_OldCF`.
+
+### How it was checked
+- **Frozen viewmodel:** clone every visible BasePart under `Camera` (Viewmodel + Arms) into `workspace.FrozenVM`, anchored and with Archivable toggled for the clone. Then unequip and use `screen_capture` with `camera_position`/`look_at_position` to view the grips from any angle.
+- **Views used:** a close-up from the player's angle, the right side of the pistol grip, and the left side of the canted grip.
+- **Mirror check:** the repo mirror `games/extraction-pvp/src/shared/HandRig.luau` matches Studio (length 21169, hash 1306712745).
+
+Screenshots:
+- ![before](img/hold23_before_first_person.jpg)
+- ![after](img/hold23_after_first_person.jpg)
+- ![back hand before](img/hold23_back_hand_before.jpg)
+- ![back hand after](img/hold23_back_hand_after.jpg)
+- ![canted grip, left side](img/hold23_canted_left_side.jpg)
+- ![ACR](img/hold23_acr_first_person.jpg)
+
+**Still open:**
+- In first person the tan canted grip is still mostly hidden behind the left sleeve, because the forearm comes up from the lower left across it. Showing it would need the left elbow lower or the gun rolled.
+- The ACR's position is not changed.

@@ -1,6 +1,6 @@
 --!nocheck
 -- Mirror of the live Studio module ReplicatedStorage.HandRig (High Poly pvp place). Studio is the source of truth;
--- see docs/notes/ExtractionPvP.md, Pass 15 (rig), Pass 19-21 (grip fit).
+-- see docs/notes/ExtractionPvP.md, Pass 15 (rig), Pass 19-21 (grip fit), Pass 23 (fingers together).
 -- HandRig: puts finger bones into an R15 hand MeshPart at runtime (EditableMesh, no upload).
 -- 1. Maps the hand: geodesic distance from the wrist cuff over the mesh surface; the 5 local maxima are the
 --    fingertips, and the shortest path back from each tip is that digit's bone line.
@@ -120,6 +120,21 @@ function HandRig.new(src, side)
 			if grows(l) then local c=pointAt(l.pts,l.ds,math.max(tpar[r0],l.J[1])) P[i]=P[i]+(c-pointAt(l.pts,l.ds,l.J[1]))*(FL-1) end end
 		for _,l in lines do if grows(l) then local p1=l.piv[1] for kk=2,4 do l.piv[kk]=p1+(l.piv[kk]-p1)*FL end end end
 	end
+	-- FINGERS_TOGETHER (pass 23): the glove's fingers are modelled spread apart, so round a grip they left a finger-wide
+	-- gap between each other. A real hand holds a grip with the fingers side by side: pull each wrapping finger
+	-- sideways (along the knuckle row, Am) toward the fingers' middle by (1-TOGETHER) of its offset, fading in from
+	-- the knuckle so the palm doesn't tear. The pivots move with the finger, so the palm frame below sees the new row.
+	local TG=HandRig.TOGETHER or 1
+	if TG~=1 then
+		local function closes(l) return l and not l.thumb end
+		local am,an=0,0 for _,l in lines do if closes(l) then am+=(l.piv[1]-mc):Dot(Am) an+=1 end end am/=math.max(an,1)
+		for _,l in lines do if closes(l) then l.dA=Am*((am-(l.piv[1]-mc):Dot(Am))*(1-TG)) end end
+		local function wt(l,t) return smooth((t-(l.J[1]-0.04))/0.05) end
+		for i in vids do local r0=rep[i] local l=own[r0]
+			if closes(l) then P[i]=P[i]+l.dA*wt(l,tpar[r0]) end end
+		for _,l in lines do if closes(l) then for kk=1,4 do local d=kk<=3 and l.J[kk] or l.tipD-0.012 l.piv[kk]=l.piv[kk]+l.dA*wt(l,d) end end end
+		mc=Vector3.zero for k=2,5 do mc+=lines[k].piv[1] end mc/=4
+	end
 	self.N,self.E,self.S=N,E,Sp
 	-- GRIP_DIAG (pass 21): a grip lies diagonally across the palm, along the knuckle line (index knuckle to pinky
 	-- knuckle), not square to the hand, so every finger reaches it at the same depth and they all wrap it.
@@ -159,7 +174,7 @@ function HandRig:wristLocal() return self.W*(self.k or 1) end
 -- GRIP_FIX (pass 19): the grip rests ON the palm pad (centre off+GN from the palm surface, GE along the fingers)
 -- instead of a palm-width away, and each joint closes until ANY part of the rest of the digit touches the grip
 -- (a real hand closing), not just its own tip. The thumb closes about the grip axis toward the fingers.
-HandRig.GN=0.006 HandRig.GE=0.0 HandRig.DIAG=1 HandRig.SEAT=0.3 HandRig.SQUISH=0.01 HandRig.FINGER_LEN=1.3
+HandRig.GN=0.006 HandRig.GE=0.0 HandRig.DIAG=1 HandRig.SEAT=0.3 HandRig.SQUISH=0.01 HandRig.FINGER_LEN=1.3 HandRig.TOGETHER=0.6
 local TMAX={math.rad(60),math.rad(60),math.rad(60)}
 local IMAX={math.rad(12),math.rad(6),math.rad(4)} -- TRIGGER_FINGER: index laid straight along the frame
 -- GRIP_SHAPE (pass 21): the grip's cross-section is a stadium (flat-sided oval), not just a circle: r = half its
