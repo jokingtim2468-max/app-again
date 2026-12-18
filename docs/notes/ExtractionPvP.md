@@ -1050,3 +1050,46 @@ User feedback: "it should point straight not tilted and the sleeve is still mess
 - Aiming down sights with the new hip pose (the ADS pose has its own code path).
 - The plate and stim animations with the straight hold.
 - The ACR in first person.
+
+## Pass 28: front hand (thicker canted grip, skin texture) and gun pushed forward (2026-12-18)
+
+User asks: "Fix front hand", then, partway through, "move the gun forward more".
+
+### Front hand: what was wrong
+- Measured in the `Grip_L` marker frame, the hand was already on the grip: the fist centre was about 0.08 along the grip axis, about 0.01 off it, with the wrist on the palm side.
+- Cause: the canted grip was only 0.072 studs thick (radius 0.036, about 2 cm), against a realistic hand about 0.30 wide (8.4 cm). The fingers closed round a pencil-thin stub into a lump and hid the grip.
+- Cause: the bare skin was one flat colour (SmoothPlastic), so nothing showed it was a hand.
+
+### Fixes
+- **Canted grip thickened.** All `SideAFG_*` parts except the clamp and lip, on the AS Val and the ACR, were thickened ×1.45 round the grip axis. The body was lengthened 0.05 at the bottom, and the cap moved down 0.05.
+  - `Grip_L` Radius went 0.039 → 0.057.
+  - Old values are kept in the attributes `P28_OldCF`, `P28_OldSize` and `P28_OldRadius`; `P28_Thick` marks a done tool.
+  - Welds were disabled, the parts moved, then the welds re-enabled.
+  - Seen from below, the grip bottom now pokes out under the little finger.
+- **`HandRig:skinTexture(base)`** (ReplicatedStorage.HandRig), called from GunTestClient's HAND_COLOR branch. `VM_HandSkin=false` turns it off.
+  - The hand only used a 0.095 × 0.049 corner of the SWAT glove atlas (u 0.139–0.234, v 0.664–0.712), so its UVs are stretched to fill a 384×192 EditableImage with a 2 px border.
+  - Every mesh triangle is drawn in UV space, with a little over one pixel of slack, using rest-pose positions.
+  - Each texel is shaded from the nearest finger bone line:
+    - palm-side joint creases: ×0.70, 0.0045 wide
+    - back-side triple wrinkle lines at PIP/DIP: ×0.86, 0.007 apart
+    - knuckles: ×1.06, tinted (0.86,0.55,0.50) at 12%
+    - nails on the back of the last segment past u=0.38: tint (0.93,0.80,0.76) at 55%, rim ×0.84, free edge ×1.10
+    - redder fingertip pads
+    - crevices where two fingers meet: down to ×0.80
+    - grain: ×0.975–1.025
+  - Takes about 1 s per hand at start-up, with no upload.
+
+### Gun forward
+- GunTestClient canted `handGoal` default changed from **(0.5,-0.74,-0.55)** to **(0.5,-0.74,-0.8)**. It is camera-space, so the whole gun moves 0.25 studs further from the eye.
+- The `VM_Hand` attribute still overrides it.
+- The receiver, magazine well and firing hand on the pistol grip are now in view.
+
+### Verified (solo playtest, audio muted)
+- Both hands have the EditableImage skin applied. No console errors.
+- The new forward default loads with no attribute set.
+- Images: `img/p28_hand_left_before.jpg`, `img/p28_hand_under_thick_grip.jpg`, `img/p28_hand_skin_closeup.jpg`, `img/p28_gun_forward_final.jpg`.
+
+### Not verified
+- The skin detail is subtle at normal play distance.
+- Aiming down sights, reload, plate and stim with the new forward pose.
+- The ACR in first person.
