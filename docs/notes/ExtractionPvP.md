@@ -167,3 +167,12 @@ Planned next steps:
 4. Replace the ground with sand Terrain at Y≈45 under the scaled play area.
 5. Add a void gap ring (about 150–300 studs), invisible boundary walls, and a ring of backdrop panels with the uploaded panoramas (asset uploads need the user's OK).
 6. Run a muted playtest, then save notes and remind the user to press Ctrl+S.
+
+## Map_Rust materials pass (2026-12-18, studio_id 9d32ca4f-b449-4e9d-b78c-87b314968655)
+- The FBX import had **no textures** (0/4093 MeshParts with a TextureID, 0 SurfaceAppearances), so every look is set by name rules.
+- 28 overlay meshes (`*_dec`, `*decal*`, `*stain*`, grime, oil_leak) are hidden: Transparency 1, CanCollide/CanQuery/CastShadow off. They caused the patchy brown and green z-fighting on the sand.
+- Sand/dirt/ground: Sand (196,170,126). Rock/cliff/stone/pebble: Rock (138,112,84). Plants: Grass (86,98,52), bark (96,78,58), reeds (110,112,62).
+- Water (water/ocean/river): SmoothPlastic (44,88,104), Transparency 0.25, Reflectance 0.08. Glass rendered white glare.
+- **All metal is stainless/silver** (user request), 1484 parts: SmoothPlastic (184,187,191), Reflectance 0. Roofs/corrugated/me_metal_rust*: DiamondPlate (160,163,168). Roblox `Metal` material was rejected because it tints strongly blue from the sky.
+- Leftovers: lightsticks Neon orange, bomb cases dark green, lawn chairs off-white, tires Rubber black, misc Concrete tan.
+- Crop, scale, gap and backdrop are still to do (see the "Map_Rust crop" plan above).
