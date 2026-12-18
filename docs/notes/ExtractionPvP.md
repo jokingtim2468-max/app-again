@@ -885,3 +885,127 @@ Screenshots:
 - Reload, sprint, ADS and third person with the new hip pose.
 - Whether the right thumb pokes through the left sleeve at cone 12 (that was seen at cone 12 in Pass 22).
 - The Pass 23 back-hand inspection was paused when this request came in. With the new framing the firing hand is off-screen.
+
+## Pass 25 + 26: recoil feel, free look, canted grip default, riser, laser hits, impacts, health/shield, plates and stims (2026-12-18)
+
+Tags: #roblox #extraction-pvp #fps #health #vfx. Related: [[ExtractionPvP]] pass 24 (framing), pass 21 (canted grip).
+
+All code is in Studio (`StarterPlayer.StarterPlayerScripts.GunTestClient`, about 86k chars, and `ServerScriptService.GunTestServer`).
+These two scripts are not mirrored in the repo. Press Ctrl+S in Studio to keep them.
+
+### Pass 25: recoil and Left Alt free look (verified this pass)
+
+- Recoil per shot: view kick 0.55 to 0.85° up plus up to ±0.23° sideways. It springs back at a rate of 14/s (`VM_RecoilReturn`).
+  - Gun: kick back 0.11 studs, tip 2.6°, yaw shake ±1.2°, roll shake ±2.5°.
+  - Screen roll shake: ±0.9°, re-applied after the camera script every frame.
+  - Hip fire takes the full amount; ADS takes 0.6×. The tool attribute `Recoil` scales everything.
+- Holding Left Alt keeps the aim (`flAim`) while the camera turns freely, up to ±100° yaw and ±60° pitch. On release the view swings back at a rate of 14/s.
+  - Playtest: the camera turned 50° and the gun stayed on the old aim. After release, camera vs gun was 18.4°, which is the normal hip angle.
+  - Screenshot: `img/p26_free_look_alt.jpg`.
+
+### Canted grip is the default support hold
+
+- `VM_LeftHold` now defaults to `"canted"`. Set it to `"top"` for the over-the-top side clamp.
+- Canted framing defaults:
+
+| Setting | Value |
+|---|---|
+| `VM_Hand` | (0.5, -0.74, -0.55) |
+| `VM_HipRot` | (14, 12, 15) |
+| `VM_ForeDirL` | (0.45, 0.85, -0.3) |
+| `VM_ForearmConeL` | 35 |
+
+- Screenshot: `img/p26_canted_default.jpg`.
+
+### Optic riser (AS Val)
+
+- `AS Val.OpticRiser` is a model built from flat parts only:
+  - body
+  - two 45° chamfer slabs
+  - top plate
+  - wider rail foot
+  - three-slab hex cross bolt
+  - dark lightening slot
+- Height 0.09 studs (about 25 mm). Colour (38,39,42), metal. Every part has a WeldConstraint to the Handle.
+- `ASVal_RedDot` moved up by 0.09. The weld was disabled, the part moved, then the weld re-enabled. The old offset is saved in the attribute `P26_OldRel`.
+- ADS follows automatically, because the eye height comes from the gun's top bound.
+- `riser` was added to the grip-scan skip list.
+- Screenshot: `img/p26_ads_riser_laser_dot.jpg`.
+
+### Laser hits
+
+- Bug: before this pass the dot never showed, because the line `bb.Parent=workspace.Terrain` had ended up inside a comment.
+- Each frame a ray is cast from the `LaserEmitter` (400 studs). It ignores the camera and your own character, so it hits walls, props and other players.
+  - The beam ends at the hit.
+  - The dot is a BillboardGui (Brightness 3, size 0.07 studs + 9 px): a red glow diamond (shimmers with noise), a red diamond and a white-hot core.
+  - A PointLight (range 1.8, brightness 4) lights the surface.
+- Toggle with T. This fires `GunTestRemotes.LaserToggle`, and the server sets the tool attribute `LaserOn`.
+- Other players' lasers are drawn by every client from that player's third-person tool emitter, ignoring that player's character.
+
+### Impacts: sparks, chips, bullet holes that wrap edges
+
+- Sparks fly along the ricochet (`reflect(dir, normal)` plus normal×0.5).
+  - Metal: 14 to 22 streaks (VelocityParallel, Squash -2.2), speed 14 to 32, gravity -55, plus a 0.05 s flash light.
+  - Concrete, brick, rock and similar: 2 to 5 smaller sparks.
+  - Everything else: dust in the surface colour plus 4 to 7 dark chips.
+- Bullet hole: a 7×7 grid, 0.2 studs across.
+  - Each vertex is raycast onto the hit instance only (Include filter).
+  - If a vertex misses (past an edge), bisect 5 times along its direction to find the edge, then cast back from just outside the side face at depth = the distance left over. The vertex lands on the side face, so the hole folds round the corner.
+  - UVs follow the flat layout, so the image continues round the edge.
+- Texture: one 64×64 EditableImage. An irregular 9-sided dark hole (straight edges), a scorched halo and 6 cracks.
+- Memory budget: one EditableMesh per hole failed after 3 holes ("reaching memory budget limits"), because the hand rig and sleeves already use most of it. The fix:
+  - one scratch EditableMesh
+  - `Clear()` it and build the hole
+  - `AssetService:CreateDataModelContentAsync` gives fixed (opaque) content, about 17 ms
+  - `CreateMeshPartAsync(content)`, about 16 ms
+  - A queue holds at most 6 pending holes; at most 40 holes, oldest removed first.
+- Texture alpha only blends if the MeshPart is drawn in the transparent pass, so `Transparency=0.02`. Without it the holes were solid black squares.
+- Screenshots: `img/p26_bullet_holes.jpg`, `img/p26_bullet_hole_edge_wrap.jpg`.
+
+### Health and damage (server-authoritative)
+
+- 150 total: Humanoid 100 HP plus player attribute `Shield` 50. The shield soaks damage first.
+- Hit zones: head ×2, torso ×1, arms and legs ×0.75.
+- Passive regen is off: there is an empty `StarterCharacterScripts.Health` script.
+
+| Weapon | Body damage | Fire rate | Body shots to kill | Time to kill (body) | Headshots to kill |
+|---|---|---|---|---|---|
+| AS Val | 22 | 14/s | 7 | 0.43 s | 4 |
+| ACR | 25 (was 27) | 10/s | 6 | 0.50 s | 3 |
+
+- Playtest: 2 torso hits plus 2 headshots on a dummy = 132 damage (2×22 + 2×44). Matches.
+
+### Plates (key 4) and stims (key 5)
+
+- The server owns the counts: `Plates` (start 3), `Stims` (start 2), `Using`. `GunTestRemotes.UseItem` takes "plate", "stim" or "cancel".
+- One item at a time.
+  - Plates are refused at full shield; stims are refused at full health.
+  - The effect lands after a delay: plate at 2.0 s (shield to 50), stim at 2.8 s (+50 HP).
+  - Busy until 3.0 s or 3.95 s.
+  - Nothing is used up on death, weapon swap or cancel.
+  - The server refuses shots while `Using=="plate"`.
+- Plate animation, 3.0 s:
+  - 0 to 0.45 s: the gun lerps onto the sling (camera space (0.42,-1.15,-0.35), pitch -70° with a strap swing).
+  - Both hands go to the pouch, bring the plate up in front (0.02,-0.5,-0.95), and push it down into the carrier (0,-1.45,-0.32).
+  - 1.9 to 2.1 s: slap.
+  - 2.1 to 2.5 s: right hand back to the slung gun.
+  - 2.5 to 3.0 s: gun back up and the left hand back on the canted grip.
+  - Plate model: flat slabs in a coyote cover (128,112,82) with chamfered top corners, 0.82×1.0×0.07 studs.
+  - Screenshots: `img/p26_plate_in_hands.jpg`, `img/p26_plate_done_gun_back.jpg`.
+- Stim animation, 3.95 s: the support (front) hand does it all.
+  - Hip (0 to 0.3 s), then up into view.
+  - Thumb flicks the red cap off (physics, at 0.8 s).
+  - Wind up, then slam into the firing forearm just above the wrist (clamped inside the bottom-right of the view; the gun jolts).
+  - Press the button, hold 1.5 s.
+  - Pull out and shake (the gun shakes too, because it's the stung arm).
+  - Throw the pen (physics, at 3.38 s); the hand goes back to the canted grip.
+  - Stim model: three-slab hex prisms. Olive body, yellow band, orange needle end, red safety cap.
+  - Screenshots: `img/p26_stim_cap_pop.jpg`, `img/p26_stim_in_arm.jpg`.
+- While the stim is used you can still shoot one-handed, with spread ×2 of the current stance (`VM_StimSpread`, so hip 3.2°, ADS 0.6°) and recoil ×1.5. Plates block shooting.
+- HUD (bottom-left): two cyan shield segments, a health bar (turns red under 30), and a RobotoMono line `HP SH [4]PLATE n [5]STIM n`. The Roblox health bar is hidden.
+
+### Not done or not verified
+
+- Third-person (shoulder) mode: items are blocked there; animations are first person only. Other players don't see the plate or stim animation yet.
+- The ACR's optic has no riser (it's an EOTech-style holo; the user asked about the red dot).
+- Not tested with two real clients (other players' lasers, damage from another player).
