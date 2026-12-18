@@ -148,3 +148,22 @@ Goal: a smaller underground-research-lab style map. Use an original layout; don'
   - 9492009547 "Sci-fi hallway set" by GinCaesar: 564 parts, 332 meshes, 22 lights. Good-quality corridor modules plus a cross junction; bright blue space-station look. Usable as corridor pieces if the materials are darkened.
   - 13379017130 "Sci-Fi Tunnel Kit" by DevynSSJ: 597 parts, 60x19x110, a small closed L-shaped block.
 - Conclusion: no ready-made free map fits. Options: build an original compact lab facility in Studio (possibly reusing the hallway modules), or import a Sketchfab facility model.
+
+## Map_Rust crop — paused (2026-12-18)
+Status: analysis only, **nothing in Map_Rust has been changed or deleted yet**. Original is also in the user's inventory as asset 112653646109397.
+
+Findings (current, unscaled coordinates):
+- **Scale is ~4.5–5x too small**: barrel 0.73 studs tall (real ≈3.5), truck 4.25 long (real ≈20), lawn chair 0.67.
+- Fenced compound core: X -160..-70, Z -15..120; densest at X -135..-95, Z 2..33 (com_pipe x470, oilrig_storage_tank, cargo containers, chain-link fence, me_metal_rust_02/03 roofs).
+- Scattered debris (lower-left in user's view): X -130..-25, Z 135..170.
+- Ground level ≈ Y 45 (small-part bottoms: 10% 44.6, median 45.1).
+- Ground/background are a few giant merged meshes (dirt_sand_01 2048x145x1919, rock_cliffwall_* up to 1761x473x1871, bg_facades_vegitation01, rock_brown4, dirt_cracked_01_dec...). They cannot be clipped, and their collision hulls are coarse (raycasts return ~61–72 where the real ground is ~45), so don't use raycasts for heightmaps.
+- screen_capture saves a JPG under the session tool-results folder, so the backdrop pictures can be made from captures.
+
+Planned next steps:
+1. Capture 8 outward panoramas from the compound before cutting (for the backdrop).
+2. Keep only parts whose centre is in about X -180..-20, Z -40..175 and that are smaller than about 120 studs; delete the giant ground and background meshes.
+3. Scale the kept props by about 4.5x around (-115,45,17).
+4. Replace the ground with sand Terrain at Y≈45 under the scaled play area.
+5. Add a void gap ring (about 150–300 studs), invisible boundary walls, and a ring of backdrop panels with the uploaded panoramas (asset uploads need the user's OK).
+6. Run a muted playtest, then save notes and remind the user to press Ctrl+S.
