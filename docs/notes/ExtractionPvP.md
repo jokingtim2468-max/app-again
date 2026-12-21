@@ -1114,3 +1114,40 @@ User asks: "Fix front hand", then, partway through, "move the gun forward more".
 **Roblox import notes:** helmet mesh 26.5k tris exceeds the per-MeshPart triangle limit; for a viewmodel only gloves + jacket sleeves + arm/finger bones + rifle are needed (~15k arm tris + rifle). Import needs an FBX/glTF upload through Open Cloud (user consent required). Textures should be downsized (4096² → 1024²).
 
 **Licence flags (not resolved):** the character is a Sketchfab download (licence not stated in the file); the holo sight texture carries a real brand logo — remove it before shipping. Preview renders are kept out of the repo until the licence is confirmed.
+
+### Pass 29b — viewmodel build from the soldier models (2026-12-21)
+Pipeline (headless bpy 5.3.1, scripts kept in the session scratchpad, not the vault):
+1. **Camera frames.** Eye = midpoint of `CC_Base_L/R_Eye`.
+   - Hipfire camera forward = gun barrel axis (gun root local +Y).
+   - ADS camera forward = eye → holo reticle centre.
+   - Up = world Z, made orthogonal to forward.
+   - C = [right, up, -forward, eye], so C⁻¹ gives Roblox camera axes directly. Studs = metres / 0.28.
+2. **Arms.**
+   - The gloves (Object_129) and jacket (Object_157) have their pose baked in. The jacket is cut to the faces whose vertices are all dominated by the 48 bones under `CC_Base_L/R_Upperarm`, leaving 3.1k tris.
+   - Joined into `VM_Arms`: 9,315 tris, 5,663 verts.
+   - Weights: at most 4 per vertex, normalised. Bones outside the kept set fold into the strongest kept bone, or the same-side Upperarm.
+3. **Rig.** New armature `VM_Rig`: `VM_Root` plus the 48 arm/finger bones. Its rest pose is the **hipfire pose** in camera space.
+4. **Texture.** One 2048×1024 atlas (`VM_ArmsAtlas`): gloves on the left half, jacket on the right, each downsized from 4096 to 1024. UVs remapped to u×0.5 (+0.5 for the jacket).
+5. **Gun.** Parts merged by material into flat-colour MeshParts (no image textures, so the brand-logo texture is dropped). Gun parts and their material colours:
+   | Part | Tris | Colour / Material |
+   |---|---|---|
+   | VM_Gun_Blued | 8k (decimated) | RGB 30,31,35 Metal |
+   | VM_Gun_Steel | 3.7k | RGB 45,48,54 Metal |
+   | VM_Gun_Polymer | 4.2k | RGB 21,22,24 SmoothPlastic |
+   | VM_Gun_Tan (canted grip) | 0.7k | RGB 110,91,67 |
+   | VM_Gun_Mag (tan + accent ribs) | 5.2k | RGB 110,91,67 / 90,73,52 |
+   | VM_Holo_Body | 6k | dark metal |
+   | VM_Holo_Glass | 4 | Glass |
+   | VM_Laser | 8k (decimated) | dark polymer |
+6. **ADS pose.**
+   - Each bone has delta = B_ads_cam · B_hip_cam⁻¹ (camera space). The gun has its own delta.
+   - This is independent of bone-axis conventions.
+   - Stored in `src/shared/VMSoldierPose.lua` (generated).
+7. **Export.** `VM_ASVal_Arms.fbx` (3.0 MB, atlas embedded), with add_leaf_bones off and no animation.
+   - Verified by re-importing it in Blender: max rest bone error 0.0 studs, and the ADS render centres the holo.
+8. **Runtime.** `src/shared/SoldierVM.lua`.
+   - Fits camera space to the imported part's space from 3 bones (R_Hand, L_Hand, L_Upperarm) and logs the residual over all bones.
+   - Each frame: `Transform_i = Rest_i⁻¹ · D_parent(t)⁻¹ · D_i(t) · Rest_i`, with `D(t) = identity:Lerp(delta, t)`.
+   - Rigid gun parts get `armsCF · G(t) · restOffset`.
+
+Status: FBX built and verified in Blender. **Not yet uploaded to Roblox or wired into GunTestClient.** The upload needs the file on the user's PC; the mesh is kept out of the public repo because the model's licence is unconfirmed.
