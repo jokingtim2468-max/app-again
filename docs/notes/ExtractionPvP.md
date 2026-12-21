@@ -1093,3 +1093,24 @@ User asks: "Fix front hand", then, partway through, "move the gun forward more".
 - The skin detail is subtle at normal play distance.
 - Aiming down sights, reload, plate and stim with the new forward pose.
 - The ACR in first person.
+
+## Pass 29 — new soldier models (hipfire + ADS .blend) inspected (2026-12-21)
+
+**Input:** `Soldier_ASVAL_Hipfire.blend`, `Soldier_ASVAL_ADS.blend` (~378 MB each, zstd .blend, 373.7 MB of packed textures: 30× 4096² + 4× 2048² + 1024² reticle). Opened headless with `bpy 5.3.1` (pip venv, Python 3.13, Cycles CPU — Workbench/EEVEE need EGL, not in the container).
+
+**Contents (same in both files, only the pose differs):**
+- Character: Sketchfab import `Mark_1_Olive_IdlePose.fbx`, Reallusion CC rig `Object_5` (116 bones, `CC_Base_*`, e.g. `CC_Base_L_Hand_055`, `CC_Base_R_Hand_081`, `CC_Base_L/R_Eye_046/045`). Height 1.667 m.
+  - Meshes (all skinned, 114 vgroups): head 121 (3.4k tris), helmet 123/125 (26.8k), plate 127 (5.3k), **gloves 129 (6.2k)**, pouches 131–151 (~16k), glasses 153, boots 155 (5.3k), **jacket 157 (8.5k, has the sleeves)**, 159, pants 161 (7.9k), eyes 163/165. Body ≈ 120k tris.
+- Rifle `ASVAL_Custom_Rifle_Root` (static, ~60k tris) in 7 collections: receiver, integral suppressor barrel, stock, tan mag, tan canted foregrip (B25U-style mount), holo sight (EXPS3-style body 6k tris + reticle plane), Perst-4-style laser (~25 small parts). Materials: blued steel, machined steel, matte black polymer, FDE tan polymer (+accent).
+- Camera `Studio_Camera` (40 mm), 4 studio lights.
+
+**Pose data (Blender metres, Z up, character faces ≈ -Y):**
+| | eye midpoint | holo reticle | eye→reticle | pistol grip centre | foregrip centre |
+|---|---|---|---|---|---|
+| Hipfire | (-0.034,-0.097,1.618) | (-0.068,-0.347,1.526) | 0.269 m, 9 cm below eye | (-0.124,-0.288,1.348) | (0.126,-0.508,1.353) |
+| ADS | (-0.116,-0.104,1.596) | (0.007,-0.363,1.580) | 0.287 m, on eye line | (-0.033,-0.294,1.401) | (0.179,-0.550,1.410) |
+- Gun root yaw: hip −141° (with ~2° roll), ADS −150° (level).
+
+**Roblox import notes:** helmet mesh 26.5k tris exceeds the per-MeshPart triangle limit; for a viewmodel only gloves + jacket sleeves + arm/finger bones + rifle are needed (~15k arm tris + rifle). Import needs an FBX/glTF upload through Open Cloud (user consent required). Textures should be downsized (4096² → 1024²).
+
+**Licence flags (not resolved):** the character is a Sketchfab download (licence not stated in the file); the holo sight texture carries a real brand logo — remove it before shipping. Preview renders are kept out of the repo until the licence is confirmed.
